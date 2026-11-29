@@ -3589,20 +3589,30 @@ function ntMember(userId) {
   return (ntState?.members || []).find(m => m.userId === userId) || null;
 }
 
-function ntAudienceChecks(attrName, key, selected, list = ntAudiences()) {
+function ntAudienceChecks(attrName, key, selected, list = ntAudiences(), disabled = false) {
   const on = new Set(selected.map(r => (NT_HIDDEN.has(r) ? 'admin' : r)));
   const title = (a) => a === 'admin' ? 'The admin role, and every account carrying the admin flag'
     : ntIsCustom(a) ? 'A team role you added. Assign it from Users, Manage account'
     : a === 'developer' ? 'The developer role on the Users table'
+    : a === 'platform-owner' ? 'Accounts with the verified platform-owner flag; customer environment ownership does not qualify'
     : 'A customer role: receives a notice only with news turned on';
   return `<div class="nt-auds">${list.map(a => `
     <label class="um-check" title="${title(a)}">
-      <input type="checkbox" ${attrName}="${escapeHtml(key)}|${escapeHtml(a)}" ${on.has(a) ? 'checked' : ''}> ${escapeHtml(ntLabel(a))}
+      <input type="checkbox" ${attrName}="${escapeHtml(key)}|${escapeHtml(a)}" ${on.has(a) ? 'checked' : ''} ${disabled ? 'disabled' : ''}> ${escapeHtml(ntLabel(a))}
     </label>`).join('')}</div>`;
 }
 
 function ntRowHtml(ev) {
   const r = ntState.routes[ev.key] || { roles: ['admin'], userIds: [], email: true, sms: false };
+  if (ev.ownerManaged && ev.ownerRequired) return `<tr data-nt-row="${escapeHtml(ev.key)}">
+    <td><strong>${escapeHtml(ev.label)}</strong><div class="adm-muted nt-detail">${escapeHtml(ev.detail)}</div></td>
+    <td><strong>Platform owner · always included</strong><div class="adm-muted">Additional team roles${isOwner() && ev.canManage !== false ? '' : ' · managed by a platform owner'}:</div>
+      ${ntAudienceChecks('data-nt-role', ev.key, r.roles || [], ntAudiences().filter(a => a !== 'platform-owner'), !isOwner() || ev.canManage === false)}
+      ${(r.userIds || []).length ? `<div class="adm-muted">Named teammates: ${r.userIds.map(id => escapeHtml(ntMember(id)?.email || id)).join(', ')}</div>` : ''}
+      <div class="adm-muted">Receives email only. Operator access is granted separately.</div></td>
+    <td>Email · required</td>
+    <td class="cell-tight">${isOwner() && ev.canManage !== false ? `<button class="btn btn-sm btn-ico" type="button" data-nt-test="${escapeHtml(ev.key)}" aria-label="Send a labelled internal routing test">${ico('send')}</button>` : 'Owner-managed'}</td>
+  </tr>`;
   if (ev.ownerOnly) return `<tr data-nt-row="${escapeHtml(ev.key)}">
     <td><strong>${escapeHtml(ev.label)}</strong><div class="adm-muted nt-detail">${escapeHtml(ev.detail)}</div></td>
     <td><strong>Platform owner</strong><div class="adm-muted">Verified owner flag and current primary email. Fixed security routing.</div></td>
@@ -3648,7 +3658,7 @@ function ntRolesCardHtml() {
 }
 
 function ntBodyHtml() {
-  const saved = ntState.updatedAt ? `Last saved ${fmtDate(ntState.updatedAt)}` : 'Nothing saved yet: every event goes to Admin by email.';
+  const saved = ntState.updatedAt ? `Last saved ${fmtDate(ntState.updatedAt)}` : 'No routing saved. Standard events default to Admin by email; credential-storage notices always include the platform owner.';
   return `
     ${ntRolesCardHtml()}
     <div class="adm-card">
@@ -3711,8 +3721,8 @@ function ntApplyRoles(res) {
   cache.customRoles = custom;
   const keys = custom.map(r => r.key);
   ntState.customRoles = custom;
-  ntState.audiences = ['admin', 'developer', ...keys];
-  ntState.noticeAudiences = ['admin', 'developer', ...keys, 'member', 'viewer'];
+  ntState.audiences = ['admin', 'developer', 'platform-owner', ...keys];
+  ntState.noticeAudiences = ['admin', 'developer', 'platform-owner', ...keys, 'member', 'viewer'];
   for (const k of Object.keys(ntState.routes)) {
     ntState.routes[k].roles = (ntState.routes[k].roles || []).filter(r => ntState.audiences.includes(r) || NT_HIDDEN.has(r));
   }
