@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import { shippoCanBuy } from '../src/account/shippoConnection.js';
+import { shippoAuthorizationUrl, shippoCanBuy } from '../src/account/shippoConnection.js';
 const source=(await readFile(new URL('../src/account/environment.js',import.meta.url),'utf8')).replace(/\r\n/g,'\n');
 function makeDoor(name,until){
  const body=source.slice(source.indexOf(`async function ${name}(`),source.indexOf(until,source.indexOf(`async function ${name}(`)));
@@ -10,14 +10,15 @@ function makeDoor(name,until){
  deps.canManageConnections=()=>true;
  deps.shippoSwitchSource=()=>null;
  deps.shippoSwitchScope=()=>JSON.stringify([version,ev.teamId,ev.lane,ev.connectionGeneration||0]);
+ deps.shippoAuthorizationUrl=shippoAuthorizationUrl;
  const {action,invalidate}=Function(...Object.keys(deps),body+`;return {action:${name},invalidate:()=>{ev.connectionGeneration=(ev.connectionGeneration||0)+1}};`)(...Object.values(deps));
- const intendedEmail='chosen@example.test';
  const begin=(...args)=>{
    if(name!=='startShippoConnect')return action(...args);
    const scope=deps.shippoSwitchScope();
-   return action({isConnected:true,closest:()=>({dataset:{shippoSwitch:scope},querySelector:()=>({value:intendedEmail,reportValidity:()=>true})})},'existing');
+   return action({isConnected:true,closest:()=>({dataset:{shippoSwitch:scope}})},'discover');
  };
- return {ev,action:begin,invalidate,navigation,requests,stored,resolve:(i=0,url='https://provider.example/authorize')=>resolvers[i]({url,connection:{id:'row-'+i},intentBound:true,intendedEmail}),endSession:()=>{version++;}};
+ const defaultUrl=name==='startShippoConnect'?'https://goshippo.com/oauth/authorize?state=test':'https://provider.example/authorize';
+ return {ev,action:begin,invalidate,navigation,requests,stored,resolve:(i=0,url=defaultUrl)=>resolvers[i]({url,connection:{id:'row-'+i},discoveryBound:true,mode:'discover'}),endSession:()=>{version++;}};
 }
 test('Shippo cannot redirect or save return state after the user changes environment',async()=>{
  const w=makeDoor('startShippoConnect','async function refreshShippoConnect');
@@ -45,8 +46,9 @@ test('shipping quotes follow the authorization, not only a reused connection id'
 for(const [name,until] of [['startShippoConnect','async function refreshShippoConnect'],['startMicrosoftConnect','/**\n * Check status.']]){
  test(`${name}: a newer same-context request wins after A to B to A`,async()=>{
   const w=makeDoor(name,until);const old=w.action();w.ev.lane='sandbox';w.ev.connBusy=false;w.ev.lane='live';
-  const fresh=w.action();w.resolve(1,'https://provider.example/new');await fresh;w.resolve(0,'https://provider.example/old');await old;
-  assert.deepEqual(w.navigation,['https://provider.example/new']);assert.equal(w.stored.length,1);
+  const url=state=>name==='startShippoConnect'?'https://goshippo.com/oauth/authorize?state='+state:'https://provider.example/'+state;
+  const fresh=w.action();w.resolve(1,url('new'));await fresh;w.resolve(0,url('old'));await old;
+  assert.deepEqual(w.navigation,[url('new')]);assert.equal(w.stored.length,1);
  });
  test(`${name}: leaving and returning invalidates a response even without a newer request`,async()=>{
   const w=makeDoor(name,until);const old=w.action();w.invalidate();w.ev.lane='sandbox';w.invalidate();w.ev.lane='live';
