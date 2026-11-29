@@ -14,8 +14,8 @@ function makeDoor(name,until){
  const intendedEmail='chosen@example.test';
  const begin=(...args)=>{
    if(name!=='startShippoConnect')return action(...args);
-   const scope=deps.shippoSwitchScope();ev.shippoIntent={scope,email:intendedEmail,kind:'existing'};
-   return action({isConnected:true,closest:()=>({dataset:{shippoSwitch:scope},querySelector:()=>({reportValidity:()=>true})})});
+   const scope=deps.shippoSwitchScope();
+   return action({isConnected:true,closest:()=>({dataset:{shippoSwitch:scope},querySelector:()=>({value:intendedEmail,reportValidity:()=>true})})},'existing');
  };
  return {ev,action:begin,invalidate,navigation,requests,stored,resolve:(i=0,url='https://provider.example/authorize')=>resolvers[i]({url,connection:{id:'row-'+i},intentBound:true,intendedEmail}),endSession:()=>{version++;}};
 }

@@ -28,8 +28,8 @@ export function shippoConnectionWords(connection = {}) {
     : (stage === 'verifying' ? 'Authorization received; checking the Shippo account' : 'Shippo account not yet confirmed');
   const count = Number(detail.carrierAccounts);
   const summary = active && Number.isFinite(count) ? `${count} carrier ${count === 1 ? 'account' : 'accounts'}` : '';
-  const fallback = stage === 'processing' ? 'Shippo authorization is being processed. Check the connection again; a second signup is not needed.'
-    : stage === 'verifying' ? 'Authorization was received. Check the connection again to finish verification; your saved authorization will be reused.'
+  const fallback = stage === 'processing' ? 'Shippo is processing the authorization. Check the connection again if this continues.'
+    : stage === 'verifying' ? 'Shippo account verification is pending. Check the connection again to retry.'
       : disconnected ? 'This Shippo authorization is no longer available. Connect the account again.'
         : failed ? 'Shippo authorization did not finish. Review the diagnostic before trying again.'
           : 'At Shippo, sign in or create the account you want this environment to use.';
@@ -46,12 +46,12 @@ export function shippoConnectionWords(connection = {}) {
   else if (newAttempt) notices.push(shippoReturnWords(stage));
   else if (stage === 'preparing_storage') notices.push('PragOptics is preparing secure storage for this connection. Retry secure setup to continue to Shippo.');
   else if (!active && stage === 'awaiting_confirmation' && !matchesIntent) notices.push('Choose a different account to restart authorization with your intended Shippo email.');
-  else if (review) notices.push(verifiedIdentity && detail.confirmationId
+  else if (review && stage !== 'verifying') notices.push(verifiedIdentity && detail.confirmationId
     ? 'Confirm the Shippo account that should pay for new shipping labels.'
     : 'Check the connection again for the provider account details needed to confirm new label purchases.');
   return {
     identity: [identity, summary].filter(Boolean).join(' · '),
-    label: historyOnly ? 'label history only' : confirmed ? 'confirmed for shipping' : stage === 'verifying' ? 'verifying account' : review ? 'confirmation needed' : stage === 'account_mismatch' ? 'account mismatch' : newAttempt ? 'account selection needed' : rejected ? 'choose another account' : stage === 'preparing_storage' ? 'preparing secure connection' : stage === 'processing' ? 'processing authorization' : disconnected ? 'disconnected' : failed ? 'authorization failed' : detail.declined ? 'declined' : 'awaiting authorization',
+    label: historyOnly ? 'label history only' : confirmed ? 'Connected' : stage === 'verifying' ? 'verifying account' : review ? 'confirmation needed' : stage === 'account_mismatch' ? 'account mismatch' : newAttempt ? 'account selection needed' : rejected ? 'choose another account' : stage === 'preparing_storage' ? 'preparing secure connection' : stage === 'processing' ? 'processing authorization' : disconnected ? 'disconnected' : failed ? 'authorization failed' : detail.declined ? 'declined' : 'awaiting authorization',
     kind: confirmed ? 'verified' : disconnected || failed ? 'bad' : 'pending',
     needs: notices.join(' ') || (active ? '' : fallback),
     canAuthorize: !active && !working && !historyOnly,

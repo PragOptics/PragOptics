@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
-import { shippoConnectionWords, shippoCanBuy } from '../src/account/shippoConnection.js';
+import { shippoConnectionWords, shippoCanBuy, shippoReturnWords } from '../src/account/shippoConnection.js';
 import { esc } from '../src/ui/words.js';
 
 const source = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const functions = ['isManagedShippo', 'shippoAccountChoice', 'decideShippoAccount', 'shippingAccounts',
   'activeShippo', 'shippingConnection', 'shippingScope', 'shippingHtml', 'getShippingRates',
   'buyShippingLabel', 'loadShippingLabels', 'refundShippingLabel', 'connectionQuotaUsed',
-  'shippoSwitchSource', 'shippoSwitchScope', 'shippoSwitchHtml', 'chooseShippoIntent', 'startShippoConnect'];
+  'shippoSwitchSource', 'shippoSwitchScope', 'shippoSwitchHtml', 'startShippoConnect', 'handleProviderReturn', 'refreshShippoConnect'];
 const handlers = functions.map(name => {
   const start = source.search(new RegExp('^(async )?function ' + name + '\\(', 'm'));
   assert.notEqual(start, -1, name);
@@ -158,23 +158,20 @@ function setup(rows = []) {
   return {...f,navigations,stored,email,button,html};
 }
 
-test('first-use existing account and signup both require a typed choice, review and explicit provider authorization', async () => {
-  for (const [kind,path] of [['existing','login'],['new','join']]) {
+test('one explicit click opens Shippo for the typed email for either an existing account or signup', async () => {
+  for (const kind of ['existing','new']) {
     const f=setup();
     assert.match(f.html(), /type="email" data-shippo-email required/);
-    assert.doesNotMatch(f.html(), /data-shippo-email[^>]*value=|conn-shippo-resume/);
-    f.ctx.chooseShippoIntent(f.button(),kind);
-    await f.ctx.startShippoConnect(f.button());
+    assert.match(f.html(), /conn-shippo-existing/);
+    assert.match(f.html(), /conn-shippo-new/);
+    assert.doesNotMatch(f.html(), /data-shippo-email[^>]*value=|Review your Shippo account|conn-shippo-resume|href=|checkbox/);
+    await f.ctx.startShippoConnect(f.button(),kind);
     assert.equal(f.ev.shippoIntent,undefined);
     assert.equal(f.requests.length,0);
     f.email.value='Shipping@Example.test';
-    f.ctx.chooseShippoIntent(f.button(),kind);
-    assert.ok(f.html().includes(`href="https://apps.goshippo.com/${path}" target="_blank" rel="noopener noreferrer"`));
-    assert.match(f.html(),/shipping@example\.test/);
-    assert.equal(f.requests.length,0);
-    assert.doesNotMatch(f.html(),/checkbox/);
     f.ctx.answer = {ok:true,intentBound:true,intendedEmail:'SHIPPING@example.test',url:'https://provider.example/authorize',connection:{id:'scoped'}};
-    await f.ctx.startShippoConnect(f.button());
+    await f.ctx.startShippoConnect(f.button(),kind);
+    assert.equal(f.requests.length,1);
     assert.deepEqual({...f.requests[0].b},{intendedEmail:'shipping@example.test'});
     assert.deepEqual(f.navigations,[f.ctx.answer.url]);
   }
@@ -187,34 +184,76 @@ test('wrong warm account, older rollout, rejected history and context changes ca
     const f=setup([mismatch]);
     assert.match(f.html(),/chosen@example\.test.*warm@example\.test.*neither account/);
     assert.doesNotMatch(f.html(),/data-shippo-email[^>]*value=|conn-shippo-resume/);
-    f.email.value='chosen@example.test'; f.ctx.chooseShippoIntent(f.button(),'existing');
+    assert.match(f.html(),/sign out at Shippo/);
+    for (const path of ['login','join']) assert.ok(f.html().includes(`href="https://apps.goshippo.com/${path}" target="_blank" rel="noopener noreferrer"`));
+    f.email.value='chosen@example.test';
     f.ctx.answer={ok:true,url:'https://provider.example/should-not-open',...reply};
-    await f.ctx.startShippoConnect(f.button());
+    await f.ctx.startShippoConnect(f.button(),'existing');
     assert.deepEqual(f.navigations,[]); assert.deepEqual(f.stored,[]);
     assert.match(f.ev.connResult,/Authorization is paused/);
   }
   const history=confirmed(candidate()); Object.assign(history.detail,{historyOnly:true,oauthStage:'account_rejected'});
   const f=setup([history]); assert.match(f.html(),/declined the previous billing account/);
-  f.email.value='new@example.test'; f.ctx.chooseShippoIntent(f.button(),'new');
+  f.email.value='new@example.test';
   const fromOriginal=f.button(); f.ev.lane='sandbox';
   assert.doesNotMatch(f.html(),/new@example\.test/);
-  await f.ctx.startShippoConnect(fromOriginal);
+  await f.ctx.startShippoConnect(fromOriginal,'new');
   assert.equal(f.requests.length,0);
 });
 
 test('a bounded secure storage wait keeps the selected email and exposes only a deliberate retry', async () => {
   const f=setup();
-  f.email.value='ship@example.test'; f.ctx.chooseShippoIntent(f.button(),'existing');
+  f.email.value='ship@example.test';
   const preparing=candidate();
   Object.assign(preparing.detail,{oauthStage:'preparing_storage',intendedEmail:'',identityVerified:false});
   f.ctx.post=async () => {throw Object.assign(new Error(),{data:{code:'SHIPPO_STORAGE_PREPARING',retryAfter:5}});};
   f.ctx.loadConnections=async () => {f.ev.connections=[preparing];};
-  await f.ctx.startShippoConnect(f.button());
+  await f.ctx.startShippoConnect(f.button(),'existing');
   assert.match(f.ev.connResult,/Retry secure setup in 5 seconds/);
   assert.match(f.html(),/Retry secure setup/);
+  assert.match(f.html(),/value="ship@example\.test"/);
   assert.deepEqual(f.navigations,[]); assert.deepEqual(f.stored,[]);
   assert.equal(shippoConnectionWords(preparing).canCheck,false);
   const legacy=candidate(); delete legacy.detail.intendedEmail;
   assert.equal(shippoConnectionWords(legacy).canConfirm,false);
   assert.equal(shippoConnectionWords(legacy).canReject,true);
+});
+
+test('Shippo returns use the saved connection immediately and recover a transient verification only once', async () => {
+  for (const stage of ['connected', 'verifying', 'processing', 'account_mismatch', 'awaiting_confirmation', 'failed']) {
+    const row = stage === 'connected' ? confirmed(candidate()) : candidate();
+    row.detail.oauthStage = stage;
+    const f = fixture([row]);
+    let checks = 0;
+    f.ctx.providerReturnSeen = false;
+    f.ctx.readProviderReturn = () => ({ provider: 'shippo', id: row.id, outcome: 'return' });
+    f.ctx.PROVIDER_RETURN = { shippo: { words: shippoReturnWords, refresh: async () => {
+      checks++;
+      f.ev.connections = [confirmed(row)];
+    } } };
+    await f.ctx.handleProviderReturn();
+    await f.ctx.handleProviderReturn();
+    const recovered = ['verifying', 'processing'].includes(stage);
+    assert.equal(checks, recovered ? 1 : 0, stage);
+    assert.equal(f.ev.connResult, '', stage);
+    if (recovered || stage === 'connected') assert.equal(shippoConnectionWords(f.ev.connections[0]).label, 'Connected');
+    if (stage === 'awaiting_confirmation') assert.match(f.ctx.shippoAccountChoice(row, true), /Use this Shippo account/);
+  }
+});
+
+test('manual Check status reads the saved row without starting new authorization after a mismatch', async () => {
+  const row = candidate();
+  row.detail.oauthStage = 'account_mismatch';
+  const f = fixture([row]);
+  let reads = 0;
+  f.ctx.loadConnections = async () => { reads++; };
+  await f.ctx.refreshShippoConnect(row.id);
+  assert.equal(reads, 1);
+  assert.equal(f.requests.length, 0);
+  f.ev.connections = [confirmed(row)];
+  f.ctx.answer = { connection: f.ev.connections[0] };
+  await f.ctx.refreshShippoConnect(row.id);
+  assert.equal(reads, 2);
+  assert.equal(f.requests.length, 1);
+  assert.deepEqual({ ...f.requests[0].b }, { id: row.id });
 });

@@ -27,7 +27,7 @@
 import { PRAG_API_BASE, STUDIO_URL, LANE } from '../runtime/config.js';
 import { connectionAccessMode, connectionOptions, connectionAccessNote } from './connectionAccess.js';
 import { isManagedPrintful, printfulConnectionWords } from './printfulConnection.js';
-import { shippoCanBuy, shippoConnectionWords, shippoReturnWords } from './shippoConnection.js?v=intended-account';
+import { shippoCanBuy, shippoConnectionWords, shippoReturnWords } from './shippoConnection.js?v=account-allow';
 import { microsoftWriteAccess } from './microsoftWriteAccess.js';
 import { tierName, tierBadge } from '../components/tierCopy.js';
 import { explainLink } from '../components/explainer.js';
@@ -2357,35 +2357,18 @@ function shippoSwitchHtml(row) {
     : d.oauthStage === 'intent_required' ? 'Choose the Shippo account for a new authorization.'
     : d.oauthStage === 'account_rejected' ? 'You declined the previous billing account. Choose the one you want to use.' : '';
   const disabled = ev.connBusy || ev.connTesting ? 'disabled' : '';
-  const create = intent?.kind === 'new';
+  const switchAccount = mismatch || d.oauthStage === 'account_rejected';
+  const buttonLabel = (kind, label) => intent?.kind !== kind ? label : ev.connBusy ? 'Preparing secure connection…' : d.oauthStage === 'preparing_storage' ? 'Retry secure setup' : label;
   return `<fieldset class="ev-ship-col" data-shippo-switch="${e(scope)}">
-    <legend>${intent ? 'Review your Shippo account' : 'Choose your Shippo account'}</legend>
+    <legend>Choose your Shippo account</legend>
     ${previous ? `<p class="acct-card-note" role="status">${previous}</p>` : ''}
-    ${!intent ? `<label class="ev-conn-field">Shippo account email<input class="acct-input" type="email" data-shippo-email required maxlength="254" pattern=".+@.+[.].+" autocomplete="off" spellcheck="false"></label>
-      <p class="acct-card-note">Enter the email of the Shippo account that should pay for labels.</p>
-      <div class="ev-key-row"><button class="btn btn-sm btn-primary" type="button" data-env-action="conn-shippo-existing" ${disabled}>Use an existing account</button>
-      <button class="btn btn-sm" type="button" data-env-action="conn-shippo-new" ${disabled}>Create a Shippo account</button></div>`
-    : `<p class="acct-card-note">${create ? 'Continue to Shippo to create an account for' : 'Continue to Shippo to authorize'} <strong>${e(intent.email)}</strong>. PragOptics will accept only this email.</p>
-      <p class="acct-card-note">Shippo may use an account already signed in to this browser. If you need to switch, open Shippo, sign out of the other account there, then return to this tab.</p>
-      <div class="ev-key-row"><a class="btn btn-sm" href="https://apps.goshippo.com/login" target="_blank" rel="noopener noreferrer">Open Shippo sign-in</a>${create ? ' <a class="btn btn-sm" href="https://apps.goshippo.com/join" target="_blank" rel="noopener noreferrer">Open Shippo signup</a>' : ''}</div>
-      <div class="ev-key-row"><button class="btn btn-primary btn-sm" type="button" data-env-action="conn-shippo-resume" ${disabled}>${ev.connBusy ? 'Preparing secure connection…' : d.oauthStage === 'preparing_storage' ? 'Retry secure setup' : 'Continue to Shippo authorization'}</button>
-      <button class="btn btn-sm" type="button" data-env-action="conn-shippo-edit" ${disabled}>Change account</button></div>`}
+    ${switchAccount ? `<p class="acct-card-note">To switch accounts, sign out at Shippo, then return here to continue.</p>
+      <div class="ev-key-row"><a href="https://apps.goshippo.com/login" target="_blank" rel="noopener noreferrer">Open Shippo sign-in</a> <a href="https://apps.goshippo.com/join" target="_blank" rel="noopener noreferrer">Open Shippo signup</a></div>` : ''}
+    <label class="ev-conn-field">Shippo account email<input class="acct-input" type="email" data-shippo-email required maxlength="254" pattern=".+@.+[.].+" autocomplete="off" spellcheck="false"${intent ? ` value="${e(intent.email)}"` : ''} ${disabled}></label>
+    <p class="acct-card-note">Use the email of the Shippo account that pays for labels.</p>
+    <div class="ev-key-row"><button class="btn btn-sm btn-primary" type="button" data-env-action="conn-shippo-existing" ${disabled}>${buttonLabel('existing', 'Use an existing account')}</button>
+    <button class="btn btn-sm" type="button" data-env-action="conn-shippo-new" ${disabled}>${buttonLabel('new', 'Create a Shippo account')}</button></div>
   </fieldset>`;
-}
-
-function chooseShippoIntent(btn, kind) {
-  if (!btn.isConnected || !canManageConnections() || ev.connBusy || ev.connTesting || ev.connAccess) return;
-  const panel = btn.closest('[data-shippo-switch]'), scope = shippoSwitchScope(shippoSwitchSource());
-  if (panel?.dataset.shippoSwitch !== scope) return;
-  if (kind === 'edit') ev.shippoIntent = null;
-  else {
-    const input = panel.querySelector('[data-shippo-email]');
-    if (!['new', 'existing'].includes(kind) || !input?.reportValidity()) return;
-    const email = input.value.trim().toLowerCase();
-    if (!email || email.length > 254) return;
-    ev.shippoIntent = { scope, email, kind };
-  }
-  paintConnections();
 }
 
 function shippoAccountChoice(c, manage) {
@@ -2630,7 +2613,7 @@ function connectionsHtml() {
                   ${isManagedShopify(c) && c.status !== 'ACTIVE' ? doorBtn('conn-shopify-link', 'send', 'Supplier link', 'Making the link…', 'A fresh link for your supplier; the old one stops working', `data-shop="${e(c.detail?.shop || '')}"`) : ''}
                   ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-sync', 'refresh', 'Sync products', { out: ev.connSyncing === c.id, busyWord: 'Syncing…' }, `data-id="${e(c.id)}" data-tip="Copy the store's products into this environment's data, table supplier_products"`) : ''}
                   ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-testorder', 'send', 'Review supplier order', { out: ev.connBusy && ev.connRow === c.id, busyWord: 'Reviewing…' }, `data-id="${e(c.id)}" data-tip="Place a real Shopify order. Your supplier can fulfill and bill it."`) : ''}
-                  ${!isManagedShippo(c) || shippoConnectionWords(c).canCheck ? stateIcon(refreshAction, 'check', isManaged(c) ? 'Check status' : 'Test the credential', { out: !!testing, busyWord: 'Checking…', waiting: confirming ? MS_CONFIRM_WAIT : ev.connTesting && !testing ? 'Wait for the check being made' : '' }, `data-id="${e(c.id)}"`) : ''}
+                  ${stateIcon(refreshAction, 'check', isManaged(c) ? 'Check status' : 'Test the credential', { out: !!testing, busyWord: 'Checking…', waiting: confirming ? MS_CONFIRM_WAIT : ev.connTesting && !testing ? 'Wait for the check being made' : '' }, `data-id="${e(c.id)}"`)}
                   ${isManagedPrintful(c) && ev.printfulStoreNaming ? `<button class="btn btn-sm" type="button" data-env-action="conn-printful-name" data-id="${e(c.id)}" ${ev.connBusy ? 'disabled' : ''}>${c.detail?.requestedStoreName ? 'Change store name' : 'Name store'}</button>` : ''}
                   ${confirming ? stateIcon('conn-remove', 'trash', 'Remove this connection', { waiting: MS_CONFIRM_WAIT }, `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')
                     : iconBtn('conn-remove', 'trash', 'Remove this connection', `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')}</span>`) : ''}</td>
@@ -3696,14 +3679,17 @@ async function refreshPrintfulConnect(id, quiet = false) {
   ev.connTesting = '';
   await loadConnections();
 }
-async function startShippoConnect(resumeButton) {
+async function startShippoConnect(btn, kind) {
   if (ev.connBusy || ev.connTesting || ev.connAccess || !canManageConnections()) return;
   const switchRow = shippoSwitchSource();
-  const intent = ev.shippoIntent;
-  const panel = resumeButton?.closest('[data-shippo-switch]');
-  if (!resumeButton?.isConnected || !intent?.email || intent.scope !== shippoSwitchScope(switchRow) ||
-      panel?.dataset.shippoSwitch !== intent.scope) return;
+  const panel = btn?.closest('[data-shippo-switch]');
+  if (!btn?.isConnected || panel?.dataset.shippoSwitch !== shippoSwitchScope(switchRow) || !['existing', 'new'].includes(kind)) return;
   if ((ev.connections || []).some(c => isManagedShippo(c) && !c.detail.historyOnly && !shippoConnectionWords(c).canAuthorize)) return;
+  const input = panel.querySelector('[data-shippo-email]');
+  if (!input?.reportValidity()) return;
+  const email = input.value.trim().toLowerCase();
+  if (!email || email.length > 254) return;
+  const intent = { email, kind };
   const generation = ev.connectionGeneration = (ev.connectionGeneration || 0) + 1;
   ev.shippoIntent = { ...intent, scope: shippoSwitchScope(switchRow) };
   const scope = JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]);
@@ -3748,15 +3734,19 @@ async function startShippoConnect(resumeButton) {
 }
 async function refreshShippoConnect(id, quiet = false) {
   if (!id || ev.connTesting) return;
+  const row = (ev.connections || []).find(c => c.id === id && isManagedShippo(c));
+  if (!row) return;
   const generation = ev.connectionGeneration || 0;
   const scope = JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]);
   const current = () => generation === (ev.connectionGeneration || 0) && scope === JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]);
   if (!quiet) D.showError('evConnError', '');
   ev.connTesting = id; paintConnections();
   try {
-    const d = await post(`${ENV_URL}/connections/shippo/refresh`, { id });
-    if (!current()) return;
-    rowNote(id, d.connection?.lastError || d.connection?.message || 'Shippo answered for the account.', !!d.connection?.lastError);
+    if (shippoConnectionWords(row).canCheck) {
+      const d = await post(`${ENV_URL}/connections/shippo/refresh`, { id });
+      if (!current()) return;
+      if (!quiet || d.connection?.lastError) rowNote(id, d.connection?.lastError || d.connection?.message || 'Shippo answered for the account.', !!d.connection?.lastError);
+    }
   } catch (ex) { if (!current()) return; if (!quiet) rowNote(id, errText(ex, 'Could not check that Shippo account.'), true); }
   if (!current()) return;
   ev.connTesting = '';
@@ -4530,13 +4520,19 @@ async function handleProviderReturn() {
   if (r.provider === 'github') { await githubAppReturn(r.id, r.outcome); return; }
   const back = PROVIDER_RETURN[r.provider] || PROVIDER_RETURN.stripe;
   const shippo = r.provider === 'shippo' ? ev.connections.find(c => c.id === r.id) : null;
-  const outcome = shippo && !shippoConnectionWords(shippo).canCheck ? shippo.detail.oauthStage : r.outcome;
-  const progress = back.words(outcome);
+  if (shippo) {
+    const pendingCheck = shippo.status === 'PENDING' && ['verifying', 'processing'].includes(shippo.detail?.oauthStage);
+    if (!pendingCheck || ['failed', 'declined', 'account_mismatch', 'identity_unavailable', 'intent_required'].includes(r.outcome)) {
+      ev.connResult = !shippoCanBuy(shippo) && ['failed', 'declined'].includes(r.outcome) ? back.words(r.outcome) : '';
+      paintConnections();
+      return;
+    }
+  }
+  const progress = back.words(shippo ? shippo.detail.oauthStage : r.outcome);
   ev.connResult = progress;
   paintConnections();
-  if (shippo && ['account_mismatch', 'identity_unavailable', 'intent_required', 'account_rejected', 'preparing_storage'].includes(outcome)) return;
   await back.refresh(r.id);
-  if (r.provider === 'printful' && r.outcome === 'return' && ev.connResult === progress) {
+  if ((shippo || (r.provider === 'printful' && r.outcome === 'return')) && ev.connResult === progress) {
     ev.connResult = '';
     paintConnections();
   }
@@ -4722,10 +4718,8 @@ export function bindEnvironmentActions(deps) {
     if (a === 'conn-stripe-refresh') return void refreshStripeConnect(btn.dataset.id || '');
     if (a === 'conn-twilio-start') return void startTwilioConnect();
     if (a === 'conn-twilio-refresh') return void refreshTwilioConnect(btn.dataset.id || '');
-    if (a === 'conn-shippo-existing') return void chooseShippoIntent(btn, 'existing');
-    if (a === 'conn-shippo-new') return void chooseShippoIntent(btn, 'new');
-    if (a === 'conn-shippo-edit') return void chooseShippoIntent(btn, 'edit');
-    if (a === 'conn-shippo-resume') return void startShippoConnect(btn);
+    if (a === 'conn-shippo-existing') return void startShippoConnect(btn, 'existing');
+    if (a === 'conn-shippo-new') return void startShippoConnect(btn, 'new');
     if (a === 'conn-printful-start') return void startPrintfulConnect(btn.dataset.id || '');
     if (a === 'conn-printful-refresh') return void refreshPrintfulConnect(btn.dataset.id || '');
     if (a === 'conn-printful-name') { ev.printfulNaming = btn.dataset.id || ''; paintConnections(); document.getElementById(`evPrintfulName-${ev.printfulNaming}`)?.focus(); return; }
