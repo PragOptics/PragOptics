@@ -6,6 +6,7 @@ import { PRAG_API_BASE, LANE } from "../runtime/config.js";
 import { showDevelopmentIndicators, signInTitle } from '../components/platformLaneBadge.js';
 import { getAgreementAck } from "../runtime/state.js";
 import { finalizeAuth } from "../auth/twoFactorFlow.js";
+import { hasActiveMfa } from './mfaLayer.js';
 
 let isBound = false;
 
@@ -14,6 +15,7 @@ let isBound = false;
    ====================================================== */
 
 export function openLoginModal(mode = "login") {
+  if (hasActiveMfa()) return;
   if (accessToken() && typeof window.isAccessTokenValid === 'function' && !window.isAccessTokenValid()) {
     if (window.invalidateSession?.('signin') === true) return;
   }
@@ -49,7 +51,7 @@ export function openLoginModal(mode = "login") {
   }
 
   requestAnimationFrame(() => {
-    modal.querySelector("#loginEmail")?.focus();
+    if (!hasActiveMfa()) modal.querySelector("#loginEmail")?.focus();
   });
 }
 

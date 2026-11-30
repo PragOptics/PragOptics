@@ -15,6 +15,7 @@ import { fetchWithDna } from "../api/fetchWithDna.js";
 import { syncUserTheme } from "../runtime/userTheme.js";
 import { passkeySupported, registerPasskey, authenticatePasskey } from "./passkey.js";
 import { copyButton } from "../account/cards.js";
+import { suspendLoginForMfa } from '../ui/mfaLayer.js';
 
 // ---- shared session finalizer (mirrors native.js / login.modal.js) ------
 async function finalizeSession(tokens) {
@@ -58,17 +59,19 @@ async function post2fa(path, token, body) {
 // ---- modal host ---------------------------------------------------------
 import { esc } from "../ui/words.js";   // the site's one HTML escape
 
+let restoreLoginLayer = null;
 function host() {
   let h = document.getElementById("twoFaHost");
   if (!h) {
     h = document.createElement("div");
     h.id = "twoFaHost";
+    h.hidden = true;
     // Same surface language as the site's own modals (css/components/modals.css,
     // forms-login.css): a --grad mask that blurs what is behind it, a --glass
     // card with the 14px glass blur and the --aura shadow, gradient title,
     // --grad inputs, and the site's .cta / .btn buttons. Tokens only, so the
-    // light theme flips it too. Above the login modal (10000/10001) so a
-    // sign-in never shows through the second step.
+    // light theme flips it too. The underlying login layer is suspended while
+    // MFA is active, then restored with its inputs intact when this closes.
     h.innerHTML = `<style>
       #twoFaHost .tfa-mask{position:fixed;inset:0;background:var(--grad);z-index:10002;
         -webkit-backdrop-filter:blur(6px) saturate(120%);backdrop-filter:blur(6px) saturate(120%);}
@@ -113,6 +116,7 @@ function host() {
     </style><div class="tfa-mask"></div><div class="tfa-modal"><div class="tfa-card" role="dialog" aria-modal="true"></div></div>`;
     document.body.appendChild(h);
   }
+  if (!restoreLoginLayer) restoreLoginLayer = suspendLoginForMfa();
   h.hidden = false;
   return h.querySelector(".tfa-card");
 }
@@ -120,6 +124,8 @@ function host() {
 function closeHost() {
   const h = document.getElementById("twoFaHost");
   if (h) { h.hidden = true; h.querySelector(".tfa-card").innerHTML = ""; }
+  restoreLoginLayer?.();
+  restoreLoginLayer = null;
 }
 
 // Ask for a second-factor code outside the sign-in flow, in the same card the
