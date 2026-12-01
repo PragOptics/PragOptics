@@ -38,7 +38,7 @@ function fmtSize(bytes) {
 function assistantReady(b) { return b?.assistantReady === true || !!(b?.manifest && Array.isArray(b.manifest.actions) && b.manifest.actions.length); }
 function buildIdOf(b) { return /^[A-Za-z0-9]{6,40}$/.test(String(b?.buildId || '')) ? String(b.buildId) : ''; }
 
-function rowHtml(b, { operator = false } = {}) {
+function rowHtml(b, { operator = false, reviewEmail = false } = {}) {
   const e = D.escapeHtml;
   const status = String(b.status || 'draft');
   const settings = b.manifest && Array.isArray(b.manifest.settings) ? b.manifest.settings.length : (Number(b.settingsCount) || 0);
@@ -57,6 +57,7 @@ function rowHtml(b, { operator = false } = {}) {
           status === 'pending' ? iconBtn({ build: 'diff' }, 'eye', 'What changed against the version on the board', at) : '',
           operator && (status === 'pending' || status === 'rejected') ? iconBtn({ build: 'approve' }, 'checkCircle', 'Approve: list it for everyone', at, 'btn-primary') : '',
           operator && status === 'pending' ? iconBtn({ build: 'reject' }, 'xCircle', 'Reject: send it back with a reason the builder reads', at, 'is-risky') : '',
+          operator && reviewEmail && status === 'pending' ? iconBtn({ build: 'notify-review' }, 'mail', 'Send review email to the configured reviewers', at) : '',
           !operator && status === 'pending' ? iconBtn({ build: 'retract' }, 'undo', 'Retract the review request', at) : '',
           !operator && (status === 'draft' || status === 'rejected' || status === 'pending') ? iconBtn({ build: 'remove' }, 'trash', 'Remove this build and its files', at, 'is-risky') : ''
         ].join(''); })()}
@@ -71,12 +72,12 @@ function rowHtml(b, { operator = false } = {}) {
     </td></tr>`;
 }
 
-function tableHtml(rows, { operator = false } = {}) {
+function tableHtml(rows, { operator = false, reviewEmail = false } = {}) {
   return `
     <div class="adm-table-scroll">
       <table class="adm-table adm-table--wrap">
         <thead><tr><th>Build</th><th>Builder</th><th>Status</th><th>When</th><th></th></tr></thead>
-        <tbody>${rows.map(b => rowHtml(b, { operator })).join('')}</tbody>
+        <tbody>${rows.map(b => rowHtml(b, { operator, reviewEmail })).join('')}</tbody>
       </table>
     </div>`;
 }
@@ -120,6 +121,7 @@ export async function renderBuildsQueue(main, deps) {
   main.innerHTML = `
     <header class="adm-sec-head"><h2 class="adm-sec-title">Builds ${explainLink('builds-review', 'How the board works')}</h2><div class="ev-actions">${iconBtn({ builds: 'refresh' }, 'refresh', 'Refresh', 'id="bqRefresh"')}</div></header>
     <p class="adm-error" id="bqError" hidden></p>
+    <p class="adm-note" id="bqNotice" role="status" hidden></p>
     <div id="bqBody"><p class="adm-note">Loading…</p></div>
   `;
   const host = document.getElementById('bqBody');
@@ -136,7 +138,7 @@ export async function renderBuildsQueue(main, deps) {
       const rows = d.builds || [];
       if (!rows.length) { host.innerHTML = `<p class="adm-empty">Nothing published yet. Publish a web app as a module from the Studio's Export menu.</p>`; return; }
       const pending = rows.filter(b => b.status === 'pending').length;
-      host.innerHTML = `${pending ? `<p class="adm-note"><b>${pending}</b> awaiting review.</p>` : ''}${tableHtml(rows, { operator: true })}`;
+      host.innerHTML = `${pending ? `<p class="adm-note"><b>${pending}</b> awaiting review.</p>` : ''}${tableHtml(rows, { operator: true, reviewEmail: d.reviewEmail === true })}`;
       host.querySelectorAll('[data-build-action]').forEach(btn => btn.addEventListener('click', async () => {
         const id = btn.dataset.id, verb0 = btn.dataset.buildAction;
         if (verb0 === 'diff') return void toggleDiff(btn, host);
@@ -148,9 +150,12 @@ export async function renderBuildsQueue(main, deps) {
         if (verb === 'reject' && !reason) { D.showError('bqError', 'Give the builder a reason; they read it.'); reasonRow?.querySelector('input')?.focus(); return; }
         if (btn.disabled) return;
         D.showError('bqError', '');
-        const done = busy(btn, verb === 'reject' ? 'Sending it back…' : 'Approving…');
+        const notice = document.getElementById('bqNotice');
+        if (notice) notice.hidden = true;
+        const done = busy(btn, verb === 'notify-review' ? 'Sending review email…' : verb === 'reject' ? 'Sending it back…' : 'Approving…');
         try {
           await D.apiFetch(`${ADMIN_BUILDS_URL}/${encodeURIComponent(id)}/${verb}`, { method: 'POST', body: JSON.stringify(verb === 'reject' ? { reason } : {}) });
+          if (verb === 'notify-review' && notice) { notice.textContent = 'Review email sent through the configured notification route. The module is still awaiting review.'; notice.hidden = false; }
           await load();
         } catch (ex) { D.showError('bqError', D.friendlyError(ex, `Could not ${verb} it.`)); }
         finally { done(); }
