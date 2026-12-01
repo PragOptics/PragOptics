@@ -20,23 +20,25 @@ import { explainLink } from '../components/explainer.js';
 import { ico, leadBtn, iconBtn, cardHtml as sharedCard, initCards, stateLead } from './cards.js';
 import { groupsOf, totals, itemLines, groupSummary, groupWords, cannotDecideWords, scopeWords } from './approvalGroups.js';
 import { countWord } from '../ui/words.js';
+import { accountSelection } from '../runtime/accountContext.js';
 
 const URL_BASE = `${PRAG_API_BASE}/environment/approvals`;
-const TEAM_KEY = 'pragoptics_team_id';
 const OPEN_TABLE_KEY = 'pragoptics_open_table';
 
 let D = null;
-const ap = { groups: null, requests: 0, canDecide: false, err: '', note: '', busy: '', busyTo: '', loading: false };
+const ap = { groups: null, requests: 0, canDecide: false, err: '', note: '', busy: '', busyTo: '', loading: false, selection: null };
 
-function teamId() { try { return sessionStorage.getItem(TEAM_KEY) || ''; } catch { return ''; } }
-function url(path) { const u = new URL(path); const t = teamId(); if (t) u.searchParams.set('tenant', t); return u.toString(); }
-function body(obj) { const t = teamId(); return JSON.stringify({ ...(t ? { tenant: t } : {}), ...obj }); }
+function selectionNow() { try { return accountSelection(sessionStorage); } catch { return { team: 'own', workLane: 'live' }; } }
+function sameSelection(a, b) { return a?.team === b?.team && a?.workLane === b?.workLane; }
+function current(selection) { return ap.selection === selection && sameSelection(selection, selectionNow()) && !!document.getElementById('apBody'); }
+function url(path, selection) { const u = new URL(path); if (selection.team !== 'own') u.searchParams.set('tenant', selection.team); u.searchParams.set('lane', selection.workLane); return u.toString(); }
+function body(obj, selection) { return JSON.stringify({ ...(selection.team !== 'own' ? { tenant: selection.team } : {}), ...obj, lane: selection.workLane }); }
 function card(o) { return sharedCard({ ...o, key: `approvals:${o.key}` }); }
 
 export async function renderApprovals(main, deps) {
   D = deps;
   initCards();
-  Object.assign(ap, { groups: null, requests: 0, canDecide: false, err: '', note: '', busy: '', busyTo: '', loading: false });
+  Object.assign(ap, { groups: null, requests: 0, canDecide: false, err: '', note: '', busy: '', busyTo: '', loading: false, selection: null });
   main.innerHTML = `
     <header class="acct-sec-head has-explain"><h2 class="acct-sec-title">Approvals</h2>${explainLink('environment', 'What waits for a decision')}</header>
     <div id="apBody"><p class="acct-loading">Loading…</p></div>`;
@@ -45,12 +47,17 @@ export async function renderApprovals(main, deps) {
 
 async function load() {
   if (!document.getElementById('apBody')) return;
+  const selection = selectionNow();
+  if (!sameSelection(ap.selection, selection)) { ap.groups = []; ap.note = ''; }
+  ap.selection = selection;
   ap.loading = true; ap.err = '';
   try {
-    const d = await D.apiFetch(url(URL_BASE));
+    const d = await D.apiFetch(url(URL_BASE, selection));
+    if (!current(selection)) return;
     // the head's flag: the environment's rule, or any group this person may decide (a form's own approvers, 2026-11-03)
     ap.groups = groupsOf(d); ap.requests = Number(d && d.requests) || 0; ap.canDecide = !!(d && d.canDecide) || ap.groups.some(g => g.canDecide);
   } catch (ex) {
+    if (!current(selection)) return;
     if (!ap.groups) ap.groups = [];
     ap.err = ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, 'The approvals could not be read.'));
   }
@@ -70,6 +77,7 @@ function paint() {
         <div class="ev-id">
           <div class="ev-tags">${t.waiting ? `<span class="acct-tag is-pending">${e(`${t.waiting}${t.more ? '+' : ''} waiting`)}</span>` : '<span class="acct-tag is-verified">nothing waiting</span>'}${ap.canDecide ? '' : '<span class="acct-tag">read only</span>'}</div>
           <h3 class="acct-card-h ev-name">What waits for your decision</h3>
+          <p class="ev-owner adm-muted">${ap.selection?.workLane === 'sandbox' ? 'Sandbox work area · approvals here do not affect Live.' : 'Live work area · approved submissions can appear on your site.'}</p>
           <p class="ev-owner adm-muted">${ap.canDecide ? 'A review or another submission that must be approved before it shows on your site. Approve shows it; Reject keeps it off. Each module says who decides it.' : 'You can see what waits. Each module says who decides it; the owner can name you there, or give your role "Approve what shows on your site" on the Team tab.'}</p>
         </div>
         <div class="ev-actions">${stateLead({ ap: 'refresh' }, 'refresh', 'Refresh', { out: ap.loading, busyWord: 'Reading…' })}</div>
@@ -117,13 +125,17 @@ function itemHtml(g, item) {
 
 /** Approve or reject one item: the server decides under the scope and the row's version; the list reads again. */
 async function decide(installId, key, decision) {
-  if (!installId || !key || ap.busy) return;
+  if (!installId || !key || ap.busy || ap.loading) return;
+  const selection = ap.selection;
+  if (!current(selection)) { ap.groups = []; ap.err = 'The selected environment or work area changed. Refresh before deciding.'; paint(); return; }
   ap.busy = `${installId}|${key}`; ap.busyTo = decision; ap.err = ''; ap.note = ''; paint();
   try {
-    const d = await D.apiFetch(url(`${URL_BASE}/${encodeURIComponent(installId)}/${encodeURIComponent(key)}`), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body({ decision }) });
+    const d = await D.apiFetch(url(`${URL_BASE}/${encodeURIComponent(installId)}/${encodeURIComponent(key)}`, selection), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body({ decision }, selection) });
+    if (!current(selection)) return;
     const item = d && d.decided && d.decided.item;
     ap.note = `${item && item.headline ? item.headline : 'It'} is ${decision}${decision === 'approved' ? ' and shows on your site' : ' and stays off your site'}.`;
   } catch (ex) {
+    if (!current(selection)) return;
     const code = ex?.data?.code;
     ap.err = ex?.sessionInvalidated ? ''
       : code === 'ALREADY_DECIDED' ? `Already ${ex.data.state || 'decided'}${ex.data.decidedAt ? ` on ${D.fmtDate(ex.data.decidedAt)}` : ''}; the list reads again.`
@@ -137,6 +149,7 @@ async function decide(installId, key, decision) {
 
 /** Open the row on the Data card: the Environment section opens the table and the row (environment.js reads the note). */
 function openRow(table, key) {
+  if (!current(ap.selection)) { ap.groups = []; ap.err = 'The selected environment or work area changed. Refresh before opening a row.'; paint(); return; }
   try { sessionStorage.setItem(OPEN_TABLE_KEY, JSON.stringify({ table, row: key })); } catch { /* the Data card still opens */ }
   try { sessionStorage.setItem('pragoptics_open_card', JSON.stringify({ section: 'environment', card: 'data', row: '' })); } catch { /* fine */ }
   location.hash = '#account?section=environment&card=data';
