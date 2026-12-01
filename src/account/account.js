@@ -2859,7 +2859,7 @@ async function loadMyOrders() {
                   ? (safeUrl(o.trackingUrl)
                       ? `<a class="acct-inline-link" href="${escapeHtml(safeUrl(o.trackingUrl))}" target="_blank" rel="noopener">${escapeHtml(o.trackingNumber)}</a>`
                       : `<code>${escapeHtml(o.trackingNumber)}</code>`)
-                  : '<span class="adm-muted">—</span>'}${o.shipmentStatus
+                  : '<span class="adm-muted">—</span>'}${o.trackingNumber && o.tracking ? `<div><button class="acct-inline-link" type="button" data-order-journey="${escapeHtml(o.orderId)}">View journey</button></div>` : ''}${o.shipmentStatus
                   ? `<div class="adm-muted">${escapeHtml(CARRIER_WORDS[String(o.shipmentStatus).toUpperCase()] || o.shipmentStatus)}${o.lastTrackUpdateAt ? ` · ${escapeHtml(fmtDay(o.lastTrackUpdateAt))}` : ''}</div>` : ''}</td>
               </tr>
             `).join('')}
@@ -2867,6 +2867,16 @@ async function loadMyOrders() {
         </table>
       </div>
     `;
+    for (const button of host.querySelectorAll('[data-order-journey]')) button.addEventListener('click', async () => {
+      const session=sessionVersion();
+      try {
+        const {openShipmentTracking}=await import('./shippingTracking.js'); assertSessionVersion(session);
+        if (!button.isConnected) return;
+        openShipmentTracking({isCurrent:()=>button.isConnected,read:async()=>{
+          const result=await apiFetch(`${PRAG_API_BASE}/orders/tracking`,{method:'POST',body:JSON.stringify({orderId:button.dataset.orderJourney})});return result.tracking;
+        }});
+      } catch(error) { if(button.isConnected)showError('acctOrdersError',friendlyError(error,'Tracking could not open.')); }
+    });
   } catch (ex) {
     host.innerHTML = '';
     showError('acctOrdersError', friendlyError(ex, 'Could not load your orders.'));

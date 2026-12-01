@@ -33,7 +33,7 @@ export function trackingBody(data) {
   </div>
   <ol class="shipment-progress" aria-label="Delivery progress">${steps.map((step, index) => `<li class="${index < progress ? 'is-complete' : index === progress ? 'is-current' : ''}" ${index === progress ? 'aria-current="step"' : ''}><span>${index < progress ? '✓' : index + 1}</span>${esc(step)}</li>`).join('')}</ol>
   <div class="shipment-route"><div><span class="shipment-eyebrow">From</span><strong>${esc(trackingLocationWords(data.origin) || 'Not supplied by carrier yet')}</strong></div><span aria-hidden="true">→</span><div><span class="shipment-eyebrow">To</span><strong>${esc(trackingLocationWords(data.destination) || 'Not supplied by carrier yet')}</strong></div></div>
-  <dl class="shipment-facts"><div><dt>Tracking number</dt><dd>${esc(data.trackingNumber || 'Pending')}</dd></div><div><dt>Expected delivery</dt><dd>${esc(dateWords(data.eta) || 'Not supplied yet')}</dd></div><div><dt>Last carrier event</dt><dd>${esc(dateWords(current.at) || 'Time not supplied')}</dd></div><div><dt>Checked</dt><dd>${esc(dateWords(data.checkedAt) || 'Just now')}</dd></div></dl>
+  <dl class="shipment-facts"><div><dt>Tracking number</dt><dd>${esc(data.trackingNumber || 'Pending')}</dd></div><div><dt>Expected delivery</dt><dd>${esc(dateWords(data.eta) || 'Not supplied yet')}</dd></div><div><dt>Last carrier event</dt><dd>${esc(dateWords(current.at) || 'Time not supplied')}</dd></div><div><dt>Checked</dt><dd>${esc(dateWords(data.checkedAt) || 'Not checked yet')}</dd></div></dl>
   <div class="shipment-last-report" aria-label="Last reported location">${ico('globe')}<div><span class="shipment-eyebrow">Last reported location</span>${last ? `<button type="button" data-shipment-event="${last.index}" class="shipment-last-place">${esc(trackingLocationWords(last.event.location))}</button><span class="shipment-last-time">${last.event.at ? `<time datetime="${esc(last.event.at)}">${esc(dateWords(last.event.at))}</time>` : 'Report time not supplied'}</span>${last.index !== events.length - 1 ? '<small>The latest update did not include a location.</small>' : ''}` : '<strong>Awaiting a carrier location</strong><span class="shipment-last-time">The map shows shipment endpoints until a location is reported.</span>'}</div></div>
   <div class="shipment-map" id="shipmentMap" role="region" aria-label="Shipment locations"><span>Preparing shipment map…</span></div>
   <p class="shipment-map-note" id="shipmentMapNote" aria-live="polite"></p>${data.locationNote ? `<p class="shipment-request-status is-error">${esc(data.locationNote)}</p>` : ''}
@@ -43,7 +43,7 @@ export function trackingBody(data) {
 }
 let activeClose = null;
 export function closeShipmentTracking() { activeClose?.(); }
-export function openShipmentTracking({ read, onResult = () => {}, onClose = () => {}, isCurrent = () => true, errorText = error => error?.message || 'Tracking could not be read. Try again.' }) {
+export function openShipmentTracking({ read, onResult = () => {}, onClose = () => {}, onClosed = () => {}, isCurrent = () => true, errorText = error => error?.message || 'Tracking could not be read. Try again.' }) {
   closeShipmentTracking();
   const session = sessionVersion(), returnFocus = document.activeElement;
   let modal, closed = false, busy = false, version = 0, map = null, data = null, observer = null, unregister = () => {};
@@ -52,6 +52,7 @@ export function openShipmentTracking({ read, onResult = () => {}, onClose = () =
     closed = true; version++; observer?.disconnect(); window.removeEventListener('hashchange', close);
     map?.dispose(); unregister(); modal?.close(); if (activeClose === close) activeClose = null;
     if (isCurrent()) { if (returnFocus?.isConnected) returnFocus.focus(); else onClose(); }
+    onClosed();
   };
   modal = openModal('evShipmentTracking', `<div class="acct-modal-mask" data-shipment-action="close"></div><div class="modal-card shipment-dialog" role="dialog" aria-modal="true" aria-labelledby="shipmentTrackingTitle"><div class="modal-head"><h3 class="modal-title" id="shipmentTrackingTitle">Shipment tracking</h3><button class="modal-close" type="button" aria-label="Close" data-shipment-action="close">✕</button></div><div class="modal-body shipment-body"><p id="shipmentRequestStatus" class="shipment-request-status" role="status" aria-live="polite">Checking carrier tracking…</p><div id="shipmentTrackingBody"></div></div><div class="modal-foot shipment-foot"><button type="button" class="btn" data-shipment-action="copy">${ico('copy')}<span>Copy tracking</span></button><button type="button" class="btn btn-primary" data-shipment-action="refresh">${ico('refresh')}<span>Refresh tracking</span></button></div></div>`, {
     focus: '[data-shipment-action="close"]',

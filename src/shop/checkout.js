@@ -65,8 +65,10 @@ function currentLines() {
 // Guest order tracking. The footer link and the /#track short link land here;
 // the order number plus the checkout email fetch the customer projection.
 let track = null;
+let trackingPopup = null;
 
 function clearTrackingVisit() {
+  trackingPopup?.close(); trackingPopup = null;
   if (!track) return;
   track.request?.abort();
   track = null;
@@ -107,6 +109,7 @@ function trackHtml() {
         <div class="co-sumrow co-sumrow-total"><span>Total</span><span>${formatPrice(o.totalCents)}</span></div>
         ${o.refundedCents ? `<div class="co-sumrow"><span>Refunded</span><span>${formatPrice(o.refundedCents)}</span></div>` : ''}
       </div>
+      ${o.trackingNumber && o.tracking ? '<button type="button" class="ph-btn ph-btn-ghost" data-customer-tracking>View shipment journey</button>' : ''}
       ${o.trackingNumber
         ? `<p>Tracking: ${/^https:\/\//.test(o.trackingUrl || '') ? `<a class="acct-inline-link" href="${escapeHtml(o.trackingUrl)}" target="_blank" rel="noopener">${escapeHtml(o.trackingNumber)}</a>` : `<code>${escapeHtml(o.trackingNumber)}</code>`}${o.shipCarrier ? ` <span class="muted">${escapeHtml(o.shipCarrier)} ${escapeHtml(o.shipService || '')}</span>` : ''}</p>
            ${o.shipmentStatus ? `<p class="muted co-note">Carrier status: ${escapeHtml(CARRIER_STATUS[String(o.shipmentStatus).toUpperCase()] || o.shipmentStatus)}${o.lastTrackUpdateAt ? `, updated ${escapeHtml(new Date(o.lastTrackUpdateAt).toLocaleString())}` : ''}.${o.shipmentStatusDetail ? ` ${escapeHtml(o.shipmentStatusDetail)}` : ''}</p>` : ''}`
@@ -960,6 +963,19 @@ function bindOnce() {
   });
 
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-customer-tracking]')) {
+      e.preventDefault();
+      const visit = track;
+      if (!visit?.result) return;
+      void import('../account/shippingTracking.js').then(({openShipmentTracking}) => {
+        if (track !== visit) return;
+        trackingPopup = openShipmentTracking({isCurrent:()=>track===visit, read:async()=>{
+          const res=await fetch(`${PRAG_API_BASE}/orders/lookup`,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({orderId:visit.orderId,email:visit.email,tracking:true})});
+          const data=await res.json();if(!res.ok)throw new Error(data.error||'Tracking could not be read.');return data.order.tracking;
+        }});
+      }).catch(()=>{ if(track===visit){visit.error='Tracking could not open. Try again.';render();} });
+      return;
+    }
     // Confirmation and empty-state navigation (no inline onclick: CSP).
     const nav = e.target.closest('[data-co-nav]');
     if (nav) {
