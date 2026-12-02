@@ -9,8 +9,17 @@ window.addEventListener('message',event=>{
   if(msg?.type==='po:tracking:init'&&!parentOrigin){
     parentOrigin=event.origin;initial=msg.tracking;
     document.documentElement.dataset.theme=msg.theme==='dark'?'dark':'light';
-    const allowed=['--brand-600','--ink','--muted','--border','--surface-2','--surface-3','--bg-deep'];
-    for(const key of allowed)if(typeof msg.colors?.[key]==='string'&&CSS.supports('color',msg.colors[key]))document.documentElement.style.setProperty(key,msg.colors[key]);
+    const allowed=['--brand','--brand-600','--on-brand','--ink','--muted','--border','--surface-2','--surface-3','--bg-deep','--glass','--glass-2'];
+    for(const key of allowed)if(typeof msg.colors?.[key]==='string'&&CSS.supports('color',msg.colors[key]))document.documentElement.style.setProperty(key,msg.colors[key],key==='--bg-deep'?'important':'');
+    const ground=msg.colors?.['--bg-deep'];
+    if(typeof ground==='string'&&CSS.supports('color',ground))document.documentElement.style.setProperty('--grad',ground);
+    // A merchant's single accent must also govern hover and title highlights.
+    const accent=msg.colors?.['--brand-600'];
+    if(typeof accent==='string'&&CSS.supports('color',accent)){
+      document.documentElement.style.setProperty('--brand-purp',accent);
+      for(const key of ['--brandsoft','--brandsoft-purp'])document.documentElement.style.setProperty(key,`color-mix(in srgb, ${accent} 22%, transparent)`);
+    }
+    if(typeof msg.fontFamily==='string'&&CSS.supports('font-family',msg.fontFamily))document.body.style.fontFamily=msg.fontFamily;
     document.getElementById('waiting').remove();
     view=openShipmentTracking({onClosed:()=>send({type:'po:tracking:close'}),read:async()=>{
       if(initial){const data=initial;initial=null;return data;}

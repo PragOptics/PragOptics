@@ -1,2 +1,10 @@
-:root{--brand-600:#7463dd;--ink:#202530;--muted:#596575;--border:#d4dae2;--surface-2:#fff;--surface-3:#f2f4f8;--bg-deep:#fff;--danger:#b42318;--danger-text:#b42318;font:14px system-ui;color:var(--ink);background:var(--surface-2)}
-*{box-sizing:border-box}body{margin:0}button{font:inherit;cursor:pointer;color:inherit}svg{width:20px;height:20px}.acct-modal-host{position:fixed;inset:0;display:flex;align-items:stretch;justify-content:stretch}.acct-modal-host[hidden]{display:none}.acct-modal-mask{display:none}.acct-modal-host .modal-card.shipment-dialog{width:100%;height:100%;max-height:none;border:0;border-radius:0;box-shadow:none;background:var(--surface-2)}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 24px}.modal-title{margin:0}.modal-close{border:0;background:transparent;font-size:20px}.btn{padding:9px 13px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2)}.btn-primary{background:var(--brand-600);color:white}.btn:disabled{opacity:.6}.shipment-status-tag{white-space:nowrap}.shipment-progress li>span{border-radius:5px}#waiting{padding:20px}
+/* Sizing only. Platform sheets supply colors and controls; merchant overrides remain scoped. */
+html{background:var(--bg-deep)!important;color:var(--ink)}
+body{margin:0;font-size:14px}
+.acct-modal-host{position:fixed;inset:0;display:flex;align-items:stretch;justify-content:stretch}
+.acct-modal-host[hidden]{display:none}
+.acct-modal-mask{display:none}
+.acct-modal-host .modal-card.shipment-dialog{width:100%;height:100%;max-height:none;border:0;border-radius:0;box-shadow:none}
+.shipment-status-tag{white-space:nowrap}
+.shipment-progress li>span{border-radius:5px}
+#waiting{padding:20px}
