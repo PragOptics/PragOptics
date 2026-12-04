@@ -195,6 +195,7 @@ export async function renderEnvironment(main, deps) {
   closeShipmentTracking();
   let supplierReviewId = "";
   ev.lane = laneChoice();
+  ev.projectInfo = null;
   D = deps;
   ev.madeKey = null; ev.filesNote = ''; ev.files = null; ev.keys = null; ev.domains = null; ev.domainNote = ''; ev.linkNote = ''; ev.domArm = ''; ev.keyArm = ''; ev.checking = ''; ev.registrations = []; ev.reg = freshReg();
   ev.connections = null; ev.connAccess = null; ev.connProviders = []; ev.connNote = ''; ev.connPick = ''; ev.connBusy = false; ev.connResult = ''; ev.connTesting = ''; ev.connDraft = {}; ev.connArm = ''; ev.shipArm = ''; ev.shippingViewId = ''; ev.connUsed = null; ev.rowNote = null; ev.shopifyLabel = ''; ev.shopifyStep = ''; ev.shopifyLink = ''; ev.shopifyLinkId = ''; ev.connSyncing = ''; ev.rowNote = null;
@@ -232,12 +233,18 @@ export async function renderEnvironment(main, deps) {
 
 async function fetchView() {
   const selectedTeam = teamId();
-  if (ev.teamId !== selectedTeam) ev.connectionGeneration = (ev.connectionGeneration || 0) + 1;
+  if (ev.teamId !== selectedTeam) {
+    ev.connectionGeneration = (ev.connectionGeneration || 0) + 1;
+    ev.projectInfo = null;
+  }
   ev.teamId = selectedTeam;
   try { return await D.apiFetch(url(TENANT_URL)); }
   catch (ex) {
     // A remembered team this account can no longer open: forget it, fall back.
-    if (ev.teamId && (ex?.status === 403 || ex?.status === 404)) { ev.connectionGeneration = (ev.connectionGeneration || 0) + 1; ev.teamId = ''; forgetTeam(); return D.apiFetch(url(TENANT_URL)); }
+    if (selectedTeam && teamId() === selectedTeam && ev.teamId === selectedTeam && (ex?.status === 403 || ex?.status === 404)) {
+      ev.connectionGeneration = (ev.connectionGeneration || 0) + 1;
+      ev.projectInfo = null; ev.teamId = ''; forgetTeam(); return D.apiFetch(url(TENANT_URL));
+    }
     throw ex;
   }
 }
@@ -274,6 +281,7 @@ async function load() {
 async function loadNow() {
   const host = document.getElementById('evBody');
   if (!host) return;
+  const requestedTeam = teamId();
   D.showError('evError', '');
   try {
     ev.view = await fetchView();
@@ -283,7 +291,8 @@ async function loadNow() {
     paint();
     if (['READY', 'SUSPENDED'].includes(phaseOf(ev.view.tenant))) {
       if (ev.lane === 'sandbox' && !laneReady(ev.view.tenant)) return;   // the setup card is all there is
-      await Promise.all([loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains()] : []), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]);
+      const projects = loadStudioProjects(requestedTeam);
+      await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]);
     }
   } catch (ex) {
     host.innerHTML = '';
@@ -308,7 +317,60 @@ async function loadFiles() {
   paintFiles();
 }
 
-async function loadDomains() {
+async function loadStudioProjects(requestedTeam = ev.teamId) {
+  const host = document.getElementById('evStudioProjects');
+  if (!host) return;
+  const team = ev.teamId, lane = ev.lane, environmentId = ev.view.tenant.environmentId, version = sessionVersion();
+  const current = () => host.isConnected && sessionVersion() === version && ev.view?.tenant?.environmentId === environmentId &&
+    ev.teamId === team && teamId() === team && (!team || team === environmentId) && ev.lane === lane && laneChoice() === lane;
+  const select = host.querySelector('select'), status = host.querySelector('[role="status"]');
+  const open = host.querySelector('button');
+  if (requestedTeam !== team || !current()) {
+    status.textContent = 'The selected environment changed. Choose the intended environment before opening Studio.';
+    return;
+  }
+  open.disabled = false;
+  open.onclick = () => {
+    if (!current() || !window.pragSessionActive?.()) {
+      open.disabled = true;
+      status.textContent = 'Your session or environment changed. Reopen Environment to choose your work.';
+      return;
+    }
+    const id = select.value;
+    if (id && (!ev.projectInfo?.has(id) || !/^[A-Za-z0-9_-]{3,64}$/.test(id))) return;
+    window.pragOpenStudio(id ? `project=${encodeURIComponent(id)}` : '');
+  };
+  try {
+    const result = await D.apiFetch(url(`${ENV_URL}/projects`));
+    if (!current()) return;
+    if (result?.environmentId !== environmentId || result?.lane !== lane || !Array.isArray(result.projects)) {
+      throw new Error('Project list did not match the selected environment.');
+    }
+    const rows = result.projects;
+    ev.projectInfo = new Map(rows.map(p => [p.id, p]));
+    const labels = rows.map(p => [p.name || p.id, p.kind === 'webapp' ? 'web app' : p.kind].filter(Boolean).join(' · '));
+    const seen = new Set(), duplicates = new Set();
+    for (const label of labels) {
+      if (seen.has(label)) duplicates.add(label);
+      seen.add(label);
+    }
+    rows.forEach((p, i) => {
+      const label = duplicates.has(labels[i]) ? `${labels[i]} · ${p.id}` : labels[i];
+      const option = new Option(label, p.id);
+      if (!/^[A-Za-z0-9_-]{3,64}$/.test(p.id)) {
+        option.textContent += ' · open from Studio home';
+        option.disabled = true;
+      }
+      select.add(option);
+    });
+    status.textContent = result.truncated ? `Showing ${rows.length} saved projects. The list is partial.` :
+      rows.length ? '' : 'No projects saved in this work area yet.';
+  } catch {
+    if (current()) status.textContent = 'Could not load saved projects. Open Studio home or refresh Environment to try again.';
+  }
+}
+
+async function loadDomains(projects) {
   try {
     const d = await D.apiFetch(url(`${ENV_URL}/domains`));
     ev.domains = d.domains || [];
@@ -318,11 +380,8 @@ async function loadDomains() {
     ev.registrations = d.registrations || [];
     // a site's mail look rides its row (2026-11-03, the Mail card reads it; older lanes carry none)
     try { const s = await D.apiFetch(url(`${ENV_URL}/publish`)); ev.sites = (s.sites || []).map(x => ({ slug: String(x.slug || ''), address: String(x.address || ''), project: String(x.project || ''), mailTheme: x.mailTheme && typeof x.mailTheme === 'object' ? x.mailTheme : null })); } catch { ev.sites = ev.sites || []; }
-    // The human name of a published site is its studio project's name. The site row carries the project
-    // id (auth/tenantPublish.js view) and the project carries the name: the same join the home page uses
-    // (home.js projectsCard). Load the projects once so the serve picker names each site instead of
-    // showing a bare slug, which is unreadable once a user has built several.
-    try { const pr = await D.apiFetch(url(`${ENV_URL}/projects`)); const byId = {}; for (const p of (pr.projects || [])) if (p && p.id) byId[p.id] = { name: p.name || p.id, kind: String(p.kind || '') }; ev.projectInfo = byId; } catch { ev.projectInfo = ev.projectInfo || {}; }
+    // The saved-project picker shares its one scoped index with the site's domain and mail labels.
+    await projects;
   } catch (ex) {
     // A transient/slow/failed domains fetch (a registration GET that ran long, a momentary CORS/ERR_FAILED) must NOT
     // blank the card: keep the last-known domains and in-flight registrations so a just-registered name never flickers
@@ -395,7 +454,12 @@ function paint() {
     : `<div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evDomains">${domainsHtml()}</div><div id="evKeys">${keysHtml()}</div>`;
   host.innerHTML = `
     ${summaryHtml(ev.view)}
-    ${ready ? `<div class="ev-cards">${cards}</div>` : ''}
+    ${ready ? `<div class="ev-cards">${laneReady(ev.view.tenant) ? `<section class="acct-card" id="evStudioProjects" aria-labelledby="evStudioTitle">
+      <h3 class="acct-card-h" id="evStudioTitle">Studio projects</h3>
+      <div class="ev-key-row"><select class="acct-input acct-select" aria-label="Choose Studio home or a saved project"><option value="">Studio home · projects and workspaces</option></select>
+      ${leadBtn('studio-open', 'external', 'Open in Studio', 'disabled', 'btn-primary')}</div>
+      <p class="acct-card-note" role="status">Loading saved projects…</p>
+    </section>` : ''}${cards}</div>` : ''}
   `;
 }
 
@@ -451,6 +515,7 @@ async function setLane(lane) {
   if (lane === 'sandbox' && !canUseSandbox()) return;   // only the builders switch to the sandbox lane
   ev.connectionGeneration = (ev.connectionGeneration || 0) + 1;
   ev.lane = lane === 'sandbox' ? 'sandbox' : 'live';
+  ev.projectInfo = null;
   ev.shippingViewId = ''; ev.shipArm = ''; ev.connUsed = null;
   try { sessionStorage.setItem(LANE_KEY, ev.lane); } catch { /* fine */ }
   ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetImport(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
@@ -461,7 +526,8 @@ async function setLane(lane) {
   if (ev.lane === 'live' || laneReady(ev.view?.tenant)) {
     // the lane switch and the refresh wait while this lane's cards are read, saying why
     const release = hold(document.querySelectorAll('[data-env-action="lane-live"], [data-env-action="lane-sandbox"], [data-env-action="refresh"]'), `Loading the ${ev.lane} lane…`);
-    try { await Promise.all([loadFiles(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains()] : []), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]); }
+    const projects = loadStudioProjects();
+    try { await Promise.all([projects, loadFiles(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]); }
     finally { release(); }
   }
 }
@@ -475,7 +541,7 @@ async function setupSandbox(btn) {
     try { ev.view = await fetchView(); } catch { /* keep */ }
     ev.sandboxBusy = false;
     paint();
-    if (d.phase === 'READY') await Promise.all([loadFiles(), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]);
+    if (d.phase === 'READY') await Promise.all([loadStudioProjects(), loadFiles(), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]);
     const host = document.getElementById('evSandboxError'); if (host && d.note && d.phase !== 'READY') { host.textContent = d.note; host.hidden = false; host.classList.remove('acct-error'); host.classList.add('acct-card-note'); }
   } catch (ex) {
     ev.sandboxBusy = false; paint();
@@ -1498,7 +1564,7 @@ function siteKindWord(k) {
 }
 /** One published site's clean data: human name (its studio project), what it is, the address it is shared at. */
 function siteFacts(x) {
-  const info = (ev.projectInfo || {})[x.project] || {};
+  const info = ev.projectInfo?.get(x.project) || {};
   const name = info.name || (x.slug === 'root' ? 'Main site' : x.slug);
   return { name, kind: siteKindWord(info.kind), addr: String(x.address || '').replace(/\/+$/, ''), slug: x.slug };
 }
