@@ -18,7 +18,7 @@ let idlePrivacyGate = null;
     import { handleBillingProfile, startPaymentStep, pollUntilResolved } from "../api/billing.js";
     import { setDnaMode } from "../components/dnaController.js";
     import { showStatusModal, hideStatusModal } from "../components/statusModal.js";
-    import { redeemStudioSession, redeemLaneSession, parseStudioHandoff, clearLaneRouting, returnExpiredDevToLive, consumeSessionReturnNotice } from './studioHandoff.js';
+    import { redeemStudioSession, redeemLaneSession, parseStudioHandoff, bindStudioReturnTab, clearLaneRouting, returnExpiredDevToLive, consumeSessionReturnNotice } from './studioHandoff.js';
     import { promptForCode } from "../auth/twoFactorFlow.js";
     import { initHeaderMenu } from '../components/header.menu.js';
     import { initWizardNavigation } from '../wizard/wizard.controller.js';
@@ -53,6 +53,8 @@ let idlePrivacyGate = null;
     import initQuark from '../assistant/quark.js';
     import { PRAG_API_BASE, LANE, STUDIO_URL } from "./config.js";
     import { consumeLaneSigninFlag, consumeLaneVerifier, consumeLaneHandoff } from './lane.js';
+
+    bindStudioReturnTab(new URL(STUDIO_URL, location.origin).origin);
 
     // routePostLogin is now a thin forwarder only
     function routePostLoginForward({ ping }) {

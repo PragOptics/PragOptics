@@ -36,6 +36,40 @@ export function parseStudioHandoff(hash) {
   return { code, to: /^account(\?|$)/.test(to) ? to : 'account', lane: ['dev', 'live'].includes(params.get('lane')) ? params.get('lane') : null };
 }
 
+// A Studio-opened tab keeps its opener disowned. On a later click only that
+// Studio origin and tab identifier can ask this document to reload a handoff.
+export function bindStudioReturnTab(studioOrigin) {
+  const key = 'pragoptics_studio_return_tab';
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  let tabId;
+  try {
+    if (parseStudioHandoff(location.hash)) {
+      tabId = new URLSearchParams(location.hash.slice(1)).get('studioTab');
+      if (uuid.test(tabId)) sessionStorage.setItem(key, tabId);
+      else sessionStorage.removeItem(key);
+    } else tabId = sessionStorage.getItem(key);
+  } catch { return; }
+  if (!uuid.test(tabId)) return;
+  window.addEventListener('message', event => {
+    const port = event.ports[0];
+    if (event.origin !== studioOrigin || event.data?.type !== 'pragoptics.studio.account-return' || event.data.tabId !== tabId || !port) return;
+    const timer = setTimeout(() => port.close(), 6000);
+    port.onmessage = ({data}) => {
+      clearTimeout(timer);
+      try {
+        const handoff = typeof data === 'string' && parseStudioHandoff(data);
+        if (!handoff?.lane || new URLSearchParams(data.slice(1)).get('studioTab') !== tabId) return;
+        // Re-enter normal startup so the incoming lane, redemption and account
+        // checks all run again, including when this window already shows an account.
+        history.replaceState(null, '', '/' + data);
+        port.postMessage('opening');
+        location.reload();
+      } finally { port.close(); }
+    };
+    port.postMessage('ready');
+  });
+}
+
 export function studioHandoffLane(hash, storage) {
   const lane = parseStudioHandoff(hash)?.lane;
   if (lane) {
