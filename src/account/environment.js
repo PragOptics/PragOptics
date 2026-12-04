@@ -1240,15 +1240,15 @@ function aiHtml() {
       </div>
       <h4 class="acct-card-sub">Which AI answers</h4>
       <div class="ev-ai-sources" role="radiogroup" aria-label="Which AI answers">
-        ${srcOpt('own', 'My connected account only', own ? `${ownName} handles every request. Your provider bills you; platform credit stays unused.` : 'None connected yet')}
+        ${srcOpt('own', 'My connected account only', own ? `${ownName}, on your own bill` : 'None connected yet')}
         ${srcOpt('platform', 'Platform credit only', 'Prepaid, priced per answer')}
         ${srcOpt('own-first', 'Both, my account first', own ? `${ownName}; platform credit when it cannot answer` : 'Platform credit until you connect an account')}
         ${srcOpt('platform-first', 'Both, platform credit first', own ? `Platform credit; your ${ownName} account when the credit runs out` : 'Platform credit; your account once you connect one')}
       </div>
       ${needs ? `<p class="acct-card-note ev-note">No AI account is connected, so nothing answers. ${isOwner ? 'Connect one under Connected accounts on the Environment tab, or pick Platform credit.' : 'The owner connects one under Connected accounts, or picks Platform credit.'}</p>` : ''}
       ${own
-        ? `<p class="acct-card-note ev-note">Your <b>${ownName}</b> account is connected. Requests routed there use your provider billing and your configured spending limits. This month: ${e(String(month.ownCalls || 0))} answers, about ${e(dollars(month.ownCostCents || 0))} at the provider's rates. Manage the account under Connected accounts on the Environment tab.</p>`
-        : `<p class="acct-card-note ev-note">${isOwner ? 'You can connect' : 'The owner can connect'} an OpenAI, Google, Anthropic or compatible account under Connected accounts on the Environment tab. With no source preference saved, connecting your account selects it for this environment on this lane. An existing source choice still applies.</p>`}
+        ? `<p class="acct-card-note ev-note">Your <b>${ownName}</b> account is connected. On it, answers are on your own bill and nothing of the platform's limits them; the caps you set per assistant below are the only limits. This month: ${e(String(month.ownCalls || 0))} answers, about ${e(dollars(month.ownCostCents || 0))} at the provider's rates. Manage the account under Connected accounts on the Environment tab.</p>`
+        : `<p class="acct-card-note ev-note">${isOwner ? 'You can connect' : 'The owner can connect'} an OpenAI, Google, Anthropic or compatible account under Connected accounts on the Environment tab. Answers then run on that account and that bill.</p>`}
       ${own && isOwner ? `<div class="ev-key-row"><input class="acct-input" type="number" id="evAiOwnCap" min="0" step="0.01" value="${a.ownCapCents ? e((a.ownCapCents / 100).toFixed(2)) : ''}" placeholder="no limit" aria-label="Monthly limit on your own account, in dollars" /> ${leadBtn('ai-own-cap', 'save', 'Set the limit', '')}</div>
       <p class="acct-card-note ev-dom-door">A limit in dollars on what this environment may spend on your own account through PragOptics each month, by the provider's estimate; blank is none. At the limit your account stops answering here${source === 'own' ? '' : ', and platform credit answers instead'}.</p>` : ''}
       <h4 class="acct-card-sub">Platform credit</h4>
