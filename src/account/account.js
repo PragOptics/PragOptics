@@ -1,4 +1,4 @@
-import { reviewAccessPanel, reviewAccessChange, reviewExpiryWords } from './reviewAccessControls.js';
+import { reviewAccessPanel, reviewAccessChange, reviewAccessState, reviewExpiryWords } from './reviewAccessControls.js';
 import {sessionVersion,assertSessionVersion,sessionBoundResponse} from './sessionPrivacy.js';
 // src/account/account.js
 //
@@ -120,7 +120,9 @@ let mountedAsRoster = false;   // the agent roster (the owner or the agent flag)
 let mountedUserId = '';
 let activeSection = 'home';   // the environment home (2026-10-12): the first thing the panel and the switch land on
 // Small cache so switching sections does not re-hit the API every click.
-const cache = { users: null };
+const cache = { users: null, usersTruncated: false };
+// Search results belong only to this mounting of the Users desk.
+const rosterSearches = new WeakMap();
 
 // escapeHtml is the platform's one HTML escape (src/ui/words.js esc), imported above under the name this file has
 // always passed to its sections as deps.escapeHtml.
@@ -2971,18 +2973,21 @@ async function renderOverview(main) {
   const grid = main.querySelector('#admOverviewGrid');
   try {
     const [users, avail, claimed, interest] = await Promise.all([
-      apiFetch(`${USERS_URL}?limit=1000`).catch(() => ({ users: [] })),
+      apiFetch(`${USERS_URL}?limit=1000`).catch(() => null),
       apiFetch(`${LIST_URL}?status=AVAILABLE&limit=1000`).catch(() => ({ codes: [] })),
       apiFetch(`${LIST_URL}?status=CLAIMED&limit=1000`).catch(() => ({ codes: [] })),
       interestCount(apiFetch).catch(() => null)   // the shop's Notify me sign-ups (2026-11-15)
     ]);
-    const all = users.users || [];
-    cache.users = all;
+    const all = users?.users || [];
+    if (users) {
+      cache.users = all;
+      cache.usersTruncated = users.truncated === true;
+    }
     const active = all.filter(u => String(u.status).toUpperCase() === 'ACTIVE').length;
     const subscribed = all.filter(u => !['free', '', 'none'].includes(String(u.tier).toLowerCase())).length;
     grid.innerHTML =
-      statCard(all.length, 'Users', `${active} active`) +
-      statCard(subscribed, 'Subscribed', 'paid tiers') +
+      statCard(users ? all.length + (users.truncated ? '+' : '') : '?', 'Users', users ? `${active} active in this list` : 'could not be read') +
+      statCard(users ? subscribed : '?', 'Subscribed', users?.truncated ? 'paid tiers in this list' : users ? 'paid tiers' : 'could not be read') +
       statCard((avail.codes || []).length + (avail.truncated ? '+' : ''), 'Codes available',
         avail.truncated ? 'capped at first 1000' : '') +
       statCard((claimed.codes || []).length + (claimed.truncated ? '+' : ''), 'Codes claimed',
@@ -3183,7 +3188,9 @@ function usersTableHtml(users) {
         <tbody>
           ${users.map(u => `
             <tr>
-              <td class="adm-cell-email cell-ellip" title="${escapeHtml(u.email || '')}">${escapeHtml(u.email || '—')}</td>
+              <td class="adm-cell-email cell-ellip" title="${escapeHtml(u.email || '')}">${escapeHtml(u.email || '—')}${isOwner() && u.shopifyReviewAccess
+                ? `<div class="adm-muted">Shopify review grant · ${escapeHtml(reviewAccessState(u.shopifyReviewAccess))}</div>`
+                : ''}</td>
               <td class="adm-cell-id">${u.userId ? `<code class="ev-code" title="${escapeHtml(u.userId)}">${escapeHtml(String(u.userId).slice(0, 8))}</code>${iconBtn({ adm: 'user-copy-id' }, 'copy', `Copy the account id of ${escapeHtml(u.email || 'this account')}`, `data-user="${escapeHtml(u.userId)}"`)}` : '<span class="adm-muted">—</span>'}</td>
               <td>${tierPill(u.tier)}</td>
               <td>${statusPill(u.status)}</td>
@@ -3223,12 +3230,48 @@ function applyUserFilters(users) {
 function renderUserRows() {
   const host = document.getElementById('admUsersBody');
   if (!host || !cache.users) return;
-  host.innerHTML = usersTableHtml(applyUserFilters(cache.users));
-  const frozen = cache.users.filter(u => u.phoneChangesFrozen === true).length;
+  const query = document.getElementById('admUserSearch').value.trim().toLowerCase();
+  let search = rosterSearches.get(host);
+  if (search && search.query !== query) {
+    search.controller.abort();
+    rosterSearches.delete(host);
+    search = null;
+  }
+  const message = document.getElementById('admUserSearchNote');
+  const button = document.getElementById('admUserSearchAll');
+  button.hidden = !cache.usersTruncated;
+  button.disabled = !query || search?.pending === true;
+  message.textContent = search?.pending ? 'Searching all accounts…' : search?.error ||
+    (search?.truncated ? 'More matches may exist. Narrow the email and search again.'
+      : search?.users ? `${search.users.length} matching accounts before status and tier filters.`
+      : cache.usersTruncated ? `Showing the first ${cache.users.length} accounts. Search all accounts by email to find others.` : '');
+  message.hidden = !message.textContent;
+  host.innerHTML = usersTableHtml(applyUserFilters(search?.users || cache.users));
+  const frozen = (search?.users || cache.users).filter(u => u.phoneChangesFrozen === true).length;
   const line = document.getElementById('admFrozenCount');
   if (line) {
     line.textContent = frozen ? `${frozen} account${frozen === 1 ? ' has' : 's have'} phone changes paused` : '';
     line.hidden = !frozen;
+  }
+}
+
+async function searchAllUserRows(host, query) {
+  if (!host.isConnected || !cache.usersTruncated || !query) return;
+  const previous = rosterSearches.get(host);
+  if (previous?.pending && previous.query === query) return;
+  previous?.controller.abort();
+  const search = { query, controller: new AbortController(), pending: true };
+  rosterSearches.set(host, search);
+  renderUserRows();
+  try {
+    const result = await apiFetch(`${USERS_URL}?${new URLSearchParams({ q: query, limit: '1000' })}`, { signal: search.controller.signal });
+    search.users = result.users;
+    search.truncated = result.truncated === true;
+  } catch (ex) {
+    if (!search.controller.signal.aborted) search.error = friendlyError(ex, 'Could not search all accounts.');
+  } finally {
+    search.pending = false;
+    if (host.isConnected && rosterSearches.get(host) === search) renderUserRows();
   }
 }
 
@@ -3251,7 +3294,10 @@ function roleLabel(key) {
 /** An account the server answered with, into the roster and its rows. */
 function keepUserRow(user) {
   const i = (cache.users || []).findIndex(u => u.userId === user.userId);
-  if (i >= 0) cache.users[i] = user; else (cache.users ||= []).push(user);
+  if (i >= 0) cache.users[i] = user; else if (!cache.usersTruncated) (cache.users ||= []).push(user);
+  const matches = rosterSearches.get(document.getElementById('admUsersBody'))?.users;
+  const match = matches?.findIndex(u => u.userId === user.userId) ?? -1;
+  if (match >= 0) matches[match] = user;
   renderUserRows();
 }
 async function patchUser(row, patch) {
@@ -3492,8 +3538,9 @@ const USER_MANAGE_ACTIONS = [
 ];
 
 function openUserManage(userId, email) {
-  const row = (cache.users || []).find(u => u.userId === userId)
-    || (cache.users || []).find(u => String(u.email || '').toLowerCase() === String(email || '').toLowerCase());
+  const rows = rosterSearches.get(document.getElementById('admUsersBody'))?.users || cache.users || [];
+  const row = rows.find(u => u.userId === userId)
+    || rows.find(u => String(u.email || '').toLowerCase() === String(email || '').toLowerCase());
   if (!row) { showError('admUsersError', 'Roster is out of date for this account. Reload and try again.'); return; }
   const me = cachedPing()?.user || {};
   const self = (!!me.userId && me.userId === row.userId)
@@ -3523,8 +3570,9 @@ async function renderUsers(main) {
   main.innerHTML = `
     <header class="adm-sec-head">
       <h2 class="adm-sec-title">Users</h2>
-      <div class="adm-toolbar">
+      <form class="adm-toolbar" id="admRosterFilters">
         <input class="adm-search" id="admUserSearch" type="search" placeholder="Search email…" aria-label="Search users by email">
+        <button class="btn btn-sm" type="submit" id="admUserSearchAll" hidden>Search all accounts</button>
         <select class="adm-select" id="admUserStatus" aria-label="Filter by status" title="FROZEN is a view: accounts whose phone changes are paused">
           <option value="">Open accounts</option>
           <option value="ACTIVE">Active</option>
@@ -3539,22 +3587,32 @@ async function renderUsers(main) {
           <option value="partner">Partner</option>
           <option value="super">Super</option>
         </select>
-      </div>
+      </form>
     </header>
+    <p class="adm-roster-note" id="admUserSearchNote" role="status" hidden></p>
     <p class="adm-note adm-frozen-count" id="admFrozenCount" hidden></p>
     <p class="adm-error" id="admUsersError" hidden></p>
     <div id="admUsersBody"><p class="adm-note">Loading…</p></div>
   `;
+  const host = main.querySelector('#admUsersBody');
+  const input = main.querySelector('#admUserSearch');
+  main.querySelector('#admRosterFilters').addEventListener('submit', event => {
+    event.preventDefault();
+    searchAllUserRows(host, input.value.trim().toLowerCase());
+  });
   try {
     if (!cache.users) {
       const data = await apiFetch(`${USERS_URL}?limit=1000`);
       cache.users = data.users || [];
+      cache.usersTruncated = data.truncated === true;
       if (Array.isArray(data.roles?.custom)) cache.customRoles = data.roles.custom;
     }
-    renderUserRows();
+    if (host.isConnected) renderUserRows();
   } catch (ex) {
-    document.getElementById('admUsersBody').innerHTML = '';
-    showError('admUsersError', friendlyError(ex, 'Could not load users.'));
+    if (host.isConnected) {
+      host.replaceChildren();
+      showError('admUsersError', friendlyError(ex, 'Could not load users.'));
+    }
   }
 }
 

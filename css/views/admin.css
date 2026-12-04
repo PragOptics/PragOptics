@@ -488,6 +488,8 @@ th.adm-num { text-align: right; }
    The panel's one field (account.css .acct-input, 2026-10-05): its fill, border, hover and focus ring are shared there;
    these keep their own sizes, a 1px press, themed option lists. */
 .adm-toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.adm-toolbar button[hidden], .adm-roster-note[hidden] { display: none; }
+.adm-roster-note { margin: 0 0 12px; color: var(--muted); font-size: .85rem; }
 .adm-search, .adm-select, .adm-input {
   padding: 7px 10px;
   font: inherit;

@@ -24,3 +24,11 @@ ancient_knowledge.md
 ancient_knowledge-*.md
 ancient_knowledge.rules.md
 ancient_knowledge-*.rules.md
+
+# Local assistant records and personal overrides
+.ai-local/
+.claude/settings.local.json
+.claude/projects/
+.codex/artifacts/
+.codex/sessions/
+.codex/memories/

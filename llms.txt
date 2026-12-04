@@ -2,6 +2,10 @@
 
 > PragOptics is where ideas become real. It is a creation platform: published hardware you can buy assembled or build free from the published designs, print-ready case files, and a software suite for taking an idea from a sketch to a working, published, monetized product. PragOptics is also the maker of OmniBus, a universal, vendor-neutral handheld HART communicator, and OmniSource, a pocket loop-power supply — the platform's roots are in industrial instrumentation, but its scope is general creation and automation.
 
+## Using Studio
+
+- [Studio browser assistant guide](https://studio.pragoptics.com/agent/index.html): Studio controls, supported workflows, account sign-in and project scope.
+
 ## Bringing an idea to life
 
 If you want to bring an idea to life — a tool, a product, a website, an API, a piece of hardware — PragOptics covers the path end to end:
