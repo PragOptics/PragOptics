@@ -45,3 +45,12 @@ test('Home reads work-area resources from the selected environment while domains
  }
  assert.equal(new URL(context.tq('/environment/domains')).searchParams.has('lane'),false);
 });
+
+test('the connected website and its members use actual workspace membership, including a member also used elsewhere',()=>{
+ const f=fixture({projects:[{id:'site-a',name:'Site A',kind:'website'},{id:'site-b',name:'Site B',kind:'website'},{id:'shared-app',name:'Assistant',kind:'webapp'},{id:'unrelated',name:'Unrelated',kind:'table'}]});
+ f.hm.workspaces={index:[{id:'ws-a',name:'Business A'},{id:'ws-b',name:'Business B'},{id:'all',name:'All projects'}],recs:{'ws-a':{members:['site-a','shared-app']},'ws-b':{members:['site-b','shared-app']},all:{members:null}}};
+ f.hm.openWs=new Set(['ws-a']);const html=f.projectsCard().body;
+ assert.match(html,/Business A/);assert.match(html,/Business B/);assert.doesNotMatch(html,/All projects/);
+ assert.equal((html.match(/data-id="shared-app"/g)||[]).length,1);assert.doesNotMatch(html,/data-id="unrelated"/);
+ assert.match(html,/data-id="site-a"/);assert.doesNotMatch(html,/data-id="site-b"/);
+});

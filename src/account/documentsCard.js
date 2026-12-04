@@ -164,6 +164,7 @@ function resultHtml(r, e) {
   return `
     <div class="ev-docs-result">
       <p class="acct-card-note"><b>${line}</b></p>
+      ${profile.table ? (X.tableAction?.(profile.table) || '') : ''}
       <ul class="ev-docs-list">${(r.results || []).map(x => !x.ok ? `<li><b>${e(x.file)}</b>: ${e(x.error)}</li>`
         : x.documents.map(doc => `<li>${doc.needsReview ? '<span class="acct-tag is-pending">for a person</span>' : '<span class="acct-tag is-verified">ok</span>'} ${iconBtn('docs-open', 'external', 'Open the record in the Data card', `data-table="${e(profile.table || '')}" data-row="${e(doc.key)}"`)} <b>${e(doc.title)}</b> <span class="adm-muted">${e(doc.kind)} · pages ${e((doc.pages || []).join(', ') || '?')} · from ${e(x.file)}</span>${doc.issues && doc.issues.length ? `<div class="adm-muted">${e(doc.issues.map(i => `${i.field}: ${i.issue}`).join('; '))}</div>` : ''}</li>`).join('')).join('')}</ul>
     </div>`;

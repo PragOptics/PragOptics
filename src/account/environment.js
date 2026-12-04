@@ -32,6 +32,7 @@ import { microsoftWriteAccess } from './microsoftWriteAccess.js';
 import { tierName, tierBadge } from '../components/tierCopy.js';
 import { explainLink } from '../components/explainer.js';
 import { accessToken } from '../runtime/session.js';
+import { projectsCard } from './home.js';
 import { sessionVersion } from './sessionPrivacy.js';
 import { openShipmentTracking, closeShipmentTracking, trackingWords } from './shippingTracking.js';
 import { shippingLabelsHtml, labelView, rememberLabelView } from './shippingLabels.js';
@@ -195,19 +196,19 @@ export async function renderEnvironment(main, deps) {
   closeShipmentTracking();
   let supplierReviewId = "";
   ev.lane = laneChoice();
-  ev.projectInfo = null;
+  ev.projectInfo = null; ev.resourceTeam = null;
   D = deps;
   ev.madeKey = null; ev.filesNote = ''; ev.files = null; ev.keys = null; ev.domains = null; ev.domainNote = ''; ev.linkNote = ''; ev.domArm = ''; ev.keyArm = ''; ev.checking = ''; ev.registrations = []; ev.reg = freshReg();
   ev.connections = null; ev.connAccess = null; ev.connProviders = []; ev.connNote = ''; ev.connPick = ''; ev.connBusy = false; ev.connResult = ''; ev.connTesting = ''; ev.connDraft = {}; ev.connArm = ''; ev.shipArm = ''; ev.shippingViewId = ''; ev.connUsed = null; ev.rowNote = null; ev.shopifyLabel = ''; ev.shopifyStep = ''; ev.shopifyLink = ''; ev.shopifyLinkId = ''; ev.connSyncing = ''; ev.rowNote = null;
   ev.supplierSearch = newSupplierSearch(); ev.shopifyMode = ''; ev.shopifyModeRequest = null;
   ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = '';
-  ev.tables = null; ev.tablesNote = ''; ev.table = ''; ev.rows = null; ev.rowsAfter = ''; ev.rowsNote = ''; ev.openRow = ''; ev.rowsLoading = false; ev.rowsFailed = false; ev.moderating = ''; ev.moderatingTo = '';
+  ev.tables = null; ev.tablesNote = ''; ev.table = ''; ev.rows = null; ev.rowsAfter = ''; ev.rowsNote = ''; ev.openRow = ''; ev.rowsLoading = false; ev.loadingAll = false; ev.rowsFailed = false; ev.moderating = ''; ev.moderatingTo = '';
   ev.decisions = null;
   ev.ai = null; ev.aiNote = ''; ev.aiBusy = false; ev.aiBudget = null; ev.budgetBusy = false; ev.archive = null; ev.archiveNote = ''; ev.archiveStatus = '';
   resetMail(); setMailContext(D, mailContext());
   resetVariables(); setVariablesContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view, connections: () => ev.connProviders });
-  resetImport(); setImportContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view, profiles: () => documentProfiles(), openTable: (table) => { setOpen('environment:data', true); loadRows(table).then(() => document.getElementById('evData')?.scrollIntoView({ block: 'start' })); } });
-  resetDocuments(); setDocumentsContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view, files: () => ev.files, tables: () => ev.tables, reloadTables: () => readTables({ keep: true }).then(() => paintData()), openRow: (table, row) => { setOpen('environment:data', true); loadRows(table).then(() => { if (row && ev.table === table) { ev.openRow = String(row); paintData(); } document.getElementById('evData')?.scrollIntoView({ block: 'start' }); }); } });
+  resetImport(); setImportContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, profiles: () => documentProfiles(), openTable: (table) => { setOpen('environment:data', true); loadRows(table).then(() => document.getElementById('evData')?.scrollIntoView({ block: 'start' })); } });
+  resetDocuments(); setDocumentsContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, files: () => ev.files, tables: () => ev.tables, reloadTables: () => readTables({ keep: true }).then(() => paintData()), openRow: (table, row) => { setOpen('environment:data', true); loadRows(table).then(() => { if (row && ev.table === table) { ev.openRow = String(row); paintData(); } document.getElementById('evData')?.scrollIntoView({ block: 'start' }); }); } });
   ev.domTab = ev.domTab || 'connect'; initCards();
   // A link that names a card (/#account?section=environment&card=connections) opens that card; account.js scrolls to it.
   try {
@@ -284,7 +285,10 @@ async function loadNow() {
   const requestedTeam = teamId();
   D.showError('evError', '');
   try {
-    ev.view = await fetchView();
+    const view = await fetchView();
+    if (!host.isConnected || host !== document.getElementById('evBody') || ev.teamId !== teamId()) return;
+    ev.view = view;
+    ev.resourceTeam = requestedTeam === ev.teamId ? requestedTeam : null;
     // a member or viewer only uses live; a stale sandbox pick (or a role change) falls back to live
     if (!canUseSandbox() && ev.lane === 'sandbox') { ev.lane = 'live'; try { sessionStorage.setItem(LANE_KEY, 'live'); } catch { /* ignore */ } }
     if (!ev.view.tenant) { host.innerHTML = emptyHtml(ev.view); return; }
@@ -304,13 +308,23 @@ async function loadNow() {
   }
 }
 
+function captureResourceRead() {
+  const generation = ev.connectionGeneration, version = sessionVersion(), team = ev.teamId, area = ev.lane;
+  const environment = ev.view?.tenant?.environmentId;
+  return data => generation === ev.connectionGeneration && version === sessionVersion() &&
+    teamId() === team && ev.teamId === team && ev.lane === area && ev.view?.tenant?.environmentId === environment &&
+    (!data?.environmentId || data.environmentId === environment);
+}
 async function loadFiles() {
+  const current = captureResourceRead();
   try {
     const d = await D.apiFetch(url(`${ENV_URL}/files`, { limit: 200 }));
+    if (!current(d)) return;
     ev.files = d.items || [];
     ev.filesTruncated = !!d.truncated;
     paintDocuments();   // the Documents card's picker lists the readable files
   } catch (ex) {
+    if (!current()) return;
     ev.files = [];
     ev.filesNote = ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, 'Could not list the files.'));
   }
@@ -323,63 +337,60 @@ async function loadStudioProjects(requestedTeam = ev.teamId) {
   const team = ev.teamId, lane = ev.lane, environmentId = ev.view.tenant.environmentId, version = sessionVersion();
   const current = () => host.isConnected && sessionVersion() === version && ev.view?.tenant?.environmentId === environmentId &&
     ev.teamId === team && teamId() === team && (!team || team === environmentId) && ev.lane === lane && laneChoice() === lane;
-  const select = host.querySelector('select'), status = host.querySelector('[role="status"]');
-  const open = host.querySelector('button');
+  const model = { environment: environmentId, projects: null, projectsComplete: false, sites: null, domains: null, errs: {}, openWs: new Set(), sandbox: lane === 'sandbox' };
+  function paintProjects() {
+    if (current()) host.innerHTML = projectsCard(model, D, options => sharedCard({ ...options, key: 'environment:projects' }));
+  }
+  ev.refreshProjectPublication = (sites, domains) => {
+    if (!current()) return;
+    model.sites = sites; model.domains = domains; paintProjects();
+  };
   if (requestedTeam !== team || !current()) {
-    status.textContent = 'The selected environment changed. Choose the intended environment before opening Studio.';
+    host.textContent = 'The selected environment changed. Reopen the intended environment.';
     return;
   }
-  open.disabled = false;
-  open.onclick = () => {
-    if (!current() || !window.pragSessionActive?.()) {
-      open.disabled = true;
-      status.textContent = 'Your session or environment changed. Reopen Environment to choose your work.';
-      return;
+  host.onclick = event => {
+    const btn = event.target.closest('[data-home-action]');
+    if (!btn || !current() || !window.pragSessionActive?.()) return;
+    const action = btn.dataset.homeAction, id = btn.dataset.id;
+    if (action === 'toggle-ws') {
+      model.openWs.has(id) ? model.openWs.delete(id) : model.openWs.add(id); paintProjects();
+    } else if (action === 'open-workspace' && Array.isArray(model.workspaces?.recs?.[id]?.members)) {
+      window.pragOpenStudio({ workspace: id, environment: environmentId });
+    } else if (action === 'open-studio') window.pragOpenStudio('');
+    else if (action === 'open-project' && ev.projectInfo?.has(id)) {
+      if (/^[A-Za-z0-9_-]{3,64}$/.test(id)) window.pragOpenStudio({project: id, environment: environmentId});
+      else { model.errs.projects = 'Open this older project from Studio home.'; paintProjects(); }
     }
-    const id = select.value;
-    if (id && (!ev.projectInfo?.has(id) || !/^[A-Za-z0-9_-]{3,64}$/.test(id))) return;
-    window.pragOpenStudio(id ? `project=${encodeURIComponent(id)}` : '');
   };
+  const sandboxSites = lane === 'sandbox' ? D.apiFetch(url(ENV_URL+'/publish')).then(d => d.sites || [], () => null) : null;
   try {
-    const result = await D.apiFetch(url(`${ENV_URL}/projects`));
+    const [result, layout] = await Promise.all([
+      D.apiFetch(url(ENV_URL+'/projects')), D.apiFetch(url(ENV_URL+'/studio')).catch(() => null)
+    ]);
     if (!current()) return;
-    if (result?.environmentId !== environmentId || result?.lane !== lane || !Array.isArray(result.projects)) {
-      throw new Error('Project list did not match the selected environment.');
-    }
-    const rows = result.projects;
-    ev.projectInfo = new Map(rows.map(p => [p.id, p]));
-    const labels = rows.map(p => [p.name || p.id, p.kind === 'webapp' ? 'web app' : p.kind].filter(Boolean).join(' · '));
-    const seen = new Set(), duplicates = new Set();
-    for (const label of labels) {
-      if (seen.has(label)) duplicates.add(label);
-      seen.add(label);
-    }
-    rows.forEach((p, i) => {
-      const label = duplicates.has(labels[i]) ? `${labels[i]} · ${p.id}` : labels[i];
-      const option = new Option(label, p.id);
-      if (!/^[A-Za-z0-9_-]{3,64}$/.test(p.id)) {
-        option.textContent += ' · open from Studio home';
-        option.disabled = true;
-      }
-      select.add(option);
-    });
-    status.textContent = result.truncated ? `Showing ${rows.length} saved projects. The list is partial.` :
-      rows.length ? '' : 'No projects saved in this work area yet.';
-  } catch {
-    if (current()) status.textContent = 'Could not load saved projects. Open Studio home or refresh Environment to try again.';
-  }
+    if (result.environmentId !== environmentId || result.lane !== lane || !Array.isArray(result.projects)) throw new Error();
+    model.workspaces = layout?.environmentId === environmentId && layout.lane === lane ? layout.state?.workspaces : null;
+    model.projects = result.projects;
+    ev.projectInfo = new Map(result.projects.map(p => [p.id, p]));
+    model.projectsComplete = !result.nextCursor && result.truncated !== true && (result.truncated === false || result.projects.length < 500);
+    if (sandboxSites) model.sites = await sandboxSites;
+  } catch { model.errs.projects = 'Could not read the saved projects in this work area.'; }
+  paintProjects();
 }
 
 async function loadDomains(projects) {
+  const updateProjects = ev.refreshProjectPublication, publishUrl = url(ENV_URL+'/publish');
+  let scopedSites = null, scopedDomains = null;
   try {
     const d = await D.apiFetch(url(`${ENV_URL}/domains`));
-    ev.domains = d.domains || [];
+    scopedDomains = d.domains || []; ev.domains = scopedDomains;
     ev.domainLimit = Number(d.limit || 0);
     ev.cnameTarget = d.cnameTarget || null;
     ev.serving = d.serving || null;
     ev.registrations = d.registrations || [];
     // a site's mail look rides its row (2026-11-03, the Mail card reads it; older lanes carry none)
-    try { const s = await D.apiFetch(url(`${ENV_URL}/publish`)); ev.sites = (s.sites || []).map(x => ({ slug: String(x.slug || ''), address: String(x.address || ''), project: String(x.project || ''), mailTheme: x.mailTheme && typeof x.mailTheme === 'object' ? x.mailTheme : null })); } catch { ev.sites = ev.sites || []; }
+    try { const s = await D.apiFetch(publishUrl); scopedSites = s.sites || []; ev.sites = scopedSites.map(x => ({ slug: String(x.slug || ''), address: String(x.address || ''), project: String(x.project || ''), mailTheme: x.mailTheme && typeof x.mailTheme === 'object' ? x.mailTheme : null })); } catch { ev.sites = ev.sites || []; }
     // The saved-project picker shares its one scoped index with the site's domain and mail labels.
     await projects;
   } catch (ex) {
@@ -390,6 +401,7 @@ async function loadDomains(projects) {
     if (ex?.status === 404) ev.domainNote = 'The domain routes are not on this lane yet.';
     else ev.domainNote = ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, 'Could not list the domains.'));
   }
+  updateProjects?.(scopedSites, scopedDomains);
   paintDomains();
   if (ev.sites == null) ev.sites = [];
   paintMail();   // the Mail card's look-per-site block reads the sites this read brought
@@ -454,12 +466,7 @@ function paint() {
     : `<div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evDomains">${domainsHtml()}</div><div id="evKeys">${keysHtml()}</div>`;
   host.innerHTML = `
     ${summaryHtml(ev.view)}
-    ${ready ? `<div class="ev-cards">${laneReady(ev.view.tenant) ? `<section class="acct-card" id="evStudioProjects" aria-labelledby="evStudioTitle">
-      <h3 class="acct-card-h" id="evStudioTitle">Studio projects</h3>
-      <div class="ev-key-row"><select class="acct-input acct-select" aria-label="Choose Studio home or a saved project"><option value="">Studio home · projects and workspaces</option></select>
-      ${leadBtn('studio-open', 'external', 'Open in Studio', 'disabled', 'btn-primary')}</div>
-      <p class="acct-card-note" role="status">Loading saved projects…</p>
-    </section>` : ''}${cards}</div>` : ''}
+    ${ready ? `<div class="ev-cards">${laneReady(ev.view.tenant) ? `<div id="evStudioProjects"><p class="acct-card-note" role="status">Loading projects…</p></div>` : ''}${cards}</div>` : ''}
   `;
 }
 
@@ -521,13 +528,14 @@ async function setLane(lane) {
   ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetImport(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
   ev.supplierSearch = newSupplierSearch(); ev.shopifyStep = ''; ev.shopifyLabel = ''; ev.shopifyLink = ''; ev.shopifyLinkId = '';
   ev.connDraft = {}; ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = ''; ev.connBusy = false; ev.connTesting = ''; ev.connRow = '';
+  ev.tables = null; ev.rows = null; ev.table = ''; ev.rowsAfter = ''; ev.rowsLoading = false; ev.loadingAll = false; ev.rowsNote = '';
   ev.sites = null; ev.decisions = null; resetMail();
   paint();
   if (ev.lane === 'live' || laneReady(ev.view?.tenant)) {
     // the lane switch and the refresh wait while this lane's cards are read, saying why
     const release = hold(document.querySelectorAll('[data-env-action="lane-live"], [data-env-action="lane-sandbox"], [data-env-action="refresh"]'), `Loading the ${ev.lane} lane…`);
     const projects = loadStudioProjects();
-    try { await Promise.all([projects, loadFiles(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]); }
+    try { await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]); }
     finally { release(); }
   }
 }
@@ -541,7 +549,7 @@ async function setupSandbox(btn) {
     try { ev.view = await fetchView(); } catch { /* keep */ }
     ev.sandboxBusy = false;
     paint();
-    if (d.phase === 'READY') await Promise.all([loadStudioProjects(), loadFiles(), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]);
+    if (d.phase === 'READY') await Promise.all([loadStudioProjects(), loadFiles(), loadTables(), loadKeys(), loadConnections().then(() => loadVariables()), loadArchive(), loadDocuments(), loadImport()]);
     const host = document.getElementById('evSandboxError'); if (host && d.note && d.phase !== 'READY') { host.textContent = d.note; host.hidden = false; host.classList.remove('acct-error'); host.classList.add('acct-card-note'); }
   } catch (ex) {
     ev.sandboxBusy = false; paint();
@@ -779,14 +787,16 @@ const policySaved = new Map();
 async function readTables({ keep = false } = {}) {
   // a policy the owner saved while this read was out is newer than what the read holds (the review of 2026-11-03: the
   // listing could land after the switch's PUT and put the policy from before it back): the saved one stays on its table
-  const since = policySaves;
+  const since = policySaves, current = captureResourceRead();
   try {
     const d = await D.apiFetch(url(`${ENV_URL}/data`));
+    if (!current(d)) return;
     const list = d.tables || [];
     for (const t of list) { const s = t && policySaved.get(t.table); if (s && s.seq > since) t.policy = s.policy; }
     ev.tables = list;
     ev.tablesNote = '';
   } catch (ex) {
+    if (!current()) return;
     if (!keep || !Array.isArray(ev.tables)) ev.tables = [];
     ev.tablesNote = ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, 'Could not list the tables.'));
   }
@@ -812,14 +822,17 @@ async function loadTables() {
 /** The rows of one table, fifty at a time; `more` continues from the last key. `keepView`: the same table read again (Refresh) keeps the Visuals field picked. */
 async function loadRows(table, more = false, { keepView = false } = {}) {
   if (!table) return;
+  const inScope = captureResourceRead(), current = data => ev.table === table && inScope(data);
   if (!more) { const same = keepView && ev.table === table; ev.table = table; ev.rows = null; ev.rowsAfter = ''; ev.openRow = ''; ev.policyNote = ''; ev.rowsFailed = false; if (ev.vis && !same) ev.vis.field = ''; }
   ev.rowsLoading = true; ev.rowsNote = ''; paintData();
   try {
     const d = await D.apiFetch(url(`${ENV_URL}/data/${encodeURIComponent(table)}`, { values: 1, limit: 50, after: more ? ev.rowsAfter : '' }));
+    if (!current(d)) return;
     const items = d.items || [];
     ev.rows = more ? [...(ev.rows || []), ...items] : items;
     ev.rowsAfter = d.nextAfter || '';
   } catch (ex) {
+    if (!current()) return;
     // a read that failed is not an empty table: the card shows the refusal and never "This table is empty" (rowsFailed)
     if (!more) { ev.rows = []; ev.rowsFailed = true; }
     // a table the policy keeps from this role (2026-11-03 D10, TABLE_READ_DENIED) says who may see it, in words
@@ -831,19 +844,20 @@ async function loadRows(table, more = false, { keepView = false } = {}) {
 /* LOAD ALL (2026-11-03, D9): the Visuals count the rows loaded; this reads the rest in pages of up to 500 (the server's cap)
  * until the table ends or LOAD_ALL_CAP rows are here. One request per page, never beside another read of the rows. */
 async function loadAllRows() {
-  const table = ev.table;
+  const table = ev.table, inScope = captureResourceRead();
   if (!table || ev.rowsLoading || !ev.rowsAfter || !ev.rows) return;
   ev.rowsLoading = true; ev.loadingAll = true; ev.rowsNote = ''; paintData();
   try {
     while (ev.table === table && ev.rowsAfter && ev.rows.length < LOAD_ALL_CAP) {
       const d = await D.apiFetch(url(`${ENV_URL}/data/${encodeURIComponent(table)}`, { values: 1, limit: Math.min(500, LOAD_ALL_CAP - ev.rows.length), after: ev.rowsAfter }));
-      if (ev.table !== table) return;
+      if (!inScope(d) || ev.table !== table) return;
       ev.rows = [...ev.rows, ...(d.items || [])];
       ev.rowsAfter = d.nextAfter || '';
     }
   } catch (ex) {
-    if (ev.table === table) ev.rowsNote = ex?.sessionInvalidated ? '' : dataRefusal(ex, 'Could not read the rest of the rows.');
+    if (inScope() && ev.table === table) ev.rowsNote = ex?.sessionInvalidated ? '' : dataRefusal(ex, 'Could not read the rest of the rows.');
   } finally {
+    if (!inScope()) return;
     ev.loadingAll = false;
     if (ev.table === table) ev.rowsLoading = false;   // another table opened meanwhile keeps its own read's state
     paintData();
@@ -918,7 +932,7 @@ function dataLibraryHtml(tables) {
     <div class="ev-tbl ${open ? '' : 'is-closed'}">
       <span class="ev-tbl-n">${ico(open ? 'database' : 'lock', 16)}<span class="ev-tbl-name">${e(t.table)}</span>${t.count != null ? `<span class="adm-muted">· ${e(countWord(t.count, 'row', 'rows'))}</span>` : ''}</span>
       <span class="ev-tbl-meta">${t.updatedAt ? e(D.fmtDate(t.updatedAt)) : ''}</span>
-      ${open ? iconBtn('data-open', 'external', 'Open the table', `data-table="${e(t.table)}"`) : ''}
+      ${open ? iconBtn('data-open', 'external', 'Open the table', `data-table="${e(t.table)}"`) + studioResourceAction('table', t.table) : ''}
       ${line ? `<span class="ev-tbl-who">${e(line)}</span>` : ''}
     </div>`;
   };
@@ -1166,7 +1180,7 @@ function dataHtml() {
     const open = rows && ev.openRow ? rows.find(r => r.key === ev.openRow) : null;
     // who sees it and who changes rows, under the head (accessHtml), once the listing carries the table's policy
     const t = currentTable(), pol = policyOf(t);
-    const access = open || !pol ? '' : accessHtml(t, pol);
+    const access = (open || !pol ? '' : accessHtml(t, pol)) + studioTableAction(ev.table);
     const head = `
       <div class="ev-data-head">
         <button class="btn btn-sm ev-btn-ico" type="button" data-env-action="${open ? 'data-row-back' : 'data-close'}">${ico('chevron')}<span>${open ? e(ev.table) : 'All tables'}</span></button>
@@ -1498,11 +1512,24 @@ function renderFileTree(node, prefix, depth) {
         </div>
         <div class="ev-actions-cell" style="display:flex;gap:4px;flex:none;">
           ${viewTypeFor(f.name) ? iconBtn('open', 'external', 'Open in a new tab', `data-name="${e(f.name)}"`) : ''}
+          ${f.committed === false ? '' : studioResourceAction('file', f.name)}
           ${iconBtn('download', 'download', 'Download', `data-name="${e(f.name)}"`)}
         </div>
       </div>`;
   }
   return html;
+}
+
+function studioTableAction(name) {
+  const table = (ev.tables || []).find(t => t.table === name);
+  return table && tableCanRead(table) ? studioResourceAction('table', name) : '';
+}
+function studioResourceAction(kind, name) {
+  const environment = ev.view?.tenant?.environmentId;
+  if (!environment || !name || !canWrite() || ev.resourceTeam !== ev.teamId || teamId() !== ev.teamId) return '';
+  const e = D.escapeHtml;
+  return leadBtn('studio-resource', 'external', 'Use in Studio',
+    `data-kind="${kind}" data-name="${e(name)}" data-environment="${e(environment)}" data-team="${e(ev.teamId)}" data-area="${ev.lane}" data-session="${sessionVersion()}"`);
 }
 
 function filesHtml() {
@@ -4713,6 +4740,14 @@ export function bindEnvironmentActions(deps) {
     if (a === 'lane-sandbox') return void setLane('sandbox');
     if (a === 'sandbox-setup') return void setupSandbox(btn);
     if (a === 'export') return void exportEnvironment(btn);
+    if (a === 'studio-resource') {
+      const { kind, name, environment, team, area, session } = btn.dataset;
+      if (!canWrite() || ev.resourceTeam !== ev.teamId || !window.pragSessionActive?.() || String(sessionVersion()) !== session ||
+          environment !== ev.view?.tenant?.environmentId || team !== ev.teamId || team !== teamId() ||
+          (team && team !== environment) || area !== ev.lane || area !== laneChoice()) return;
+      window.pragOpenStudio({ resource: kind, name, environment });
+      return;
+    }
     if (a === 'open-software') return void openSoftware(btn);
     if (a === 'provision') return void provision(btn);
     if (a === 'open') return void openFile(btn.dataset.name || '', btn, 'open');

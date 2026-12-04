@@ -92,6 +92,7 @@ function jobHtml(j, can, e) {
       <p class="acct-card-note ev-agent-run">${e(String(p.done || 0))} of ${e(String(s.readable || 0))} files read${p.failed ? `, ${p.failed} failed` : ''}${p.skipped ? `, ${p.skipped} skipped` : ''} · ${countWord(p.records || 0, 'record', 'records')}${p.review ? `, ${p.review} for a person` : ''}${p.priceCents ? ` · ${e(centsWords(p.priceCents))} of credit` : p.costCents ? ` · ${e(centsWords(p.costCents))} on your account` : ''}</p>
       <p class="acct-card-note ev-agent-run">${timelineWords(j, e)}</p>
       <div class="act-row ev-agent-actions">
+        ${X.tableAction?.(j.table) || ''}
         ${iconBtn('import-open', 'external', 'Open the table in the Data card', `data-table="${e(j.table || '')}"`)}
         ${can && j.status === 'RUNNING' ? leadBtn('import-pause', 'pause', 'Pause', `data-id="${e(j.id)}"`) : ''}
         ${can && j.status === 'PAUSED' ? leadBtn('import-resume', 'play', 'Resume', `data-id="${e(j.id)}"`) : ''}

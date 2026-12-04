@@ -28,3 +28,13 @@ test('an account or work-area change while minting refuses the stale Studio dest
   resolve({ok:true,status:200,json:async()=>({code:'x'.repeat(43)})});await pending;assert.equal(f.targets.length,0);assert.match(f.messages.at(-1).message,/changed/);
  }
 });
+
+test('file and workspace handoffs preserve the selected team and area and ignore scope supplied by the item', async () => {
+ for (const extra of [{resource:'file',name:'Artwork/Logo (4)+new.png',environment:'environment-a'}, {workspace:'ws-a',environment:'environment-a'}]) {
+  const f=fixture();
+  await f.context.goToSoftware('https://studio.example.test',{...extra,team:'other',workLane:'live',token:'never-pass'});
+  const p=new URLSearchParams(new URL(f.targets[0]).hash.slice(1));
+  assert.equal(p.get('environment'),'environment-a');assert.equal(p.get('team'),'environment-a');assert.equal(p.get('workLane'),'sandbox');
+  assert.equal(p.get('item'),extra.name??null);assert.equal(p.get('workspace'),extra.workspace??null);assert.equal(p.has('token'),false);
+ }
+});

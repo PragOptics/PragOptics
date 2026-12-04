@@ -892,6 +892,20 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       const more = /^[A-Za-z0-9_=&-]{1,120}$/.test(String(extra || "")) ? String(extra) : "";
       const selection = accountSelection(sessionStorage), token = accessToken();
       const params = new URLSearchParams(more);
+      if (extra && typeof extra === 'object') {
+        const { resource, name, environment, workspace, project } = extra;
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(environment || '') || !token || !isSessionActive()) return;
+        if (workspace || project) {
+          const id = workspace || project;
+          if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return;
+          params.set(workspace ? 'workspace' : 'project', id);
+        } else {
+          if (!['file', 'table'].includes(resource) || typeof name !== 'string' || !name || name.length > 255) return;
+          params.set('resource', resource);
+          params.set('item', name);
+        }
+        params.set('environment', environment);
+      }
       params.set('team', selection.team); params.set('workLane', selection.workLane);
       let target = `${base}/#${params}`;
       if (token && isSessionActive()) {

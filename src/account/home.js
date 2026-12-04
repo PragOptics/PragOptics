@@ -31,11 +31,11 @@ function teamId() { try { return sessionStorage.getItem(TEAM_KEY) || ''; } catch
 function tq(path) {
   const params = new URLSearchParams();
   const team = teamId(); if (team) params.set('tenant', team);
-  if (/^\/environment\/(projects|publish|data|files|connections|approvals)(?:[/?]|$)/.test(path)) params.set('lane', accountSelection(sessionStorage).workLane);
+  if (/^\/environment\/(projects|studio|publish|data|files|connections|approvals)(?:[/?]|$)/.test(path)) params.set('lane', accountSelection(sessionStorage).workLane);
   return `${PRAG_API_BASE}${path}${params.size ? (path.includes('?') ? '&' : '?') + params : ''}`;
 }
 function card(o) { return sharedCard({ ...o, key: 'home:' + o.key }); }
-function when(s) { try { return s && D.fmtDate ? D.fmtDate(s) : (s ? new Date(s).toLocaleDateString() : ''); } catch { return ''; } }
+function when(s, deps = D) { try { return s && deps.fmtDate ? deps.fmtDate(s) : (s ? new Date(s).toLocaleDateString() : ''); } catch { return ''; } }
 function count(n, one, many) { const k = Number(n) || 0; return `${k} ${k === 1 ? one : many}`; }
 function sizeWord(bytes) { const b = Number(bytes) || 0; return b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`; }
 function hostOnly(u) { return String(u || '').replace(/^https?:\/\//, '').replace(/\/+$/, ''); }
@@ -72,7 +72,7 @@ async function load() {
       return null;
     }
   };
-  const [p, s, d, c, m, dt, fl, ap] = await Promise.all([
+  const [p, s, d, c, m, dt, fl, ap, studio] = await Promise.all([
     read('projects', '/environment/projects'),
     read('sites', '/environment/publish'),
     read('domains', '/environment/domains'),
@@ -81,11 +81,14 @@ async function load() {
     read('data', '/environment/data'),
     read('files', '/environment/files?limit=200'),
     // what waits for a decision (2026-11-02, approvals): a line on Home only when something does
-    read('approvals', '/environment/approvals')
+    read('approvals', '/environment/approvals'), read('workspace', '/environment/studio')
   ]);
   const current = accountSelection(sessionStorage);
   if (generation !== loadGeneration || session !== sessionVersion() || current.team !== selection.team || current.workLane !== selection.workLane) return;
   hm.errs = errs;
+  hm.environment = p?.environmentId;
+  hm.sandbox = selection.workLane === 'sandbox';
+  hm.workspaces = studio?.environmentId && studio.environmentId === hm.environment && studio.lane === selection.workLane ? studio.state?.workspaces : null;
   hm.projects = Array.isArray(p?.projects) ? p.projects : null; hm.projectsComplete = Array.isArray(p?.projects) && p.truncated !== true && !p.nextCursor && (p.truncated === false || p.projects.length < 500); hm.sites = s?.sites || null; hm.domains = d?.domains || null;
   hm.connections = c?.connections || null; hm.connectionAccess = connectionAccessMode(c); hm.members = m?.members || null;
   hm.data = dt?.tables || null; hm.files = fl?.items || null;
@@ -159,13 +162,13 @@ async function removeSite(slug) {
 
 /* ---------- the cards ---------- */
 
-function projectsCard() {
-  const e = D.escapeHtml, list = hm.projects || [];
+export function projectsCard(model = hm, deps = D, renderCard = card) {
+  const e = deps.escapeHtml, list = model.projects || [];
   // Join each project to its published site (site.project === project.id) and to a serving domain.
   const siteOf = {};
-  for (const s of (hm.sites || [])) { if (s && s.project && !siteOf[s.project]) siteOf[s.project] = s; }
+  for (const s of (model.sites || [])) { if (s && s.project && !siteOf[s.project]) siteOf[s.project] = s; }
   const liveHostOf = {};
-  for (const d of (hm.domains || [])) { const sv = d && d.serve; if (sv && sv.status === 'SERVING' && sv.site) liveHostOf[sv.site] = d.host; }
+  for (const d of (model.domains || [])) { const sv = d && d.serve; if (sv && sv.status === 'SERVING' && sv.site) liveHostOf[sv.site] = d.host; }
   // Names are labels, not identities. Distinct projects remain visible even
   // when they share a name; actual version history belongs to each project.
   const names = new Map();
@@ -174,20 +177,33 @@ function projectsCard() {
   const isSite = p => String(p.kind || '').toLowerCase() === 'website';
   const stateLine = (p) => {
     const site = siteOf[p.id], host = site ? liveHostOf[site.slug] : '';
+    if (site && model.sandbox) return 'Published in Sandbox';
     if (site && host) return `${ico('globe', 13)} Public at <a href="https://${e(host)}" target="_blank" rel="noopener">${e(host)}</a>`;
+    if (site && model.domains == null) return 'Public site · domain status unavailable';
+    if (!site && model.sites == null) return 'Publication status unavailable';
     if (site) return `${ico('globe', 13)} Public site <span class="adm-muted">· no connected domain</span>`;
     return `<span class="adm-muted">In the Studio</span>`;
   };
   const openIcon = (p) => `<button class="btn btn-sm btn-ico" type="button" data-home-action="open-project" data-id="${e(p.id)}" data-tip="Open in the studio" aria-label="Open ${e(p.name || p.id)} in the studio">${ico('external')}</button>`;
   const partRow = (p) => `<div class="hm-part"><span class="hm-part-n">${ico(isSite(p) ? 'globe' : 'box', 14)} ${e(p.name || p.id)} <span class="adm-muted">${e(kindWord(p.kind))}${e(identity(p))}</span></span>${openIcon(p)}</div>`;
-  const primarySites = list.filter(isSite);
-  const parts = list.filter(p => !isSite(p));
+  const graph = model.workspaces, byId = new Map(list.map(p => [p.id, p])), grouped = new Set();
+  const groups = [];
+  for (const w of Array.isArray(graph?.index) ? graph.index : []) {
+    const ids = graph.recs?.[w.id]?.members;
+    if (!Array.isArray(ids) || !/^[A-Za-z0-9_-]{1,64}$/.test(w.id)) continue;
+    const members = [...new Set(ids)].map(id => byId.get(id)).filter(Boolean);
+    if (!members.length) continue;
+    members.forEach(p => grouped.add(p.id));
+    groups.push({ workspace: w, members, face: members.find(isSite) || members.find(p => p.kind === 'webapp') || members[0] });
+  }
+  const primarySites = list.filter(p => isSite(p) && !grouped.has(p.id));
+  const parts = list.filter(p => !isSite(p) && !grouped.has(p.id));
   const newest = (a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
   primarySites.sort(newest); parts.sort(newest);
   // Keep projects separate unless Studio has an actual connection between them.
-  hm.openWs = hm.openWs || new Set();
+  model.openWs = model.openWs || new Set();
   const wsRow = (w) => {
-    const meta = [kindWord(w.kind), w.version != null ? `v${w.version}` : '', w.updatedAt ? `updated ${when(w.updatedAt)}` : ''].filter(Boolean).join(' · ');
+    const meta = [kindWord(w.kind), w.version != null ? `v${w.version}` : '', w.updatedAt ? `updated ${when(w.updatedAt, deps)}` : ''].filter(Boolean).join(' · ');
     return `
     <div class="hm-ws">
       <div class="hm-ws-head">
@@ -200,7 +216,7 @@ function projectsCard() {
     </div>`;
   };
   const partsDrawer = (id, label, sub, arr) => {
-    const open = hm.openWs.has(id);
+    const open = model.openWs.has(id);
     return `
     <div class="hm-ws${open ? ' is-open' : ''}">
       <div class="hm-ws-head">
@@ -210,16 +226,25 @@ function projectsCard() {
       ${open ? `<div class="hm-parts">${arr.map(partRow).join('')}</div>` : ''}
     </div>`;
   };
-  const tree = primarySites.map(w => wsRow(w)).join('') + (parts.length
+  const connected = groups.map(({ workspace, members, face }) => {
+    const id = workspace.id, open = model.openWs.has(id), label = workspace.name || face.name;
+    return `<div class="hm-ws${open ? ' is-open' : ''}"><div class="hm-ws-head">
+      <button class="hm-ws-toggle" type="button" data-home-action="toggle-ws" data-id="${e(id)}" aria-expanded="${open}" aria-label="Show projects in ${e(label)}">${ico('chevron', 16)}</button>
+      <div class="hm-row-main"><p class="hm-row-t">${e(label)} <span class="acct-tag is-primary">connected workspace</span></p>
+      <p class="hm-row-s">${count(members.length, 'project', 'projects')}${isSite(face) ? ' · ' + stateLine(face) : ''}</p></div>
+      <div class="hm-row-act">${leadBtn({ home: 'open-workspace' }, 'external', 'Open in the studio', `data-id="${e(id)}"`, 'btn-primary')}</div></div>
+      ${open ? `<div class="hm-parts">${members.map(partRow).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const tree = connected + primarySites.map(w => wsRow(w)).join('') + (parts.length
     ? partsDrawer('__parts__', 'Other projects', 'Apps, notebooks and data projects. Open Studio to inspect their connections.', parts) : '');
   const body = `
-    ${errLine('projects')}
-    ${hm.projects === null ? '' : (list.length ? `${tree}` : '<p class="acct-empty">No projects yet. Open the studio and the first one you save lands here.</p>')}
-    ${hm.projects && !hm.projectsComplete ? '<p class="acct-card-note">Showing the available projects. This is not the full inventory.</p>' : ''}
+    ${model.errs.projects ? `<p class="acct-error">${e(model.errs.projects)}</p>` : ''}
+    ${model.projects === null ? '' : (list.length ? `${tree}` : '<p class="acct-empty">No projects yet. Open the studio and the first one you save lands here.</p>')}
+    ${model.projects && !model.projectsComplete ? '<p class="acct-card-note">Showing the available projects. This is not the full inventory.</p>' : ''}
     <p class="acct-card-note hm-start">Start a website: open the Studio to build from scratch, from a template, or import a site you already have.</p>
     <div class="acct-actions-row act-row">${leadBtn({ home: 'open-studio' }, 'external', 'Open the studio', '', list.length ? '' : 'btn-primary')}</div>`;
-  const summary = hm.projects ? `${hm.projectsComplete ? '' : 'Showing '}${count(primarySites.length, 'website', 'websites')}${parts.length ? ` · ${count(parts.length, 'other project', 'other projects')}` : ''}` : (hm.errs.projects ? 'not read' : '');
-  return card({ key: 'projects', icon: 'box', title: 'Projects', summary, body });
+  const summary = model.projects ? `${model.projectsComplete ? '' : 'Showing '}${count(list.filter(isSite).length, 'website', 'websites')}${parts.length ? ` · ${count(parts.length, 'other project', 'other projects')}` : ''}` : (model.errs.projects ? 'not read' : '');
+  return renderCard({ key: 'projects', icon: 'box', title: 'Projects', summary, body });
 }
 
 function sitesCard() {
@@ -325,7 +350,7 @@ export function bindHomeActions(deps) {
   D = deps;
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-home-action]');
-    if (!btn) return;
+    if (!btn || btn.closest('#evStudioProjects')) return;
     const a = btn.dataset.homeAction;
     // the studio, through the one-time handoff the site already makes (runtime/bootstrap.js goToSoftware); a project id
     // rides along as project=<id> for the studio to open that project (the studio reads it from the same fragment)
@@ -335,6 +360,9 @@ export function bindHomeActions(deps) {
     if (a === 'remove-cancel') { e.preventDefault(); hm.removeArm = ''; paint(); return; }
     if (a === 'remove-site') { e.preventDefault(); const slug = String(btn.dataset.slug || ''); hm.removeArm = ''; removeSite(slug); return; }
     if (a === 'open-studio') { e.preventDefault(); window.pragOpenStudio?.(''); return; }
-    if (a === 'open-project') { e.preventDefault(); const id = String(btn.dataset.id || ''); if (id) window.pragOpenStudio?.(`project=${encodeURIComponent(id)}`); }
+    if (a === 'open-workspace' && hm.workspaces?.recs?.[btn.dataset.id]?.members && hm.environment) {
+      e.preventDefault(); window.pragOpenStudio?.({ workspace: btn.dataset.id, environment: hm.environment }); return;
+    }
+    if (a === 'open-project') { e.preventDefault(); const id = String(btn.dataset.id || ''); if (id && hm.environment) window.pragOpenStudio?.({project: id, environment: hm.environment}); }
   });
 }
