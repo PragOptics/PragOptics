@@ -249,10 +249,10 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
   const tree = connected + primarySites.map(w => wsRow(w)).join('') + (parts.length
     ? partsDrawer('__parts__', 'Other projects', 'Apps, notebooks and data projects. Open Studio to inspect their connections.', parts) : '');
   const body = `
+    <div class="acct-actions-row act-row">${model.environment && model.createAllowed !== false ? leadBtn({ home: 'start-project' }, 'plus', 'Start a project', '', 'btn-primary') : ''}${leadBtn({ home: 'open-studio' }, 'external', 'Studio home')}</div>
     ${model.errs.projects ? `<p class="acct-error">${e(model.errs.projects)}</p>` : ''}
     ${model.projects === null ? '' : (list.length ? `${tree}` : '<p class="acct-empty">Your saved projects will appear here.</p>')}
-    ${model.projects && !model.projectsComplete ? '<p class="acct-card-note">Showing the available projects. This is not the full inventory.</p>' : ''}
-    <div class="acct-actions-row act-row">${model.environment && model.createAllowed !== false ? leadBtn({ home: 'start-project' }, 'plus', 'Start a project', '', 'btn-primary') : ''}${leadBtn({ home: 'open-studio' }, 'external', 'Studio home')}</div>`;
+    ${model.projects && !model.projectsComplete ? '<p class="acct-card-note">Showing the available projects. This is not the full inventory.</p>' : ''}`;
   const summary = model.projects ? `${model.projectsComplete ? '' : 'Showing '}${count(list.filter(isSite).length, 'website', 'websites')}${parts.length ? ` · ${count(parts.length, 'other project', 'other projects')}` : ''}` : (model.errs.projects ? 'not read' : '');
   return renderCard({ key: 'projects', icon: 'box', title: 'Projects', summary, body });
 }
