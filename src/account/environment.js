@@ -337,7 +337,7 @@ async function loadStudioProjects(requestedTeam = ev.teamId) {
   const team = ev.teamId, lane = ev.lane, environmentId = ev.view.tenant.environmentId, version = sessionVersion();
   const current = () => host.isConnected && sessionVersion() === version && ev.view?.tenant?.environmentId === environmentId &&
     ev.teamId === team && teamId() === team && (!team || team === environmentId) && ev.lane === lane && laneChoice() === lane;
-  const model = { environment: environmentId, projects: null, projectsComplete: false, sites: null, domains: null, errs: {}, openWs: new Set(), sandbox: lane === 'sandbox' };
+  const model = { environment: environmentId, createAllowed: canWrite(), projects: null, projectsComplete: false, sites: null, domains: null, errs: {}, openWs: new Set(), sandbox: lane === 'sandbox' };
   function paintProjects() {
     if (current()) host.innerHTML = projectsCard(model, D, options => sharedCard({ ...options, key: 'environment:projects' }));
   }
@@ -357,7 +357,8 @@ async function loadStudioProjects(requestedTeam = ev.teamId) {
       model.openWs.has(id) ? model.openWs.delete(id) : model.openWs.add(id); paintProjects();
     } else if (action === 'open-workspace' && Array.isArray(model.workspaces?.recs?.[id]?.members)) {
       window.pragOpenStudio({ workspace: id, environment: environmentId });
-    } else if (action === 'open-studio') window.pragOpenStudio('');
+    } else if (action === 'start-project' && canWrite()) window.pragOpenStudio({ start: 'new', environment: environmentId, from: 'environment' });
+    else if (action === 'open-studio') window.pragOpenStudio({start:'home', environment:environmentId, from:'environment'});
     else if (action === 'open-project' && ev.projectInfo?.has(id)) {
       if (/^[A-Za-z0-9_-]{3,64}$/.test(id)) window.pragOpenStudio({project: id, environment: environmentId});
       else { model.errs.projects = 'Open this older project from Studio home.'; paintProjects(); }
@@ -809,9 +810,17 @@ async function loadTables() {
   // the table opens and the row with it, instead of the library the person then has to walk
   let want = null;
   try { want = JSON.parse(sessionStorage.getItem('pragoptics_open_table') || 'null'); sessionStorage.removeItem('pragoptics_open_table'); } catch { want = null; }
+  if (want && Object.hasOwn(want, 'environment') &&
+      (!want.environment || want.environment !== ev.view?.tenant?.environmentId || want.lane !== LANE || want.area !== ev.lane || ev.resourceTeam !== ev.teamId)) {
+    ev.rowsNote = 'This table belongs to a different environment or work area. Open it from that environment.';
+    D.showError('evError', ev.rowsNote); return;
+  }
   const wanted = want && want.table ? (ev.tables || []).find(t => t.table === want.table) : null;
   // a table this role cannot read is not opened (it would read as empty): the card says who sees it (2026-11-03, 1.3)
-  if (wanted && !tableCanRead(wanted)) { ev.rowsNote = closedTableWords(wanted); paintData(); }
+  if (want?.environment && !wanted) {
+    ev.rowsNote = ev.tablesNote || 'This table is unavailable in the selected environment.';
+    D.showError('evError', ev.rowsNote);
+  } else if (wanted && !tableCanRead(wanted)) { ev.rowsNote = closedTableWords(wanted); paintData(); }
   else if (wanted) {
     await loadRows(want.table);
     if (want.row && ev.table === want.table) { ev.openRow = String(want.row); paintData(); }
@@ -932,7 +941,7 @@ function dataLibraryHtml(tables) {
     <div class="ev-tbl ${open ? '' : 'is-closed'}">
       <span class="ev-tbl-n">${ico(open ? 'database' : 'lock', 16)}<span class="ev-tbl-name">${e(t.table)}</span>${t.count != null ? `<span class="adm-muted">· ${e(countWord(t.count, 'row', 'rows'))}</span>` : ''}</span>
       <span class="ev-tbl-meta">${t.updatedAt ? e(D.fmtDate(t.updatedAt)) : ''}</span>
-      ${open ? iconBtn('data-open', 'external', 'Open the table', `data-table="${e(t.table)}"`) + studioResourceAction('table', t.table) : ''}
+      ${open ? leadBtn('data-open', 'database', 'View rows', `data-table="${e(t.table)}"`) + studioResourceAction('table', t.table) : ''}
       ${line ? `<span class="ev-tbl-who">${e(line)}</span>` : ''}
     </div>`;
   };
@@ -1528,8 +1537,9 @@ function studioResourceAction(kind, name) {
   const environment = ev.view?.tenant?.environmentId;
   if (!environment || !name || !canWrite() || ev.resourceTeam !== ev.teamId || teamId() !== ev.teamId) return '';
   const e = D.escapeHtml;
-  return leadBtn('studio-resource', 'external', 'Use in Studio',
-    `data-kind="${kind}" data-name="${e(name)}" data-environment="${e(environment)}" data-team="${e(ev.teamId)}" data-area="${ev.lane}" data-session="${sessionVersion()}"`);
+  const attrs = `data-kind="${kind}" data-name="${e(name)}" data-environment="${e(environment)}" data-team="${e(ev.teamId)}" data-area="${ev.lane}" data-session="${sessionVersion()}"`;
+  const attach = leadBtn('studio-resource', 'external', kind === 'file' ? 'Use in Studio' : 'Use in a project', attrs);
+  return kind === 'table' ? leadBtn('studio-resource', 'plus', 'Build an app from this table', attrs + ' data-purpose="build-app"') + attach : attach;
 }
 
 function filesHtml() {
@@ -4745,7 +4755,7 @@ export function bindEnvironmentActions(deps) {
       if (!canWrite() || ev.resourceTeam !== ev.teamId || !window.pragSessionActive?.() || String(sessionVersion()) !== session ||
           environment !== ev.view?.tenant?.environmentId || team !== ev.teamId || team !== teamId() ||
           (team && team !== environment) || area !== ev.lane || area !== laneChoice()) return;
-      window.pragOpenStudio({ resource: kind, name, environment });
+      window.pragOpenStudio({ resource: kind, name, environment, ...(btn.dataset.purpose === 'build-app' && kind === 'table' ? { purpose: 'build-app' } : {}) });
       return;
     }
     if (a === 'open-software') return void openSoftware(btn);

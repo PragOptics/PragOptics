@@ -72,7 +72,7 @@ async function load() {
       return null;
     }
   };
-  const [p, s, d, c, m, dt, fl, ap, studio] = await Promise.all([
+  const [projectIndex, s, d, c, m, dt, fl, ap, studio, view] = await Promise.all([
     read('projects', '/environment/projects'),
     read('sites', '/environment/publish'),
     read('domains', '/environment/domains'),
@@ -81,12 +81,17 @@ async function load() {
     read('data', '/environment/data'),
     read('files', '/environment/files?limit=200'),
     // what waits for a decision (2026-11-02, approvals): a line on Home only when something does
-    read('approvals', '/environment/approvals'), read('workspace', '/environment/studio')
+    read('approvals', '/environment/approvals'), read('workspace', '/environment/studio'), read('tenant', '/tenant')
   ]);
   const current = accountSelection(sessionStorage);
   if (generation !== loadGeneration || session !== sessionVersion() || current.team !== selection.team || current.workLane !== selection.workLane) return;
   hm.errs = errs;
-  hm.environment = p?.environmentId;
+  const target = selection.team === 'own' ? view?.tenant?.environmentId || projectIndex?.environmentId : selection.team;
+  const p = projectIndex?.environmentId === target && projectIndex?.lane === selection.workLane ? projectIndex : null;
+  if (projectIndex && !p) errs.projects = 'Could not verify the projects in this work area.';
+  hm.environment = target;
+  hm.createAllowed = view?.tenant?.environmentId === hm.environment && (!p?.environmentId || p.environmentId === hm.environment) &&
+    view?.tenant?.phase === 'READY' && ['owner','admin','developer','member','agent'].includes(view.membership?.role);
   hm.sandbox = selection.workLane === 'sandbox';
   hm.workspaces = studio?.environmentId && studio.environmentId === hm.environment && studio.lane === selection.workLane ? studio.state?.workspaces : null;
   hm.projects = Array.isArray(p?.projects) ? p.projects : null; hm.projectsComplete = Array.isArray(p?.projects) && p.truncated !== true && !p.nextCursor && (p.truncated === false || p.projects.length < 500); hm.sites = s?.sites || null; hm.domains = d?.domains || null;
@@ -177,15 +182,21 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
   const isSite = p => String(p.kind || '').toLowerCase() === 'website';
   const stateLine = (p) => {
     const site = siteOf[p.id], host = site ? liveHostOf[site.slug] : '';
-    if (site && model.sandbox) return 'Published in Sandbox';
-    if (site && host) return `${ico('globe', 13)} Public at <a href="https://${e(host)}" target="_blank" rel="noopener">${e(host)}</a>`;
-    if (site && model.domains == null) return 'Public site · domain status unavailable';
+    const latest = Number(p.version);
+    const savedLater = site && Date.parse(p.updatedAt) > Date.parse(site.publishedAt);
+    const release = (latest > 0 ? ` · Account draft v${latest}` : '') + (savedLater ? ' · Saved after the last publication' : '');
+    if (site && model.sandbox) return 'Published in Sandbox' + release;
+    if (site && host) return `${ico('globe', 13)} Public at <a href="https://${e(host)}" target="_blank" rel="noopener">${e(host)}</a>` + release;
+    if (site && model.domains == null) return 'Public site · domain status unavailable' + release;
     if (!site && model.sites == null) return 'Publication status unavailable';
-    if (site) return `${ico('globe', 13)} Public site <span class="adm-muted">· no connected domain</span>`;
-    return `<span class="adm-muted">In the Studio</span>`;
+    if (site) return `${ico('globe', 13)} Public site <span class="adm-muted">· no connected domain</span>` + release;
+    return `<span class="adm-muted">Draft · unpublished</span>` + release;
   };
-  const openIcon = (p) => `<button class="btn btn-sm btn-ico" type="button" data-home-action="open-project" data-id="${e(p.id)}" data-tip="Open in the studio" aria-label="Open ${e(p.name || p.id)} in the studio">${ico('external')}</button>`;
-  const partRow = (p) => `<div class="hm-part"><span class="hm-part-n">${ico(isSite(p) ? 'globe' : 'box', 14)} ${e(p.name || p.id)} <span class="adm-muted">${e(kindWord(p.kind))}${e(identity(p))}</span></span>${openIcon(p)}</div>`;
+  const openIcon = (p) => `<button class="btn btn-sm btn-lead" type="button" data-home-action="open-project" data-id="${e(p.id)}" data-tip="Open this project in Studio" aria-label="Open ${e(p.name || p.id)} in the studio">${ico('external')}<span>Open project</span></button>`;
+  const partRow = p => {
+    const status = isSite(p) || p.kind === 'webapp' ? stateLine(p) : '';
+    return `<div class="hm-part"><div class="hm-part-info"><span class="hm-part-n">${ico(isSite(p) ? 'globe' : 'box', 14)} ${e(p.name || p.id)} <span class="adm-muted">${e(kindWord(p.kind))}${e(identity(p))}</span></span>${status ? `<p class="hm-row-s">${status}</p>` : ''}</div>${openIcon(p)}</div>`;
+  };
   const graph = model.workspaces, byId = new Map(list.map(p => [p.id, p])), grouped = new Set();
   const groups = [];
   for (const w of Array.isArray(graph?.index) ? graph.index : []) {
@@ -231,7 +242,7 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
     return `<div class="hm-ws${open ? ' is-open' : ''}"><div class="hm-ws-head">
       <button class="hm-ws-toggle" type="button" data-home-action="toggle-ws" data-id="${e(id)}" aria-expanded="${open}" aria-label="Show projects in ${e(label)}">${ico('chevron', 16)}</button>
       <div class="hm-row-main"><p class="hm-row-t">${e(label)} <span class="acct-tag is-primary">connected workspace</span></p>
-      <p class="hm-row-s">${count(members.length, 'project', 'projects')}${isSite(face) ? ' · ' + stateLine(face) : ''}</p></div>
+      <p class="hm-row-s">${count(members.length, 'project', 'projects')}${(isSite(face) || face.kind === 'webapp') ? ' · ' + stateLine(face) : ''}</p></div>
       <div class="hm-row-act">${leadBtn({ home: 'open-workspace' }, 'external', 'Open in the studio', `data-id="${e(id)}"`, 'btn-primary')}</div></div>
       ${open ? `<div class="hm-parts">${members.map(partRow).join('')}</div>` : ''}</div>`;
   }).join('');
@@ -239,10 +250,9 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
     ? partsDrawer('__parts__', 'Other projects', 'Apps, notebooks and data projects. Open Studio to inspect their connections.', parts) : '');
   const body = `
     ${model.errs.projects ? `<p class="acct-error">${e(model.errs.projects)}</p>` : ''}
-    ${model.projects === null ? '' : (list.length ? `${tree}` : '<p class="acct-empty">No projects yet. Open the studio and the first one you save lands here.</p>')}
+    ${model.projects === null ? '' : (list.length ? `${tree}` : '<p class="acct-empty">Your saved projects will appear here.</p>')}
     ${model.projects && !model.projectsComplete ? '<p class="acct-card-note">Showing the available projects. This is not the full inventory.</p>' : ''}
-    <p class="acct-card-note hm-start">Start a website: open the Studio to build from scratch, from a template, or import a site you already have.</p>
-    <div class="acct-actions-row act-row">${leadBtn({ home: 'open-studio' }, 'external', 'Open the studio', '', list.length ? '' : 'btn-primary')}</div>`;
+    <div class="acct-actions-row act-row">${model.environment && model.createAllowed !== false ? leadBtn({ home: 'start-project' }, 'plus', 'Start a project', '', 'btn-primary') : ''}${leadBtn({ home: 'open-studio' }, 'external', 'Studio home')}</div>`;
   const summary = model.projects ? `${model.projectsComplete ? '' : 'Showing '}${count(list.filter(isSite).length, 'website', 'websites')}${parts.length ? ` · ${count(parts.length, 'other project', 'other projects')}` : ''}` : (model.errs.projects ? 'not read' : '');
   return renderCard({ key: 'projects', icon: 'box', title: 'Projects', summary, body });
 }
@@ -359,10 +369,11 @@ export function bindHomeActions(deps) {
     if (a === 'remove-arm') { e.preventDefault(); hm.removeArm = String(btn.dataset.slug || ''); paint(); return; }
     if (a === 'remove-cancel') { e.preventDefault(); hm.removeArm = ''; paint(); return; }
     if (a === 'remove-site') { e.preventDefault(); const slug = String(btn.dataset.slug || ''); hm.removeArm = ''; removeSite(slug); return; }
-    if (a === 'open-studio') { e.preventDefault(); window.pragOpenStudio?.(''); return; }
+    if (a === 'start-project' && hm.createAllowed && hm.environment) { e.preventDefault(); window.pragOpenStudio?.({ start: 'new', environment: hm.environment, from: 'home' }); return; }
+    if (a === 'open-studio') { e.preventDefault(); window.pragOpenStudio?.(hm.environment ? {start:'home', environment:hm.environment, from:'home'} : ''); return; }
     if (a === 'open-workspace' && hm.workspaces?.recs?.[btn.dataset.id]?.members && hm.environment) {
-      e.preventDefault(); window.pragOpenStudio?.({ workspace: btn.dataset.id, environment: hm.environment }); return;
+      e.preventDefault(); window.pragOpenStudio?.({ workspace: btn.dataset.id, environment: hm.environment, from: 'home' }); return;
     }
-    if (a === 'open-project') { e.preventDefault(); const id = String(btn.dataset.id || ''); if (id && hm.environment) window.pragOpenStudio?.({project: id, environment: hm.environment}); }
+    if (a === 'open-project') { e.preventDefault(); const id = String(btn.dataset.id || ''); if (id && hm.environment) window.pragOpenStudio?.({project: id, environment: hm.environment, from: 'home'}); }
   });
 }

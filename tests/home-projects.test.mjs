@@ -54,3 +54,26 @@ test('the connected website and its members use actual workspace membership, inc
  assert.equal((html.match(/data-id="shared-app"/g)||[]).length,1);assert.doesNotMatch(html,/data-id="unrelated"/);
  assert.match(html,/data-id="site-a"/);assert.doesNotMatch(html,/data-id="site-b"/);
 });
+
+test('publication and draft status compare actual server timestamps',()=>{
+ const project={id:'site-one',kind:'website',name:'Shop',version:4,updatedAt:'2026-12-04T18:00:00Z'};
+ const site={project:project.id,slug:'shop',publishedAt:'2026-12-04T17:00:00Z'};
+ const render=entry=>fixture({projects:[project],sites:[entry]}).projectsCard().body;
+ assert.match(render(site),/Account draft v4 · Saved after the last publication/);
+ assert.doesNotMatch(render({...site,publishedAt:null}),/Saved after the last publication/);
+ assert.doesNotMatch(render({...site,publishedAt:'2026-12-04T19:00:00Z'}),/Saved after the last publication/);
+});
+
+test('the Home creation action follows the environment membership and ignores a different work area',async()=>{
+ for(const [role,lane] of [['agent','sandbox'],['viewer','sandbox'],['member','live']]){
+  const selection={team:'customer',workLane:'sandbox'},hm={};
+  const tenant={tenant:{environmentId:'customer',phase:'READY',tier:'free'},membership:{role}};
+  const responses={'/tenant':tenant,'/environment/projects':{environmentId:'customer',lane,projects:[{id:'saved-project'}]},'/environment/studio':{environmentId:'customer',lane,state:{workspaces:{}}}};
+  const ctx={loadGeneration:0,sessionVersion:()=>1,accountSelection:()=>selection,sessionStorage:{},hm,
+    D:{apiFetch:async path=>responses[path]||{}},tq:x=>x,connectionAccessMode:()=>null,groupsOf:()=>null,paint(){}};
+  vm.createContext(ctx);vm.runInContext('async '+fn('load'),ctx);
+  await ctx.load();assert.equal(hm.createAllowed,role!=='viewer');assert.equal(hm.environment,'customer');
+  if(lane===selection.workLane)assert.equal(hm.projects[0].id,'saved-project');
+  else {assert.equal(hm.projects,null);assert.equal(hm.workspaces,null);}
+ }
+});

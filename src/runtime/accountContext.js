@@ -19,3 +19,10 @@ export function captureAccountSelection(params, storage) {
   }
   return changed;
 }
+
+export function tableRequest(params) {
+  const table = params.get('table'), row = params.get('row') || '';
+  if (!table) return null;
+  if (!params.has('sourceEnv')) return { table, row };
+  return { table, row, environment: params.get('sourceEnv'), lane: params.get('sourceLane'), area: params.get('sourceArea') };
+}

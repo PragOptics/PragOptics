@@ -38,3 +38,15 @@ test('file and workspace handoffs preserve the selected team and area and ignore
   assert.equal(p.get('item'),extra.name??null);assert.equal(p.get('workspace'),extra.workspace??null);assert.equal(p.has('token'),false);
  }
 });
+
+test('start, resource use and account Home return go through the ordinary signed handoff',async()=>{
+ for (const [request,expected] of [
+   [{start:'new',from:'home'},{start:'new',from:'home'}],
+   [{resource:'table',name:'quotes',purpose:'build-app'},{item:'quotes',purpose:'build-app'}],
+   [{resource:'file',name:'quotes',purpose:'build-app'},{item:'quotes',purpose:null}]]) {
+   const f=fixture();await f.context.goToSoftware('https://studio.example.test',{...request,environment:'environment-a'});
+   const params=new URLSearchParams(new URL(f.targets[0]).hash.slice(1));
+   for(const [key,value] of Object.entries(expected))assert.equal(params.get(key),value);
+   assert.equal(params.get('team'),'environment-a');assert.equal(params.get('workLane'),'sandbox');assert.equal(params.get('lane'),'dev');
+ }
+});
