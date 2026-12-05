@@ -7,7 +7,7 @@ const source=readFileSync(new URL('../src/runtime/bootstrap.js',import.meta.url)
 const start=source.indexOf('async function goToSoftware('),end=source.indexOf('\n    }',start)+6;
 function fixture(){
  const values=new Map([['pragoptics_team_id','environment-a'],['pragoptics_env_lane','sandbox']]),targets=[],messages=[];let token='synthetic',response;
- const context={STUDIO_URL:'https://studio.example.test',PRAG_API_BASE:'https://dev.example.test/v1',LANE:'dev',URLSearchParams,AbortSignal,
+ const context={openingStudio:false,beginHyperHelix:()=>()=>{},STUDIO_URL:'https://studio.example.test',PRAG_API_BASE:'https://dev.example.test/v1',LANE:'dev',URLSearchParams,AbortSignal,
   sessionStorage:{getItem:k=>values.get(k)},accountSelection,accessToken:()=>token,isSessionActive:()=>true,
   showStatusModal:m=>messages.push(m),location:{assign:u=>targets.push(u)},fetch:async()=>response||{ok:true,status:200,json:async()=>({code:'x'.repeat(43)})}};
  vm.createContext(context);vm.runInContext(source.slice(start,end),context);
@@ -30,12 +30,12 @@ test('an account or work-area change while minting refuses the stale Studio dest
 });
 
 test('file and workspace handoffs preserve the selected team and area and ignore scope supplied by the item', async () => {
- for (const extra of [{resource:'file',name:'Artwork/Logo (4)+new.png',environment:'environment-a'}, {workspace:'ws-a',environment:'environment-a'}]) {
+ for (const extra of [{resource:'file',name:'Artwork/Logo (4)+new.png',environment:'environment-a'}, {workspace:'ws-a',editor:'site-a',environment:'environment-a'}]) {
   const f=fixture();
   await f.context.goToSoftware('https://studio.example.test',{...extra,team:'other',workLane:'live',token:'never-pass'});
   const p=new URLSearchParams(new URL(f.targets[0]).hash.slice(1));
   assert.equal(p.get('environment'),'environment-a');assert.equal(p.get('team'),'environment-a');assert.equal(p.get('workLane'),'sandbox');
-  assert.equal(p.get('item'),extra.name??null);assert.equal(p.get('workspace'),extra.workspace??null);assert.equal(p.has('token'),false);
+  assert.equal(p.get('editor'),extra.editor??null);assert.equal(p.get('item'),extra.name??null);assert.equal(p.get('workspace'),extra.workspace??null);assert.equal(p.has('token'),false);
  }
 });
 

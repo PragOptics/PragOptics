@@ -26,7 +26,7 @@ let idlePrivacyGate = null;
     import { initWizardForms } from '../wizard/forms.controller.js';
     import { initModalControls } from '../components/modal.controller.js';
     import { loadView } from './viewLoader.js';
-    import { setHelixSpeedMul } from '../components/dna_swirl.speed.controller.js';
+    import { beginHyperHelix, setHelixSpeedMul } from '../components/dna_swirl.speed.controller.js';
     import { resolvePostLoginUI } from "../runtime/postLoginResolver.js";
     import { initFooter, wireContactLinks } from '../components/footer.js';
     import { initCookieNotice } from '../components/cookieNotice.js';
@@ -863,7 +863,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       try { history.replaceState(null, "", location.pathname + location.search); } catch { /* the hash is read once */ }
       const dest = /^account(\?|$)/.test(to) ? to : "account";
       let failure = '';
-      showStatusModal({ mode: 'loading', message: 'Opening your platform account…' });
+      const finishTransition = beginHyperHelix();
       try {
         const { tokens, ping } = await redeemStudioSession({ apiBase: PRAG_API_BASE, code });
         sessionStorage.setItem("pragoptics_ping", JSON.stringify(ping));
@@ -877,7 +877,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       } catch (error) {
         failure = `Studio could not transfer your session. Sign in to continue on the ${LANE} platform. (${error.code || 'HANDOFF_UNAVAILABLE'})`;
       } finally {
-        hideStatusModal();
+        finishTransition();
       }
       location.hash = "#" + dest;
       routeToAccountOnLoad();
@@ -887,6 +887,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
     // The session carried into the studio's origin by a one-time code (auth/softwareHandoff.js). The site composes the
     // address itself from STUDIO_URL and adds this lane's API base and name, so the studio redeems the code on the lane
     // the person is signed in on and talks to that lane after. The plain address when the mint fails (the studio asks for a sign-in).
+    let openingStudio = false;
     async function goToSoftware(url, extra = "") {
       const base = String(url || STUDIO_URL).replace(/\/+$/, "");
       const more = /^[A-Za-z0-9_=&-]{1,120}$/.test(String(extra || "")) ? String(extra) : "";
@@ -901,6 +902,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
           const id = workspace || project;
           if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return;
           params.set(workspace ? 'workspace' : 'project', id);
+          if (workspace && /^[A-Za-z0-9_-]{1,64}$/.test(extra.editor || '')) params.set('editor', extra.editor);
         } else {
           if (!['file', 'table'].includes(resource) || typeof name !== 'string' || !name || name.length > 255) return;
           if (resource === 'table' && extra.purpose === 'build-app') params.set('purpose', 'build-app');
@@ -912,7 +914,9 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       params.set('team', selection.team); params.set('workLane', selection.workLane);
       let target = `${base}/#${params}`;
       if (token && isSessionActive()) {
-        showStatusModal({ mode: 'loading', message: 'Opening Studio…' });
+        if (openingStudio) return;
+        openingStudio = true;
+        const finishTransition = beginHyperHelix();
         try {
           const res = await fetch(`${PRAG_API_BASE}/auth/software/handoff`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) });
           const d = await res.json().catch(() => ({}));
@@ -923,6 +927,9 @@ window.applyPostLoginResolution = applyPostLoginResolution;
         } catch (error) {
           showStatusModal({ mode: 'error', message: error.name === 'TimeoutError' ? 'Studio did not answer in time. Try Open Studio again.' : error.message });
           return;
+        } finally {
+          openingStudio = false;
+          finishTransition();
         }
       }
       location.assign(target);

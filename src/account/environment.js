@@ -356,7 +356,7 @@ async function loadStudioProjects(requestedTeam = ev.teamId) {
     if (action === 'toggle-ws') {
       model.openWs.has(id) ? model.openWs.delete(id) : model.openWs.add(id); paintProjects();
     } else if (action === 'open-workspace' && Array.isArray(model.workspaces?.recs?.[id]?.members)) {
-      window.pragOpenStudio({ workspace: id, environment: environmentId });
+      window.pragOpenStudio({ workspace: id, editor: btn.dataset.editor, environment: environmentId });
     } else if (action === 'start-project' && canWrite()) window.pragOpenStudio({ start: 'new', environment: environmentId, from: 'environment' });
     else if (action === 'open-studio') window.pragOpenStudio({start:'home', environment:environmentId, from:'environment'});
     else if (action === 'open-project' && ev.projectInfo?.has(id)) {

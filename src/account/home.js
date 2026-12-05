@@ -243,7 +243,7 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
       <button class="hm-ws-toggle" type="button" data-home-action="toggle-ws" data-id="${e(id)}" aria-expanded="${open}" aria-label="Show projects in ${e(label)}">${ico('chevron', 16)}</button>
       <div class="hm-row-main"><p class="hm-row-t">${e(label)} <span class="acct-tag is-primary">connected workspace</span></p>
       <p class="hm-row-s">${count(members.length, 'project', 'projects')}${(isSite(face) || face.kind === 'webapp') ? ' · ' + stateLine(face) : ''}</p></div>
-      <div class="hm-row-act">${leadBtn({ home: 'open-workspace' }, 'external', 'Open in the studio', `data-id="${e(id)}"`, 'btn-primary')}</div></div>
+      <div class="hm-row-act">${leadBtn({ home: 'open-workspace' }, 'external', 'Open in the studio', `data-id="${e(id)}" data-editor="${e(face.id)}"`, 'btn-primary')}</div></div>
       ${open ? `<div class="hm-parts">${members.map(partRow).join('')}</div>` : ''}</div>`;
   }).join('');
   const tree = connected + primarySites.map(w => wsRow(w)).join('') + (parts.length
@@ -372,7 +372,7 @@ export function bindHomeActions(deps) {
     if (a === 'start-project' && hm.createAllowed && hm.environment) { e.preventDefault(); window.pragOpenStudio?.({ start: 'new', environment: hm.environment, from: 'home' }); return; }
     if (a === 'open-studio') { e.preventDefault(); window.pragOpenStudio?.(hm.environment ? {start:'home', environment:hm.environment, from:'home'} : ''); return; }
     if (a === 'open-workspace' && hm.workspaces?.recs?.[btn.dataset.id]?.members && hm.environment) {
-      e.preventDefault(); window.pragOpenStudio?.({ workspace: btn.dataset.id, environment: hm.environment, from: 'home' }); return;
+      e.preventDefault(); window.pragOpenStudio?.({ workspace: btn.dataset.id, editor: btn.dataset.editor, environment: hm.environment, from: 'home' }); return;
     }
     if (a === 'open-project') { e.preventDefault(); const id = String(btn.dataset.id || ''); if (id && hm.environment) window.pragOpenStudio?.({project: id, environment: hm.environment, from: 'home'}); }
   });
