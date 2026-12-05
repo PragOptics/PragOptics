@@ -947,9 +947,13 @@ window.applyPostLoginResolution = applyPostLoginResolution;
     // An "install=<buildId>" riding in the address (/#software?install=...) is kept for the landing after the sign-in.
     function landOnSoftware() {
       let extra = "";
-      try { const q = String(location.hash || "").replace(/^#software??/i, ""); if (/^[A-Za-z0-9_=&-]{1,120}$/.test(q)) extra = q; } catch { extra = ""; }
+      try { const q = String(location.hash || "").replace(/^#software\??/i, ""); if (/^[A-Za-z0-9_=&-]{1,120}$/.test(q)) extra = q; } catch { extra = ""; }
       if (isSessionActive()) { goToSoftware(STUDIO_URL, extra); return; }
-      try { sessionStorage.setItem("pragoptics_return_to", "software"); if (extra) sessionStorage.setItem("pragoptics_software_extra", extra); } catch { /* the sign-in still opens; it lands on the account after */ }
+      try {
+        sessionStorage.setItem("pragoptics_return_to", "software");
+        if (extra) sessionStorage.setItem("pragoptics_software_extra", extra);
+        else sessionStorage.removeItem("pragoptics_software_extra");
+      } catch { /* the sign-in still opens; it lands on the account after */ }
       try { history.replaceState(null, "", location.pathname + location.search); } catch { /* the address keeps the hash */ }
       setTimeout(() => { openLoginModal("login"); }, 50);
     }
