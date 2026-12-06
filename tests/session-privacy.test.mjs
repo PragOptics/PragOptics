@@ -28,3 +28,40 @@ test('ordinary renewal keeps an authenticated raw response usable',async()=>{
  const {sessionBoundResponse}=await import('../src/account/sessionPrivacy.js');globalThis.window=new EventTarget();
  const expected=sessionVersion(),response=sessionBoundResponse(new Response('current fixture'),expected);sessionChanged({renewal:true});assert.equal(await response.text(),'current fixture');
 });
+
+test('one session dialog with Studio: I am back with Cancel, and Sign In in place when the session ends', async () => {
+  const kid = () => ({ textContent: '', disabled: false, listeners: {}, onclick: null,
+    addEventListener(name, fn) { (this.listeners[name] ||= []).push(fn); }, focus() {},
+    click() { for (const fn of this.listeners.click || []) fn(); this.onclick?.(); } });
+  let screen = null;
+  globalThis.window = new EventTarget();
+  globalThis.MutationObserver = class { observe() {} disconnect() {} };
+  globalThis.document = { body: { children: [], appendChild() {} }, documentElement: { classList: { add() {}, remove() {} } },
+    querySelectorAll: () => [], activeElement: null,
+    createElement: tag => (screen = { tag, attrs: {}, kids: {}, listeners: {},
+      set innerHTML(html) { this.html = html; this.kids = { button: kid(), '[data-cancel-entry]': kid(), p: kid(), h3: kid() }; this.kids.button.textContent = html.includes('m back') ? 'I’m back' : ''; },
+      get innerHTML() { return this.html; },
+      querySelector(sel) { return this.kids[sel] || null; },
+      setAttribute(k, v) { this.attrs[k] = v; }, hasAttribute(k) { return k in this.attrs; },
+      addEventListener(name, fn) { (this.listeners[name] ||= []).push(fn); }, showModal() { this.open = true; }, close() { this.open = false; }, remove() {}, contains() { return false; } }) };
+  const privacy = await import('../src/account/sessionPrivacy.js');
+  let resumed = 0, cancelled = 0, signedIn = 0, dismissed = 0;
+  privacy.coverSession(() => { resumed++; }, () => { cancelled++; });
+  assert.match(screen.innerHTML, /Are you still there\?/);
+  assert.match(screen.innerHTML, /I\u2019m back|I’m back/);
+  assert.match(screen.innerHTML, /data-cancel-entry[^>]*>Cancel</);
+  screen.kids['[data-cancel-entry]'].click();
+  assert.equal(cancelled, 1);
+  // The session can no longer be renewed: the same dialog turns I'm back into Sign In in place.
+  assert.equal(typeof privacy.showSignInCover, 'function');
+  privacy.showSignInCover(() => { signedIn++; }, 'Your session expired. Sign in again to continue.', { onCancel: () => { dismissed++; } });
+  assert.equal(screen.kids.button.textContent, 'Sign In');
+  assert.equal(screen.kids.p.textContent, 'Your session expired. Sign in again to continue.');
+  assert.equal(screen.kids.h3.textContent, 'Are you still there?');
+  screen.kids.button.click();
+  assert.equal(signedIn, 1);
+  assert.equal(resumed, 0);
+  screen.kids['[data-cancel-entry]'].click();
+  assert.equal(dismissed, 1);
+  privacy.uncoverSession();
+});

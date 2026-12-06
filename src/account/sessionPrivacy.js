@@ -1,5 +1,5 @@
 // Opaque UI protection; this does not authenticate a person or replace server guards.
-let screen=null,observer=null,version=0;const restored=new Map(),closers=new Map();
+let screen=null,observer=null,version=0,activate=null;const restored=new Map(),closers=new Map();
 const resumeKeys=new Set();
 function shieldKeys(event){
  const completingResume=resumeKeys.has(event.key);
@@ -11,7 +11,8 @@ function shieldKeys(event){
 }
 if(typeof window!=='undefined')for(const name of ['keydown','keyup','keypress'])window.addEventListener?.(name,shieldKeys,true);
 export const sessionVersion=()=>version;
-export function sessionChanged({renewal=false}={}){if(!renewal)version++;globalThis.window?.dispatchEvent?.(new Event('pragoptics:session-changed'));}
+export const sessionCovered=()=>!!screen;
+export function sessionChanged({renewal=false}={}){if(!renewal)version++;const event=new Event('pragoptics:session-changed');event.renewal=renewal;globalThis.window?.dispatchEvent?.(event);}
 export function closePrivateModal(id){closers.get(id)?.();}
 export function registerPrivateModal(id,close){closers.set(id,close);return()=>{if(closers.get(id)===close)closers.delete(id);};}
 export function assertSessionVersion(expected){if(expected!==version)throw Object.assign(new Error('The session changed. No response was applied.'),{code:'SESSION_CHANGED',sessionInvalidated:true});}
@@ -20,20 +21,39 @@ function protect(){
   const nodes=[...document.body.children,...document.querySelectorAll('dialog[open]')];
   for(const node of nodes){if(node===screen||screen?.contains(node)||restored.has(node))continue;restored.set(node,{inert:node.inert,aria:node.getAttribute('aria-hidden')});node.inert=true;node.setAttribute('aria-hidden','true');}
 }
-export function coverSession(onResume){
+export function coverSession(onResume,onCancel){
   if(screen)return screen;
+  activate=onResume;
   screen=document.createElement('dialog');screen.className='idle-gate';screen.setAttribute('aria-label','Session paused');screen.setAttribute('data-session-protection','');
-  screen.innerHTML='<div class="idle-card"><span class="idle-dot"></span><h3>Are you still there?</h3><p>Your private workspace is covered. Continue after verifying your session.</p><button type="button" class="idle-go">I\u2019m back</button></div>';
-  screen.addEventListener('cancel',event=>event.preventDefault());screen.querySelector('button').addEventListener('click',()=>{const button=screen?.querySelector('button');if(button){button.disabled=true;button.textContent='Verifying session…';}void onResume();});
+  sessionChanged(); // Invalidate unfinished actions before covering the private surface.
+  screen.innerHTML='<div class="idle-card"><span class="idle-dot"></span><h3>Are you still there?</h3><p>Your private workspace is covered. Choose Cancel to sign out.</p><div class="idle-actions"><button type="button" class="idle-go">I\u2019m back</button><button type="button" class="btn ghost" data-cancel-entry>Cancel</button></div></div>';
+  screen.querySelector('[data-cancel-entry]').onclick=onCancel;
+  screen.addEventListener('cancel',event=>event.preventDefault());screen.querySelector('button').addEventListener('click',()=>{const button=screen.querySelector('button');if(!screen.hasAttribute('data-sign-in')){button.disabled=true;button.textContent='Verifying session…';}void activate();});
   document.documentElement.classList.add('session-privacy-locked');document.body.appendChild(screen);screen.addEventListener('click',event=>event.stopPropagation());globalThis.window?.getSelection?.()?.removeAllRanges();protect();
   observer=new MutationObserver(protect);observer.observe(document.body,{childList:true,subtree:true});
   if(typeof screen.showModal==='function')screen.showModal();else screen.setAttribute('open','');
   screen.querySelector('button').focus();return screen;
 }
-export function retrySessionCover(){if(!screen)return;screen.querySelector('p').textContent='Your session could not be verified. Your work stays covered. Check your connection and try again.';const button=screen.querySelector('button');button.disabled=false;button.textContent='Try again';}
+export function showSignInCover(onSignIn,message,{onCancel,entry=false}={}){
+  const dialog=coverSession(onSignIn,onCancel);
+  activate=onSignIn;
+  dialog.setAttribute('data-sign-in','');
+  dialog.querySelector('p').textContent=message;
+  dialog.querySelector('h3').textContent=entry?'Sign in to Studio':'Are you still there?';
+  dialog.setAttribute('aria-label',entry?'Sign in to Studio':'Session paused');
+  const button=dialog.querySelector('button');
+  button.disabled=false;
+  button.textContent='Sign In';
+  dialog.querySelector('[data-cancel-entry]').onclick=onCancel;
+  if(document.activeElement!==button)button.focus();
+}
+export function retrySessionCover(){if(!screen||screen.hasAttribute('data-sign-in'))return;screen.querySelector('p').textContent='Your session could not be verified. Your work stays covered. Check your connection and try again.';const button=screen.querySelector('button');button.disabled=false;button.textContent='Try again';}
 export function uncoverSession(){
+  const wasCovered=!!screen;
+  activate=null;
   observer?.disconnect();observer=null;if(screen){screen.close?.();screen.remove();screen=null;}
   for(const [node,prior]of restored){node.inert=prior.inert;if(prior.aria===null)node.removeAttribute('aria-hidden');else node.setAttribute('aria-hidden',prior.aria);}restored.clear();document.documentElement.classList.remove('session-privacy-locked');
+  if(wasCovered)globalThis.window?.dispatchEvent?.(new Event('pragoptics:session-released'));
 }
 
 export function sessionBoundResponse(response,expected){

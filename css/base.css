@@ -32,6 +32,14 @@ html.session-privacy-locked dialog:not([data-session-protection]){visibility:hid
 }
 .idle-go:hover{ filter:brightness(1.06); }
 .idle-go:disabled{ opacity:.7; cursor:default; }
+.idle-actions{ display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; }
+.idle-card .btn.ghost{
+  appearance:none; cursor:pointer; background:transparent; color:var(--ink);
+  border:1px solid var(--border); font:600 14px ui-sans-serif,system-ui,Segoe UI,Roboto,sans-serif;
+  padding:10px 20px; border-radius:var(--radius-btn);
+}
+.idle-card .btn.ghost:hover{ background:var(--brandsoft); }
+.idle-card .btn.ghost:focus-visible, .idle-go:focus-visible{ outline:2px solid var(--brand-600); outline-offset:3px; }
 
 html,body{
   margin:0;
