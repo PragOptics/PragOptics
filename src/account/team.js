@@ -18,6 +18,7 @@ import { PRAG_API_BASE } from '../runtime/config.js';
 import { tierName, tierBadge } from '../components/tierCopy.js';
 import { explainLink } from '../components/explainer.js';
 import { cardHtml, iconBtn, leadBtn, ico, armed, busy, hold, stateLead, copyButton, initCards } from './cards.js';
+import { accountSelection } from '../runtime/accountContext.js';
 
 const TENANT_URL = `${PRAG_API_BASE}/tenant`;
 const SCOPES_URL = `${TENANT_URL}/scopes`;
@@ -263,11 +264,17 @@ async function loadTeam({ keepScopes = false } = {}) {
     const readsScopes = (ROLE_RANK[view.membership?.role] || 0) >= ROLE_RANK.member;
     if (!readsScopes) { tm.scopes = null; tm.scopesFor = ''; tm.scopesState = ''; tm.scopesError = ''; }
     const reuse = keepScopes && tm.scopesState === 'ready' && !!tm.scopes && tm.scopesFor === scopesKey(view);
-    const [mem, audit] = await Promise.all([
+    // WHAT EACH PERSON IS WORKING ON (item 8, 2026-12-06): every working copy in the work area in view, read by the owner and by
+    // whoever holds "See everyone's work in progress"; anyone else is refused at the door and the line stays away
+    const workLane = (() => { try { return accountSelection(sessionStorage).workLane === 'sandbox' ? 'sandbox' : 'live'; } catch { return 'live'; } })();
+    const [mem, audit, , work] = await Promise.all([
       view.canReadTeam ? D.apiFetch(url(`${TENANT_URL}/members`)) : Promise.resolve(null),
       view.canManage ? D.apiFetch(url(`${TENANT_URL}/audit`, { limit: 20 })).catch(() => null) : Promise.resolve(null),
-      readsScopes && !reuse ? fetchScopes() : Promise.resolve()
+      readsScopes && !reuse ? fetchScopes() : Promise.resolve(),
+      readsScopes ? D.apiFetch(url(`${PRAG_API_BASE}/environment/working`, { all: 1, lane: workLane })).catch(() => null) : Promise.resolve(null)
     ]);
+    tm.work = Array.isArray(work?.copies) ? work.copies : null;
+    tm.workLane = workLane;
     // A support agent (role 'agent') is a service membership, not a team member: it is managed on the Live Agents page,
     // not here, so it never shows on the Team tab (where its role would render as a misleading, editable "Admin").
     tm.members = (mem?.members || []).filter(m => String(m.role || '').toLowerCase() !== 'agent');
@@ -457,9 +464,11 @@ function membersHtml(v) {
          </select>`
       : `<span class="acct-tag ${m.role === 'owner' ? 'is-primary' : ''}">${e(cap(m.role))}</span>`;
     const suspended = String(m.status).toUpperCase() === 'SUSPENDED';
+    const theirs = Array.isArray(tm.work) ? tm.work.filter(w => w.userId === m.userId) : [];
+    const working = theirs.length ? `<span class="tm-working adm-muted">Working on ${theirs.slice(0, 3).map(w => `${e(w.name || w.projectId)} <span class="tm-working-when">(${w.baseVersion ? `from version ${e(String(w.baseVersion))}` : 'not saved yet'}, ${e(D.fmtDate(w.updatedAt))})</span>`).join('; ')}${theirs.length > 3 ? ` and ${theirs.length - 3} more` : ''}, in their own copy</span>` : '';
     return `
       <tr>
-        <td class="cell-ellip" data-th="Person" title="${e(m.email)}">${e(m.email)}${self ? ' <span class="adm-muted">(you)</span>' : ''}${isPlatformOwner() && m.isAgent ? ' <span class="acct-tag is-verified">agent</span>' : ''}</td>
+        <td class="cell-ellip" data-th="Person" title="${e(m.email)}">${working ? '<span class="tm-person">' : ''}${e(m.email)}${self ? ' <span class="adm-muted">(you)</span>' : ''}${isPlatformOwner() && m.isAgent ? ' <span class="acct-tag is-verified">agent</span>' : ''}${working ? `${working}</span>` : ''}</td>
         <td class="cell-tight" data-th="Role">${roleCell}</td>
         <td class="cell-tight" data-th="Status">${statusTag(m.status)}${m.seat ? '' : ' <span class="adm-muted">no seat</span>'}</td>
         <td class="cell-tight" data-th="Allowance"><span class="tm-allow">${e(allowanceText(m))}</span></td>
@@ -493,7 +502,8 @@ function membersHtml(v) {
       </td></tr>` : ''}
       ${tm.confirm && tm.confirm.userId === m.userId && tm.confirm.kind !== 'leave' ? `<tr class="tm-edit"><td colspan="5">${seatEndsHtml(m)}</td></tr>` : ''}`;
   };
-  return cardHtml({ key: 'team:members', icon: 'users', title: 'Members', summary: e(`${rows.length} ${rows.length === 1 ? 'person' : 'people'}`), open: true, body: `
+  const busy = Array.isArray(tm.work) ? new Set(tm.work.map(w => w.userId)).size : 0;
+  return cardHtml({ key: 'team:members', icon: 'users', title: 'Members', summary: e(`${rows.length} ${rows.length === 1 ? 'person' : 'people'}${busy ? `, ${busy} working in ${tm.workLane === 'sandbox' ? 'Sandbox' : 'Live'}` : ''}`), open: true, body: `
       <div class="adm-table-scroll">
         <table class="adm-table adm-table--wrap tm-table">
           <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Allowance</th><th></th></tr></thead>

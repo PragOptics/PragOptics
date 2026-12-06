@@ -71,6 +71,10 @@
 .tm-actions .btn + .btn { margin-left: 8px; }   /* room between the row's icons on the wide table too (2026-09-29) */
 .tm-actions .act-row { flex-wrap: nowrap; justify-content: flex-end; }
 .tm-allow { font-variant-numeric: tabular-nums; }
+/* item 8 (2026-12-06): what a person is working on, under their address, for the owner and whoever oversees the team */
+.tm-person { display: flex; flex-direction: column; min-width: 0; }
+.tm-working { display: block; font-size: .8rem; line-height: 1.35; margin-top: 2px; white-space: normal; overflow-wrap: anywhere; }
+.tm-working-when { opacity: .8; }
 .tm-edit td { background: color-mix(in srgb, var(--brand-600) 5%, transparent); }
 /* the allowance editor: two labeled fields and the three icons on one line; stacked on a phone */
 .tm-edit-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }

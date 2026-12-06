@@ -11,6 +11,10 @@
 //
 //   GET  v1/environment/approvals                       the groups, the owner's licensing-request count, canDecide
 //   POST v1/environment/approvals/{installId}/{key}     { decision }  -> the decided row
+//                                                        and `studio` (item 8, 2026-12-06): the access asked for and the changes sent
+//                                                        for review in this work area, the caller's own and the ones they may decide
+//   POST v1/environment/project-requests/{id}/approve | decline   approved access applies itself; an approved review saves itself
+//                                                        when nobody saved since, else it waits for Studio to combine the two
 //
 // Nothing here names a customer's forms: an environment with ten moderating modules gets ten cards, one with none gets
 // one line. Backend auth/approvals.js.
@@ -23,10 +27,11 @@ import { countWord } from '../ui/words.js';
 import { accountSelection } from '../runtime/accountContext.js';
 
 const URL_BASE = `${PRAG_API_BASE}/environment/approvals`;
+const STUDIO_URL = `${PRAG_API_BASE}/environment/project-requests`;
 const OPEN_TABLE_KEY = 'pragoptics_open_table';
 
 let D = null;
-const ap = { groups: null, requests: 0, canDecide: false, err: '', note: '', busy: '', busyTo: '', loading: false, selection: null };
+const ap = { groups: null, requests: 0, canDecide: false, err: '', note: '', busy: '', busyTo: '', loading: false, selection: null, studio: null };
 
 function selectionNow() { try { return accountSelection(sessionStorage); } catch { return { team: 'own', workLane: 'live' }; } }
 function sameSelection(a, b) { return a?.team === b?.team && a?.workLane === b?.workLane; }
@@ -38,7 +43,7 @@ function card(o) { return sharedCard({ ...o, key: `approvals:${o.key}` }); }
 export async function renderApprovals(main, deps) {
   D = deps;
   initCards();
-  Object.assign(ap, { groups: null, requests: 0, canDecide: false, err: '', note: '', busy: '', busyTo: '', loading: false, selection: null });
+  Object.assign(ap, { groups: null, requests: 0, canDecide: false, err: '', note: '', busy: '', busyTo: '', loading: false, selection: null, studio: null });
   main.innerHTML = `
     <header class="acct-sec-head has-explain"><h2 class="acct-sec-title">Approvals</h2>${explainLink('environment', 'What waits for a decision')}</header>
     <div id="apBody"><p class="acct-loading">Loading…</p></div>`;
@@ -54,6 +59,8 @@ async function load() {
   try {
     const d = await D.apiFetch(url(URL_BASE, selection));
     if (!current(selection)) return;
+    // Studio work (item 8) rides on the same read, so the page stays one read per team and work area
+    ap.studio = d && Array.isArray(d.studio) ? d.studio : [];
     // the head's flag: the environment's rule, or any group this person may decide (a form's own approvers, 2026-11-03)
     ap.groups = groupsOf(d); ap.requests = Number(d && d.requests) || 0; ap.canDecide = !!(d && d.canDecide) || ap.groups.some(g => g.canDecide);
   } catch (ex) {
@@ -87,9 +94,54 @@ function paint() {
   const note = ap.note ? `<p class="acct-card-note ev-note" role="status">${e(ap.note)}</p>` : '';
   const requests = ap.requests ? `<p class="acct-card-note ap-link">${e(countWord(ap.requests, 'licensing request waits', 'licensing requests wait'))} for you too: <a class="acct-inline-link" href="#account?section=licensing" data-acct-section="licensing">Licensing, Requests for you</a>.</p>` : '';
   let cards;
-  if (!groups.length) cards = `<p class="acct-empty">Nothing is waiting for you. A module that holds its submissions for approval lists them here the moment one arrives.</p>`;
-  else cards = groups.map(groupCard).join('');
+  const studio = studioCard();
+  if (!groups.length) cards = studio || `<p class="acct-empty">Nothing is waiting for you. A module that holds its submissions for approval lists them here the moment one arrives.</p>`;
+  else cards = studio + groups.map(groupCard).join('');
   host.innerHTML = `${head}${err}${note}${requests}<div class="ev-cards">${cards}</div>`;
+}
+
+/* STUDIO WORK (item 8, 2026-12-06): a person on the team asks for access to a project, or sends changes for review because
+ * they may not save. The owner decides, and so does whoever the owner delegated (access: "Choose who opens each project";
+ * a review: whoever may save that project). Approving access applies it at once; approving a review saves it when nobody
+ * saved since, and otherwise says to combine the two in Studio, where the review waits on Studio's Home. */
+function studioCard() {
+  const e = D.escapeHtml;
+  const list = (ap.studio || []).filter(r => r.status === 'PENDING');
+  if (!list.length) return '';
+  const what = r => r.kind === 'project.access'
+    ? `${r.requestedBy.email || 'Someone'} asks for ${r.payload.level} access to ${r.payload.name ? `“${r.payload.name}”` : 'a project'}`
+    : `${r.requestedBy.email || 'Someone'} sent changes to ${r.payload.name ? `“${r.payload.name}”` : 'a project'} for review`;
+  const items = list.map(r => {
+    const busy = ap.busy === `studio|${r.id}`;
+    const acts = r.canDecide ? `
+      ${stateLead({ ap: 'studio-approve' }, 'check', r.kind === 'project.review' ? 'Approve and save' : 'Approve', { out: busy && ap.busyTo === 'approved', busyWord: 'Approving…' }, `data-req="${e(r.id)}"`)}
+      ${stateLead({ ap: 'studio-decline' }, 'x', 'Decline', { out: busy && ap.busyTo === 'declined', busyWord: 'Declining…' }, `data-req="${e(r.id)}"`)}` : '<span class="lic-hint">Waiting for a decision. You get an email.</span>';
+    return `<li class="ap-item" data-req-row="${e(r.id)}"><div class="ap-item-head"><p class="ap-item-t">${e(what(r))}</p><p class="ap-item-meta"><span class="adm-muted">${e(D.fmtDate(r.createdAt))}</span></p></div>
+      ${r.payload.note ? `<p class="adm-muted">“${e(r.payload.note)}”</p>` : ''}<div class="act-row ap-acts">${acts}</div></li>`;
+  }).join('');
+  const deciding = list.filter(r => r.canDecide).length;
+  return card({ key: 'studio-work', icon: 'bell', title: 'Studio work', summary: e(`${countWord(list.length, 'request', 'requests')}${deciding ? `, ${deciding} for you to decide` : ''}`), open: true,
+    body: `<p class="ap-group-words adm-muted">Access to a project, and changes sent for review by people who cannot save. Approved access is in place at once; approved changes are saved into the environment.</p><ul class="ap-list">${items}</ul>` });
+}
+async function decideStudio(id, approve) {
+  if (!id || ap.busy || ap.loading) return;
+  const selection = ap.selection;
+  if (!current(selection)) { ap.err = 'The selected environment or work area changed. Refresh before deciding.'; paint(); return; }
+  const req = (ap.studio || []).find(r => r.id === id);
+  ap.busy = `studio|${id}`; ap.busyTo = approve ? 'approved' : 'declined'; ap.err = ''; ap.note = ''; paint();
+  try {
+    const d = await D.apiFetch(url(`${STUDIO_URL}/${encodeURIComponent(id)}/${approve ? 'approve' : 'decline'}`, selection), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body({}, selection) });
+    if (!current(selection)) return;
+    const r = d && d.request;
+    ap.note = !approve ? 'Declined. They are told by email.'
+      : req && req.kind === 'project.access' ? `Approved. ${req.requestedBy.email || 'They'} can open it now.`
+      : `Approved and saved as version ${r && r.result && r.result.quantity ? r.result.quantity : 'the next version'}.`;
+  } catch (ex) {
+    if (!current(selection)) return;
+    ap.err = ex?.sessionInvalidated ? '' : (ex?.data?.code === 'REVIEW_NEEDS_STUDIO' ? `${ex.data.error} In Studio it waits on Home under Waiting for you.` : (ex?.data?.error || D.friendlyError(ex, 'The request could not be decided.')));
+  }
+  ap.busy = ''; ap.busyTo = '';
+  await load();
 }
 
 /* EACH GROUP SAYS WHAT IT IS AND WHO DECIDES IT (2026-11-03, the plan D4, D5): the module's intent word and the people
@@ -177,5 +229,7 @@ export function bindApprovalsActions(deps) {
     if (a === 'approve') return void decide(btn.dataset.install || '', btn.dataset.key || '', 'approved');
     if (a === 'reject') return void decide(btn.dataset.install || '', btn.dataset.key || '', 'rejected');
     if (a === 'open') return void openRow(btn.dataset.table || '', btn.dataset.key || '');
+    if (a === 'studio-approve') return void decideStudio(btn.dataset.req || '', true);
+    if (a === 'studio-decline') return void decideStudio(btn.dataset.req || '', false);
   });
 }

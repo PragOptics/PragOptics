@@ -98,6 +98,8 @@ async function load() {
   hm.connections = c?.connections || null; hm.connectionAccess = connectionAccessMode(c); hm.members = m?.members || null;
   hm.data = dt?.tables || null; hm.files = fl?.items || null;
   hm.approvals = ap ? groupsOf(ap) : null;
+  // Studio work waiting (item 8, 2026-12-06) rides on the approvals read: the access asked for and the changes sent for review
+  hm.studioRequests = Array.isArray(ap?.studio) ? ap.studio : null;
   paint();
 }
 
@@ -192,6 +194,18 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
     if (site) return `${ico('globe', 13)} Public site <span class="adm-muted">· no connected domain</span>` + release;
     return `<span class="adm-muted">Draft · unpublished</span>` + release;
   };
+  // WHO (item 8, 2026-12-06): who saved each project last, who is working on it in their own copy, and whether only the
+  // people it names open it. The saver is a member's address cut to its name; an id the team no longer holds is left out.
+  const nameOf = id => { const mm = (model.members || []).find(x => x.userId === id); return mm ? String(mm.email || '').split('@')[0] : ''; };
+  const peopleLine = p => {
+    const bits = [];
+    const saver = p.updatedBy ? nameOf(p.updatedBy) : '';
+    if (saver) bits.push(`saved by ${e(saver)}`);
+    const w = Array.isArray(p.working) ? p.working : [];
+    if (w.length) bits.push(`${e(w.slice(0, 3).map(x => String(x.email || 'someone').split('@')[0]).join(', '))}${w.length > 3 ? ` and ${w.length - 3} more` : ''} working on it`);
+    if (p.access === 'people') bits.push('only the people it names');
+    return bits.length ? ` · <span class="hm-who">${bits.join(' · ')}</span>` : '';
+  };
   const openIcon = (p) => `<button class="btn btn-sm btn-lead" type="button" data-home-action="open-project" data-id="${e(p.id)}" data-tip="Open this project in Studio" aria-label="Open ${e(p.name || p.id)} in the studio">${ico('external')}<span>Open project</span></button>`;
   const partRow = p => {
     const status = isSite(p) || p.kind === 'webapp' ? stateLine(p) : '';
@@ -220,7 +234,7 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
       <div class="hm-ws-head">
         <div class="hm-row-main">
           <p class="hm-row-t">${e(w.name || w.id)}${e(identity(w))} <span class="acct-tag is-primary">website project</span></p>
-          <p class="hm-row-s">${e(meta)} · ${stateLine(w)}</p>
+          <p class="hm-row-s">${e(meta)} · ${stateLine(w)}${peopleLine(w)}</p>
         </div>
         <div class="hm-row-act">${leadBtn({ home: 'open-project' }, 'external', 'Open in the studio', `data-id="${e(w.id)}"`, 'btn-primary')}</div>
       </div>
@@ -242,14 +256,20 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
     return `<div class="hm-ws${open ? ' is-open' : ''}"><div class="hm-ws-head">
       <button class="hm-ws-toggle" type="button" data-home-action="toggle-ws" data-id="${e(id)}" aria-expanded="${open}" aria-label="Show projects in ${e(label)}">${ico('chevron', 16)}</button>
       <div class="hm-row-main"><p class="hm-row-t">${e(label)} <span class="acct-tag is-primary">connected workspace</span></p>
-      <p class="hm-row-s">${count(members.length, 'project', 'projects')}${(isSite(face) || face.kind === 'webapp') ? ' · ' + stateLine(face) : ''}</p></div>
+      <p class="hm-row-s">${count(members.length, 'project', 'projects')}${(isSite(face) || face.kind === 'webapp') ? ' · ' + stateLine(face) : ''}${peopleLine({ working: members.flatMap(x => Array.isArray(x.working) ? x.working : []).filter((x, i, a) => a.findIndex(y => y.userId === x.userId) === i), access: members.some(x => x.access === 'people') ? 'people' : 'team' })}</p></div>
       <div class="hm-row-act">${leadBtn({ home: 'open-workspace' }, 'external', 'Open in the studio', `data-id="${e(id)}" data-editor="${e(face.id)}"`, 'btn-primary')}</div></div>
       ${open ? `<div class="hm-parts">${members.map(partRow).join('')}</div>` : ''}</div>`;
   }).join('');
+  // THE OWNER'S SUMMARY (item 8): how many people are working, on how many projects, and the requests waiting for this person
+  const workers = new Set(); let worked = 0;
+  for (const p of list) { const w = Array.isArray(p.working) ? p.working : []; if (w.length) worked += 1; w.forEach(x => workers.add(x.userId)); }
+  const waiting = (model.studioRequests || []).filter(r => r.status === 'PENDING' && r.canDecide).length;
+  const pulse = (workers.size || waiting) ? `<p class="acct-card-note hm-pulse">${workers.size ? `${count(workers.size, 'person', 'people')} working on ${count(worked, 'project', 'projects')}, each in their own copy` : ''}${workers.size && waiting ? ' · ' : ''}${waiting ? `<a class="acct-inline-link" href="#account?section=approvals">${count(waiting, 'request', 'requests')} waiting for you</a>` : ''}</p>` : '';
   const tree = connected + primarySites.map(w => wsRow(w)).join('') + (parts.length
     ? partsDrawer('__parts__', 'Other projects', 'Apps, notebooks and data projects. Open Studio to inspect their connections.', parts) : '');
   const body = `
     <div class="acct-actions-row act-row">${model.environment && model.createAllowed !== false ? leadBtn({ home: 'start-project' }, 'plus', 'Start a project', '', 'btn-primary') : ''}${leadBtn({ home: 'open-studio' }, 'external', 'Studio home')}</div>
+    ${pulse}
     ${model.errs.projects ? `<p class="acct-error">${e(model.errs.projects)}</p>` : ''}
     ${model.projects === null ? '' : (list.length ? `${tree}` : '<p class="acct-empty">Your saved projects will appear here.</p>')}
     ${model.projects && !model.projectsComplete ? '<p class="acct-card-note">Showing the available projects. This is not the full inventory.</p>' : ''}`;

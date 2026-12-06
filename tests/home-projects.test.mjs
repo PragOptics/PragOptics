@@ -77,3 +77,18 @@ test('the Home creation action follows the environment membership and ignores a 
   else {assert.equal(hm.projects,null);assert.equal(hm.workspaces,null);}
  }
 });
+test('each project says who saved it, who works on it in their own copy, and when only named people open it; the owner reads the summary (item 8)',()=>{
+ const f=fixture({projects:[
+  {id:'site-a',name:'Site A',kind:'website',version:3,updatedBy:'u-owner',access:'team',working:[{userId:'u-sam',email:'sam@x.test'},{userId:'u-ria',email:'ria@x.test'}]},
+  {id:'site-b',name:'Site B',kind:'website',version:1,updatedBy:'u-gone',access:'people',working:[]}
+ ]});
+ f.hm.members=[{userId:'u-owner',email:'cameron@x.test'},{userId:'u-sam',email:'sam@x.test'}];
+ f.hm.studioRequests=[{id:'r1',status:'PENDING',canDecide:true},{id:'r2',status:'PENDING',canDecide:false}];
+ const body=f.projectsCard().body;
+ assert.match(body,/saved by cameron · sam, ria working on it/);
+ assert.match(body,/only the people it names/);
+ assert.doesNotMatch(body,/saved by u-gone|saved by  /,'an id the team no longer holds is left out');
+ assert.match(body,/2 people working on 1 project, each in their own copy · <a[^>]*section=approvals[^>]*>1 request waiting for you/);
+ f.hm.studioRequests=[];for(const p of f.hm.projects)p.working=[];
+ assert.doesNotMatch(f.projectsCard().body,/hm-pulse/,'nothing to say, no line');
+});

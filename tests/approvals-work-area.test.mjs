@@ -42,3 +42,28 @@ test('an in-flight decision stays bound to its original scope and cannot refresh
   h.resolve(1,{decided:{item:{headline:'Old Sandbox row'}}});await decision;
   assert.equal(h.requests.length,3);assert.doesNotMatch(h.host.innerHTML,/Old Sandbox row/);assert.equal(h.state().selection.workLane,'live');
 });
+test('Studio work rides on the one approvals read: deciders get Approve and Decline, the person who asked reads that it waits, and a decision posts to the request (item 8)',async()=>{
+  const values=new Map([['pragoptics_env_lane','live'],['pragoptics_team_id','']]);
+  const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
+  const host={innerHTML:''},requests=[];let pending=[];
+  const deps={escapeHtml:String,fmtDate:String,friendlyError:(_e,s)=>s,apiFetch:(url,options={})=>{requests.push({url,options});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
+  const bindings={PRAG_API_BASE:'https://platform.test/api/v1',accountSelection,sessionStorage:storage,document:{getElementById:()=>host},location:{hash:''},initCards(){},explainLink:()=>'',groupsOf:d=>d.groups||[],totals:()=>({waiting:0}),
+    stateLead:(a,_i,label,_s,extra='')=>`<button data-ap-action="${Object.values(a)[0]}" ${extra}>${label}</button>`,sharedCard:o=>`<section>${o.title}|${o.summary}|${o.body}</section>`,countWord:(n,a,b)=>`${n} ${n===1?a:b}`};
+  const api=Function(...Object.keys(bindings),source+';return {renderApprovals,decideStudio,state:()=>ap};')(...Object.values(bindings));
+  const view=api.renderApprovals({innerHTML:''},deps);
+  assert.equal(requests.length,1,'one read');
+  pending[0].resolve({groups:[],canDecide:false,studio:[
+    {id:'r1',kind:'project.access',status:'PENDING',canDecide:true,payload:{level:'edit',name:'Site A'},requestedBy:{email:'sam@x.test'},createdAt:'t'},
+    {id:'r2',kind:'project.review',status:'PENDING',canDecide:false,payload:{name:'Site B',note:'please check'},requestedBy:{email:'me@x.test'},createdAt:'t'}]});
+  await view;
+  assert.match(host.innerHTML,/Studio work\|2 requests, 1 for you to decide/);
+  assert.match(host.innerHTML,/sam@x\.test asks for edit access to “Site A”/);
+  assert.match(host.innerHTML,/data-ap-action="studio-approve" data-req="r1">Approve</);
+  assert.match(host.innerHTML,/me@x\.test sent changes to “Site B” for review[\s\S]*Waiting for a decision/);
+  assert.doesNotMatch(host.innerHTML,/data-req="r2">Approve/,'no buttons where the person may not decide');
+  const decision=api.decideStudio('r1',true);
+  assert.equal(new URL(requests[1].url).pathname,'/api/v1/environment/project-requests/r1/approve');
+  assert.equal(new URL(requests[1].url).searchParams.get('lane'),'live');
+  pending[1].resolve({request:{id:'r1',status:'APPROVED'}});await new Promise(r=>setImmediate(r));pending[2].resolve({groups:[],studio:[]});await decision;
+  assert.match(host.innerHTML,/Approved\. sam@x\.test can open it now\./);
+});

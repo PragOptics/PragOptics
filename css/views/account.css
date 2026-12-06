@@ -766,6 +766,9 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 .hm-row-main { min-width: 0; flex: 1 1 auto; }
 .hm-row-t { margin: 0; font-weight: 600; color: var(--card-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-row-s { margin: 2px 0 0; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+/* item 8 (2026-12-06): who saved a project, who works on it in their own copy; the owner's summary line */
+.hm-who { color: var(--muted); }
+.hm-pulse { margin: 0 0 12px; }
 .hm-row-act { flex: 0 0 auto; }
 @media (max-width: 520px) { .hm-row, .hm-ws-head { flex-wrap: wrap; } .hm-row-act { width: 100%; } .hm-row-act .btn { width: 100%; justify-content: center; } }   /* 2026-11-15: .hm-ws-head did not wrap, so at phone width the action took the whole row and the name and meta collapsed to one letter a line (Cameron: "the layout is so fucked up") */
 /* Home: grouped project sections, and de-emphasised older copies / orphan publishes (2026-10-30). */
