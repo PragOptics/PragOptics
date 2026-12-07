@@ -25,6 +25,10 @@ OmniBus works any HART instrument across manufacturers over USB HART, an on-boar
 
 OmniSource is a pocket loop-power stick: 5 V USB in, an adjustable, current-limited instrument loop out — for powering a single disconnected 4-20 mA / HART transmitter anywhere. Published hardware; buy it assembled or build it free from the published schematic, BOM, and case files.
 
+## Security
+
+- [Post-quantum TLS at PragOptics](https://pragoptics.com/post-quantum/): pragoptics.com and api.pragoptics.com negotiate TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768 (X25519 plus NIST ML-KEM-768, FIPS 203), protecting data in transit against harvest-now, decrypt-later. Measured December 7, 2026; studio.pragoptics.com is still on classical X25519. Verify with: openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443
+
 ## HART resources
 
 - [What is HART?](https://pragoptics.com/hart/what-is-hart/): How HART communication works: the 4-20 mA loop, masters, device variables, commands, DD/DTM, HART-IP, and calibration.

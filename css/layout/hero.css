@@ -696,6 +696,14 @@
 
 /* The one-liner: the ✦ starred-label style (matches the spotlight row labels),
    scaled up. Open-ended — it hands off to the two buttons below it. */
+/* the post-quantum line under the hero (2026-12-07): a link to /post-quantum/, quiet beside the buttons, a subtle corner */
+.hero .hero-pq{
+  display:inline-flex; align-items:center; gap:8px; margin-top:.9rem; padding:6px 12px;
+  border:1px solid color-mix(in srgb, var(--teal-bright, #36e6ca) 38%, transparent); border-radius:8px;
+  color:var(--teal-bright, #36e6ca); font:600 .8rem/1.35 ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+  letter-spacing:.02em; text-decoration:none; background:color-mix(in srgb, var(--teal-bright, #36e6ca) 7%, transparent);
+}
+.hero .hero-pq:hover, .hero .hero-pq:focus-visible{ border-color:var(--teal-bright, #36e6ca); color:var(--ink, #fff); }
 .hero .hero-tagline{
   font:700 1.06rem/1.4 ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
   letter-spacing:.26em;

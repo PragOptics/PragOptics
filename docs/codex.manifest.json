@@ -94,6 +94,18 @@
     },
     {
       "type": "folder",
+      "name": "Security",
+      "items": [
+        {
+          "type": "file",
+          "name": "Post-Quantum TLS (ML-KEM)",
+          "path": "security/post-quantum.md",
+          "format": "md"
+        }
+      ]
+    },
+    {
+      "type": "folder",
       "name": "Legal",
       "items": [
         {
