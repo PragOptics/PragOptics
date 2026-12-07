@@ -33,6 +33,7 @@ import { renderInterestBlock, interestCount } from './interestDesk.js';
 import { renderArrivalsBlock } from './arrivalsBlock.js';   // Not yet acknowledged: every arrival he has not acted on, one block on the Overview (2026-11-15; the count lives in the block, no tile repeats it)   // Launch interest: the shop's Notify me sign-ups, on the Catalog desk and the Overview (2026-11-15)
 import { renderNeedsAttention } from './needsAttentionDesk.js';
 import { adminAiDeskHtml } from './adminAiDesk.js';
+import { createAdminShipping } from './adminShipping.js';   // the shop orders desk's labels and print queue, drawn as a customer's Shipping card draws theirs (2026-12-07)
 import { renderAgreementNotice } from './agreementNotice.js';
 import { renderSetup, markSetupStale } from './setup.js';
 import { billingDetailsHtml, editBillingDetails, cancelBillingDetails, saveBillingDetails } from './billingDetails.js';
@@ -91,6 +92,7 @@ const SHIPPO_WH_SYNC_URL = `${PRAG_API_BASE}/admin/shippo/webhook-sync`;
 const BILLING_RECONCILE_URL = `${PRAG_API_BASE}/admin/billing/reconcile`;
 const STRIPE_OVERVIEW_URL = `${PRAG_API_BASE}/admin/stripe/overview`;
 const SHIPPO_LABELS_URL = `${PRAG_API_BASE}/admin/shipping/labels`;
+const SHIPPO_TRACK_URL = `${PRAG_API_BASE}/admin/shipping/track`;   // read only when the labels answer says canTrack
 const PRINT_QUEUE_URL = `${PRAG_API_BASE}/admin/print-queue`;
 const USAGE_MINE_URL = `${PRAG_API_BASE}/usage/mine`;
 const ADMIN_USAGE_URL = `${PRAG_API_BASE}/admin/usage/overview`;
@@ -4455,71 +4457,17 @@ async function renderPayments(main) {
 
 /* ---------- shipping labels + print queue (below the orders table) ---------- */
 
+// The labels PragOptics bought on its own Shippo account and the print agent's queue. The lists, their filters and the
+// tracking viewer are adminShipping.js: the same label list and viewer a customer's Shipping card uses.
+let adminShipping = null;
+function shipDesk() {
+  return adminShipping || (adminShipping = createAdminShipping({ apiFetch, fmtDate, friendlyError, labelsUrl: SHIPPO_LABELS_URL, queueUrl: PRINT_QUEUE_URL, trackUrl: SHIPPO_TRACK_URL }));
+}
 async function loadLabelsAndQueue() {
   const host = document.getElementById('admLabelsBody');
   if (!host) return;
-  try {
-    const [labels, queue] = await Promise.all([
-      apiFetch(`${SHIPPO_LABELS_URL}?limit=50`).catch(() => null),
-      apiFetch(`${PRINT_QUEUE_URL}?limit=50`).catch(() => null)
-    ]);
-    const pending = (queue?.jobs || []).filter(j => j.state === 'PENDING').length;
-    host.innerHTML = `
-      <div class="adm-card">
-        <h3 class="adm-card-h">Print queue</h3>
-        <p class="adm-note">${!queue
-          ? 'Could not reach the print queue endpoint.'
-          : pending
-            ? `${pending} label${pending === 1 ? '' : 's'} waiting for the print agent.`
-            : 'Queue is clear. Labels queue here automatically when bought; the agent on your network prints and acks them.'}</p>
-        ${(queue?.jobs || []).length ? `
-          <div class="adm-table-scroll">
-            <table class="adm-table">
-              <thead><tr><th>Queued</th><th>Tracking</th><th>State</th><th>Printed by</th><th></th></tr></thead>
-              <tbody>
-                ${queue.jobs.map(j => `
-                  <tr>
-                    <td class="adm-muted">${escapeHtml(fmtDate(j.createdAt))}</td>
-                    <td class="cell-ellip" title="${escapeHtml(j.trackingNumber || '')}"><code>${escapeHtml(j.trackingNumber || j.jobId.slice(0, 10))}</code></td>
-                    <td class="cell-tight"><span class="adm-pill ${j.state === 'PRINTED' ? 'is-available' : 'is-claimed'}">${escapeHtml(j.state.toLowerCase())}</span></td>
-                    <td class="adm-muted cell-ellip" title="${escapeHtml(j.printedBy || '')}">${escapeHtml(j.printedBy || '—')}</td>
-                    <td>${safeUrl(j.labelUrl) ? `<a class="acct-inline-link" href="${escapeHtml(safeUrl(j.labelUrl))}" target="_blank" rel="noopener">PDF</a>` : ''}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        ` : ''}
-      </div>
-      <div class="adm-card">
-        <h3 class="adm-card-h">Labels in Shippo</h3>
-        ${labels?.labels?.length ? `
-          <div class="adm-table-scroll">
-            <table class="adm-table">
-              <thead><tr><th>Created</th><th>Status</th><th>Tracking</th><th>Order</th><th></th></tr></thead>
-              <tbody>
-                ${labels.labels.map(l => `
-                  <tr>
-                    <td class="adm-muted">${escapeHtml(fmtDate(l.createdAt))}${l.isTest ? ' <span class="adm-pill">test</span>' : ''}</td>
-                    <td><span class="adm-pill ${l.status === 'SUCCESS' ? 'is-available' : 'is-claimed'}">${escapeHtml(l.status.toLowerCase())}</span></td>
-                    <td class="cell-ellip" title="${escapeHtml(l.trackingNumber || '')}">${l.trackingNumber
-                      ? (safeUrl(l.trackingUrl)
-                          ? `<a class="acct-inline-link" href="${escapeHtml(safeUrl(l.trackingUrl))}" target="_blank" rel="noopener">${escapeHtml(l.trackingNumber)}</a>`
-                          : `<code>${escapeHtml(l.trackingNumber)}</code>`)
-                      : '<span class="adm-muted">—</span>'}</td>
-                    <td class="adm-muted">${escapeHtml((l.orderId || '').slice(0, 8) || '—')}</td>
-                    <td>${safeUrl(l.labelUrl) ? `<a class="btn adm-copy" href="${escapeHtml(safeUrl(l.labelUrl))}" target="_blank" rel="noopener" title="Opens the 4x6 label PDF for printing">Print</a>` : ''}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        ` : `<p class="adm-empty">${labels ? 'No labels in this Shippo mode yet.' : 'Could not reach the labels endpoint.'}</p>`}
-      </div>
-    `;
-  } catch (ex) {
-    host.innerHTML = `<p class="adm-empty">${escapeHtml(friendlyError(ex, 'Could not load labels.'))}</p>`;
-  }
+  try { await shipDesk().load(host); }
+  catch (ex) { host.innerHTML = `<p class="adm-empty">${escapeHtml(friendlyError(ex, 'Could not load labels.'))}</p>`; }
 }
 
 async function runWebhookSync(btn, url, label, body = {}) {
@@ -5219,6 +5167,7 @@ function bindOnce() {
       if (admAct.dataset.admAction === 'lane-dev') laneSwitch(admAct, 'dev', 'data-adm-action');
       if (admAct.dataset.admAction === 'order-label') buyOrderLabel(admAct);
       if (admAct.dataset.admAction === 'order-refund') openOrderRefund(admAct);
+      if (shipDesk().handles(admAct.dataset.admAction)) shipDesk().handle(admAct.dataset.admAction, admAct);
       if (admAct.dataset.admAction === 'orders-export') exportOrdersCsv();
       if (admAct.dataset.admAction === 'orders-clear-range' && !admAct.disabled) {
         odRange.from = ''; odRange.to = '';

@@ -949,3 +949,7 @@ select.adm-select option, select.adm-input option {
 #tnPartnerCenter { margin: 0 0 10px; }
 #tnPartnerCenter .acct-card, .tn-desk-cards .acct-card { margin: 0; }
 .tn-desk-cards { margin: 0 0 14px; }
+
+/* the shop orders desk's shipping lists (adminShipping.js, 2026-12-07): each list is its own card with room above it */
+.adm-ship-card { margin-top: 18px; }
+.adm-ship-card .ev-label-controls { margin-top: 12px; }
