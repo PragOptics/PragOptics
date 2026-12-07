@@ -258,7 +258,7 @@ function historyHtml(d) {
   // still shows it
   const charges = !isFree(d) || rows.some(h => num(h.chargedCents) > 0);
   return `${head}
-    <div class="adm-table-scroll">
+    <div class="adm-table-scroll ev-label-scroll">
       <table class="adm-table adm-table--wrap bw-hist">
         <thead><tr><th>Month</th><th class="adm-num">Served</th><th class="adm-num">Allowance</th><th class="adm-num">Past the allowance</th>${charges ? '<th class="adm-num">Charged</th>' : ''}<th>Paused</th></tr></thead>
         <tbody>

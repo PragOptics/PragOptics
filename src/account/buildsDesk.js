@@ -49,7 +49,7 @@ function rowHtml(b, { operator = false, reviewEmail = false } = {}) {
         <div class="adm-muted">${e(TYPE_LABEL[b.type] || 'Build')}${settings ? ` · ${settings} setting${settings === 1 ? '' : 's'}` : ''} · ${e(fmtSize(b.size))}${assistantReady(b) ? ' · <span class="acct-tag">Assistant-ready</span>' : ''}</div></td>
       <td class="cell-ellip">${e(b.handle || '')}</td>
       <td class="cell-tight"><span class="acct-tag${status === 'published' ? ' is-verified' : status === 'pending' ? ' is-pending' : status === 'rejected' ? ' is-bad' : ''}">${e(statusLabel(b))}</span>${b.revision ? ` <span class="adm-muted">rev ${e(String(b.revision))}</span>` : ''}
-        ${status === 'rejected' && b.reason ? `<div class="adm-muted">${e(b.reason)}</div>` : ''}${Number(b.installs) ? `<div class="adm-muted">installed ${e(String(b.installs))} time${b.installs === 1 ? '' : 's'}</div>` : ''}</td>
+        ${status === 'rejected' && b.reason ? `<div class="adm-muted ev-wrap">${e(b.reason)}</div>` : ''}${Number(b.installs) ? `<div class="adm-muted">installed ${e(String(b.installs))} time${b.installs === 1 ? '' : 's'}</div>` : ''}</td>
       <td class="adm-muted cell-tight">${e(D.fmtDate(b.publishedAt || b.updatedAt || b.createdAt))}</td>
       <td class="cell-tight tm-actions"><span class="act-row">
         ${(() => { const at = `data-id="${e(buildIdOf(b))}" data-name="${e(b.name)}"`; return [
@@ -72,14 +72,26 @@ function rowHtml(b, { operator = false, reviewEmail = false } = {}) {
     </td></tr>`;
 }
 
+// THE BOARD BY STATE (2026-12-07, the panel's one list look): what waits for review first, then what is on the board,
+// what was sent back and the drafts, each group with its count, in the label list's own frame (css ev-label-*). The rows
+// are the ones this desk always drew: a build's row carries its diff and its send-back reason as rows under it, opened in
+// place, so the table keeps its own row markup and handlers inside that frame.
+const BUILD_STATES = [['pending', 'Awaiting review'], ['board', 'On the board'], ['rejected', 'Sent back'], ['draft', 'Drafts']];
+export function buildGroups(rows) {
+  const state = b => { const s = String(b?.status || 'draft'); return s === 'pending' || s === 'rejected' || s === 'draft' ? s : 'board'; };
+  return BUILD_STATES.map(([key, heading]) => ({ key, heading, rows: (Array.isArray(rows) ? rows : []).filter(b => state(b) === key) })).filter(g => g.rows.length);
+}
 function tableHtml(rows, { operator = false, reviewEmail = false } = {}) {
-  return `
-    <div class="adm-table-scroll">
-      <table class="adm-table adm-table--wrap">
-        <thead><tr><th>Build</th><th>Builder</th><th>Status</th><th>When</th><th></th></tr></thead>
-        <tbody>${rows.map(b => rowHtml(b, { operator, reviewEmail })).join('')}</tbody>
-      </table>
-    </div>`;
+  const e = D.escapeHtml;
+  return `<div class="ev-labels bd-list">${buildGroups(rows).map(g => `
+    <section class="ev-label-group" aria-label="${e(g.heading)}"><h5>${e(g.heading)} <span>${g.rows.length}</span></h5>
+      <div class="adm-table-scroll ev-label-scroll">
+        <table class="adm-table adm-table--wrap">
+          <thead><tr><th>Build</th><th>Builder</th><th>Status</th><th>When</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>${g.rows.map(b => rowHtml(b, { operator, reviewEmail })).join('')}</tbody>
+        </table>
+      </div>
+    </section>`).join('')}</div>`;
 }
 
 /** What changed in a build against the one it replaces, rendered under its row (the chain, 2026-09-21). */
@@ -97,7 +109,7 @@ function diffHtml(d) {
       ${m.name ? `<p class="adm-note">Name: ${e(m.name.from)} \u2192 ${e(m.name.to)}</p>` : ''}${m.summary ? `<p class="adm-note">Summary: ${e(m.summary.from)} \u2192 ${e(m.summary.to)}</p>` : ''}
       <p class="adm-note"><b>Settings</b> added ${list(m.settings?.added || [])}; removed ${list(m.settings?.removed || [])}; changed ${changed(m.settings?.changed || [], 'key')}.</p>
       <p class="adm-note"><b>Actions</b> added ${list(m.actions?.added || [])}; removed ${list(m.actions?.removed || [])}; changed ${changed(m.actions?.changed || [], 'name')}. <b>Doors</b> added ${list(m.doors?.added || [])}; removed ${list(m.doors?.removed || [])}.</p>
-      <div class="adm-table-scroll"><table class="adm-table adm-table--wrap"><thead><tr><th>File</th><th>Change</th><th class="adm-num">Size</th></tr></thead><tbody>${files}</tbody></table></div>
+      <div class="adm-table-scroll ev-label-scroll"><table class="adm-table adm-table--wrap"><thead><tr><th>File</th><th>Change</th><th class="adm-num">Size</th></tr></thead><tbody>${files}</tbody></table></div>
       ${text}
     </div>`;
 }

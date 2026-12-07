@@ -986,7 +986,7 @@ function rowsTableHtml(rows, shape) {
     const when = shape.when ? `<td class="cell-tight adm-muted" data-th="When">${whenOf(r) ? e(D.fmtDate(whenOf(r))) : ''}</td>` : '';
     return `<tr class="ev-row" data-env-action="data-row" data-key="${e(r.key)}" data-row="${e(r.key)}" tabindex="0" role="button" aria-label="Open ${e(headlineOf(r, shape))}">${cells}${plain}${status}${mail}${when}</tr>`;
   }).join('');
-  return `<div class="adm-table-scroll"><table class="adm-table ev-table ev-rows ${dataView() === 'cards' ? 'adm-table--cards' : 'ev-table-grid'}"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
+  return `<div class="adm-table-scroll ev-label-scroll"><table class="adm-table ev-table ev-rows ${dataView() === 'cards' ? 'adm-table--cards' : 'ev-table-grid'}"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
 }
 /** One row opened: when, status and key on one line, then the whole value as the labeled card, and Copy as JSON. */
 function rowDetailHtml(r, shape) {
@@ -1266,7 +1266,7 @@ function budgetHtml(manage) {
   const studio = b.studio ? `<tr class="ev-budget-studio"><td data-th="Assistant"><span class="lic-name">The Studio</span><br><span class="adm-muted lic-desc">your own building, the rest of the credit</span></td><td data-th="Model" class="adm-muted">any</td><td data-th="Effort" class="adm-muted">picked per call</td><td class="adm-num" data-th="Answers a month">&nbsp;</td><td class="adm-num" data-th="Share">${e(String(Math.round(b.studio.remainderCents)))}<span class="adm-muted"> ¢</span></td><td class="adm-num cell-tight" data-th="Buys">&nbsp;</td><td class="adm-num cell-tight" data-th="This month">${e(dollars(b.studio.spentCents))}</td></tr>` : '';
   return `
     <h4 class="acct-card-sub">Where this lane's AI spend goes</h4>
-    <div class="adm-table-scroll">
+    <div class="adm-table-scroll ev-label-scroll">
       <table class="adm-table adm-table--wrap ev-table ev-budget">
         <thead><tr><th>Assistant</th><th>Model</th><th>Effort</th><th class="adm-num">Answers a month</th>${own ? '' : '<th class="adm-num">Share</th>'}<th class="adm-num">Buys</th><th class="adm-num">This month</th></tr></thead>
         <tbody>${body}${studio}</tbody>
@@ -1347,7 +1347,7 @@ function aiHtml() {
       <p class="acct-card-note ev-note">${taste ? (taste.used ? `This month's ${e(String(taste.callLimit))} free calls are used. ` : `${e(String(Math.max(0, taste.callLimit - taste.calls)))} of ${e(String(taste.callLimit))} free calls left this month. `) : ''}Platform credit is prepaid and never expires. Each answer is priced at the model's rate plus the platform's margin and comes off the balance. This month: ${e(String(month.calls || 0))} answers, ${e(dollars(month.usedCents || 0))}.</p>
       ${isOwner ? `<div class="ev-actions">${leadBtn('ai-topup', 'activity', 'Add AI credit', '', 'btn-primary')}</div>` : ''}
       ${(a.lanes || []).length ? `
-      <div class="adm-table-scroll">
+      <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap ev-table">
           <thead><tr><th>Model</th><th>Runs</th><th class="adm-num">Per answer</th><th class="adm-num">Spent</th></tr></thead>
           <tbody>
@@ -2663,7 +2663,7 @@ function connectionsHtml() {
   const list = rows == null ? (ev.connNote ? '' : '<p class="acct-loading">Loading connected accounts…</p>')
     : !rows.length ? `<p class="acct-empty">${manage ? 'Nothing connected yet.' : 'Nothing connected yet. The owner or an admin connects accounts.'}</p>`
     : `
-      <div class="adm-table-scroll">
+      <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap ev-table">
           <thead><tr><th>Account</th><th>Identity</th><th>Status</th><th>Checked</th><th></th></tr></thead>
           <tbody>
@@ -2906,7 +2906,7 @@ function keysHtml() {
   const list = rows == null ? '<p class="acct-loading">Loading keys…</p>'
     : !rows.length ? `<p class="acct-empty">No keys yet.</p>`
     : `
-      <div class="adm-table-scroll">
+      <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap ev-table">
           <thead><tr><th>Label</th><th>Key</th><th>Scopes</th><th>Made by</th><th>Last used</th><th>Status</th><th></th></tr></thead>
           <tbody>

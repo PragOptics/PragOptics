@@ -81,7 +81,9 @@
 .ev-label-group h5 { margin: 0 0 10px; color: var(--ink); font-size: .86rem; }
 .ev-label-group h5 span { margin-left: 7px; color: var(--muted); font-weight: 400; }
 #accountView .ev-label-scroll { overflow-x: auto; border: 1px solid var(--border); }
-#accountView .ev-label-table { min-width: 40rem; width: 100%; table-layout: auto; }
+/* a table keeps room for its columns (40rem), but never more than the card it sits in: a list in a half-width card
+   (the Warranty desk's inventory) ran 8px past its frame and showed a scrollbar for nothing (2026-12-07) */
+#accountView .ev-label-table { min-width: min(40rem, 100%); width: 100%; table-layout: auto; }
 #accountView .ev-label-table th, #accountView .ev-label-table td, #accountView .ev-labels .acct-tag { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 #accountView .ev-label-table .ev-label-number { font-variant-numeric: tabular-nums; }
 /* the actions stay in view when the table scrolls sideways. A table that fits keeps the column's see-through fill, so
@@ -121,11 +123,14 @@
    the width the others leave and clips with its full text in the tooltip */
 .ev-label-main { font-weight: 600; color: var(--card-title, var(--ink)); }
 .ev-label-sub { display: block; margin-top: 3px; font-size: .72rem; font-weight: 400; color: var(--muted); }
-#accountView .ev-label-table .ev-label-sub { max-width: 20rem; overflow: hidden; text-overflow: ellipsis; }
-#accountView .ev-label-table th.ev-label-fill { min-width: 11rem; }
+#accountView .ev-label-table .ev-label-sub { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
+#accountView .ev-label-table td.ev-label-fill .ev-label-sub { max-width: none; }
+#accountView .ev-label-table th.ev-label-fill { min-width: 9rem; }
 #accountView .ev-label-table td.ev-label-fill { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* a value that can be long (an address): it never widens the table past its screen; it clips, with the whole value in its tooltip */
-#accountView .ev-label-table td.ev-label-clip { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
+#accountView .ev-label-table td.ev-label-clip { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+/* a sentence inside a tight cell (why a build was sent back) wraps inside a readable measure instead of widening its table */
+#accountView .ev-labels .ev-wrap { white-space: normal; max-width: 22rem; overflow-wrap: anywhere; }
 .ev-label-cards > .ev-label-card .ev-label-card-head { flex-wrap: wrap; }
 .ev-label-cards > .ev-label-card .ev-label-card-head strong .ev-label-main { font-size: .86rem; }
 

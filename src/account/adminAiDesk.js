@@ -1,4 +1,7 @@
 import { esc } from '../ui/words.js';
+import { recordListHtml } from './recordList.js';
+import { listHost } from './listControls.js';
+const NUM = 'ev-label-number adm-num';   // a figure column on the panel's shared list
 
 // Small AI amounts retain their recorded micro-dollar precision. A failed read
 // is unavailable, never an invented zero or an apparently free answer.
@@ -42,18 +45,40 @@ export function adminAiDeskHtml(d, { statCard, tierPill, platformLane }) {
     <div class="adm-card">
       <h3 class="adm-card-h">Platform models and estimated pricing</h3>
       <p class="adm-note">${esc(p.configured ? p.name : 'Provider not configured')} · Default model tier: ${esc(p.defaultLane || 'Unavailable')}. Configured markup on provider cost: ${markup == null ? 'Unavailable' : esc(markup) + '%'}.</p>
-      ${models.length ? `<div class="adm-table-scroll"><table class="adm-table">
-        <thead><tr><th>Model tier</th><th>Model</th><th class="adm-num">Input / 1M tokens</th><th class="adm-num">Output / 1M tokens</th><th class="adm-num">Example provider cost</th><th class="adm-num">Example customer charge</th></tr></thead>
-        <tbody>${models.map(model => `<tr><td>${esc(model.lane)}${model.lane === p.defaultLane ? ' <span class="acct-tag is-primary">default</span>' : ''}</td><td><code>${esc(model.model)}</code></td><td class="adm-num">${model.inputUsdPerMillion == null ? 'Unavailable' : esc(aiMoney(model.inputUsdPerMillion * 100))}</td><td class="adm-num">${model.outputUsdPerMillion == null ? 'Unavailable' : esc(aiMoney(model.outputUsdPerMillion * 100))}</td><td class="adm-num">${esc(aiMoney(model.estimatedCostCents))}</td><td class="adm-num">${esc(aiMoney(model.estimatedChargeCents))}</td></tr>`).join('')}</tbody>
-      </table></div>` : ''}
+      ${models.length ? listHost('admin-ai-models', () => recordListHtml({
+        name: 'admin-ai-models', noun: 'model tiers',
+        columns: [
+          { head: 'Model tier', card: false, cell: model => `<span class="ev-label-main">${esc(model.lane)}</span>${model.lane === p.defaultLane ? ' <span class="acct-tag is-primary">default</span>' : ''}<span class="ev-label-sub">${esc(model.model)}</span>` },
+          { head: 'Model', table: false, cell: model => `<code>${esc(model.model)}</code>` },
+          { head: 'Input / 1M tokens', headCls: 'adm-num', cls: NUM, cell: model => model.inputUsdPerMillion == null ? 'Unavailable' : esc(aiMoney(model.inputUsdPerMillion * 100)) },
+          { head: 'Output / 1M tokens', headCls: 'adm-num', cls: NUM, cell: model => model.outputUsdPerMillion == null ? 'Unavailable' : esc(aiMoney(model.outputUsdPerMillion * 100)) },
+          { head: 'Example provider cost', headCls: 'adm-num', cls: NUM, cell: model => esc(aiMoney(model.estimatedCostCents)) },
+          { head: 'Example customer charge', headCls: 'adm-num', cls: NUM, cell: model => esc(aiMoney(model.estimatedChargeCents)) }
+        ],
+        groups: [{ key: 'models', rows: models }], title: model => esc(model.lane), marks: model => model.lane === p.defaultLane ? '<span class="acct-tag is-primary">default</span>' : ''
+      })) : ''}
       <p class="adm-note">Examples use ${esc(count(d.pricing?.example?.inputTokens ?? 2000))} input and ${esc(count(d.pricing?.example?.outputTokens ?? 500))} output tokens. Actual usage varies. Configured rates estimate provider cost; they are not invoice verification. Customer charges use the configured markup; free-trial answers do not draw prepaid credit.</p>
     </div>
     <div class="adm-card">
       <h3 class="adm-card-h">Customer account usage</h3>
-      ${rows.length ? `<div class="adm-table-scroll"><table class="adm-table">
-        <thead><tr><th>Account</th><th>Plan</th><th class="adm-num">Platform credit used</th><th class="adm-num">Estimated platform cost</th><th class="adm-num">Usage result</th><th class="adm-num">Credit available</th><th class="adm-num">Platform answers</th><th class="adm-num">Connected-account answers</th><th class="adm-num">Connected-account estimate</th></tr></thead>
-        <tbody>${rows.map(row => `<tr><td class="cell-ellip" title="${esc(row.email || row.userId)}">${esc(row.email || row.userId)}</td><td>${row.tier ? tierPill(row.tier) : 'Unavailable'}</td><td class="adm-num">${esc(aiMoney(row.usedCents))}</td><td class="adm-num">${esc(aiMoney(row.costCents))}</td><td class="adm-num">${esc(aiMoney(row.marginCents))}</td><td class="adm-num">${esc(aiMoney(row.balanceCents))}${Number(row.overdrawnCents) > 0 ? `<div class="acct-error">Overdrawn ${esc(aiMoney(row.overdrawnCents))}</div>` : ''}</td><td class="adm-num">${esc(count(row.calls))}</td><td class="adm-num">${esc(count(row.ownCalls || 0))}</td><td class="adm-num">${esc(aiMoney(row.ownCostCents || 0))}</td></tr>`).join('')}</tbody>
-      </table></div>` : '<p class="adm-empty">No customer AI usage is recorded this month. Unused credit is included in the credit total above.</p>'}
+      ${rows.length ? listHost('admin-ai-accounts', () => recordListHtml({
+        // two-line cells keep nine figures inside the page: each charge has its cost under it, and the connected-account
+        // answers their estimate; a card keeps every figure as its own fact
+        name: 'admin-ai-accounts', noun: 'accounts',
+        columns: [
+          { head: 'Account', card: false, clip: true, tip: row => row.email || row.userId || '', cell: row => `<span class="ev-label-main">${esc(row.email || row.userId)}</span>` },
+          { head: 'Plan', cell: row => row.tier ? tierPill(row.tier) : 'Unavailable' },
+          // a table heading is short so nine figures fit the page; the card says each in full
+          { head: 'Credit used', cardLabel: 'Platform credit used', headCls: 'adm-num', cls: NUM, cell: row => `${esc(aiMoney(row.usedCents))}<span class="ev-label-sub">cost ${esc(aiMoney(row.costCents))}</span>`, cardCell: row => esc(aiMoney(row.usedCents)) },
+          { head: 'Estimated platform cost', table: false, cell: row => esc(aiMoney(row.costCents)) },
+          { head: 'Usage result', headCls: 'adm-num', cls: NUM, cell: row => esc(aiMoney(row.marginCents)) },
+          { head: 'Credit available', headCls: 'adm-num', cls: NUM, cell: row => `${esc(aiMoney(row.balanceCents))}${Number(row.overdrawnCents) > 0 ? `<div class="acct-error">Overdrawn ${esc(aiMoney(row.overdrawnCents))}</div>` : ''}` },
+          { head: 'Answers', cardLabel: 'Platform answers', headCls: 'adm-num', cls: NUM, cell: row => esc(count(row.calls)) },
+          { head: 'Own account', cardLabel: 'Connected-account answers', headCls: 'adm-num', cls: NUM, cell: row => `${esc(count(row.ownCalls || 0))}<span class="ev-label-sub">est. ${esc(aiMoney(row.ownCostCents || 0))}</span>`, cardCell: row => esc(count(row.ownCalls || 0)) },
+          { head: 'Connected-account estimate', table: false, cell: row => esc(aiMoney(row.ownCostCents || 0)) }
+        ],
+        groups: [{ key: 'accounts', rows }], title: row => esc(row.email || row.userId)
+      })) : '<p class="adm-empty">No customer AI usage is recorded this month. Unused credit is included in the credit total above.</p>'}
       ${d.truncated ? `<p class="adm-note">Showing ${esc(count(d.shown ?? rows.length))} accounts; the account list is incomplete. Platform rollup totals are read separately.</p>` : ''}
     </div>`;
 }

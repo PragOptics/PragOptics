@@ -270,10 +270,10 @@ export function licensesHtml() {
   const summary = rows.length ? `${countWord(seats, 'license seat', 'license seats')} across ${countWord(rows.length, 'license', 'licenses')}` : 'none yet';
   const head = '<thead><tr><th>License</th><th>License seats</th><th>Price</th><th>Status</th><th>Given to</th><th></th></tr></thead>';
   const table = !rows.length ? `<p class="acct-empty">No licenses bought yet.${canAdd() ? ' Add one from the Licenses list below.' : ''}</p>` : `
-      <div class="adm-table-scroll">
+      <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap ev-table lic-table">${head}<tbody>${rows.map(l => rowHtml(l, p, e)).join('')}</tbody></table>
       </div>`;
-  const history = past.length ? `<details class="lic-past"><summary>${e(countWord(past.length, 'past license', 'past licenses'))}</summary><div class="adm-table-scroll"><table class="adm-table adm-table--wrap ev-table lic-table">${head}<tbody>${past.map(l => rowHtml(l, p, e)).join('')}</tbody></table></div></details>` : '';
+  const history = past.length ? `<details class="lic-past"><summary>${e(countWord(past.length, 'past license', 'past licenses'))}</summary><div class="adm-table-scroll ev-label-scroll"><table class="adm-table adm-table--wrap ev-table lic-table">${head}<tbody>${past.map(l => rowHtml(l, p, e)).join('')}</tbody></table></div></details>` : '';
   return cardHtml({
     key: 'licenses', icon: 'layers', title: 'Your licenses', summary: e(summary),
     explain: explainLink('licensing', 'How a license is billed'),

@@ -35,6 +35,9 @@ import { renderNeedsAttention } from './needsAttentionDesk.js';
 import { adminAiDeskHtml } from './adminAiDesk.js';
 import { adminOrdersHtml } from './adminOrders.js';           // the shop orders ledger, grouped by what each order needs next (2026-12-07)
 import { listView, rememberListView } from './recordList.js';
+import { listHost, watchList } from './listControls.js';   // a named list's own filter and List or Cards, answered once for the panel
+import { myOrdersHtml } from './customerLists.js';          // a person's purchases, grouped by where each stands (2026-12-07)
+import { adminUsersHtml, USERS_LIST, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml } from './platformLists.js';   // the platform desks' tables on the shared list (2026-12-07)
 import { createAdminShipping } from './adminShipping.js';   // the shop orders desk's labels and print queue, drawn as a customer's Shipping card draws theirs (2026-12-07)
 import { renderAgreementNotice } from './agreementNotice.js';
 import { renderSetup, markSetupStale } from './setup.js';
@@ -2850,30 +2853,16 @@ async function loadMyOrders() {
       host.innerHTML = `<p class="acct-empty">No orders on this account yet.</p>`;
       return;
     }
-    host.innerHTML = `
-      <div class="adm-table-scroll">
-        <table class="adm-table adm-table--wrap">
-          <thead><tr><th>Date</th><th>Items</th><th class="adm-num">Total</th><th>Status</th><th>Tracking</th></tr></thead>
-          <tbody>
-            ${orders.map(o => `
-              <tr>
-                <td class="adm-muted cell-tight" data-th="Date">${escapeHtml(fmtDate(o.createdAt))}</td>
-                <td class="cell-ellip" data-th="Items" title="${escapeHtml(orderLinesLabel(o.lines))}">${escapeHtml(orderLinesLabel(o.lines))}</td>
-                <td class="adm-num cell-tight" data-th="Total">${escapeHtml(usdCents(o.totalCents))}${Number(o.taxCents) > 0 ? `<div class="adm-muted">incl. ${escapeHtml(usdCents(o.taxCents))} tax</div>` : ''}</td>
-                <td class="cell-tight" data-th="Status">${orderStatusPill(o.status)}</td>
-                <td class="cell-ellip" data-th="Tracking" title="${escapeHtml(o.trackingNumber || '')}">${o.trackingNumber
-                  ? (safeUrl(o.trackingUrl)
-                      ? `<a class="acct-inline-link" href="${escapeHtml(safeUrl(o.trackingUrl))}" target="_blank" rel="noopener">${escapeHtml(o.trackingNumber)}</a>`
-                      : `<code>${escapeHtml(o.trackingNumber)}</code>`)
-                  : '<span class="adm-muted">—</span>'}${o.trackingNumber && o.tracking ? `<div><button class="acct-inline-link" type="button" data-order-journey="${escapeHtml(o.orderId)}">View journey</button></div>` : ''}${o.shipmentStatus
-                  ? `<div class="adm-muted">${escapeHtml(CARRIER_WORDS[String(o.shipmentStatus).toUpperCase()] || o.shipmentStatus)}${o.lastTrackUpdateAt ? ` · ${escapeHtml(fmtDay(o.lastTrackUpdateAt))}` : ''}</div>` : ''}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    `;
-    for (const button of host.querySelectorAll('[data-order-journey]')) button.addEventListener('click', async () => {
+    // the purchases are the panel's list (customerLists.js): on the way first, then being prepared, delivered and the
+    // rest, each with its count, List or Cards, View journey in view
+    host.innerHTML = listHost('my-orders', () => myOrdersHtml({ orders, h: {
+      fmtDate, fmtDay, usd: usdCents, linesLabel: orderLinesLabel, statusPill: orderStatusPill, safeUrl,
+      carrierWords: s => CARRIER_WORDS[String(s).toUpperCase()] || s
+    } }));
+    // one listener on the list's host, not one per button: List or Cards redraws the buttons, and a redrawn button must still open its journey
+    host.onclick = async (event) => {
+      const button = event.target.closest?.('[data-order-journey]');
+      if (!button) return;
       const session=sessionVersion();
       try {
         const {openShipmentTracking}=await import('./shippingTracking.js'); assertSessionVersion(session);
@@ -2882,7 +2871,7 @@ async function loadMyOrders() {
           const result=await apiFetch(`${PRAG_API_BASE}/orders/tracking`,{method:'POST',body:JSON.stringify({orderId:button.dataset.orderJourney})});return result.tracking;
         }});
       } catch(error) { if(button.isConnected)showError('acctOrdersError',friendlyError(error,'Tracking could not open.')); }
-    });
+    };
   } catch (ex) {
     host.innerHTML = '';
     showError('acctOrdersError', friendlyError(ex, 'Could not load your orders.'));
@@ -3016,21 +3005,7 @@ async function loadAdminUsage() {
       ${(d.top || []).length ? `
         <div class="adm-card">
           <h3 class="adm-card-h">Top consumers (${escapeHtml(d.month)}) ${explainLink('top-consumers', 'How this works')}</h3>
-          <div class="adm-table-scroll">
-            <table class="adm-table">
-              <thead><tr><th>Account</th><th>Tier</th><th class="adm-num">API calls</th><th class="adm-num">% of base</th></tr></thead>
-              <tbody>
-                ${d.top.map(u => `
-                  <tr>
-                    <td class="adm-cell-email cell-ellip" title="${escapeHtml(u.email)}">${escapeHtml(u.email)}</td>
-                    <td>${tierPill(u.tier)}</td>
-                    <td class="adm-num">${escapeHtml(nFmt(u.apiCalls))}</td>
-                    <td class="adm-num ${u.apiPctOfBase >= 80 ? 'adm-money-neg' : ''}">${escapeHtml(String(u.apiPctOfBase))}%</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
+          ${listHost('admin-top-consumers', () => topConsumersHtml({ rows: d.top, h: { tierPill, nFmt } }))}
         </div>
       ` : ''}
     `;
@@ -3068,14 +3043,7 @@ async function loadAdminCosts(force) {
         </div>
         ${d.lastQueryError ? `<p class="acct-error" role="status">${escapeHtml(d.lastQueryError.message || 'The latest Azure cost query failed.')} ${d.lastQueryError.providerStatus ? `Azure HTTP ${escapeHtml(String(d.lastQueryError.providerStatus))}.` : ''}</p>` : ''}
         ${rows.length ? `
-          <div class="adm-table-scroll">
-            <table class="adm-table">
-              <thead><tr><th>Resource group</th><th class="adm-num">Cost</th></tr></thead>
-              <tbody>
-                ${rows.map(r => `<tr><td class="cell-ellip" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</td><td class="adm-num">${escapeHtml(money(r.cost))}</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
+          ${listHost('admin-cost-groups', () => costGroupsHtml({ rows, h: { money } }))}
           <p class="adm-note">Whole subscription, month to date, by resource group. Cached; Refresh re-queries Cost Management.</p>
         ` : `<p class="adm-note">No cost recorded yet this month.</p>`}
       </div>`;
@@ -3181,40 +3149,14 @@ function userManageButtonHtml(u) {
   return `<button class="btn btn-sm btn-ico" type="button" ${attrs} aria-label="Manage ${escapeHtml(u.email || '')}" data-tip="Manage: role, operator flags, suspension, phone freeze, closing">${ico('sliders')}</button>`;
 }
 
+// The roster is the panel's list (platformLists.js adminUsersHtml): the accounts grouped by state with their counts,
+// List or Cards, Manage in view. The buttons and tags are this file's own, passed in, so their handlers are unchanged.
 function usersTableHtml(users) {
-  if (!users.length) return `<p class="adm-empty">No users match this view.</p>`;
-  return `
-    <div class="adm-table-scroll">
-      <table class="adm-table adm-users-table">
-        <thead>
-          <tr><th>Email</th><th>Account id</th><th>Tier</th><th>Status</th><th>Role</th><th>Flags</th><th>Joined</th><th></th></tr>
-        </thead>
-        <tbody>
-          ${users.map(u => `
-            <tr>
-              <td class="adm-cell-email cell-ellip" title="${escapeHtml(u.email || '')}">${escapeHtml(u.email || '—')}${isOwner() && u.shopifyReviewAccess
-                ? `<div class="adm-muted">Shopify review grant · ${escapeHtml(reviewAccessState(u.shopifyReviewAccess))}</div>`
-                : ''}</td>
-              <td class="adm-cell-id">${u.userId ? `<code class="ev-code" title="${escapeHtml(u.userId)}">${escapeHtml(String(u.userId).slice(0, 8))}</code>${iconBtn({ adm: 'user-copy-id' }, 'copy', `Copy the account id of ${escapeHtml(u.email || 'this account')}`, `data-user="${escapeHtml(u.userId)}"`)}` : '<span class="adm-muted">—</span>'}</td>
-              <td>${tierPill(u.tier)}</td>
-              <td>${statusPill(u.status)}</td>
-              <td class="adm-muted">${escapeHtml(u.role ? roleLabel(u.role) : '—')}</td>
-              <td>
-                ${u.isAdmin ? '<span class="adm-pill adm-flag-admin">admin</span>' : ''}
-                ${u.isDev ? '<span class="adm-pill adm-flag-dev">dev</span>' : ''}
-                ${u.canPublishModules ? '<span class="adm-pill">module publisher</span>' : ''}
-                ${u.isAgent ? '<span class="adm-pill adm-flag-agent">agent</span>' : ''}
-                ${u.phoneChangesFrozen ? '<span class="adm-pill is-bad" title="Phone changes are paused pending review">phone paused</span>' : ''}
-                ${!u.isAdmin && !u.isDev && !u.isAgent && !u.canPublishModules && !u.phoneChangesFrozen ? '<span class="adm-muted">—</span>' : ''}
-              </td>
-              <td class="adm-muted">${escapeHtml((u.createdAt || '').slice(0, 10) || '—')}</td>
-              <td class="cell-tight">${userManageButtonHtml(u)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
+  return adminUsersHtml({ users, h: {
+    tierPill, statusPill, roleLabel, manageButton: userManageButtonHtml,
+    copyIdButton: u => iconBtn({ adm: 'user-copy-id' }, 'copy', `Copy the account id of ${escapeHtml(u.email || 'this account')}`, `data-user="${escapeHtml(u.userId)}"`),
+    reviewLine: u => (isOwner() && u.shopifyReviewAccess ? `Shopify review grant · ${reviewAccessState(u.shopifyReviewAccess)}` : '')
+  } });
 }
 
 function applyUserFilters(users) {
@@ -3251,6 +3193,7 @@ function renderUserRows() {
       : cache.usersTruncated ? `Showing the first ${cache.users.length} accounts. Search all accounts by email to find others.` : '');
   message.hidden = !message.textContent;
   host.innerHTML = usersTableHtml(applyUserFilters(search?.users || cache.users));
+  watchList(USERS_LIST, renderUserRows);   // List or Cards redraws the roster from the rows already read
   const frozen = (search?.users || cache.users).filter(u => u.phoneChangesFrozen === true).length;
   const line = document.getElementById('admFrozenCount');
   if (line) {
@@ -3725,7 +3668,7 @@ function ntBodyHtml() {
     ${ntRolesCardHtml()}
     <div class="adm-card">
       <h3 class="adm-card-h">Who hears about what ${explainLink('notify-routing', 'How this works')}</h3>
-      <div class="adm-table-scroll">
+      <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap nt-table">
           <thead><tr><th>Event</th><th>Roles</th><th>Channels</th><th></th></tr></thead>
           <tbody>${ntState.events.map(ntRowHtml).join('')}</tbody>
@@ -4355,44 +4298,11 @@ async function renderPayments(main) {
       ${subscriptionReportHtml(d.subscriptionReport, d.planCounts)}
       <div class="adm-card">
         <h3 class="adm-card-h">Recent charges</h3>
-        ${(d.charges || []).length ? `
-          <div class="adm-table-scroll">
-            <table class="adm-table">
-              <thead><tr><th>Date</th><th class="adm-num">Amount</th><th>Status</th><th>Customer</th><th></th></tr></thead>
-              <tbody>
-                ${d.charges.map(c => `
-                  <tr>
-                    <td class="adm-muted">${escapeHtml(fmtDate(c.createdAt))}</td>
-                    <td class="adm-num ${c.refunded ? 'adm-money-neg' : c.status === 'succeeded' ? 'adm-money-pos' : ''}">${c.refunded ? '-' : ''}${escapeHtml(usdCents(c.amountCents))}</td>
-                    <td><span class="acct-tag ${c.refunded ? 'is-bad' : c.status === 'succeeded' ? 'is-verified' : 'is-quiet'}">${escapeHtml(c.refunded ? 'refunded' : c.status)}</span></td>
-                    <td class="adm-cell-email cell-ellip" title="${escapeHtml(c.email || '')}">${escapeHtml(c.email || '—')}</td>
-                    <td>${safeUrl(c.receiptUrl) ? `<a class="acct-inline-link" href="${escapeHtml(safeUrl(c.receiptUrl))}" target="_blank" rel="noopener">Receipt</a>` : ''}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        ` : `<p class="adm-empty">No charges yet.</p>`}
+        ${listHost('admin-charges', () => chargesHtml({ charges: d.charges, h: { fmtDate, usd: usdCents, safeUrl } }))}
       </div>
       <div class="adm-card">
         <h3 class="adm-card-h">Payouts</h3>
-        ${(d.payouts || []).length ? `
-          <div class="adm-table-scroll">
-            <table class="adm-table">
-              <thead><tr><th>Created</th><th>Arrives</th><th class="adm-num">Amount</th><th>Status</th></tr></thead>
-              <tbody>
-                ${d.payouts.map(p => `
-                  <tr>
-                    <td class="adm-muted">${escapeHtml(fmtDate(p.createdAt))}</td>
-                    <td class="adm-muted">${escapeHtml(fmtDate(p.arrivalAt))}</td>
-                    <td class="adm-num ${p.status === 'paid' ? 'adm-money-pos' : ''}">${escapeHtml(usdCents(p.amountCents))}</td>
-                    <td><span class="acct-tag ${p.status === 'paid' ? 'is-verified' : 'is-quiet'}">${escapeHtml(p.status)}</span></td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        ` : `<p class="adm-empty">No payouts yet.</p>`}
+        ${listHost('admin-payouts', () => payoutsHtml({ payouts: d.payouts, h: { fmtDate, usd: usdCents } }))}
       </div>
       <p class="adm-note">Read-only by design. Refunds and disputes stay in Stripe's own dashboard.</p>
     `;
@@ -4498,29 +4408,9 @@ function mintResultHtml(result) {
   `;
 }
 
+// the code inventory is the panel's list (platformLists.js): Available and Claimed with their counts, List or Cards
 function inventoryHtml(data) {
-  const rows = data.codes || [];
-  if (!rows.length) return `<p class="adm-empty">No codes in this view.</p>`;
-  return `
-    <div class="adm-table-scroll">
-      <table class="adm-table">
-        <thead>
-          <tr><th>Code</th><th>Status</th><th>Product</th><th>Issued</th><th>Claimed by</th></tr>
-        </thead>
-        <tbody>
-          ${rows.map(r => `
-            <tr>
-              <td><code>${escapeHtml(r.code)}</code></td>
-              <td><span class="adm-pill ${r.status === 'CLAIMED' ? 'is-claimed' : 'is-available'}">${escapeHtml(r.status)}</span></td>
-              <td>${escapeHtml(r.productId || 'Any')}</td>
-              <td class="adm-muted">${escapeHtml((r.issuedAt || '').slice(0, 10))}</td>
-              <td class="adm-muted cell-ellip" title="${escapeHtml(r.claimedByEmail || '')}">${escapeHtml(r.claimedByEmail || '')}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
+  return listHost('admin-codes', () => warrantyCodesHtml({ codes: data.codes || [] }));
 }
 
 function renderWarranty(main) {
@@ -4626,13 +4516,7 @@ function readSnapshot() {
   } catch { return null; }
 }
 
-function catalogPlanRowHtml(r) {
-  return `<tr>
-    <td><code>${escapeHtml(r.lookupKey)}</code></td>
-    <td>${escapeHtml(r.interval || '')}</td>
-    <td>${r.amount !== '' && r.amount != null ? '$' + (Number(r.amount) / 100).toFixed(2) : ''}</td>
-  </tr>`;
-}
+
 function renderCatalog(main) {
   const ping = cachedPing();
   const rows = Array.isArray(ping?.productCatalog) ? ping.productCatalog : [];
@@ -4657,14 +4541,7 @@ function renderCatalog(main) {
     <div class="adm-card">
       <h3 class="adm-card-h">This lane's catalog</h3>
       ${rows.length ? `
-        <div class="adm-table-scroll">
-          <table class="adm-table">
-            <thead><tr><th>Lookup key</th><th>Interval</th><th>Amount</th></tr></thead>
-            <tbody id="admCatalogPlanBody">
-              ${rows.map(catalogPlanRowHtml).join('')}
-            </tbody>
-          </table>
-        </div>
+        <div id="admCatalogPlanBody">${listHost('admin-catalog-plans', () => catalogPlansHtml({ rows }))}</div>
         <div class="adm-actions-row">
           <button class="btn btn-sm btn-lead btn-primary" type="button" data-adm-action="catalog-snapshot"
             data-tip="Saves this lane's catalog in this browser so you can import it after flipping lanes">${ico('database')}<span>Snapshot ${rows.length} row${rows.length === 1 ? '' : 's'} from ${escapeHtml(LANE)}</span></button>
@@ -4736,24 +4613,7 @@ async function loadCatalogGoods() {
     const data = await apiFetch(ADMIN_CATALOG_GOODS_URL);
     const rows = data.goods || [];
     if (!rows.length) { host.innerHTML = '<p class="adm-empty">No goods rows yet. Give the Stripe product its lookup key, then Sync from Stripe.</p>'; return; }
-    host.innerHTML = `
-      <div class="adm-table-scroll">
-        <table class="adm-table">
-          <thead><tr><th>Product</th><th>SKU</th><th>Configuration</th><th class="adm-num">Price</th><th>Tax code</th><th>Ships</th><th class="adm-num">Unit cost</th><th>Lookup key</th><th>Status</th></tr></thead>
-          <tbody>${rows.map(g => `
-            <tr>
-              <td>${escapeHtml(g.name || g.sku)}</td>
-              <td><code>${escapeHtml(g.sku)}</code></td>
-              <td>${escapeHtml(g.variant)}${g.nickname ? `<div class="adm-muted">${escapeHtml(g.nickname)}</div>` : ''}</td>
-              <td class="adm-num cell-tight">${g.amount == null ? '—' : escapeHtml(usdCents(g.amount))}</td>
-              <td><code>${escapeHtml(g.taxCode || '')}</code>${g.taxCode ? '' : '<div class="adm-muted">general goods by default</div>'}</td>
-              <td>${g.physical ? 'yes' : 'no'}</td>
-              <td class="adm-num cell-tight">${g.costCents == null ? '<span class="adm-muted" title="Set po_cost_cents on the Stripe product and sync">—</span>' : escapeHtml(usdCents(g.costCents))}</td>
-              <td><code>${escapeHtml(g.lookupKey)}</code></td>
-              <td>${g.active ? '<span class="acct-tag is-verified">active</span>' : `<span class="acct-tag" title="${escapeHtml(g.retiredAt)}">retired</span>`}</td>
-            </tr>`).join('')}</tbody>
-        </table>
-      </div>`;
+    host.innerHTML = listHost('admin-goods', () => catalogGoodsHtml({ goods: rows, h: { usd: usdCents } }));
   } catch (ex) {
     host.innerHTML = `<p class="adm-empty">${ex?.status === 404
       ? 'This lane does not carry the goods list yet. Deploy the backend that has it.'
@@ -4846,7 +4706,7 @@ async function catalogSync(btn) {
     const planBody = document.getElementById('admCatalogPlanBody');
     if (planBody) {
       const fresh = Array.isArray(cachedPing()?.productCatalog) ? cachedPing().productCatalog : [];
-      if (fresh.length) planBody.innerHTML = fresh.map(catalogPlanRowHtml).join('');
+      if (fresh.length) planBody.innerHTML = listHost('admin-catalog-plans', () => catalogPlansHtml({ rows: fresh }));
     }
     if (!(r.goodsUpserted || 0) && !(d.skuProductsWithoutGoodsPrice || []).length && !(d.goodsKeysSeen || []).length) notes.push('No goods came across and no product is tagged <code>po_sku</code> in the Stripe account this lane uses. If you created the product in a different sandbox, this lane cannot see it.');
     if (diagEl) diagEl.innerHTML = notes.length ? `<ul class="adm-note adm-diag">${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : '';

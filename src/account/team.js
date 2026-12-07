@@ -19,6 +19,9 @@ import { tierName, tierBadge } from '../components/tierCopy.js';
 import { explainLink } from '../components/explainer.js';
 import { cardHtml, iconBtn, leadBtn, ico, armed, busy, hold, stateLead, copyButton, initCards } from './cards.js';
 import { accountSelection } from '../runtime/accountContext.js';
+import { recordListHtml } from './recordList.js';   // the Tenants desk and the Team roster are drawn with the panel's shared list (2026-12-07)
+import { watchList } from './listControls.js';
+import { memberGroups } from './customerLists.js';
 
 const TENANT_URL = `${PRAG_API_BASE}/tenant`;
 const SCOPES_URL = `${TENANT_URL}/scopes`;
@@ -504,12 +507,15 @@ function membersHtml(v) {
   };
   const busy = Array.isArray(tm.work) ? new Set(tm.work.map(w => w.userId)).size : 0;
   return cardHtml({ key: 'team:members', icon: 'users', title: 'Members', summary: e(`${rows.length} ${rows.length === 1 ? 'person' : 'people'}${busy ? `, ${busy} working in ${tm.workLane === 'sandbox' ? 'Sandbox' : 'Live'}` : ''}`), open: true, body: `
-      <div class="adm-table-scroll">
-        <table class="adm-table adm-table--wrap tm-table">
-          <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Allowance</th><th></th></tr></thead>
-          <tbody>${rows.map(rowHtml).join('')}</tbody>
-        </table>
-      </div>
+      <div class="ev-labels tm-list">${memberGroups(rows).map(g => `
+        <section class="ev-label-group" aria-label="${e(g.heading)}"><h5>${e(g.heading)} <span>${g.rows.length}</span></h5>
+          <div class="adm-table-scroll ev-label-scroll">
+            <table class="adm-table adm-table--wrap tm-table">
+              <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Allowance</th><th><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody>${g.rows.map(rowHtml).join('')}</tbody>
+            </table>
+          </div>
+        </section>`).join('')}</div>
       ${manage ? `<p class="acct-card-note ev-dom-door">Change a role from the list, cap a member under the plan, suspend or remove. The owner is never changed here.${me.role === 'owner' ? '' : ' Only the owner makes someone an admin or a viewer, and changes, suspends or removes an admin.'}</p>` : ''}` });
 }
 
@@ -1283,31 +1289,34 @@ export async function renderTenants(main, deps) {
       if (isClosed(t)) return '<div><span class="acct-tag is-pending" title="Its published sites came down when the account closed">sites down</span></div>';
       return '<div><span class="acct-tag is-bad" title="Sites taken down for the community standards">held</span></div>';
     };
+    // THE TENANTS ARE THE PANEL'S LIST (2026-12-07, recordList.js): open environments, then the closed ones when the desk
+    // shows them, each group with its count, List or Cards, the desk's own buttons in view. Every tag, figure and button
+    // is the one the plain table carried; a hold now sits with the team's name, where it is read first.
+    const marksOf = (t) => `${t.realOrders?.armed ? '<span class="acct-tag is-bad" title="Real orders are on: this environment\'s orders are placed at Pax8 and billed to PragOptics">real orders</span>' : ''}${holdTag(t).replace(/^<div>|<\/div>$/g, '')}`;
     const tableHtml = (list, mode) => !list.length
       ? `<p class="adm-empty">${mode === 'CLOSED' ? 'No closed environments.' : 'No open environments.'}</p>`
-      : `
-      <div class="adm-table-scroll">
-        <table class="adm-table adm-table--wrap">
-          <thead><tr><th>Team</th><th>Owner</th><th>Plan</th><th>Storage</th><th class="adm-num">Seats</th><th class="adm-num">Members</th><th>Created</th><th></th></tr></thead>
-          <tbody>
-            ${list.map(t => `
-              <tr>
-                <td class="cell-ellip" title="${e(t.environmentId)}">${e(t.organizationName || 'Unnamed')}<div class="adm-muted"><code>${e(String(t.environmentId).slice(0, 8))}</code></div>${t.realOrders?.armed ? '<div><span class="acct-tag is-bad" title="Real orders are on: this environment\'s orders are placed at Pax8 and billed to PragOptics">real orders</span></div>' : ''}${tenantLineHtml(t)}</td>
-                <td class="cell-ellip adm-cell-email" title="${e(t.ownerEmail)}">${e(t.ownerEmail || '')}${t.ownerStatus && t.ownerStatus !== 'ACTIVE' ? ` <span class="acct-tag is-pending">${e(String(t.ownerStatus).toLowerCase())}</span>` : ''}</td>
-                <td class="cell-tight">${tierBadge(t.tier)}</td>
-                <td class="cell-tight">${storageCell(t)}</td>
-                <td class="adm-num cell-tight">${e(String(t.seats?.used ?? 0))} / ${e(String(t.seats?.limit ?? 0))}${Number(t.seats?.pending) ? `<div class="adm-muted">+${e(String(t.seats.pending))} pending</div>` : ''}</td>
-                <td class="adm-num cell-tight">${e(String(t.members ?? 0))}${Number(t.viewers) ? `<div class="adm-muted">${e(String(t.viewers))} viewer${t.viewers === 1 ? '' : 's'}</div>` : ''}</td>
-                <td class="adm-muted cell-tight">${e(D.fmtDate(t.createdAt))}</td>
-                <td class="cell-tight tm-actions">${repairable(t) ? iconBtn({ tenant: 'repair' }, 'tool', 'Repair: run provisioning', `data-user="${e(t.ownerUserId)}" data-name="${e(t.organizationName || t.ownerEmail || 'this team')}"`) : ''}${iconBtn({ tenant: 'conduct' }, 'shield', 'Community standards', `data-env="${e(t.environmentId)}"`)}${realOrdersBtnHtml(t, realOrdersOn)}${licensingResetBtnHtml(t)}${holdTag(t)}</td>
-              </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
+      : `${recordListHtml({
+        name: 'admin-tenants', noun: 'environments',
+        columns: [
+          // the team's name is the one long text: its column takes the width the others leave and clips, whole in its tooltip
+          { head: 'Team', card: false, cls: 'ev-label-fill', headCls: 'ev-label-fill', cell: t => `<span class="ev-label-main" title="${e(t.organizationName || 'Unnamed')} (${e(t.environmentId)})">${e(t.organizationName || 'Unnamed')}</span> ${marksOf(t)}<span class="ev-label-sub"><code>${e(String(t.environmentId).slice(0, 8))}</code> · since ${e(D.fmtDate(t.createdAt))}</span>${tenantLineHtml(t)}` },
+          { head: 'Environment id', table: false, cell: t => `<code>${e(String(t.environmentId).slice(0, 8))}</code>` },
+          { head: 'Owner', clip: true, tip: t => t.ownerEmail || '', cell: t => `${e(t.ownerEmail || '')}${t.ownerStatus && t.ownerStatus !== 'ACTIVE' ? ` <span class="acct-tag is-pending">${e(String(t.ownerStatus).toLowerCase())}</span>` : ''}` },
+          { head: 'Plan', cell: t => tierBadge(t.tier) },
+          { head: 'Storage', cell: t => storageCell(t) },
+          { head: 'Seats', headCls: 'adm-num', cls: 'ev-label-number adm-num', cell: t => `${e(String(t.seats?.used ?? 0))} / ${e(String(t.seats?.limit ?? 0))}${Number(t.seats?.pending) ? `<span class="ev-label-sub">+${e(String(t.seats.pending))} pending</span>` : ''}` },
+          { head: 'Members', headCls: 'adm-num', cls: 'ev-label-number adm-num', cell: t => `${e(String(t.members ?? 0))}${Number(t.viewers) ? `<span class="ev-label-sub">${e(String(t.viewers))} viewer${t.viewers === 1 ? '' : 's'}</span>` : ''}` },
+          { head: 'Created', table: false, cell: t => e(D.fmtDate(t.createdAt)) }   // in the table it sits under the team's name, so the columns fit the page
+        ],
+        groups: [{ key: 'open', heading: 'Open', rows: list.filter(t => !isClosed(t)) }, { key: 'closed', heading: 'Closed', rows: list.filter(isClosed) }].filter(g => g.rows.length),
+        title: t => e(t.organizationName || 'Unnamed'), marks: marksOf,
+        actions: t => `<span class="act-row">${repairable(t) ? iconBtn({ tenant: 'repair' }, 'tool', 'Repair: run provisioning', `data-user="${e(t.ownerUserId)}" data-name="${e(t.organizationName || t.ownerEmail || 'this team')}"`) : ''}${iconBtn({ tenant: 'conduct' }, 'shield', 'Community standards', `data-env="${e(t.environmentId)}"`)}${realOrdersBtnHtml(t, realOrdersOn)}${licensingResetBtnHtml(t)}</span>`
+      })}
       ${d.truncated ? `<p class="adm-note">Showing the first ${rows.length}.</p>` : ''}`;
     const sel = document.getElementById('tnStatus');
     const mode = () => String(sel?.value || '');
     host.innerHTML = `${realOrdersLineHtml(d, rows)}<div id="tnTable">${tableHtml(pick(mode()), mode())}</div>`;
+    watchList('admin-tenants', () => { const t = document.getElementById('tnTable'); if (t) t.innerHTML = tableHtml(pick(mode()), mode()); });
     if (sel && !sel.dataset.bound) {
       sel.dataset.bound = '1';
       sel.addEventListener('change', () => { const t = document.getElementById('tnTable'); if (t) t.innerHTML = tableHtml(pick(mode()), mode()); });

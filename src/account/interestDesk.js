@@ -6,6 +6,8 @@
 // about, and counted on the Overview. Each sign-up also reached the operators by mail through the notifier's Launch
 // interest event when it was filed. No desk of its own.
 import { PRAG_API_BASE } from '../runtime/config.js';
+import { recordListHtml } from './recordList.js';
+import { listHost } from './listControls.js';
 
 const URL = `${PRAG_API_BASE}/admin/shop/interest`;
 let D = null;
@@ -31,14 +33,20 @@ export async function interestCount(apiFetch) {
   return (d.items || []).length;
 }
 
-function tableHtml(rows) {
-  return `<div class="adm-table-scroll"><table class="adm-table"><thead><tr><th>When</th><th>Email</th><th>Name</th><th>Page</th><th>Reference</th></tr></thead><tbody>${rows.map(r => `<tr>
-      <td>${e(D.fmtDate ? D.fmtDate(r.createdAt) : r.createdAt)}</td>
-      <td><a href="mailto:${e(r.email)}">${e(r.email)}</a></td>
-      <td>${e(r.name || '')}</td>
-      <td>${e(r.page || '')}</td>
-      <td><code>${e(r.ref)}</code>${r.notifiedOps ? '' : ' <span class="adm-note">(not mailed)</span>'}</td>
-    </tr>`).join('')}</tbody></table></div>`;
+// The sign-ups are the panel's list (recordList.js): one group per product with its count, List or Cards.
+function listHtml(groups) {
+  return recordListHtml({
+    name: 'admin-interest', noun: 'sign-ups',
+    columns: [
+      { head: 'When', card: false, cell: r => e(D.fmtDate ? D.fmtDate(r.createdAt) : r.createdAt) },
+      { head: 'Email', clip: true, tip: r => r.email || '', cell: r => `<a class="acct-inline-link" href="mailto:${e(r.email)}">${e(r.email)}</a>` },
+      { head: 'Name', cell: r => e(r.name || '') },
+      { head: 'Page', cell: r => e(r.page || '') },
+      { head: 'Reference', cell: r => `<code>${e(r.ref)}</code>${r.notifiedOps ? '' : ' <span class="adm-note">(not mailed)</span>'}` }
+    ],
+    groups: groups.map(g => ({ key: g.product, heading: g.product, rows: g.rows })),
+    title: r => e(D.fmtDate ? D.fmtDate(r.createdAt) : r.createdAt)
+  });
 }
 
 /** The Catalog desk's card body: the sign-ups by product, newest first; an empty list and a refusal each in words. */
@@ -50,6 +58,6 @@ export async function renderInterestBlock(host, deps) {
     const d = await D.apiFetch(`${URL}?limit=500`);
     const items = d.items || [];
     if (!items.length) { host.innerHTML = `<p class="adm-empty">No sign-ups yet.</p>`; return; }
-    host.innerHTML = groupByProduct(items).map(g => `<section class="adm-group"><h4 class="adm-card-h">${e(g.product)} <span class="adm-note">${e(countWords(g.rows.length))}</span></h4>${tableHtml(g.rows)}</section>`).join('');
+    host.innerHTML = listHost('admin-interest', () => listHtml(groupByProduct(items)));
   } catch (ex) { host.innerHTML = `<p class="adm-error">${e(D.friendlyError(ex, 'Could not read the sign-ups.'))}</p>`; }
 }

@@ -459,7 +459,7 @@ function mailboxesHtml() {
   const seats = [...(v.seats || [])].sort((a, b) => (String(b.userId) === mine) - (String(a.userId) === mine));
   const mailOn = !!includedLive();
   const table = !seats.length ? '<p class="acct-empty">No team seats yet. Invite people on Team; each team seat can have a mailbox.</p>' : `
-      <div class="adm-table-scroll">
+      <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap ev-table lic-table">
           <thead><tr><th>Person</th><th>Role</th><th>Mailbox</th></tr></thead>
           <tbody>

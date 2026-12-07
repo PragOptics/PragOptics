@@ -1,4 +1,9 @@
 import { esc as escapeHtml } from '../ui/words.js';
+import { recordListHtml } from './recordList.js';
+import { listHost } from './listControls.js';
+
+const NUM = 'ev-label-number adm-num';   // a figure column on the panel's shared list
+const priceCell = label => `<code>${escapeHtml(label)}</code>`;
 
 // Stripe's API keeps two-decimal amounts for ISK and UGX. The other listed
 // zero-decimal currencies are already in whole units (docs.stripe.com/currencies).
@@ -14,22 +19,37 @@ function stripeMoney(minor, currency) {
 export function subscriptionReportHtml(report, legacyCounts) {
   const title = '<h3 class="adm-card-h">Subscriptions in force</h3>';
   if (!report) {
-    const legacyRows = Object.entries(legacyCounts || {}).map(([key, value]) =>
-      `<tr><td><code>${escapeHtml(key)}</code></td><td class="adm-num">${escapeHtml(String(value.count))}</td>
-      <td class="adm-num">${Number.isFinite(value.runRateCents) ? escapeHtml(stripeMoney(value.runRateCents, 'USD')) : 'Unavailable'}</td></tr>`
-    ).join('');
+    const legacy = Object.entries(legacyCounts || {}).map(([key, value]) => ({ key, value }));
     return `<div class="adm-card">${title}<p class="adm-note">Partial price breakdown. The current backend reports only prices with lookup keys. Figures count units and use the legacy USD estimate; Stripe currency and billing cadence are unverified.</p>
-      ${legacyRows ? `<div class="adm-table-scroll"><table class="adm-table"><thead><tr><th>Price</th><th class="adm-num">Units</th><th class="adm-num">Legacy monthly estimate</th></tr></thead><tbody>${legacyRows}</tbody></table></div>` : ''}</div>`;
+      ${legacy.length ? listHost('admin-subscriptions', () => recordListHtml({
+        name: 'admin-subscriptions', noun: 'prices',
+        columns: [
+          { head: 'Price', card: false, cell: r => priceCell(r.key) },
+          { head: 'Units', headCls: 'adm-num', cls: NUM, cell: r => escapeHtml(String(r.value.count)) },
+          { head: 'Legacy monthly estimate', headCls: 'adm-num', cls: NUM, cell: r => (Number.isFinite(r.value.runRateCents) ? escapeHtml(stripeMoney(r.value.runRateCents, 'USD')) : 'Unavailable') }
+        ],
+        groups: [{ key: 'prices', rows: legacy }], title: r => priceCell(r.key)
+      })) : ''}</div>`;
   }
   const partial = report.warnings.length > 0;
-  const rows = report.rows.map(row => {
+  const rateOf = row => {
     let rate = row.pricedItems > 0 ? stripeMoney(row.monthlyMinor, row.currency) : 'Not estimated';
     if (row.pricedItems > 0 && row.unpricedItems > 0) rate += ' + unestimated items';
-    return `<tr><td><code>${escapeHtml(row.label)}</code></td><td class="adm-num">${escapeHtml(String(row.subscriptions))}</td><td class="adm-num">${escapeHtml(String(row.units ?? '—'))}</td><td class="adm-num">${escapeHtml(rate)}</td></tr>`;
-  }).join('');
+    return rate;
+  };
+  const rows = report.rows.length;
   return `<div class="adm-card">${title}
     ${partial ? '<p class="adm-note" role="status">Partial Stripe read. Counts and amounts below cover only the subscriptions and items retrieved.</p>' : ''}
-    ${rows ? `<div class="adm-table-scroll"><table class="adm-table"><thead><tr><th>Price</th><th class="adm-num">Subscriptions</th><th class="adm-num">Units</th><th class="adm-num">Gross monthly equivalent</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${rows ? `${listHost('admin-subscriptions', () => recordListHtml({
+        name: 'admin-subscriptions', noun: 'prices',
+        columns: [
+          { head: 'Price', card: false, cell: row => priceCell(row.label) },
+          { head: 'Subscriptions', headCls: 'adm-num', cls: NUM, cell: row => escapeHtml(String(row.subscriptions)) },
+          { head: 'Units', headCls: 'adm-num', cls: NUM, cell: row => escapeHtml(String(row.units ?? '—')) },
+          { head: 'Gross monthly equivalent', headCls: 'adm-num', cls: NUM, cell: row => escapeHtml(rateOf(row)) }
+        ],
+        groups: [{ key: 'prices', rows: report.rows }], title: row => priceCell(row.label)
+      }))}
       <p class="adm-note">An active subscription can carry several prices. Amounts use listed recurring prices before discounts, taxes and fees. Daily and weekly prices use an average calendar month. Usage-based and other indeterminate amounts are excluded from the estimate.</p>`
     : `<p class="adm-empty">${partial ? 'No price rows could be verified.' : 'No active subscriptions.'}</p>`}
   </div>`;
