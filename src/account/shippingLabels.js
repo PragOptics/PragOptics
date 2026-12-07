@@ -1,9 +1,14 @@
 import { esc } from '../ui/words.js';
 import { iconBtn, ico } from './cards.js';
 import { trackingWords } from './shippingTracking.js';
+import { recordListHtml, defaultListView } from './recordList.js';
 
 const VIEW_KEY = 'pragoptics_shipping_labels_view_v1';
-export function labelView() { try { return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list'; } catch { return 'list'; } }
+export function labelView() {
+  let stored = null;
+  try { stored = localStorage.getItem(VIEW_KEY); } catch { /* no storage: the default */ }
+  return stored === 'cards' || stored === 'list' ? stored : defaultListView();
+}
 export function rememberLabelView(view) { if (['list', 'cards'].includes(view)) try { localStorage.setItem(VIEW_KEY, view); } catch {} }
 export function labelGroups(labels = [], tracking = {}) {
   const active = [], history = [];
@@ -17,10 +22,10 @@ export function labelGroups(labels = [], tracking = {}) {
 }
 function labelState(status) { return ({ SUCCESS: 'Bought', REFUNDPENDING: 'Refund pending', REFUNDED: 'Refunded', REFUNDREJECTED: 'Refund declined', QUEUED: 'Finishing', WAITING: 'Finishing' })[String(status || '').toUpperCase()] || String(status || 'Pending'); }
 export function shippingLabelsHtml({ labels, tracking = {}, filter = 'active', view = 'list', armed = '', formatDate = value => value, nextPage = null, loadingMore = false, canRefund = true } = {}) {
-  if (labels == null) return '<p class="acct-loading">Loading labels…</p>';
+  // The list itself (filter, List or Cards, groups, table, cards) is the panel's shared one, recordList.js; it was
+  // first built here. This function says what a label's columns, facts and actions are.
+  if (labels == null) return recordListHtml({ loading: 'Loading labels…' });
   const groups = labelGroups(labels, tracking), total = groups.active.length + groups.history.length;
-  const button = (action, value, text, selected) => `<button type="button" class="btn btn-sm ${selected ? 'is-on' : ''}" data-env-action="${action}" data-value="${value}" aria-pressed="${selected}">${text}</button>`;
-  const controls = `<div class="ev-label-controls"><div role="group" aria-label="Filter labels">${button('ship-label-filter', 'active', `Active (${groups.active.length})`, filter === 'active')}${button('ship-label-filter', 'history', `History (${groups.history.length})`, filter === 'history')}${button('ship-label-filter', 'all', `All (${total})`, filter === 'all')}</div><div role="group" aria-label="Labels view">${button('ship-label-view', 'list', 'List', view === 'list')}${button('ship-label-view', 'cards', 'Cards', view === 'cards')}</div></div>`;
   const actions = label => {
     const id = `data-id="${esc(label.transactionId)}"`;
     const track = label.storedOnly ? label.canUseHistoricalActions === true : !!label.trackingNumber;
@@ -37,11 +42,19 @@ export function shippingLabelsHtml({ labels, tracking = {}, filter = 'active', v
       label: esc(label.storedOnly ? 'Stored PDF' : labelState(label.status)), delivery: esc(delivery ? trackingWords(delivery) : 'Not checked'),
       date: esc(label.createdAt ? formatDate(label.createdAt) : '—'), labelClass: label.status === 'SUCCESS' && !label.storedOnly ? 'is-verified' : /^REFUND/.test(label.status) ? 'is-quiet' : '' };
   };
-  const group = (key, heading) => {
-    const rows = groups[key];
-    if (!rows.length) return `<section class="ev-label-group"><h5>${heading}</h5><p class="acct-empty">${key === 'active' ? 'No active labels. Refunded and completed labels are in History.' : 'No refunded or completed labels.'}</p></section>`;
-    const content = view === 'cards' ? `<div class="ev-label-cards">${rows.map(label => { const v = values(label); return `<article class="ev-label-card"><header><strong>${v.number}</strong>${label.test ? '<span class="acct-tag">Test</span>' : ''}</header><dl><div><dt>Label</dt><dd><span class="acct-tag ${v.labelClass}">${v.label}</span></dd></div><div><dt>Delivery</dt><dd><span class="acct-tag">${v.delivery}</span></dd></div><div><dt>${label.storedOnly ? 'PDF saved' : 'Purchased'}</dt><dd>${v.date}</dd></div></dl><footer>${actions(label)}</footer></article>`; }).join('')}</div>` : `<div class="adm-table-scroll ev-label-scroll"><table class="adm-table ev-label-table"><thead><tr><th>Tracking number</th><th>Label</th><th>Delivery</th><th>Date</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows.map(label => { const v = values(label); return `<tr><td class="ev-label-number">${v.number}${label.test ? ' <span class="acct-tag">Test</span>' : ''}</td><td><span class="acct-tag ${v.labelClass}">${v.label}</span></td><td><span class="acct-tag">${v.delivery}</span></td><td>${label.storedOnly ? 'PDF saved ' : ''}${v.date}</td><td class="ev-actions-cell">${actions(label)}</td></tr>`; }).join('')}</tbody></table></div>`;
-    return `<section class="ev-label-group" aria-label="${heading}"><h5>${heading} <span>${rows.length}</span></h5>${content}</section>`;
-  };
-  return `<div class="ev-labels" data-label-view="${view === 'cards' ? 'cards' : 'list'}">${controls}${filter === 'all' ? group('active', 'Active labels') + group('history', 'Label history') : filter === 'history' ? group('history', 'Label history') : group('active', 'Active labels')}${nextPage ? `<div class="ev-key-row"><button type="button" class="btn btn-sm" data-env-action="ship-label-more" ${loadingMore ? 'disabled aria-busy="true"' : ''}>${loadingMore ? 'Loading…' : 'Load earlier labels'}</button><span class="acct-card-note">${total} labels loaded</span></div>` : ''}</div>`;
+  const columns = [
+    { head: 'Tracking number', cls: 'ev-label-number', card: false, cell: label => `${values(label).number}${label.test ? ' <span class="acct-tag">Test</span>' : ''}` },
+    { head: 'Label', cell: label => { const v = values(label); return `<span class="acct-tag ${v.labelClass}">${v.label}</span>`; } },
+    { head: 'Delivery', cell: label => `<span class="acct-tag">${values(label).delivery}</span>` },
+    { head: 'Date', cell: label => `${label.storedOnly ? 'PDF saved ' : ''}${values(label).date}`, cardLabel: label => label.storedOnly ? 'PDF saved' : 'Purchased', cardCell: label => values(label).date }
+  ];
+  const group = (key, heading) => ({ key, heading, rows: groups[key], empty: key === 'active' ? 'No active labels. Refunded and completed labels are in History.' : 'No refunded or completed labels.' });
+  return recordListHtml({
+    noun: 'labels', rootAttrs: `data-label-view="${view === 'cards' ? 'cards' : 'list'}"`,
+    filterAction: 'ship-label-filter', filter, filters: [{ value: 'active', text: 'Active', count: groups.active.length }, { value: 'history', text: 'History', count: groups.history.length }, { value: 'all', text: 'All', count: total }],
+    viewAction: 'ship-label-view', view,
+    groups: filter === 'all' ? [group('active', 'Active labels'), group('history', 'Label history')] : filter === 'history' ? [group('history', 'Label history')] : [group('active', 'Active labels')],
+    columns, title: label => values(label).number, marks: label => label.test ? '<span class="acct-tag">Test</span>' : '', actions,
+    more: nextPage ? `<div class="ev-key-row"><button type="button" class="btn btn-sm" data-env-action="ship-label-more" ${loadingMore ? 'disabled aria-busy="true"' : ''}>${loadingMore ? 'Loading…' : 'Load earlier labels'}</button><span class="acct-card-note">${total} labels loaded</span></div>` : ''
+  });
 }

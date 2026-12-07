@@ -389,7 +389,7 @@ function bindArming() {
 }
 
 function state() { try { return JSON.parse(sessionStorage.getItem(cardStateKey()) || '{}') || {}; } catch { return {}; } }
-export function isOpen(key, fallback = true) { const s = state(); return key in s ? !!s[key] : cardDefaultOpen(fallback); }
+export function isOpen(key, fallback = true, startOpen = false) { const s = state(); return key in s ? !!s[key] : cardDefaultOpen(fallback, startOpen); }
 export function setOpen(key, on) { const s = state(); s[key] = !!on; try { sessionStorage.setItem(cardStateKey(), JSON.stringify(s)); } catch { /* fine */ } }
 function apply(sec, open) {
   sec.classList.toggle('is-open', open);
@@ -399,7 +399,7 @@ function apply(sec, open) {
 }
 export function toggleCard(key) {
   const sec = document.querySelector(`.ev-card[data-card="${CSS.escape(key)}"]`);
-  const open = !isOpen(key, sec ? sec.dataset.open !== '0' : true);
+  const open = !isOpen(key, sec ? sec.dataset.open !== '0' : true, sec?.dataset.startOpen === '1');
   setOpen(key, open);
   if (sec) apply(sec, open);
 }
@@ -421,12 +421,14 @@ export function setCardSummary(key, html) {
  * `body` is HTML; `explain` is the (i) for the card's line, placed right
  * after the title; `danger` colors the frame.
  */
-export function cardHtml({ key, icon, title, summary = '', explain = '', body = '', open = true, danger = false, cls = '' }) {
-  const on = isOpen(key, open);
+// `startOpen` is for the one section a page leads with (Projects, 2026-12-07): it is open in the List view as well,
+// until the person folds it.
+export function cardHtml({ key, icon, title, summary = '', explain = '', body = '', open = true, startOpen = false, danger = false, cls = '' }) {
+  const on = isOpen(key, open, startOpen);
   const id = `card-${esc(key).replace(/[^a-z0-9_-]/gi, '-')}`;
   const tip = on ? 'Fold this card away' : 'Open this card';
   return `
-    <section class="acct-card ev-card ${on ? 'is-open' : ''} ${danger ? 'acct-card-danger' : ''} ${cls}" data-card="${esc(key)}" data-open="${open ? '1' : '0'}">
+    <section class="acct-card ev-card ${on ? 'is-open' : ''} ${danger ? 'acct-card-danger' : ''} ${cls}" data-card="${esc(key)}" data-open="${open ? '1' : '0'}"${startOpen ? ' data-start-open="1"' : ''}>
       <div class="ev-card-head" data-card-head="${esc(key)}">
         <span class="ev-card-ico ${danger ? 'is-danger' : ''}">${ico(icon)}</span>
         <h3 class="ev-card-title">${esc(title)}</h3>

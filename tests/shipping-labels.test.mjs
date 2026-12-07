@@ -55,3 +55,8 @@ test('stored PDFs appear in history, with provider actions only when the saved a
     assert.doesNotMatch(show(true, false), /ship-refund/);
   }
 });
+test('a label card keeps its tracking number inside the card: its head is not a header element, which the site pins to the top of the page', () => {
+  const html = shippingLabelsHtml({ labels, view: 'cards' });
+  assert.doesNotMatch(html, /<header|<footer/);
+  assert.match(html, /<article class="ev-label-card"><div class="ev-label-card-head"><strong>ACTIVE-NUMBER<\/strong>/);
+});

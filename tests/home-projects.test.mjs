@@ -92,3 +92,12 @@ test('each project says who saved it, who works on it in their own copy, and whe
  f.hm.studioRequests=[];for(const p of f.hm.projects)p.working=[];
  assert.doesNotMatch(f.projectsCard().body,/hm-pulse/,'nothing to say, no line');
 });
+test('Projects starts open at sign-in on Home and Environment; the folds inside it stay closed',()=>{
+ const f=fixture({projects:[{id:'site-1234567',name:'Store',kind:'website'},{id:'ops-12345678',name:'Operations',kind:'webapp'}]});
+ f.hm.openWs=new Set();
+ const card=f.projectsCard();
+ assert.equal(card.startOpen,true,'the Projects section asks to start open in both views');
+ assert.match(card.body,/Other projects/);
+ assert.match(card.body,/data-home-action="toggle-ws"[^>]*aria-expanded="false"/,'the fold inside Projects is closed until the person opens it');
+ assert.doesNotMatch(card.body,/class="hm-parts"/);
+});

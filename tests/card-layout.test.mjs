@@ -25,3 +25,14 @@ test('layout choice remains usable when browser storage is unavailable', () => {
   setCardView('cards'); assert.equal(cardView(), 'cards');
   setCardView('list'); assert.equal(cardView(), 'list');
 });
+test('a section that declares it starts open is open in the List view too; a fold the person makes is kept', () => {
+  session.clear(); setCardView('list');
+  assert.match(cardHtml({ key: 'home:projects', title: 'Projects', startOpen: true }), /aria-expanded="true"/);
+  assert.match(cardHtml({ key: 'home:projects', title: 'Projects', startOpen: true }), /class="ev-card-body"[^>]*id="card-home-projects"\s*>/, 'its body is not hidden');
+  assert.match(cardHtml({ key: 'home:sites', title: 'Published sites' }), /aria-expanded="false"/, 'every other section still starts folded');
+  setOpen('home:projects', false);
+  assert.match(cardHtml({ key: 'home:projects', title: 'Projects', startOpen: true }), /aria-expanded="false"/);
+  setCardView('cards');
+  assert.match(cardHtml({ key: 'home:projects', title: 'Projects', startOpen: true }), /aria-expanded="true"/, 'Cards view keeps its own fold state');
+  setCardView('list');
+});

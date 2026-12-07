@@ -274,7 +274,9 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
     ${model.projects === null ? '' : (list.length ? `${tree}` : '<p class="acct-empty">Your saved projects will appear here.</p>')}
     ${model.projects && !model.projectsComplete ? '<p class="acct-card-note">Showing the available projects. This is not the full inventory.</p>' : ''}`;
   const summary = model.projects ? `${model.projectsComplete ? '' : 'Showing '}${count(list.filter(isSite).length, 'website', 'websites')}${parts.length ? ` · ${count(parts.length, 'other project', 'other projects')}` : ''}` : (model.errs.projects ? 'not read' : '');
-  return renderCard({ key: 'projects', icon: 'box', title: 'Projects', summary, body });
+  // Projects is what a person signs in to work on: the section starts open in both views (2026-12-07). The folds
+  // inside it (a connected workspace's projects, Other projects) stay closed until the person opens them.
+  return renderCard({ key: 'projects', icon: 'box', title: 'Projects', summary, body, startOpen: true });
 }
 
 function sitesCard() {

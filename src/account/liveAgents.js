@@ -20,9 +20,13 @@ import { avatarHtml } from './avatar.js';
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { cardErrorWords } from '../api/stripeWords.js';
+import { activeCasesHtml, openCasesHtml, rosterHtml, casesSummary, caseGroups, HISTORY_STEP } from './agentCases.js';
+import { listView, rememberListView } from './recordList.js';
 
 let D = null;
-const la = { mode: 'customer', reqs: null, canSupport: false, mine: null, support: null, agents: null, busy: '', err: '', note: '', amount: '' };
+const la = { mode: 'customer', reqs: null, canSupport: false, mine: null, support: null, agents: null, busy: '', err: '', note: '', amount: '',
+  // the desk's Active section: its filter, and the closed cases once the person has asked for History
+  caseFilter: 'active', closed: null, closedErr: '', closedBusy: false, historyShown: HISTORY_STEP };
 
 const TEAM_KEY = 'pragoptics_team_id';
 function teamId() { try { return sessionStorage.getItem(TEAM_KEY) || ''; } catch { return ''; } }
@@ -86,9 +90,11 @@ async function load() {
     la.support = support && support.ok !== false ? support : null;   // null when the viewer cannot read billing here
     la.agents = ownerDesk ? await resolveRoster(agents) : null;
     la.err = '';
+    la.closed = null; la.closedErr = '';
   } catch (e) { la.err = D.friendlyError ? D.friendlyError(e) : 'Could not load Live Agents.'; }
   paint();
   setErr(la.err || '');
+  if (la.mode === 'desk' && la.caseFilter !== 'active') void loadClosed();
 }
 
 /** The owner's roster. Prefer GET /support/agents (carries earnings), but fall back to the already-deployed admin Users
@@ -122,11 +128,13 @@ function paint() {
     } else if (owner) {
       // the OWNER'S ADMIN PANEL: the whole program. Every agent on the roster, and every request across the platform.
       lead = 'Your live agents, end to end. Every agent you have put on the roster, and every request across the platform. Take a request yourself, or hand it to an agent.';
-      cards.push(agentsCard());
+      cards.push(activeCard());
       cards.push(queueCard());
+      cards.push(agentsCard());
     } else {
       // an agent's own desk: the open cases they may answer, scoped to them; plus how they get paid
       lead = 'Your agent desk. These are the open cases you can answer. Take one to join that environment, then switch to it at the top of the panel to work.';
+      cards.push(activeCard());
       cards.push(queueCard());
     }
   } else if (la.support && (la.support.youOwn !== undefined ? la.support.youOwn : !teamId())) {
@@ -142,7 +150,11 @@ function paint() {
     // a member viewing a team they are part of: agent support for that team is its OWNER's to request, not theirs
     lead = 'Agent support for this team is the owner\'s to request. Switch to your own team at the top of the panel to ask for a live hand on your environment.';
   }
+  // a paint redraws the control the person was on (a filter, List or Cards): the keyboard goes back to the same control
+  const was = host.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const again = was?.laAction ? `[data-la-action="${CSS.escape(was.laAction)}"]${was.value ? `[data-value="${CSS.escape(was.value)}"]` : ''}${was.env ? `[data-env="${CSS.escape(was.env)}"]` : ''}` : '';
   host.innerHTML = `<p class="acct-card-note la-lead">${lead}</p><div class="ev-cards">${cards.join('')}</div>`;
+  if (again) { try { host.querySelector(again)?.focus({ preventScroll: true }); } catch { /* focus is a courtesy */ } }
   initCards();
   startClock();
   startHeartbeat();
@@ -316,58 +328,47 @@ function lineDetail(x) {
 /* ---------- the owner's roster of agents (admin) ---------- */
 
 function agentsCard() {
-  const e = D.escapeHtml;
   const list = Array.isArray(la.agents) ? la.agents : [];
-  const rowOf = (a) => {
-    const owed = cents(a.earnings?.owedCents);
-    const earned = cents(a.earnings?.earnedCents);
-    return `<tr>
-      <td data-th="Agent">${e(a.email || a.userId)}</td>
-      <td data-th="Earned">${money(earned)}</td>
-      <td data-th="Owed" class="la-amt ${owed ? 'is-minus' : 'is-free'}">${money(owed)}</td>
-      <td data-th="" class="la-agent-act">${iconBtn({ la: 'revoke-agent' }, 'x', 'Remove the agent badge', `data-user="${e(a.userId)}" data-email="${e(a.email || '')}"`, '')}</td>
-    </tr>`;
-  };
-  const body = list.length
-    ? `<p class="acct-card-note">The people you have put on the agent roster. The badge is yours to grant or remove; an agent keeps no seat.</p>
-       <div class="adm-table-scroll"><table class="adm-table adm-table--wrap">
-         <thead><tr><th>Agent</th><th>Earned</th><th>Owed</th><th></th></tr></thead>
-         <tbody>${list.map(rowOf).join('')}</tbody>
-       </table></div>`
-    : '<p class="acct-empty">No agents yet. Grant the agent badge from a person\'s row on the Team tab or the Users desk, and they appear here.</p>';
+  const body = `
+    <p class="acct-card-note">The people you have put on the agent roster, the cases each holds now, and what each has earned. The badge is yours to grant or remove; an agent keeps no seat.</p>
+    ${rosterHtml({ agents: list, queue: la.reqs?.queue, view: listView('agent-roster') })}`;
   return card({ key: 'roster', icon: 'users', title: 'Your agents', summary: `${list.length} on roster`, body });
 }
 
-/* ---------- the agent's queue ---------- */
+/* ---------- what is going on: the cases agents hold, and the requests waiting (agentCases.js draws them) ---------- */
 
-function queueCard() {
-  const e = D.escapeHtml;
-  const q = Array.isArray(la.reqs?.queue) ? la.reqs.queue : [];
-  const open = q.filter(x => x.status === 'OPEN');
-  const taken = q.filter(x => x.status === 'TAKEN');
-  // the door into an in-progress case is its holder's alone (2026-10-12, found on the Stage B walk: the +alias's desk
-  // offered "Open this environment" on a case the owner held, a door onto an environment it was not a member of)
-  const me = String(D.cachedPing()?.user?.userId || '');
-  const mine = (x) => !!me && String(x.takenBy || '') === me;
-  const rowOf = (x) => `
-    <div class="la-qrow">
-      <div class="la-qrow-main">
-        <span class="la-dot ${x.status === 'TAKEN' ? 'is-live' : 'is-open'}"></span>
-        <div>
-          <p class="la-qrow-t">${e(x.environmentName || x.environmentId)}</p>
-          <p class="acct-card-note">${e(x.requesterEmail || '')}${x.note ? ` , "${e(x.note)}"` : ''}${x.status === 'TAKEN' ? ` , taken by ${e(x.takenByEmail || 'an agent')}` : ''}</p>
-        </div>
-      </div>
-      <div class="la-qrow-act">${x.status === 'OPEN'
-        ? leadBtn({ la: 'take' }, 'check', 'Take it', `${la.busy === 'take:' + x.environmentId ? 'disabled' : ''} data-env="${e(x.environmentId)}"`, 'btn-primary')
-        : (mine(x) ? iconBtn({ la: 'open-env' }, 'external', 'Open this environment', `data-env="${e(x.environmentId)}"`, '') : '')}</div>
-    </div>`;
+// ACTIVE (2026-12-07, Cameron: the desk had "the most limited visibility of what is going on"). Every case an agent
+// holds, who holds it and for how long, drawn from the queue read the desk already makes; History is the closed cases,
+// read once when the person asks for them. The section starts open: it is what the desk is for.
+function activeCard() {
   const owner = isPlatformOwner();
   const body = `
-    <p class="acct-card-note">${owner ? 'Every request for a live hand across the platform. Take one to join that environment as an agent, then switch to it to work.' : 'Open cases you can answer. Take one to join that environment as an agent, then switch to it to work.'}</p>
-    ${open.length ? open.map(rowOf).join('') : `<p class="acct-empty">${owner ? 'No open requests.' : 'No open cases right now.'}</p>`}
-    ${taken.length ? `<p class="su-kicker" style="margin-top:14px">In progress</p>${taken.map(rowOf).join('')}` : ''}`;
-  return card({ key: 'queue', icon: 'bell', title: owner ? 'Requests across the platform' : 'Open cases', summary: `${open.length} open`, body });
+    <p class="acct-card-note">${owner ? 'Every case an agent holds across the platform: who has it, and for how long. History keeps the closed cases.' : 'The cases agents hold now. Yours carries the door into its environment. History keeps the closed cases.'}</p>
+    ${activeCasesHtml({ queue: la.reqs?.queue, closed: la.closed, closedError: la.closedErr, filter: la.caseFilter, view: listView('agent-active'), me: myId(), formatDate: when, historyShown: la.historyShown })}`;
+  return card({ key: 'active', icon: 'activity', title: 'Active', summary: casesSummary(la.reqs?.queue).active, body, startOpen: true });
+}
+
+function queueCard() {
+  const owner = isPlatformOwner();
+  const waiting = caseGroups(la.reqs?.queue).open.length;
+  const body = `
+    <p class="acct-card-note">${owner ? 'Every request for a live hand across the platform, the longest wait first. Take one to join that environment as an agent, then switch to it to work.' : 'Open cases you can answer, the longest wait first. Take one to join that environment as an agent, then switch to it to work.'}</p>
+    ${openCasesHtml({ queue: la.reqs?.queue, view: listView('agent-requests'), busy: la.busy, owner, me: myId(), formatDate: when })}`;
+  // a request that waits on an agent shows itself; with nothing waiting the section stays a folded line that says so
+  return card({ key: 'queue', icon: 'bell', title: owner ? 'Requests across the platform' : 'Open cases', summary: casesSummary(la.reqs?.queue).open, body, startOpen: waiting > 0 });
+}
+
+/** The closed cases, read once when History or All is chosen (one read on a click; nothing on arrival, nothing on a timer). */
+async function loadClosed() {
+  if (la.closedBusy) return;
+  la.closedBusy = true; la.closedErr = '';
+  try {
+    const r = await D.apiFetch(`${base()}/support/requests?status=CLOSED`);
+    la.closed = Array.isArray(r?.queue) ? r.queue : [];
+  } catch (e) {
+    la.closed = null; la.closedErr = D.friendlyError ? D.friendlyError(e, 'Could not read the closed cases.') : 'Could not read the closed cases.';
+  } finally { la.closedBusy = false; }
+  paint();
 }
 
 /* ---------- the agent's own work on a customer's environment ---------- */
@@ -443,6 +444,7 @@ export function bindLiveAgentsActions(deps) {
       if (a === 'revoke-agent') { if (!armed(btn, 'Remove the agent badge from this person?', { keep: 'Keep it', ms: 6000 })) return; return void await doRevokeAgent(btn.dataset.user || '', btn.dataset.email || ''); }
       if (a === 'accept-rate') return void await doAcceptRate(btn.dataset.agent || '');
       if (a === 'open-env') return void openEnv(env);
+      if (a === 'case-filter' || a === 'history-more' || /^(active|requests|roster)-view$/.test(a)) return void listControl(a, btn.dataset.value || '');
       if (a === 'throttle') return void await doThrottle();
       if (a === 'topup') return void await doTopup();
       if (a === 'session-start') return void await doSession('start');
@@ -450,6 +452,16 @@ export function bindLiveAgentsActions(deps) {
       if (a === 'pricing') return void await doPricing();
     } catch (err) { setErr(D.friendlyError ? D.friendlyError(err) : 'That did not work.'); }
   });
+}
+
+/** The Active, Requests and roster lists' own controls: the filter, List or Cards, and more of the history. They change what is drawn, never a record. */
+function listControl(action, value) {
+  if (action === 'history-more') la.historyShown += HISTORY_STEP;
+  else if (action === 'case-filter') {
+    la.caseFilter = ['history', 'all'].includes(value) ? value : 'active';
+    if (la.caseFilter !== 'active' && la.closed === null) void loadClosed();
+  } else rememberListView(`agent-${action.replace(/-view$/, '')}`, value);
+  paint();
 }
 
 function setErr(m) { const el = document.getElementById('laError'); if (el) { el.textContent = m || ''; el.hidden = !m; } }

@@ -1,0 +1,73 @@
+// src/account/recordList.js
+//
+// THE ACCOUNT PANEL'S ONE LIST (2026-12-07, Cameron: every table and card should look like the Shippo label list).
+// The look was first built for the Shipping card's labels (shippingLabels.js, 2026-11), which is why its classes
+// read ev-label-*: the styles live in css/views/environment.css under that name and every list here uses them.
+//
+// What a list is: a filter that names each state with its count, a List or Cards choice the person's browser
+// remembers per list, groups that carry their own heading and count (or their empty line), a bordered table whose
+// actions stay in view when the table scrolls sideways, and the same rows as cards with the same actions.
+//
+// It draws only. The caller owns the rows, the reads and the handlers: a control here carries the caller's own
+// data-*-action name and a data-value, and the caller's click handler does the rest. Every cell, title and action is
+// HTML the caller has already escaped; the headings, the labels and the empty lines are text and are escaped here.
+//
+// A card's head and foot are plain blocks, never <header> or <footer>: the site styles the bare header element as its
+// own fixed top bar (css/components/header.css), which pulled every label card's tracking number out of its card and
+// pinned it to the top of the page (found 2026-12-07).
+
+import { esc } from '../ui/words.js';
+
+const VIEW_KEY = 'pragoptics_list_view_v1:';
+/** What a list opens as before the person has chosen: List, or Cards on a screen too narrow for a table's columns (a phone). */
+export function defaultListView() { try { return typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches ? 'cards' : 'list'; } catch { return 'list'; } }
+/** The remembered List or Cards choice for one list (by its name); until the person chooses, the default above. */
+export function listView(name) {
+  let stored = null;
+  try { stored = localStorage.getItem(VIEW_KEY + name); } catch { /* no storage: the default */ }
+  return stored === 'cards' || stored === 'list' ? stored : defaultListView();
+}
+export function rememberListView(name, view) { if (['list', 'cards'].includes(view)) try { localStorage.setItem(VIEW_KEY + name, view); } catch { /* the choice lasts for this paint only */ } }
+
+/** 'ship-label-filter' is the Environment section's data-env-action; { la: 'case-filter' } is data-la-action (as iconBtn in cards.js). */
+function actionAttr(action) {
+  const [attr, value] = typeof action === 'string' ? ['data-env-action', action] : Object.entries(action).map(([k, v]) => [`data-${k}-action`, v])[0];
+  return `${attr}="${esc(value)}"`;
+}
+function pick(action, value, text, on) {
+  return `<button type="button" class="btn btn-sm ${on ? 'is-on' : ''}" ${actionAttr(action)} data-value="${esc(value)}" aria-pressed="${on}">${text}</button>`;
+}
+const capital = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+const textOf = (v, row) => esc(typeof v === 'function' ? v(row) : v);
+
+/**
+ * noun          the plural word for what is listed ("labels", "cases"): names the two control groups for a screen reader
+ * filters       [{ value, text, count? }] with filter (the chosen value) and filterAction; a count is shown in brackets
+ * view          'list' | 'cards', with viewAction; a list given no viewAction is a table only
+ * groups        [{ key, heading, rows, empty, columns?, actions? }] drawn in order; a group with no rows says its empty line
+ * columns       [{ head, cell(row), cls?, card?, cardLabel?, cardCell? }]: a table column, and a fact on the card unless
+ *               card is false (the column the card's title already shows)
+ * title, marks  the card's head: the row's name, and the tags beside it
+ * actions       row => HTML: the last table column, the card's foot
+ * more          HTML under the groups (a "Load earlier" row); loading: one line in place of the whole list
+ */
+export function recordListHtml({ noun = 'records', cls = '', rootAttrs = '', filters = null, filter = '', filterAction = null, view = 'list', viewAction = null,
+  groups = [], columns = [], title = null, marks = null, actions = null, more = '', loading = '' } = {}) {
+  if (loading) return `<p class="acct-loading">${esc(loading)}</p>`;
+  const cards = view === 'cards' && !!viewAction;
+  const filterHtml = filters && filterAction
+    ? `<div class="ev-label-filter" role="group" aria-label="Filter ${esc(noun)}">${filters.map(f => pick(filterAction, f.value, `${esc(f.text)}${f.count == null ? '' : ` (${Number(f.count) || 0})`}`, f.value === filter)).join('')}</div>` : '';
+  const viewHtml = viewAction
+    ? `<div class="ev-label-view" role="group" aria-label="${esc(capital(noun))} view">${pick(viewAction, 'list', 'List', !cards)}${pick(viewAction, 'cards', 'Cards', cards)}</div>` : '';
+  const controls = filterHtml || viewHtml ? `<div class="ev-label-controls">${filterHtml}${viewHtml}</div>` : '';
+  const group = g => {
+    const rows = g.rows || [], cols = g.columns || columns, acts = g.actions === undefined ? actions : g.actions;
+    const label = g.heading ? ` aria-label="${esc(g.heading)}"` : '';
+    if (!rows.length) return `<section class="ev-label-group"${label}>${g.heading ? `<h5>${esc(g.heading)}</h5>` : ''}<p class="acct-empty">${esc(g.empty || `No ${noun}.`)}</p></section>`;
+    const content = cards
+      ? `<div class="ev-label-cards">${rows.map(row => `<article class="ev-label-card"><div class="ev-label-card-head">${title ? `<strong>${title(row)}</strong>` : ''}${marks ? marks(row) : ''}</div><dl>${cols.filter(c => c.card !== false).map(c => `<div><dt>${textOf(c.cardLabel || c.head, row)}</dt><dd>${(c.cardCell || c.cell)(row)}</dd></div>`).join('')}</dl>${acts ? `<div class="ev-label-card-foot">${acts(row)}</div>` : ''}</article>`).join('')}</div>`
+      : `<div class="adm-table-scroll ev-label-scroll"><table class="adm-table ev-label-table"><thead><tr>${cols.map(c => `<th${c.headCls ? ` class="${c.headCls}"` : ''}>${esc(c.head)}</th>`).join('')}${acts ? '<th class="ev-actions-head"><span class="sr-only">Actions</span></th>' : ''}</tr></thead><tbody>${rows.map(row => `<tr>${cols.map(c => `<td${c.cls ? ` class="${c.cls}"` : ''}>${c.cell(row)}</td>`).join('')}${acts ? `<td class="ev-actions-cell">${acts(row)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+    return `<section class="ev-label-group"${label}>${g.heading ? `<h5>${esc(g.heading)} <span>${rows.length}</span></h5>` : ''}${content}</section>`;
+  };
+  return `<div class="ev-labels ${cls}" data-list-view="${cards ? 'cards' : 'list'}" ${rootAttrs}>${controls}${groups.map(group).join('')}${more}</div>`;
+}

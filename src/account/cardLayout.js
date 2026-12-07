@@ -7,7 +7,9 @@ export function cardView() {
   try { return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list'; } catch { return 'list'; }
 }
 export function cardStateKey() { return cardView() === 'list' ? 'pragoptics_acct_open_list' : 'pragoptics_acct_open'; }
-export function cardDefaultOpen(fallback) { return cardView() === 'list' ? false : !!fallback; }
+// List view starts every section folded, except one that declares it starts open (Projects: the first thing a
+// person signs in to, 2026-12-07). A fold the person makes is still theirs: it is stored and read before this default.
+export function cardDefaultOpen(fallback, startOpen = false) { return startOpen ? true : cardView() === 'list' ? false : !!fallback; }
 let root = null, observer = null, callbacks = null, queued = false, listening = false;
 function sync() {
   queued = false;
@@ -36,7 +38,7 @@ export function setCardView(mode) {
   transientView = mode;
   try { localStorage.setItem(VIEW_KEY, mode); } catch { /* The default remains usable without storage. */ }
   for (const card of document.querySelectorAll('#accountView .ev-card[data-card]')) {
-    callbacks?.apply(card, callbacks.isOpen(card.dataset.card, card.dataset.open !== '0'));
+    callbacks?.apply(card, callbacks.isOpen(card.dataset.card, card.dataset.open !== '0', card.dataset.startOpen === '1'));
     card.style.gridRowEnd = '';
   }
   sync();
