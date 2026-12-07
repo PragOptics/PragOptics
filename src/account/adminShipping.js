@@ -9,7 +9,7 @@
 // account through v1/admin/shipping/* and v1/admin/print-queue, the operator desk's door.
 //
 // Reads: GET v1/admin/shipping/labels and GET v1/admin/print-queue, once each when the desk opens. A filter or a view
-// change repaints what was read. Check tracking is one POST v1/admin/shipping/track per press, offered only when the
+// change repaints what was read. Check tracking is one GET v1/admin/shipping/track per press, offered only when the
 // labels answer says canTrack (a backend without that route is not offered the button).
 
 import { esc } from '../ui/words.js';
@@ -113,7 +113,7 @@ export function createAdminShipping({ apiFetch, fmtDate = v => v, friendlyError 
     openShipmentTracking({
       isCurrent: () => mine === run && !!host && host.isConnected !== false,
       onClose: () => { try { host.querySelector(`[data-adm-action="ship-track"][data-id="${CSS.escape(transactionId)}"]`)?.focus(); } catch { /* focus is a courtesy */ } },
-      read: () => apiFetch(trackUrl, { method: 'POST', body: JSON.stringify({ transactionId }) }),
+      read: () => apiFetch(`${trackUrl}?transactionId=${encodeURIComponent(transactionId)}`),
       errorText: error => friendlyError(error, 'Could not get the tracking status.'),
       onResult: data => { if (mine !== run) return; noteTracking(transactionId, data); paint(); }
     });
