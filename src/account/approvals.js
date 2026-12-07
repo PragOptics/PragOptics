@@ -85,7 +85,7 @@ function paint() {
           <div class="ev-tags">${t.waiting ? `<span class="acct-tag is-pending">${e(`${t.waiting}${t.more ? '+' : ''} waiting`)}</span>` : '<span class="acct-tag is-verified">nothing waiting</span>'}${ap.canDecide ? '' : '<span class="acct-tag">read only</span>'}</div>
           <h3 class="acct-card-h ev-name">What waits for your decision</h3>
           <p class="ev-owner adm-muted">${ap.selection?.workLane === 'sandbox' ? 'Sandbox work area · approvals here do not affect Live.' : 'Live work area · approved submissions can appear on your site.'}</p>
-          <p class="ev-owner adm-muted">${ap.canDecide ? 'A review or another submission that must be approved before it shows on your site. Approve shows it; Reject keeps it off. Each module says who decides it.' : 'You can see what waits. Each module says who decides it; the owner can name you there, or give your role "Approve what shows on your site" on the Team tab.'}</p>
+          <p class="ev-owner adm-muted">${ap.canDecide ? 'A review or another submission that must be approved before it shows on your site. Approve shows it; Reject keeps it off. Each module says who decides it. A request to work on a project, and changes sent for review from Studio, wait here too.' : 'You can see what waits. Each module says who decides it; the owner can name you there, or give your role "Approve what shows on your site" on the Team tab.'}</p>
         </div>
         <div class="ev-actions">${stateLead({ ap: 'refresh' }, 'refresh', 'Refresh', { out: ap.loading, busyWord: 'Reading…' })}</div>
       </div>
@@ -95,7 +95,7 @@ function paint() {
   const requests = ap.requests ? `<p class="acct-card-note ap-link">${e(countWord(ap.requests, 'licensing request waits', 'licensing requests wait'))} for you too: <a class="acct-inline-link" href="#account?section=licensing" data-acct-section="licensing">Licensing, Requests for you</a>.</p>` : '';
   let cards;
   const studio = studioCard();
-  if (!groups.length) cards = studio || `<p class="acct-empty">Nothing is waiting for you. A module that holds its submissions for approval lists them here the moment one arrives.</p>`;
+  if (!groups.length) cards = studio || `<p class="acct-empty">Nothing is waiting for you. A module that holds its submissions for approval lists them here the moment one arrives. So does a request to work on a project, or changes sent for review from Studio.</p>`;
   else cards = studio + groups.map(groupCard).join('');
   host.innerHTML = `${head}${err}${note}${requests}<div class="ev-cards">${cards}</div>`;
 }
