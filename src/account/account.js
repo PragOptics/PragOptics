@@ -33,6 +33,8 @@ import { renderInterestBlock, interestCount } from './interestDesk.js';
 import { renderArrivalsBlock } from './arrivalsBlock.js';   // Not yet acknowledged: every arrival he has not acted on, one block on the Overview (2026-11-15; the count lives in the block, no tile repeats it)   // Launch interest: the shop's Notify me sign-ups, on the Catalog desk and the Overview (2026-11-15)
 import { renderNeedsAttention } from './needsAttentionDesk.js';
 import { adminAiDeskHtml } from './adminAiDesk.js';
+import { adminOrdersHtml } from './adminOrders.js';           // the shop orders ledger, grouped by what each order needs next (2026-12-07)
+import { listView, rememberListView } from './recordList.js';
 import { createAdminShipping } from './adminShipping.js';   // the shop orders desk's labels and print queue, drawn as a customer's Shipping card draws theirs (2026-12-07)
 import { renderAgreementNotice } from './agreementNotice.js';
 import { renderSetup, markSetupStale } from './setup.js';
@@ -4073,55 +4075,14 @@ function rpCloseReport(btn) {
 
 /* ---------- internal orders: the fulfillment desk ---------- */
 
-function admOrderRowHtml(o) {
-  const paid = String(o.status).toUpperCase() === 'PAID';
-  const physical = !!(o.shipCarrier || o.shippingCents || o.shipRateCents);
-  const dash = '<span class="adm-muted">—</span>';
-  // a cell: the amount, or the dash when the order has none (not the shared money/cents formatters, which it must not shadow)
-  const amt = (c) => (c == null ? dash : escapeHtml(usdCents(c)));
-  const net = odNet(o);
-  const taxBad = o.taxStatus === 'uncalculated';
-  const taxTitle = taxBad ? 'Sales tax was NOT calculated on this order. Remit it by hand.' : (o.taxSummary ? `Stripe Tax: ${o.taxSummary}` : (o.taxCents ? 'Sales tax' : 'No taxable goods'));
-  const shipTitle = o.shipRateCents ? `Rate ${usdCents(o.shipRateCents)}${o.shippingCents ? '' : ', shipped free'}` : '';
-  const labelTitle = o.labelCostCents != null ? `Label cost ${usdCents(o.labelCostCents)}${o.shippingCents ? `, customer paid ${usdCents(o.shippingCents)}` : ', customer paid nothing'}` : (o.labelUrl ? 'Label bought; cost not recorded yet' : 'No label yet');
-  const netTitle = net == null ? 'Net is known once Stripe reports its fee'
-    : `Net: total ${usdCents(o.totalCents)}${o.refundedCents ? ` less refunds ${usdCents(o.refundedCents)}` : ''}${odTaxKept(o) ? ` less tax owed ${usdCents(odTaxKept(o))}` : ''} less Stripe fee ${usdCents(o.stripeFeeCents)}${o.labelCostCents != null ? ` less label ${usdCents(o.labelCostCents)}` : ''}${o.cogsCents != null ? ` less unit cost ${usdCents(o.cogsCents)}` : ''}`;
-  return `
-    <tr>
-      <td class="adm-muted cell-tight" title="${escapeHtml(fmtDate(o.createdAt))}">${escapeHtml(fmtDay(o.createdAt))}</td>
-      <td class="adm-cell-email cell-ellip od-ellip" title="${escapeHtml(o.email || '')}">${escapeHtml(o.email || '')}</td>
-      <td class="cell-ellip od-ellip" title="${escapeHtml(orderLinesLabel(o.lines))}">${escapeHtml(orderLinesLabel(o.lines))}</td>
-      <td class="adm-num cell-tight">${amt(o.goodsCents)}</td>
-      <td class="adm-num cell-tight" title="${escapeHtml(shipTitle)}">${o.shippingCents ? amt(o.shippingCents) : (physical ? '<span class="adm-muted">Free</span>' : dash)}</td>
-      <td class="adm-num cell-tight ${taxBad ? 'od-bad' : ''}" title="${escapeHtml(taxTitle)}">${taxBad ? 'none' : (o.taxCents ? amt(o.taxCents) : dash)}</td>
-      <td class="adm-num cell-tight">${amt(o.totalCents)}${o.refundedCents ? `<div class="adm-muted adm-money-neg">-${escapeHtml(usdCents(o.refundedCents))}</div>` : ''}</td>
-      <td class="adm-num cell-tight adm-muted od-cost" title="Stripe processing fee">${o.stripeFeeCents == null ? dash : '-' + escapeHtml(usdCents(o.stripeFeeCents))}</td>
-      <td class="adm-num cell-tight adm-muted od-cost" title="${escapeHtml(labelTitle)}">${o.labelCostCents == null ? (o.labelUrl ? '?' : dash) : '-' + escapeHtml(usdCents(o.labelCostCents))}</td>
-      <td class="adm-num cell-tight" title="${escapeHtml(netTitle)}">${net == null ? dash : escapeHtml(usdCents(net))}</td>
-      <td class="cell-tight">${orderStatusPill(o.status)}${o.labelError ? `<div class="adm-muted" title="${escapeHtml(o.labelError)}">label error</div>` : ''}</td>
-      <td class="cell-tight" title="${escapeHtml(o.trackingNumber || '')}">${o.trackingNumber
-        ? (safeUrl(o.trackingUrl)
-            ? `<a class="acct-inline-link" href="${escapeHtml(safeUrl(o.trackingUrl))}" target="_blank" rel="noopener">…${escapeHtml(String(o.trackingNumber).slice(-8))}</a>`
-            : `<code>…${escapeHtml(String(o.trackingNumber).slice(-8))}</code>`)
-        : '<span class="adm-muted">—</span>'}</td>
-      <td class="cell-tight">
-        <div class="adm-order-actions">
-          ${safeUrl(o.labelUrl)
-            ? `<a class="btn btn-sm btn-lead" href="${escapeHtml(safeUrl(o.labelUrl))}" target="_blank" rel="noopener" title="Opens the 4x6 label PDF for printing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>Print</a>`
-            : (paid && physical
-                ? `<button class="btn btn-sm btn-lead btn-primary" type="button" data-adm-action="order-label" data-order="${escapeHtml(o.orderId)}" title="Buys the shipping label from Shippo with the rate the customer paid for"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Buy label</button>`
-                : '')}
-          ${orderRefundable(o)
-            ? `<button class="btn btn-sm btn-lead is-danger" type="button" data-adm-action="order-refund"
-                 data-order="${escapeHtml(o.orderId)}" data-total="${Number(o.totalCents) || 0}"
-                 data-refunded="${Number(o.refundedCents) || 0}" data-goods="${Number(o.goodsCents) || 0}"
-                 title="Refund this order through Stripe (a hardware return)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Refund</button>`
-            : ''}
-          ${(!safeUrl(o.labelUrl) && !(paid && physical) && !orderRefundable(o)) ? '<span class="adm-muted">—</span>' : ''}
-        </div>
-      </td>
-    </tr>
-  `;
+// The ledger's rows, stages and actions are adminOrders.js (the panel's shared list); the money rules below are its inputs.
+function paintAdminOrders() {
+  const host = document.getElementById('admOrdersBody');
+  if (!host) return;
+  host.innerHTML = adminOrdersHtml({
+    orders: odLast.orders || [], view: listView('admin-orders'), truncated: odLast.truncated === true,
+    h: { fmtDate, fmtDay, usd: usdCents, linesLabel: orderLinesLabel, statusPill: orderStatusPill, net: odNet, taxKept: odTaxKept, refundable: orderRefundable, safeUrl }
+  });
 }
 
 /* An order can be refunded when it carries a captured payment (paid or later)
@@ -4246,23 +4207,9 @@ async function loadAdminOrders(status) {
     p.set('limit', '1000');
     const data = await apiFetch(`${ADMIN_ORDERS_URL}?${p.toString()}`);
     const orders = data.orders || [];
-    odLast = { orders, summary: data.summary || odSummarize(orders) };
+    odLast = { orders, summary: data.summary || odSummarize(orders), truncated: !!data.truncated };
     if (sum) sum.innerHTML = orders.length ? admOrdersSummaryHtml(odLast.summary) : '';
-    if (!orders.length) { host.innerHTML = `<p class="adm-empty">No orders in this view.</p>`; return; }
-    host.innerHTML = `
-      <div class="adm-table-scroll">
-        <table class="adm-table adm-table--orders">
-          <thead><tr>
-            <th>Date</th><th>Customer</th><th>Items</th>
-            <th class="adm-num">Goods</th><th class="adm-num">Ship</th><th class="adm-num">Tax</th><th class="adm-num">Total</th>
-            <th class="adm-num od-cost">Fee</th><th class="adm-num od-cost">Label</th><th class="adm-num">Net</th>
-            <th>Status</th><th>Tracking</th><th></th>
-          </tr></thead>
-          <tbody>${orders.map(admOrderRowHtml).join('')}</tbody>
-        </table>
-      </div>
-      ${data.truncated ? '<p class="adm-note">The oldest orders were left out of this view. Narrow the date range to see them.</p>' : ''}
-    `;
+    paintAdminOrders();
   } catch (ex) {
     host.innerHTML = '';
     if (sum) sum.innerHTML = '';
@@ -5168,6 +5115,7 @@ function bindOnce() {
       if (admAct.dataset.admAction === 'order-label') buyOrderLabel(admAct);
       if (admAct.dataset.admAction === 'order-refund') openOrderRefund(admAct);
       if (shipDesk().handles(admAct.dataset.admAction)) shipDesk().handle(admAct.dataset.admAction, admAct);
+      if (admAct.dataset.admAction === 'orders-view' && ['list', 'cards'].includes(admAct.dataset.value)) { rememberListView('admin-orders', admAct.dataset.value); paintAdminOrders(); }
       if (admAct.dataset.admAction === 'orders-export') exportOrdersCsv();
       if (admAct.dataset.admAction === 'orders-clear-range' && !admAct.disabled) {
         odRange.from = ''; odRange.to = '';

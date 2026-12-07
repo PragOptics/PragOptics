@@ -45,14 +45,15 @@ const textOf = (v, row) => esc(typeof v === 'function' ? v(row) : v);
  * filters       [{ value, text, count? }] with filter (the chosen value) and filterAction; a count is shown in brackets
  * view          'list' | 'cards', with viewAction; a list given no viewAction is a table only
  * groups        [{ key, heading, rows, empty, columns?, actions? }] drawn in order; a group with no rows says its empty line
- * columns       [{ head, cell(row), cls?, card?, cardLabel?, cardCell? }]: a table column, and a fact on the card unless
- *               card is false (the column the card's title already shows)
+ * columns       [{ head, cell(row), cls?, headCls?, tdCls?(row), card?, cardLabel?, cardCell? }]: a table column, and a fact
+ *               on the card unless card is false (the column the card's title already shows); tdCls marks one row's cell
+ * tableCls      a further class on the table (a dense ledger keeps its own column rules)
  * title, marks  the card's head: the row's name, and the tags beside it
  * actions       row => HTML: the last table column, the card's foot
  * more          HTML under the groups (a "Load earlier" row); loading: one line in place of the whole list
  */
 export function recordListHtml({ noun = 'records', cls = '', rootAttrs = '', filters = null, filter = '', filterAction = null, view = 'list', viewAction = null,
-  groups = [], columns = [], title = null, marks = null, actions = null, more = '', loading = '' } = {}) {
+  groups = [], columns = [], title = null, marks = null, actions = null, more = '', loading = '', tableCls = '' } = {}) {
   if (loading) return `<p class="acct-loading">${esc(loading)}</p>`;
   const cards = view === 'cards' && !!viewAction;
   const filterHtml = filters && filterAction
@@ -66,7 +67,7 @@ export function recordListHtml({ noun = 'records', cls = '', rootAttrs = '', fil
     if (!rows.length) return `<section class="ev-label-group"${label}>${g.heading ? `<h5>${esc(g.heading)}</h5>` : ''}<p class="acct-empty">${esc(g.empty || `No ${noun}.`)}</p></section>`;
     const content = cards
       ? `<div class="ev-label-cards">${rows.map(row => `<article class="ev-label-card"><div class="ev-label-card-head">${title ? `<strong>${title(row)}</strong>` : ''}${marks ? marks(row) : ''}</div><dl>${cols.filter(c => c.card !== false).map(c => `<div><dt>${textOf(c.cardLabel || c.head, row)}</dt><dd>${(c.cardCell || c.cell)(row)}</dd></div>`).join('')}</dl>${acts ? `<div class="ev-label-card-foot">${acts(row)}</div>` : ''}</article>`).join('')}</div>`
-      : `<div class="adm-table-scroll ev-label-scroll"><table class="adm-table ev-label-table"><thead><tr>${cols.map(c => `<th${c.headCls ? ` class="${c.headCls}"` : ''}>${esc(c.head)}</th>`).join('')}${acts ? '<th class="ev-actions-head"><span class="sr-only">Actions</span></th>' : ''}</tr></thead><tbody>${rows.map(row => `<tr>${cols.map(c => `<td${c.cls ? ` class="${c.cls}"` : ''}>${c.cell(row)}</td>`).join('')}${acts ? `<td class="ev-actions-cell">${acts(row)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+      : `<div class="adm-table-scroll ev-label-scroll"><table class="adm-table ev-label-table${tableCls ? ` ${esc(tableCls)}` : ''}"><thead><tr>${cols.map(c => `<th${c.headCls ? ` class="${c.headCls}"` : ''}>${esc(c.head)}</th>`).join('')}${acts ? '<th class="ev-actions-head"><span class="sr-only">Actions</span></th>' : ''}</tr></thead><tbody>${rows.map(row => `<tr>${cols.map(c => { const cls = [c.cls, c.tdCls ? c.tdCls(row) : ''].filter(Boolean).join(' '); return `<td${cls ? ` class="${cls}"` : ''}>${c.cell(row)}</td>`; }).join('')}${acts ? `<td class="ev-actions-cell">${acts(row)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
     return `<section class="ev-label-group"${label}>${g.heading ? `<h5>${esc(g.heading)} <span>${rows.length}</span></h5>` : ''}${content}</section>`;
   };
   return `<div class="ev-labels ${cls}" data-list-view="${cards ? 'cards' : 'list'}" ${rootAttrs}>${controls}${groups.map(group).join('')}${more}</div>`;
