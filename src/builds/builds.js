@@ -33,7 +33,7 @@ const BUILDS_API_LIVE = true;   // the moderated feed is on the platform (2026-0
 const BUILDS_URL = `${PRAG_API_BASE}/builds`;
 
 const BUILD_TYPES = [
-  { id: 'module',     label: 'Module',     icon: 'puzzle',   hint: 'An element a site installs; it runs on the installer\'s environment' },
+  { id: 'module',     label: 'Module',     icon: 'molecule', hint: 'An element a site installs; it runs on the installer\'s environment' },
   { id: 'template',   label: 'Template',   icon: 'layers',   hint: 'A full site or app, ready to open in the Studio' },
   { id: 'plugin',     label: 'Plugin',     icon: 'plug',     hint: 'Front-end pieces that extend the Studio' },
   { id: 'automation', label: 'Automation', icon: 'activity', hint: 'A rule the Studio runs: when, if, do' },
@@ -208,7 +208,7 @@ function cardHtml(b) {
           </section>` : ''}
 
           <section class="bd-sec">
-            <h3 class="bd-h">${ico('puzzle', 14)} What it is made of</h3>
+            <h3 class="bd-h">${ico('molecule', 14)} What it is made of</h3>
             <div class="bd-logic" data-logic>${logicHtml(manifestRead(m), { manifest: m })}</div>
           </section>
 

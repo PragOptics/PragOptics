@@ -50,6 +50,10 @@ export const ICONS = {
   activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
   cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>',
   card: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
+  // A MODULE IS A MOLECULE (Cameron, 2026-12-07: a building block, never "a mushy puzzle piece"): three atoms on their
+  // bonds, the same mark the Studio draws for a module (its ui/icons.js). The puzzle piece below is kept only so an
+  // older caller still draws something; nothing on the builds board asks for it now.
+  molecule: '<circle cx="6" cy="7" r="2.6"/><circle cx="18" cy="7" r="2.6"/><circle cx="12" cy="17.5" r="2.6"/><path d="M8.6 7h6.8M7.3 9.3l3.4 5.9M16.7 9.3l-3.4 5.9"/>',
   // the builds board's badges (2026-09-21): a module, the assistant, a verified build, what it offers, a version
   puzzle: '<path d="M19.44 12.99l-.01.01a2.5 2.5 0 0 1-3.54 0 2.5 2.5 0 0 1 0-3.54L17 8.35l-3.35-3.35-1.11 1.1a2.5 2.5 0 0 1-3.54 0 2.5 2.5 0 0 1 0-3.53L10.1 1.5 6.75 5l-1.1-1.1a2.5 2.5 0 0 0-3.54 0 2.5 2.5 0 0 0 0 3.53L3.2 8.5 1.5 10.2l3.4 3.4-1.1 1.1a2.5 2.5 0 0 0 0 3.54 2.5 2.5 0 0 0 3.54 0l1.1-1.1 3.4 3.36 1.7-1.7a2.5 2.5 0 0 1 0-3.54 2.5 2.5 0 0 1 3.54 0l1.05 1.05 3.35-3.35-1.1-1.1z"/>',
   sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/><path d="M4 2l.6 1.6L6.2 4.2l-1.6.6L4 6.4l-.6-1.6L1.8 4.2l1.6-.6z"/>',
