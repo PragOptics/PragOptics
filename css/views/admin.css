@@ -956,7 +956,7 @@ select.adm-select option, select.adm-input option {
 
 /* the shop orders ledger (adminOrders.js, 2026-12-07): one table per stage, so its columns are fixed and line up from
    stage to stage; the customer and the items share what the figures leave */
-#accountView .adm-orders-list .ev-label-table { table-layout: fixed; min-width: 60rem; }
+#accountView .adm-orders-list .ev-label-table { table-layout: fixed; min-width: 62rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(1) { width: 3.7rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(4) { width: 4.7rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(5), #accountView .adm-orders-list .ev-label-table th:nth-child(6) { width: 4.2rem; }
@@ -964,9 +964,10 @@ select.adm-select option, select.adm-input option {
 #accountView .adm-orders-list .ev-label-table th:nth-child(8), #accountView .adm-orders-list .ev-label-table th:nth-child(9) { width: 4.2rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(11) { width: 6.1rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(12) { width: 5.9rem; }
-#accountView .adm-orders-list .ev-label-table th.ev-actions-head { width: 14.2rem; }
+#accountView .adm-orders-list .ev-label-table th.ev-actions-head { width: 15.8rem; }
 #accountView .adm-orders-list .ev-label-table td { overflow: hidden; text-overflow: ellipsis; }
 #accountView .adm-orders-list .ev-label-table td.ev-actions-cell { overflow: visible; }
-/* both buttons sit on one line; a button armed for its second press ("Confirm: buy label", with Keep it beside it) is
-   wider, so the row may wrap then instead of running out of its column */
-#accountView .adm-orders-list .act-row.adm-order-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+/* both buttons sit on one line, and so does a button armed for its second press with Keep it beside it ("Confirm: buy
+   label" is the widest): the column is as wide as that pair, and the row's other action steps aside while it is armed
+   (the shared list's rule, environment.css) */
+#accountView .adm-orders-list .act-row.adm-order-actions { display: flex; gap: 6px; flex-wrap: nowrap; }

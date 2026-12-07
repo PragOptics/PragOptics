@@ -15,6 +15,7 @@ import {closePrivateModal,registerPrivateModal} from './sessionPrivacy.js';
 
 import { esc } from '../ui/words.js';
 import { writeClipboard, selectText } from '../ui/clipboard.js';
+import { hideTooltip } from '../components/tooltip.js';
 import { cardView, cardStateKey, cardDefaultOpen, initCardLayout } from './cardLayout.js';
 
 export const ICONS = {
@@ -342,6 +343,7 @@ export function disarm() {
   if (b._armTip != null) b.setAttribute('data-tip', b._armTip); else b.removeAttribute('data-tip');
   if (b._armLabel != null) b.setAttribute('aria-label', b._armLabel); else b.removeAttribute('aria-label');
   delete b.dataset.armed; b._armHtml = b._armTip = b._armLabel = null;
+  hideTooltip();   // the pointer is still on the button: no bubble is left over a button that just changed back
   if (b._armHint) { b._armHint.remove(); b._armHint = null; }
   const c = b.nextElementSibling;
   if (c && c.hasAttribute('data-arm-cancel')) c.remove();
@@ -356,7 +358,11 @@ export function armed(btn, word, { keep = 'Keep it', ms = 6000 } = {}) {
   // Tenants desk, 2026-09-28): it keeps its icon and says the question through its tooltip and label instead
   btn.innerHTML = btn.classList.contains('btn-ico') ? (svg ? svg.outerHTML : '') : `${svg ? svg.outerHTML : ''}<span>${esc(word)}</span>`;
   btn.setAttribute('aria-label', `${word} Press again to confirm.`);
-  btn.setAttribute('data-tip', 'Press again to confirm');
+  // NO BUBBLE WHILE ARMED (Cameron, 2026-12-07: "the confirm is overlapping the keep it"). The pointer is on the button the
+  // moment it arms, so its tip ("Press again to confirm") opened at once, over Keep it and the bar under it. The question
+  // is in the button, or beside an icon-only one, with the bar; the label still says it to a screen reader.
+  btn.removeAttribute('data-tip');
+  hideTooltip();
   btn.classList.add('is-armed');
   const c = document.createElement('button');
   c.type = 'button'; c.className = 'btn btn-sm btn-arm-cancel'; c.setAttribute('data-arm-cancel', '1');

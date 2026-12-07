@@ -5,6 +5,8 @@
 //   - Active: every case an agent holds, who holds it and for how long, with History (the closed cases) one filter away;
 //   - Requests: the cases waiting for an agent, the longest wait first;
 //   - the roster (the platform owner's): each agent, the cases they hold, what they earned and are owed.
+// A held case also says what is going on in it once the queue read carries its work (the backend's withWork, deployed
+// after 2026-12-07): the agent on the clock, the time logged, what was billed, the customer's balance, the rate's state.
 // All three are drawn from reads the desk already makes: GET v1/support/requests returns the live queue with each
 // case's holder and times, and GET v1/support/agents the roster. History is the same route with ?status=CLOSED and is
 // read only when the person asks for it (liveAgents.js). This file draws; it reads nothing and holds no state.
@@ -14,7 +16,7 @@
 
 import { esc } from '../ui/words.js';
 import { iconBtn, leadBtn } from './cards.js';
-import { recordListHtml } from './recordList.js';
+import { recordListHtml, listFilter } from './recordList.js';
 
 export const HISTORY_STEP = 50;
 
@@ -43,16 +45,44 @@ export function caseGroups(queue, me = '') {
 /** The words on the two card heads, readable while the cards are folded. */
 export function casesSummary(queue) {
   const { open, active } = caseGroups(queue);
-  return { active: active.length ? `${active.length} in progress` : 'none in progress', open: open.length ? `${open.length} open` : 'none open' };
+  const clocked = active.filter(c => c.work?.onClockSince).length;
+  return { active: active.length ? `${active.length} in progress${clocked ? `, ${clocked} on the clock` : ''}` : 'none in progress', open: open.length ? `${open.length} open` : 'none open' };
 }
 
 const sub = text => text ? `<span class="ev-label-sub">${esc(text)}</span>` : '';
 const envCell = c => `<span class="ev-label-main">${esc(c.environmentName || c.organizationName || c.environmentId)}</span>${c.organizationName && c.organizationName !== c.environmentName ? sub(c.organizationName) : ''}`;
 const noteCell = c => c.note ? `<span title="${esc(c.note)}">${esc(c.note)}</span>` : '<span class="adm-muted">No note</span>';
-// the request is the one long text: its column takes the width the others leave and clips (the full text is its tooltip, and the card shows all of it)
-const noteColumn = { head: 'Request', cls: 'ev-label-fill', headCls: 'ev-label-fill', cell: noteCell, cardCell: c => c.note ? esc(c.note) : '<span class="adm-muted">No note</span>' };
+// THE TABLE FITS ITS PAGE (2026-12-07): two-line cells, as the label list's are. The request is the one long text: its
+// column takes the width the others leave and clips (the full text is its tooltip), with who asked under it. A card has
+// the room and keeps the requester as its own fact.
+const requestColumn = { head: 'Request', cls: 'ev-label-fill', headCls: 'ev-label-fill', cell: c => `${noteCell(c)}${sub(c.requesterEmail || 'Requester not recorded')}`, cardCell: c => c.note ? esc(c.note) : '<span class="adm-muted">No note</span>' };
+const customerFact = { head: 'Customer', table: false, cell: c => esc(c.requesterEmail || '') || '<span class="adm-muted">Not recorded</span>' };
 const whenCell = (at, formatDate, tail = '') => at ? `${esc(formatDate(at))}${sub(tail)}` : '<span class="adm-muted">Not recorded</span>';
 const tag = (text, cls) => `<span class="acct-tag ${cls}">${text}</span>`;
+const muted = text => `<span class="adm-muted">${esc(text)}</span>`;
+
+const usd = c => `$${(Math.max(0, Math.round(Number(c) || 0)) / 100).toFixed(2)}`;
+/** Logged time in hours and minutes: "40 min", "1 h 30 min", "2 h". */
+export function minutesWords(minutes) {
+  const m = Math.max(0, Math.round(Number(minutes) || 0)), h = Math.floor(m / 60), rest = m % 60;
+  return h ? `${h} h${rest ? ` ${rest} min` : ''}` : `${m} min`;
+}
+/* A held case's work, as the queue read carries it (c.work; absent before the backend says it, and for a case past its bound). */
+function workCell(c, formatDate, now) {
+  const w = c.work;
+  if (!w) return muted('Not read');
+  if (w.onClockSince) return `${tag('On the clock', 'is-verified')}${sub(`for ${spanWords(w.onClockSince, now)}${w.sessions ? `; ${minutesWords(w.minutes)} in ${w.sessions} ${w.sessions === 1 ? 'session' : 'sessions'} before` : ''}`)}`;
+  if (!w.sessions) return muted('No time logged');
+  return `<span class="ev-label-number">${esc(minutesWords(w.minutes))}</span>${sub(`${w.sessions} ${w.sessions === 1 ? 'session' : 'sessions'}${w.lastSessionAt ? `, last ${formatDate(w.lastSessionAt)}` : ''}`)}`;
+}
+function billedCell(c) {
+  const w = c.work;
+  if (!w) return muted('Not read');
+  // the rate's state sits on the second line with the balance: beside the figure it made the column too wide for its page
+  const rate = w.waived ? 'Waived' : w.rateAccepted ? '' : 'Rate not accepted';
+  const why = w.waived ? 'This agent works this customer free.' : w.rateAccepted ? '' : 'The customer has not accepted this agent\'s rate yet, so no billable time can start.';
+  return `<span class="ev-label-number"${why ? ` title="${esc(why)}"` : ''}>${usd(w.chargedCents)}</span>${sub(`${rate ? `${rate}, ` : ''}balance ${usd(w.balanceCents)}`)}`;
+}
 
 /**
  * The Active section. queue: the live queue; closed: the closed cases once read (null until then); closedError: why
@@ -63,19 +93,19 @@ export function activeCasesHtml({ queue, closed = null, closedError = '', filter
   const { active } = caseGroups(queue, me);
   const mine = c => !!me && String(c.takenBy || '') === String(me);
   const history = Array.isArray(closed) ? [...closed].sort((a, b) => String(b.closedAt || '').localeCompare(String(a.closedAt || ''))) : null;
-  const agentCell = c => `${esc(c.takenByEmail || 'An agent')}${mine(c) ? ` ${tag('You', 'is-primary')}` : ''}`;
+  // who holds it, with how long under the address (an address can be long: it clips, whole in its tooltip)
+  const agentCell = c => `${esc(c.takenByEmail || 'An agent')}${mine(c) ? ` ${tag('You', 'is-primary')}` : ''}${sub(c.takenAt ? `for ${spanWords(c.takenAt, now)}, since ${formatDate(c.takenAt)}` : '')}`;
   const columns = [
     { head: 'Environment', card: false, cell: envCell },
-    { head: 'Customer', cell: c => esc(c.requesterEmail || '') || '<span class="adm-muted">Not recorded</span>' },
-    noteColumn,
-    { head: 'Case', cell: () => tag('In progress', 'is-verified') },
-    { head: 'Agent', cell: agentCell, cardCell: c => esc(c.takenByEmail || 'An agent') },   // a card carries its "You" mark in its head
-    { head: 'Taken', cell: c => whenCell(c.takenAt, formatDate, c.takenAt ? `for ${spanWords(c.takenAt, now)}` : '') }
+    requestColumn, customerFact,
+    { head: 'Agent', clip: true, tip: c => c.takenByEmail || '', cell: agentCell, cardCell: c => esc(c.takenByEmail || 'An agent') },   // a card carries its "You" mark in its head
+    { head: 'Taken', table: false, cell: c => whenCell(c.takenAt, formatDate, c.takenAt ? `for ${spanWords(c.takenAt, now)}` : '') },
+    // what is going on in the case, once the read carries it for any held case
+    ...(active.some(c => c.work) ? [{ head: 'Work', cell: c => workCell(c, formatDate, now) }, { head: 'Billed', cell: billedCell }] : [])
   ];
   const historyColumns = [
-    columns[0], columns[1], columns[2],
-    { head: 'Case', cell: () => tag('Closed', 'is-quiet') },
-    { head: 'Agent', cell: c => c.takenByEmail ? esc(c.takenByEmail) : '<span class="adm-muted">Never taken</span>' },
+    columns[0], requestColumn, customerFact,
+    { head: 'Agent', clip: true, tip: c => c.takenByEmail || '', cell: c => c.takenByEmail ? `${esc(c.takenByEmail)}${sub(c.takenAt ? `taken ${formatDate(c.takenAt)}` : '')}` : muted('Never taken'), cardCell: c => c.takenByEmail ? esc(c.takenByEmail) : muted('Never taken') },
     { head: 'Closed', cell: c => whenCell(c.closedAt, formatDate) }
   ];
   const activeGroup = { key: 'active', heading: 'Active cases', rows: active, empty: 'No case is in progress. A request an agent takes appears here.' };
@@ -89,7 +119,8 @@ export function activeCasesHtml({ queue, closed = null, closedError = '', filter
     filters: [{ value: 'active', text: 'Active', count: active.length }, { value: 'history', text: 'History', count: history ? history.length : null }, { value: 'all', text: 'All', count: history ? active.length + history.length : null }],
     viewAction: { la: 'active-view' }, view, columns,
     groups: filter === 'all' ? [activeGroup, historyGroup] : filter === 'history' ? [historyGroup] : [activeGroup],
-    title: envCell, marks: c => mine(c) ? tag('You', 'is-primary') : '',
+    // the table says the state once, in its group's heading; a card stands alone, so each carries it
+    title: envCell, marks: c => `${c.status === 'CLOSED' ? tag('Closed', 'is-quiet') : tag('In progress', 'is-verified')}${mine(c) ? tag('You', 'is-primary') : ''}`,
     actions: c => `<span class="act-row">${mine(c) && c.status === 'TAKEN' ? iconBtn({ la: 'open-env' }, 'external', 'Open this environment', `data-env="${esc(c.environmentId)}"`) : ''}</span>`,
     more
   });
@@ -102,14 +133,51 @@ export function openCasesHtml({ queue, view = 'list', busy = '', owner = false, 
     noun: 'requests', viewAction: { la: 'requests-view' }, view,
     columns: [
       { head: 'Environment', card: false, cell: envCell },
-      { head: 'Customer', cell: c => esc(c.requesterEmail || '') || '<span class="adm-muted">Not recorded</span>' },
-      noteColumn,
-      { head: 'Case', cell: () => tag('Waiting', 'is-pending') },
+      requestColumn, customerFact,
       { head: 'Requested', cell: c => whenCell(c.createdAt, formatDate, c.createdAt ? `waiting ${spanWords(c.createdAt, now)}` : '') }
     ],
     groups: [{ key: 'open', heading: 'Waiting for an agent', rows: open, empty: owner ? 'No open requests.' : 'No open cases right now.' }],
-    title: envCell,
+    title: envCell, marks: () => tag('Waiting', 'is-pending'),
     actions: c => `<span class="act-row">${leadBtn({ la: 'take' }, 'check', 'Take it', `${busy === 'take:' + c.environmentId ? 'disabled' : ''} data-env="${esc(c.environmentId)}"`, 'btn-primary')}</span>`
+  });
+}
+
+/* ---------- the ledger: what was added to a support balance, and what agent time drew from it ---------- */
+
+/** What one line of agent time was charged as: "50 min, at $67.50/hr, 10% off". */
+function ledgerDetail(x) {
+  if (x.firstContact) return 'First contact, free';
+  if (x.waived) return `${x.minutes} min, waived`;
+  const bits = [`${x.minutes} min`];
+  if (x.reason === 'free-minutes') bits.push('free'); else bits.push(`at ${usd(x.effectiveRateCents)}/hr`);
+  if (x.discountPercent) bits.push(`${x.discountPercent}% off`);
+  if (x.freeMinutesApplied) bits.push(`${x.freeMinutesApplied} free min`);
+  if (x.reason === 'charged-capped') bits.push('capped at balance');
+  return bits.join(', ');
+}
+export const LEDGER_LIST = 'agent-ledger';
+/**
+ * entries: the ledger lines GET v1/environment/agent-support answers, newest first. A charge is stored negative; the
+ * sign shown comes from the kind of line (found on the first real charge, 2026-10-11). filter and view: the list's own
+ * remembered choices unless the caller says them.
+ */
+export function ledgerHtml({ entries, filter = '', view = '', formatDate = v => v } = {}) {
+  const all = Array.isArray(entries) ? entries : [];
+  const top = x => x.kind === 'topup';
+  const asked = filter || listFilter(LEDGER_LIST, 'all'), chosen = ['time', 'topups'].includes(asked) ? asked : 'all';
+  const rows = chosen === 'time' ? all.filter(x => !top(x)) : chosen === 'topups' ? all.filter(top) : all;
+  const amount = x => { const amt = Math.abs(Math.round(Number(x.amountCents) || 0)); return `<span class="la-amt ${top(x) ? 'is-plus' : amt ? 'is-minus' : 'is-free'}">${top(x) ? '+' : amt ? '-' : ''}${usd(amt)}</span>`; };
+  return recordListHtml({
+    name: LEDGER_LIST, noun: 'ledger lines', filter: chosen, view,
+    filters: [{ value: 'all', text: 'All', count: all.length }, { value: 'time', text: 'Agent time', count: all.filter(x => !top(x)).length }, { value: 'topups', text: 'Top-ups', count: all.filter(top).length }],
+    columns: [
+      { head: 'When', card: false, cell: x => esc(formatDate(x.at)) },
+      { head: 'Who', clip: true, tip: x => top(x) ? '' : x.agentEmail || '', cell: x => esc(top(x) ? 'Top-up' : x.agentEmail || 'Agent') },
+      { head: 'Detail', cls: 'ev-label-fill', headCls: 'ev-label-fill', cell: x => esc(top(x) ? (x.source ? 'Card' : 'Added') : ledgerDetail(x)) },
+      { head: 'Amount', cls: 'ev-label-number', cell: amount }
+    ],
+    groups: [{ key: 'ledger', heading: chosen === 'time' ? 'Agent time' : chosen === 'topups' ? 'Top-ups' : 'Everything', rows, empty: all.length ? 'Nothing in this view.' : 'Nothing yet. A top-up, or an agent\'s logged time, appears here.' }],
+    title: x => esc(formatDate(x.at))
   });
 }
 
@@ -120,7 +188,14 @@ export function rosterHtml({ agents, queue, view = 'list' } = {}) {
   const cents = n => Math.max(0, Math.round(Number(n) || 0));
   const money = n => `$${(cents(n) / 100).toFixed(2)}`;
   const held = a => active.filter(c => String(c.takenBy || '') === String(a.userId || ''));
-  const heldCell = a => { const cases = held(a); return cases.length ? `${cases.length} ${cases.length === 1 ? 'case' : 'cases'}${sub(cases.map(c => c.environmentName || c.organizationName || c.environmentId).join(', '))}` : '<span class="adm-muted">No active case</span>'; };
+  const nameOf = c => c.environmentName || c.organizationName || c.environmentId;
+  const heldCell = a => {
+    const cases = held(a), clocked = cases.filter(c => c.work?.onClockSince), count = `${cases.length} ${cases.length === 1 ? 'case' : 'cases'}`;
+    if (!cases.length) return '<span class="adm-muted">No active case</span>';
+    // on the clock is said first, with the environment the clock is running on
+    if (clocked.length) return `${tag('On the clock', 'is-verified')}${sub(`${clocked.map(nameOf).join(', ')}${cases.length > clocked.length ? `; also holds ${cases.filter(c => !c.work?.onClockSince).map(nameOf).join(', ')}` : ''}`)}`;
+    return `${count}${sub(cases.map(nameOf).join(', '))}`;
+  };
   return recordListHtml({
     noun: 'agents', viewAction: { la: 'roster-view' }, view,
     columns: [

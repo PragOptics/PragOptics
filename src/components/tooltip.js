@@ -108,6 +108,10 @@ function hide() {
   tip.setAttribute('aria-hidden', 'true');
 }
 
+/** Close the tip now: for a control that changes what it is under the pointer (an armed confirm, cards.js), so no tip is left
+ *  standing over the controls beside it. */
+export function hideTooltip() { hide(); }
+
 let bound = false;
 export function initTooltips() {
   if (bound) return;

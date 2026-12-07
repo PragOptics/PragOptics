@@ -37,9 +37,9 @@ The platform bills | The customer, and pays the agent.
 The page shows it in three sections.
 
 ```ladder
-Active | Every case an agent holds: the environment, the customer, what they asked for, who has it and for how long. History keeps the closed cases, read when you choose it.
+Active | Every case an agent holds: the environment, what the customer asked for, who has it and for how long. Each also says whether its agent is on the clock, the time logged, what was billed, the customer's balance and whether the rate is accepted. History keeps the closed cases, read when you choose it.
 Requests across the platform | The requests still waiting for an agent, the longest wait first, each with Take it.
-Your agents | Each agent, the cases they hold now, what they earned and what they are owed.
+Your agents | Each agent, the cases they hold now and whether they are on the clock, what they earned and what they are owed.
 ```
 
 Each list shows as a table or as cards. The choice is remembered on this browser.

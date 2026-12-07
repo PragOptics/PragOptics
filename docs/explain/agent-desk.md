@@ -28,7 +28,8 @@ Log your time | It bills to their balance.
 
 Your desk shows two lists. Open cases are the requests waiting for an agent, the
 longest wait first. Active is every case an agent holds, who has it and for how
-long. Yours carries the door into its environment, and History keeps the closed
+long. Yours carries the door into its environment, with your clock, the time you
+logged, what was billed and the customer's balance. History keeps the closed
 cases, read when you choose it.
 
 First contact is free. The first time you help someone new, it costs them

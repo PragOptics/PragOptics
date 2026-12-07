@@ -70,3 +70,45 @@ test('on a screen too narrow for a table a list opens as Cards until the person 
   } finally { delete globalThis.matchMedia; }
   store.clear(); assert.equal(listView('agent-active'), 'list'); assert.equal(labelView(), 'list');
 });
+
+// A NAMED LIST RUNS ITS OWN CONTROLS (2026-12-07, the pass that brings every table in the panel onto this list): a desk
+// names its list and the list's filter and List or Cards carry data-list-action, answered once for the whole panel by
+// listControls.js, so a desk writes its columns and nothing else.
+test('a named list carries its own filter and view controls and reads its own remembered choices', async () => {
+  const { recordListHtml: draw, rememberListFilter, listFilter } = await import('../src/account/recordList.js');
+  const rows = [{ id: 'a', state: 'open' }, { id: 'b', state: 'done' }];
+  const make = () => draw({ name: 'test-named', noun: 'things', filters: [{ value: 'open', text: 'Open', count: 1 }, { value: 'done', text: 'Done', count: 1 }],
+    columns: [{ head: 'Id', cell: r => r.id }], groups: [{ key: 'g', heading: 'Things', rows: rows.filter(r => r.state === listFilter('test-named', 'open')) }], title: r => r.id });
+  let html = make();
+  assert.match(html, /data-list-action="filter" data-list="test-named" data-value="open" aria-pressed="true"/);
+  assert.match(html, /data-list-action="filter" data-list="test-named" data-value="done" aria-pressed="false"/);
+  assert.match(html, /data-list-action="view" data-list="test-named" data-value="list" aria-pressed="true"/);
+  assert.match(html, /data-list-action="view" data-list="test-named" data-value="cards" aria-pressed="false"/);
+  assert.ok(html.includes('<td>a</td>') && !html.includes('<td>b</td>'));
+  rememberListFilter('test-named', 'done');
+  html = make();
+  assert.match(html, /data-list-action="filter" data-list="test-named" data-value="done" aria-pressed="true"/);
+  assert.ok(html.includes('<td>b</td>') && !html.includes('<td>a</td>'));
+  assert.equal(listFilter('never-set', 'open'), 'open', 'a list nobody has filtered answers its first state');
+  assert.doesNotMatch(draw({ name: 'x"y', columns: [{ head: 'Id', cell: r => r.id }], groups: [{ key: 'g', rows }] }), /data-list="x"y"/, 'the name is escaped');
+});
+test('a fact can be for the card only, as a column can be for the table only', async () => {
+  const { recordListHtml: draw } = await import('../src/account/recordList.js');
+  const rows = [{ name: 'Alpha', email: 'a@example.test' }];
+  const columns = [{ head: 'Name', card: false, cell: r => `${r.name} <small>${r.email}</small>` }, { head: 'Email', table: false, cell: r => r.email }];
+  const table = draw({ columns, groups: [{ key: 'g', rows }] });
+  assert.ok(table.includes('>Name</th>') && !table.includes('>Email</th>') && table.includes('<small>a@example.test</small>'));
+  assert.equal((table.match(/<td/g) || []).length, 1);
+  const cards = draw({ view: 'cards', viewAction: { la: 'v' }, columns, groups: [{ key: 'g', rows }], title: r => r.name });
+  assert.ok(cards.includes('<dt>Email</dt>') && !cards.includes('<dt>Name</dt>'));
+});
+test('a column that clips carries its whole text for the tooltip, in the table only', async () => {
+  const { recordListHtml: draw } = await import('../src/account/recordList.js');
+  const rows = [{ email: 'a.very.long.address@a-long-domain.example.test' }];
+  const columns = [{ head: 'Email', clip: true, tip: r => r.email, cell: r => r.email }, { head: 'Odd', clip: true, tip: () => 'say "hi" <now>', cell: () => 'x' }];
+  const html = draw({ columns, groups: [{ key: 'g', rows }] });
+  assert.match(html, /<td class="ev-label-clip" title="a\.very\.long\.address@a-long-domain\.example\.test">/);
+  assert.match(html, /title="say &quot;hi&quot; &lt;now&gt;"/);
+  const cards = draw({ name: 'clip-cards', view: 'cards', viewAction: { la: 'v' }, columns, groups: [{ key: 'g', rows }], title: r => r.email });
+  assert.doesNotMatch(cards, /ev-label-clip/, 'a card has the room: nothing is clipped there');
+});

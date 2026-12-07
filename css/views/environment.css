@@ -84,13 +84,26 @@
 #accountView .ev-label-table { min-width: 40rem; width: 100%; table-layout: auto; }
 #accountView .ev-label-table th, #accountView .ev-label-table td, #accountView .ev-labels .acct-tag { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 #accountView .ev-label-table .ev-label-number { font-variant-numeric: tabular-nums; }
-/* the actions stay in view when the table scrolls sideways. Their column keeps the card's own see-through fill, so at
-   rest it looks like the rest of the table; text passing under it is frosted, and on a narrow screen, where a table
-   always scrolls, the column is solid (2026-12-07: the text used to show through the buttons) */
-#accountView .ev-label-table th.ev-actions-head, #accountView .ev-label-table td.ev-actions-cell { position: sticky; right: 0; z-index: 1; background: var(--surface-2); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: -7px 0 9px -9px var(--ink); }
+/* the actions stay in view when the table scrolls sideways. A table that fits keeps the column's see-through fill, so
+   it looks like the rest of the table. A table that really scrolls (its scroller has somewhere to go) gets a solid
+   column, so the text and headings passing under it never show through the buttons (2026-12-07: "TRACKING" read
+   through "ACTIONS"; the frosting alone does not paint on a table cell here). The scroller says it can scroll through
+   a scroll timeline, which exists only while there is overflow; a browser without one keeps the frosted fill, and on a
+   narrow screen, where a table always scrolls, the column is solid either way. */
+#accountView .ev-label-table th.ev-actions-head, #accountView .ev-label-table td.ev-actions-cell { position: sticky; right: 0; z-index: 1; background: linear-gradient(var(--surface-2), var(--surface-2)), var(--ev-pin-base, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: -7px 0 9px -9px var(--ink); }
+@keyframes evListScrolls { from, to { --ev-pin-base: var(--bg-deep); } }
+@supports (animation-timeline: scroll()) {
+  #accountView .ev-label-scroll { animation: evListScrolls linear both; animation-timeline: scroll(self inline); }
+}
 @media (max-width: 760px) { #accountView .ev-label-table th.ev-actions-head, #accountView .ev-label-table td.ev-actions-cell { background: var(--bg-deep); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 #accountView .ev-labels .act-row { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 #accountView .ev-labels .act-row .btn + .btn { margin: 0; }
+/* A BUTTON ARMED FOR ITS SECOND PRESS STANDS WITH ITS KEEP IT, ALONE (Cameron, 2026-12-07: "the confirm is overlapping the
+   keep it"). cards.js armed() opens the pressed button into its question and adds Keep it after it. The row's other
+   actions step aside until that is answered, so the pair stays side by side on one line inside its column instead of
+   Keep it dropping under the question beside a different action. */
+#accountView .ev-labels .act-row:has(> [data-armed="1"]) > :not([data-armed="1"]):not([data-arm-cancel]) { display: none; }
+#accountView .ev-labels .act-row > [data-armed="1"] { white-space: nowrap; flex: 0 0 auto; }
 .ev-label-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 12px; }
 .ev-label-cards > .ev-label-card { min-width: 0; padding: 16px; background: var(--surface-3); border: 1px solid var(--border); border-radius: 10px; }
 .ev-label-cards > .ev-label-card .ev-label-card-head { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
@@ -111,6 +124,8 @@
 #accountView .ev-label-table .ev-label-sub { max-width: 20rem; overflow: hidden; text-overflow: ellipsis; }
 #accountView .ev-label-table th.ev-label-fill { min-width: 11rem; }
 #accountView .ev-label-table td.ev-label-fill { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* a value that can be long (an address): it never widens the table past its screen; it clips, with the whole value in its tooltip */
+#accountView .ev-label-table td.ev-label-clip { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
 .ev-label-cards > .ev-label-card .ev-label-card-head { flex-wrap: wrap; }
 .ev-label-cards > .ev-label-card .ev-label-card-head strong .ev-label-main { font-size: .86rem; }
 

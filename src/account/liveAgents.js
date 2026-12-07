@@ -20,8 +20,9 @@ import { avatarHtml } from './avatar.js';
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { cardErrorWords } from '../api/stripeWords.js';
-import { activeCasesHtml, openCasesHtml, rosterHtml, casesSummary, caseGroups, HISTORY_STEP } from './agentCases.js';
+import { activeCasesHtml, openCasesHtml, rosterHtml, casesSummary, caseGroups, HISTORY_STEP, ledgerHtml, LEDGER_LIST } from './agentCases.js';
 import { listView, rememberListView } from './recordList.js';
+import { listHost } from './listControls.js';
 
 let D = null;
 const la = { mode: 'customer', reqs: null, canSupport: false, mine: null, support: null, agents: null, busy: '', err: '', note: '', amount: '',
@@ -286,43 +287,12 @@ function balanceCard() {
 
 /* ---------- the ledger ---------- */
 
+// The ledger is the panel's list (agentCases.js ledgerHtml): All, Agent time or Top-ups with their counts, List or Cards.
+// It runs its own controls (listControls.js) and is redrawn in its own host from the lines this section already read.
 function ledgerCard() {
-  const e = D.escapeHtml;
   const entries = Array.isArray(la.support?.entries) ? la.support.entries : [];
-  const rows = entries.map(x => {
-    const topup = x.kind === 'topup';
-    // a charge is stored NEGATIVE (-250 for $2.50); cents() floors negatives to 0, which showed every charge as $0.00
-    // (found on the first real charge, 2026-10-11). The size is the absolute value; the sign comes from the kind.
-    const amt = Math.abs(Math.round(Number(x.amountCents) || 0));
-    const sign = topup ? '+' : (amt ? '-' : '');
-    const who = topup ? 'Top-up' : (x.agentEmail || 'Agent');
-    const detail = topup ? (x.source ? 'Card' : 'Added') : lineDetail(x);
-    return `<tr>
-      <td data-th="When">${e(when(x.at))}</td>
-      <td data-th="Who">${e(who)}</td>
-      <td data-th="Detail">${e(detail)}</td>
-      <td data-th="Amount" class="la-amt ${topup ? 'is-plus' : amt ? 'is-minus' : 'is-free'}">${sign}${money(amt)}</td>
-    </tr>`;
-  }).join('');
-  const body = `
-    <div class="adm-table-scroll">
-      <table class="adm-table adm-table--wrap">
-        <thead><tr><th>When</th><th>Who</th><th>Detail</th><th>Amount</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="4">Nothing yet.</td></tr>'}</tbody>
-      </table>
-    </div>`;
+  const body = listHost(LEDGER_LIST, () => ledgerHtml({ entries, formatDate: when }));
   return card({ key: 'ledger', icon: 'list', title: 'Ledger', summary: `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`, body });
-}
-function lineDetail(x) {
-  if (x.firstContact) return 'First contact, free';
-  if (x.waived) return `${x.minutes} min, waived`;
-  const bits = [`${x.minutes} min`];
-  if (x.reason === 'free-minutes') bits.push('free');
-  else bits.push(`at ${rateWord(x.effectiveRateCents)}`);
-  if (x.discountPercent) bits.push(`${x.discountPercent}% off`);
-  if (x.freeMinutesApplied) bits.push(`${x.freeMinutesApplied} free min`);
-  if (x.reason === 'charged-capped') bits.push('capped at balance');
-  return bits.join(', ');
 }
 
 /* ---------- the owner's roster of agents (admin) ---------- */
