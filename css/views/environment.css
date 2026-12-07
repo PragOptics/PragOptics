@@ -113,7 +113,9 @@
 .ev-label-cards > .ev-label-card dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 12px; margin: 0 0 16px; }
 .ev-label-cards > .ev-label-card dl > div:last-child { grid-column: 1 / -1; }
 .ev-label-cards > .ev-label-card dt { font-size: .7rem; color: var(--muted); margin-bottom: 5px; }
-.ev-label-cards > .ev-label-card dd { margin: 0; font-size: .8rem; }
+/* a fact with no space in it (an email address) breaks inside its own column: on the Agents desk the agent's address
+   ran over the date beside it and the customer's past the card's edge (2026-12-07) */
+.ev-label-cards > .ev-label-card dd { margin: 0; font-size: .8rem; overflow-wrap: anywhere; }
 .ev-label-cards > .ev-label-card .ev-label-card-foot { padding-top: 12px; border-top: 1px solid var(--border); }
 /* a list with no filter keeps its List or Cards choice on the right; an action column with nothing in it for any row folds away */
 .ev-label-controls .ev-label-view { margin-left: auto; }

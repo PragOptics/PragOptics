@@ -96,7 +96,7 @@ export function adminOrdersHtml({ orders, view = 'list', truncated = false, h } 
     { head: 'Tracking', table: false, cell: tracking }
   ];
   return recordListHtml({
-    noun: 'orders', cls: 'adm-orders-list', viewAction: { adm: 'orders-view' }, view, tableCls: 'adm-table--orders',
+    name: 'admin-orders', noun: 'orders', cls: 'adm-orders-list', viewAction: { adm: 'orders-view' }, view, tableCls: 'adm-table--orders',
     groups: orderStageGroups(list), columns, actions,
     title: o => esc(o.email || o.orderId || ''), marks: o => `${h.statusPill(o.status)}${o.labelError ? `<span class="adm-muted" title="${esc(o.labelError)}">label error</span>` : ''}`,
     more: truncated ? '<p class="adm-note">The oldest orders were left out of this view. Narrow the date range to see them.</p>' : ''

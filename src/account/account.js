@@ -4019,6 +4019,8 @@ function rpCloseReport(btn) {
 /* ---------- internal orders: the fulfillment desk ---------- */
 
 // The ledger's rows, stages and actions are adminOrders.js (the panel's shared list); the money rules below are its inputs.
+// the ledger answers to its own width (listControls.js fitLists): this is how it is redrawn as cards or as the table
+watchList('admin-orders', () => paintAdminOrders());
 function paintAdminOrders() {
   const host = document.getElementById('admOrdersBody');
   if (!host) return;

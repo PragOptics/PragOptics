@@ -16,6 +16,7 @@ import { esc } from '../ui/words.js';
 import { ico } from './cards.js';
 import { shippingLabelsHtml } from './shippingLabels.js';
 import { recordListHtml, listView, rememberListView } from './recordList.js';
+import { watchList } from './listControls.js';
 import { openShipmentTracking } from './shippingTracking.js';
 
 /** Only an https address is ever drawn as a link. */
@@ -49,7 +50,7 @@ export function printQueueHtml({ jobs, error = '', filter = 'waiting', view = 'l
   return recordListHtml({
     noun: 'print jobs', filterAction: { adm: 'pq-filter' }, filter: chosen,
     filters: [{ value: 'waiting', text: 'Waiting', count: waiting.length }, { value: 'printed', text: 'Printed', count: printed.length }, { value: 'all', text: 'All', count: jobs.length }],
-    viewAction: { adm: 'pq-view' }, view,
+    name: 'admin-print-queue', viewAction: { adm: 'pq-view' }, view,
     columns: [
       { head: 'Tracking number', cls: 'ev-label-number', card: false, cell: number },
       { head: 'Print', cell: j => { const [word, cls] = jobState(j.state); return `<span class="acct-tag ${cls}">${esc(word)}</span>`; } },
@@ -71,6 +72,8 @@ export function createAdminShipping({ apiFetch, fmtDate = v => v, friendlyError 
   let host = null, run = 0;
   const ACTIONS = new Set(['ship-label-filter', 'ship-label-view', 'ship-track', 'pq-filter', 'pq-view']);
 
+  // both lists answer to their own width (listControls.js fitLists): this is how one is redrawn the other way
+  watchList('admin-labels', () => paint()); watchList('admin-print-queue', () => paint());
   function paint() {
     if (!host || host.isConnected === false) return;
     const waiting = (st.jobs || []).filter(j => String(j.state || '').toUpperCase() === 'PENDING').length;

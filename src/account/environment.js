@@ -35,7 +35,8 @@ import { accessToken } from '../runtime/session.js';
 import { projectsCard } from './home.js';
 import { sessionVersion } from './sessionPrivacy.js';
 import { openShipmentTracking, closeShipmentTracking, trackingWords } from './shippingTracking.js';
-import { shippingLabelsHtml, labelView, rememberLabelView } from './shippingLabels.js';
+import { shippingLabelsHtml, labelView, rememberLabelView, LABEL_LIST } from './shippingLabels.js';
+import { watchList } from './listControls.js';
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
@@ -3060,6 +3061,9 @@ function shippingHtml() {
 
   return cardHtml({ key: 'shipping', icon: 'send', title: 'Shipping', summary, explain: explainLink('connections', 'How connections work'), body: chooser + body });
 }
+// the label list answers to its own width (listControls.js fitLists): this is how it is redrawn as cards or as the table.
+// The card draws from its own state, so the view is read again first (the stored choice and the width, labelView).
+watchList(LABEL_LIST, () => { if (ev.ship) ev.ship.labelView = labelView(); paintShipping(); });
 function paintShipping() { const h = document.getElementById('evShipping'); if (h) h.innerHTML = shippingHtml(); }
 function shipNote(text, err = false) { const s = shipState(); s.note = text || ''; s.noteErr = !!err; }
 

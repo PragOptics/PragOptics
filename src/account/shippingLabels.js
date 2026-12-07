@@ -1,15 +1,17 @@
 import { esc } from '../ui/words.js';
 import { iconBtn, ico } from './cards.js';
 import { trackingWords } from './shippingTracking.js';
-import { recordListHtml, defaultListView } from './recordList.js';
+import { recordListHtml, viewFor, noteViewPressed } from './recordList.js';
 
 const VIEW_KEY = 'pragoptics_shipping_labels_view_v1';
+/** The Environment section's label list, by name, for the panel's width fitting; the platform's desk draws the same list as 'admin-labels'. */
+export const LABEL_LIST = 'ship-labels';
 export function labelView() {
   let stored = null;
   try { stored = localStorage.getItem(VIEW_KEY); } catch { /* no storage: the default */ }
-  return stored === 'cards' || stored === 'list' ? stored : defaultListView();
+  return viewFor(LABEL_LIST, stored);   // the stored choice, and the list's own width (recordList.js)
 }
-export function rememberLabelView(view) { if (['list', 'cards'].includes(view)) try { localStorage.setItem(VIEW_KEY, view); } catch {} }
+export function rememberLabelView(view) { if (!['list', 'cards'].includes(view)) return; noteViewPressed(LABEL_LIST, view); try { localStorage.setItem(VIEW_KEY, view); } catch {} }
 export function labelGroups(labels = [], tracking = {}) {
   const active = [], history = [];
   for (const label of labels) {
@@ -65,7 +67,7 @@ export function shippingLabelsHtml({ labels, tracking = {}, filter = 'active', v
   ];
   const group = (key, heading) => ({ key, heading, rows: groups[key], empty: key === 'active' ? 'No active labels. Refunded and completed labels are in History.' : 'No refunded or completed labels.' });
   return recordListHtml({
-    noun: 'labels', rootAttrs: `data-label-view="${view === 'cards' ? 'cards' : 'list'}"`,
+    name: scope === 'adm' ? 'admin-labels' : LABEL_LIST, noun: 'labels', rootAttrs: `data-label-view="${view === 'cards' ? 'cards' : 'list'}"`,
     filterAction: act('ship-label-filter'), filter, filters: [{ value: 'active', text: 'Active', count: groups.active.length }, { value: 'history', text: 'History', count: groups.history.length }, { value: 'all', text: 'All', count: total }],
     viewAction: act('ship-label-view'), view,
     groups: filter === 'all' ? [group('active', 'Active labels'), group('history', 'Label history')] : filter === 'history' ? [group('history', 'Label history')] : [group('active', 'Active labels')],

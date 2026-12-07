@@ -420,6 +420,12 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 .ev-card-ico.is-danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .tm-invite-card, .tm-activity-card { border: 0; padding: 0; background: transparent; }
 
+/* The builds board's first column is prose (a name, a sentence, a line of facts): it wraps at word boundaries and takes
+   the room the short columns leave, so the table fits its frame instead of keeping the sentence on one line. Measured
+   2026-12-07 at a 1066px window: the table was 205px wider than its frame, with the buttons scrolled out of reach. */
+#accountView .bd-list .adm-table--wrap tbody td.cell-ellip:first-child { white-space: normal; max-width: none; width: 100%; min-width: 10rem; overflow: visible; text-overflow: clip; }
+#accountView .bd-list .adm-table--wrap thead th:first-child { min-width: 10rem; }
+
 /* The build chain's diff under a row of the Builds desk (2026-09-21). */
 .bd-diff-row td.bd-diff-cell { padding: 0 0 12px; }
 .bd-diff-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 4px 0 0; }

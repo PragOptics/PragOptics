@@ -117,7 +117,7 @@ export function activeCasesHtml({ queue, closed = null, closedError = '', filter
   return recordListHtml({
     noun: 'cases', filterAction: { la: 'case-filter' }, filter: ['history', 'all'].includes(filter) ? filter : 'active',
     filters: [{ value: 'active', text: 'Active', count: active.length }, { value: 'history', text: 'History', count: history ? history.length : null }, { value: 'all', text: 'All', count: history ? active.length + history.length : null }],
-    viewAction: { la: 'active-view' }, view, columns,
+    name: 'agent-active', viewAction: { la: 'active-view' }, view, columns,
     groups: filter === 'all' ? [activeGroup, historyGroup] : filter === 'history' ? [historyGroup] : [activeGroup],
     // the table says the state once, in its group's heading; a card stands alone, so each carries it
     title: envCell, marks: c => `${c.status === 'CLOSED' ? tag('Closed', 'is-quiet') : tag('In progress', 'is-verified')}${mine(c) ? tag('You', 'is-primary') : ''}`,
@@ -130,7 +130,7 @@ export function activeCasesHtml({ queue, closed = null, closedError = '', filter
 export function openCasesHtml({ queue, view = 'list', busy = '', owner = false, me = '', formatDate = v => v, now = Date.now() } = {}) {
   const { open } = caseGroups(queue, me);
   return recordListHtml({
-    noun: 'requests', viewAction: { la: 'requests-view' }, view,
+    name: 'agent-requests', noun: 'requests', viewAction: { la: 'requests-view' }, view,
     columns: [
       { head: 'Environment', card: false, cell: envCell },
       requestColumn, customerFact,
@@ -197,7 +197,7 @@ export function rosterHtml({ agents, queue, view = 'list' } = {}) {
     return `${count}${sub(cases.map(nameOf).join(', '))}`;
   };
   return recordListHtml({
-    noun: 'agents', viewAction: { la: 'roster-view' }, view,
+    name: 'agent-roster', noun: 'agents', viewAction: { la: 'roster-view' }, view,
     columns: [
       { head: 'Agent', card: false, cell: a => `<span class="ev-label-main">${esc(a.email || a.userId)}</span>` },
       { head: 'Active cases', cell: heldCell },
