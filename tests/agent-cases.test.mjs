@@ -135,6 +135,9 @@ test('the table fits its page: the requester sits under the request, the time ta
   assert.match(html, /<span class="ev-label-sub">for 1 hour, since D:2026-12-07T10:30:00Z<\/span>/);
   const withWorkHeads = [...activeCasesHtml(opts({ queue: withWork(work()) })).matchAll(/<th(?:\s[^>]*)?>(?:<span[^>]*>)?([^<]*)/g)].map(m => m[1]);
   assert.deepEqual(withWorkHeads, ['Environment', 'Request', 'Agent', 'Work', 'Billed', 'Actions']);
+  // THE SIX COLUMNS FIT A LAPTOP (2026-12-07): the sentence under Work and under Billed may take two lines of its own
+  // (environment.css, td.ev-label-wrap), so neither column pushes the other under the pinned actions at a 1400px window
+  assert.equal((activeCasesHtml(opts({ queue: withWork(work()) })).match(/<td class="ev-label-wrap"/g) || []).length, 4, 'Work and Billed, for each of the two held cases');
   const requests = openCasesHtml(opts());
   assert.deepEqual([...requests.matchAll(/<th(?:\s[^>]*)?>(?:<span[^>]*>)?([^<]*)/g)].map(m => m[1]), ['Environment', 'Request', 'Requested', 'Actions']);
   assert.match(requests, /<span class="ev-label-sub">a@example\.test<\/span>/);

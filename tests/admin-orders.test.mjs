@@ -47,7 +47,14 @@ test('the stages come in the order of what needs doing first, each with its coun
 test('List draws the money ledger as before, grouped by stage, with the List or Cards choice', () => {
   const html = adminOrdersHtml({ orders, h });
   assert.match(html, /<table class="adm-table ev-label-table adm-table--orders">/);
-  for (const head of ['Date', 'Customer', 'Items', 'Goods', 'Ship', 'Tax', 'Total', 'Fee', 'Label', 'Net', 'Status', 'Tracking']) assert.ok(html.includes(`>${head}</th>`), head);
+  // THE LEDGER FITS A LAPTOP (2026-12-07): the items sit under the customer and the tracking under the status, so the
+  // table has ten columns, not twelve; a card keeps Items and Tracking as their own facts
+  const heads = [...html.matchAll(/<th(?:\s[^>]*)?>(?:<span[^>]*>)?([^<]*)/g)].map(m => m[1]);
+  assert.deepEqual(heads.slice(0, 11), ['Date', 'Customer', 'Goods', 'Ship', 'Tax', 'Total', 'Fee', 'Label', 'Net', 'Status', 'Actions']);
+  assert.match(html, /needs@example\.test<\/span><span class="ev-label-sub">1 x OmniBus<\/span>/, 'what was bought, under who bought it');
+  assert.match(html, /<span class="acct-tag">delivered<\/span><span class="ev-label-sub">[\s\S]*?…00112233/, 'the tracking number under the status');
+  const cards = adminOrdersHtml({ orders, view: 'cards', h });
+  for (const fact of ['<dt>Items</dt>', '<dt>Tracking</dt>', '<dt>Goods</dt>', '<dt>Net</dt>']) assert.ok(cards.includes(fact), fact);
   for (const text of ['Needs a label <span>2</span>', 'On the way <span>1</span>', 'Refunded or returned <span>2</span>', 'data-adm-action="orders-view"', 'needs@example.test', '1 x OmniBus', '$100.00', '$117.25', '-$3.70', 'day:12-05', 'D:2026-12-05T10:00:00Z']) assert.ok(html.includes(text), text);
   assert.ok(html.indexOf('Needs a label') < html.indexOf('Label bought, waiting to ship') && html.indexOf('On the way') < html.indexOf('Delivered'));
   assert.match(html, /<th class="adm-num od-cost">Fee<\/th>/);

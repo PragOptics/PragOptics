@@ -4196,7 +4196,7 @@ function exportOrdersCsv() {
 async function buyOrderLabel(btn) {
   const orderId = btn.dataset.order;
   if (!orderId) return;
-  armConfirm(btn, 'Confirm: buy label', async () => {
+  armConfirm(btn, 'Buy label?', async () => {
     // the icon and the words come back as they were on a refusal (busy() keeps the button's own markup)
     const done = busy(btn, 'Buying…');
     showError('admOrdersError', '');

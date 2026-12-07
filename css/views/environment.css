@@ -124,6 +124,8 @@
 .ev-label-main { font-weight: 600; color: var(--card-title, var(--ink)); }
 .ev-label-sub { display: block; margin-top: 3px; font-size: .72rem; font-weight: 400; color: var(--muted); }
 #accountView .ev-label-table .ev-label-sub { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
+/* a column whose second line is a sentence (what a case has logged, what was billed): that line may take two lines of its own, so the column is narrower and nothing of it hides under the pinned actions at a 1400px window (2026-12-07) */
+#accountView .ev-label-table td.ev-label-wrap .ev-label-sub { white-space: normal; min-width: 8.5rem; max-width: 10.5rem; }
 #accountView .ev-label-table td.ev-label-fill .ev-label-sub { max-width: none; }
 #accountView .ev-label-table th.ev-label-fill { min-width: 9rem; }
 #accountView .ev-label-table td.ev-label-fill { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }

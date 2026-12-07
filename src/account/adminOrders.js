@@ -79,8 +79,12 @@ export function adminOrdersHtml({ orders, view = 'list', truncated = false, h } 
   const num = 'adm-num cell-tight';
   const columns = [
     { head: 'Date', cls: 'adm-muted cell-tight', cell: o => tip(h.fmtDate(o.createdAt), esc(h.fmtDay(o.createdAt))) },
-    { head: 'Customer', cls: 'adm-cell-email cell-ellip od-ellip', card: false, cell: o => tip(o.email, esc(o.email || '')) },
-    { head: 'Items', cls: 'cell-ellip od-ellip', cell: o => tip(h.linesLabel(o.lines), esc(h.linesLabel(o.lines))), cardCell: o => esc(h.linesLabel(o.lines)) },
+    // THE LEDGER FITS A LAPTOP (2026-12-07): twelve columns left the customer and the items a few letters each at a
+    // 1400px window, with Tracking partly under the pinned buttons. What was bought now sits under who bought it, and
+    // the tracking number under the status (below): ten columns. A card has the room and keeps Items and Tracking as
+    // their own facts. The tooltip on the customer says both in full.
+    { head: 'Customer', cls: 'od-ellip', card: false, cell: o => `<span class="ev-label-main" title="${esc(`${o.email || ''} · ${h.linesLabel(o.lines)}`)}">${esc(o.email || '')}</span><span class="ev-label-sub">${esc(h.linesLabel(o.lines))}</span>` },
+    { head: 'Items', table: false, cell: o => esc(h.linesLabel(o.lines)) },
     { head: 'Goods', headCls: 'adm-num', cls: num, cell: o => amt(o.goodsCents) },
     { head: 'Ship', headCls: 'adm-num', cls: num, cell: o => tip(shipTitle(o), o.shippingCents ? amt(o.shippingCents) : (isPhysical(o) ? '<span class="adm-muted">Free</span>' : dash)) },
     { head: 'Tax', headCls: 'adm-num', cls: num, cell: o => tip(taxTitle(o), taxBad(o) ? 'none' : (o.taxCents ? amt(o.taxCents) : dash)), tdCls: o => (taxBad(o) ? 'od-bad' : '') },
@@ -88,8 +92,8 @@ export function adminOrdersHtml({ orders, view = 'list', truncated = false, h } 
     { head: 'Fee', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => tip('Stripe processing fee', o.stripeFeeCents == null ? dash : '-' + esc(h.usd(o.stripeFeeCents))) },
     { head: 'Label', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => tip(labelTitle(o), o.labelCostCents == null ? (o.labelUrl ? '?' : dash) : '-' + esc(h.usd(o.labelCostCents))) },
     { head: 'Net', headCls: 'adm-num', cls: num, cell: o => { const net = h.net(o); return tip(netTitle(o), net == null ? dash : esc(h.usd(net))); } },
-    { head: 'Status', cls: 'cell-tight', card: false, cell: o => `${h.statusPill(o.status)}${o.labelError ? `<div class="adm-muted" title="${esc(o.labelError)}">label error</div>` : ''}` },
-    { head: 'Tracking', cls: 'cell-tight', cell: tracking }
+    { head: 'Status', cls: 'cell-tight', card: false, cell: o => `${h.statusPill(o.status)}${o.labelError ? `<div class="adm-muted" title="${esc(o.labelError)}">label error</div>` : ''}${o.trackingNumber ? `<span class="ev-label-sub">${tracking(o)}</span>` : ''}` },
+    { head: 'Tracking', table: false, cell: tracking }
   ];
   return recordListHtml({
     noun: 'orders', cls: 'adm-orders-list', viewAction: { adm: 'orders-view' }, view, tableCls: 'adm-table--orders',

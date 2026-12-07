@@ -101,7 +101,7 @@ export function activeCasesHtml({ queue, closed = null, closedError = '', filter
     { head: 'Agent', clip: true, tip: c => c.takenByEmail || '', cell: agentCell, cardCell: c => esc(c.takenByEmail || 'An agent') },   // a card carries its "You" mark in its head
     { head: 'Taken', table: false, cell: c => whenCell(c.takenAt, formatDate, c.takenAt ? `for ${spanWords(c.takenAt, now)}` : '') },
     // what is going on in the case, once the read carries it for any held case
-    ...(active.some(c => c.work) ? [{ head: 'Work', cell: c => workCell(c, formatDate, now) }, { head: 'Billed', cell: billedCell }] : [])
+    ...(active.some(c => c.work) ? [{ head: 'Work', cls: 'ev-label-wrap', cell: c => workCell(c, formatDate, now) }, { head: 'Billed', cls: 'ev-label-wrap', cell: billedCell }] : [])
   ];
   const historyColumns = [
     columns[0], requestColumn, customerFact,

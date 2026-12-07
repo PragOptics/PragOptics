@@ -956,18 +956,19 @@ select.adm-select option, select.adm-input option {
 
 /* the shop orders ledger (adminOrders.js, 2026-12-07): one table per stage, so its columns are fixed and line up from
    stage to stage; the customer and the items share what the figures leave */
-#accountView .adm-orders-list .ev-label-table { table-layout: fixed; min-width: 62rem; }
+/* ten columns since 2026-12-07 (the items under the customer, the tracking under the status): Date, Customer, Goods,
+   Ship, Tax, Total, Fee, Label, Net, Status, then the actions; the customer takes what the figures leave */
+#accountView .adm-orders-list .ev-label-table { table-layout: fixed; min-width: 52rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(1) { width: 3.7rem; }
-#accountView .adm-orders-list .ev-label-table th:nth-child(4) { width: 4.7rem; }
-#accountView .adm-orders-list .ev-label-table th:nth-child(5), #accountView .adm-orders-list .ev-label-table th:nth-child(6) { width: 4.2rem; }
-#accountView .adm-orders-list .ev-label-table th:nth-child(7), #accountView .adm-orders-list .ev-label-table th:nth-child(10) { width: 4.9rem; }
-#accountView .adm-orders-list .ev-label-table th:nth-child(8), #accountView .adm-orders-list .ev-label-table th:nth-child(9) { width: 4.2rem; }
-#accountView .adm-orders-list .ev-label-table th:nth-child(11) { width: 6.1rem; }
-#accountView .adm-orders-list .ev-label-table th:nth-child(12) { width: 5.9rem; }
-#accountView .adm-orders-list .ev-label-table th.ev-actions-head { width: 15.8rem; }
+#accountView .adm-orders-list .ev-label-table th:nth-child(3) { width: 4.9rem; }
+#accountView .adm-orders-list .ev-label-table th:nth-child(4), #accountView .adm-orders-list .ev-label-table th:nth-child(5) { width: 4.5rem; }
+#accountView .adm-orders-list .ev-label-table th:nth-child(6), #accountView .adm-orders-list .ev-label-table th:nth-child(9) { width: 5.4rem; }
+#accountView .adm-orders-list .ev-label-table th:nth-child(7), #accountView .adm-orders-list .ev-label-table th:nth-child(8) { width: 4.4rem; }
+#accountView .adm-orders-list .ev-label-table th:nth-child(10) { width: 7.4rem; }
+#accountView .adm-orders-list .ev-label-table th.ev-actions-head { width: 13.2rem; }
 #accountView .adm-orders-list .ev-label-table td { overflow: hidden; text-overflow: ellipsis; }
 #accountView .adm-orders-list .ev-label-table td.ev-actions-cell { overflow: visible; }
-/* both buttons sit on one line, and so does a button armed for its second press with Keep it beside it ("Confirm: buy
-   label" is the widest): the column is as wide as that pair, and the row's other action steps aside while it is armed
-   (the shared list's rule, environment.css) */
+/* both buttons sit on one line, and so does a button armed for its second press with Keep it beside it ("Buy label?",
+   worded as the panel's other confirms are, so the pair is no wider than the two buttons it replaces); the row's other
+   action steps aside while it is armed (the shared list's rule, environment.css) */
 #accountView .adm-orders-list .act-row.adm-order-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
