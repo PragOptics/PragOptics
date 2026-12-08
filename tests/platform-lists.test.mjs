@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adminUsersHtml, userGroups, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml } from '../src/account/platformLists.js';
+import { adminUsersHtml, userGroups, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml, tenantBandwidth, bandwidthWords, tenantBandwidthCell, tenantBandwidthLine, bandwidthResetButton, bandwidthResetDone } from '../src/account/platformLists.js';
+import { iconBtn } from '../src/account/cards.js';
 
 // the panel's own helpers, as account.js passes them; simple stand-ins here
 const h = {
@@ -104,4 +105,40 @@ test('the AI desk, the subscriptions in force and the Builds board are drawn in 
   const groups = buildGroups([{ buildId: 'a', status: 'draft' }, { buildId: 'b', status: 'approved' }, { buildId: 'c', status: 'pending' }, { buildId: 'd', status: 'rejected' }, { buildId: 'e', status: 'published' }, { buildId: 'f' }]);
   assert.deepEqual(groups.map(g => [g.heading, g.rows.length]), [['Awaiting review', 1], ['On the board', 2], ['Sent back', 1], ['Drafts', 2]], 'what waits for review leads; a build with no status is a draft');
   assert.deepEqual(buildGroups([]), []);
+});
+
+// the Tenants desk's bandwidth (2026-12-07, Cameron: "i need a bandwidth reset for users that i can reset for them from the
+// admin panel"): the month's figure against the allowance with the pause, and Reset bandwidth for the platform admin
+const MB = 1024 * 1024, GB = 1024 * MB;
+const month = '2026-12';
+const paused = { environmentId: '30bfc5b5-3b6b-469d', organizationName: 'Harbor <b>Tint</b>', phase: 'READY', bandwidth: { usedBytes: 1084647014, limitBytes: GB, month, paused: true } };
+test('the Tenants desk shows this month\'s bandwidth against the allowance, in MB under a GB, with the pause; a figure from an earlier month is not this month\'s', () => {
+  assert.equal(bandwidthWords(0), '0 MB'); assert.equal(bandwidthWords(5.5 * MB), '5.5 MB'); assert.equal(bandwidthWords(742 * MB), '742 MB');
+  assert.equal(bandwidthWords(1084647014), '1.01 GB'); assert.equal(bandwidthWords(GB), '1 GB'); assert.equal(bandwidthWords(12.5 * GB), '13 GB');
+  assert.deepEqual(tenantBandwidth(paused, month), { used: 1084647014, limit: GB, paused: true });
+  assert.deepEqual(tenantBandwidth({ bandwidth: { usedBytes: 9 * GB, limitBytes: GB, month: '2026-11' } }, month), { used: 0, limit: GB, paused: false }, 'the pass has not turned the month yet');
+  const cell = tenantBandwidthCell(paused, { month });
+  for (const text of ['1.01 GB / 1 GB', '101% this month', '>paused<']) assert.ok(cell.includes(text), text);
+  assert.ok(tenantBandwidthCell({ bandwidth: { usedBytes: 200 * MB, limitBytes: GB, month } }, { month }).includes('200 MB / 1 GB'));
+  assert.doesNotMatch(tenantBandwidthCell({ bandwidth: { usedBytes: 200 * MB, limitBytes: GB, month } }, { month }), /paused/);
+  assert.equal(tenantBandwidthCell({}, { month }), '<span class="adm-muted">—</span>', 'an environment with no bandwidth read yet');
+  // the table's line under Storage (a column of its own did not fit a 1400px window): labelled, with the pause; none before the environment runs
+  const line = tenantBandwidthLine(paused, { month });
+  assert.ok(line.includes('bandwidth 1.01 GB / 1 GB') && line.includes('>paused<'), line);
+  assert.equal(tenantBandwidthLine({ ...paused, phase: 'PROVISIONING' }, { month }), '');
+  assert.equal(tenantBandwidthLine({ phase: 'READY', bandwidth: { usedBytes: 5 * GB, limitBytes: GB, month: '2026-11' } }, { month }), '<span class="ev-label-sub">bandwidth 0 MB / 1 GB</span>', 'a figure from an earlier month is not this month\'s');
+});
+test('Reset bandwidth is offered to the platform admin only, on a READY environment with something to reset; it names the environment, asks first and says what came back', () => {
+  const btn = bandwidthResetButton(paused, { month, admin: true, iconBtn });
+  assert.match(btn, /data-tenant-action="bandwidth-reset"/); assert.match(btn, /data-env="30bfc5b5-3b6b-469d"/); assert.match(btn, /data-paused="1"/);
+  assert.ok(btn.includes('data-name="Harbor &lt;b&gt;Tint&lt;/b&gt;"'), 'the name escaped'); assert.doesNotMatch(btn, /<b>Tint/);
+  assert.match(btn, /aria-label="Reset this month&#39;s bandwidth for Harbor &lt;b&gt;Tint&lt;\/b&gt;: it counts from now and its paused sites come back; the plan and its allowance stay as they are"/);
+  assert.equal(bandwidthResetButton(paused, { month, admin: false, iconBtn }), '', 'an operations reader sees the figure, not the button');
+  assert.equal(bandwidthResetButton({ ...paused, phase: 'SUSPENDED' }, { month, admin: true, iconBtn }), '');
+  assert.equal(bandwidthResetButton({ ...paused, bandwidth: { usedBytes: 0, limitBytes: GB, month, paused: false } }, { month, admin: true, iconBtn }), '', 'nothing to reset');
+  assert.match(bandwidthResetButton({ ...paused, bandwidth: { usedBytes: 300 * MB, limitBytes: GB, month } }, { month, admin: true, iconBtn }), /it counts from now; the plan/);
+  // a name ending in s reads as it should (seen in the local run 2026-12-07: "Lakeside Awnings's")
+  assert.equal(bandwidthResetDone({ bytesBefore: 1084647014, resumed: true, back: ['live'] }, 'Lakeside Awnings'), 'The bandwidth of Lakeside Awnings counts from now. 1.01 GB had counted this month before the reset. Its live sites are being served again.');
+  assert.equal(bandwidthResetDone({ bytesBefore: 300 * MB, resumed: false, back: [] }, 'Harbor'), 'The bandwidth of Harbor counts from now. 300 MB had counted this month before the reset.');
+  assert.equal(bandwidthResetDone({ bytesBefore: 2 * GB, resumed: true, back: [], note: 'The account metric could not be read at the reset, so its last reading stands: boom' }, 'Harbor'), 'The bandwidth of Harbor counts from now. 2 GB had counted this month before the reset. The pause is lifted; no site came back, because none was set aside or its lane is held for the community standards. The account metric could not be read at the reset, so its last reading stands: boom');
 });

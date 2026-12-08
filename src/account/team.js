@@ -22,6 +22,7 @@ import { accountSelection } from '../runtime/accountContext.js';
 import { recordListHtml } from './recordList.js';   // the Tenants desk and the Team roster are drawn with the panel's shared list (2026-12-07)
 import { watchList } from './listControls.js';
 import { memberGroups } from './customerLists.js';
+import { tenantBandwidthCell, tenantBandwidthLine, bandwidthResetButton, bandwidthResetDone } from './platformLists.js';   // the Tenants desk's bandwidth and its reset (2026-12-07)
 
 const TENANT_URL = `${PRAG_API_BASE}/tenant`;
 const SCOPES_URL = `${TENANT_URL}/scopes`;
@@ -1042,6 +1043,7 @@ const TENANT_ACTIONS = {
   repair: (tb) => repairTenant(tb),
   'real-orders': (tb) => toggleRealOrders(tb),
   'licensing-reset': (tb) => resetLicensing(tb),
+  'bandwidth-reset': (tb) => resetBandwidth(tb),
   conduct: (tb) => {
     const done = busy(tb, 'Opening…');
     import('./conductDesk.js')
@@ -1229,6 +1231,27 @@ async function resetLicensing(btn) {
     D.showError('tnError', ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, 'Licensing was not reset. Nothing changed.')));
   } finally { done(); }
 }
+/* RESET BANDWIDTH (2026-12-07, Cameron: "i need a bandwidth reset for users that i can reset for them from the admin
+ * panel"; backend auth/bandwidthReset.js). The platform admin's press on a row: this month counts from now, the notices
+ * start over, and a site paused for bandwidth comes back at once (never a lane held for the community standards). The
+ * plan and its allowance stay as they are. Two presses, the environment named twice to the server, as Start licensing over. */
+async function resetBandwidth(btn) {
+  const id = String(btn.dataset.env || ''), name = btn.dataset.name || 'this environment';
+  if (!armed(btn, btn.dataset.paused === '1' ? `Reset this month's bandwidth for ${name}? It counts from now and its paused sites come back.` : `Reset this month's bandwidth for ${name}? It counts from now.`)) return;
+  D.showError('tnError', ''); tnFlash('');
+  const others = [...document.querySelectorAll('#tnBody button')].filter(b => b !== btn);
+  const done = busy(btn, `Resetting the bandwidth of ${name}…`, { hold: others, why: 'Wait for the bandwidth reset to finish' });
+  try {
+    const d = await D.apiFetch(`${ADMIN_TENANTS_URL}/bandwidth/reset`, { method: 'POST', body: JSON.stringify({ environmentId: id, expectEnvironmentId: id }) });
+    const main = document.getElementById('acctMain');
+    if (main && document.getElementById('tnBody')) await renderTenants(main, D);
+    tnFlash(bandwidthResetDone(d?.result || {}, name));
+  } catch (ex) {
+    D.showError('tnError', ex?.sessionInvalidated ? '' : ex?.status === 404 && !ex?.data?.code
+      ? 'The bandwidth reset is not on this lane yet. Deploy the backend that carries it, then press it again.'
+      : (ex?.data?.error || D.friendlyError(ex, 'The bandwidth was not reset. Nothing changed.')));
+  } finally { done(); }
+}
 async function toggleRealOrders(btn) {
   const id = String(btn.dataset.env || ''), name = btn.dataset.name || 'this environment';
   // data-real is the switch's own state: cards.js armed() uses data-armed for its press-again state, and the two clashed
@@ -1292,6 +1315,7 @@ export async function renderTenants(main, deps) {
     // THE TENANTS ARE THE PANEL'S LIST (2026-12-07, recordList.js): open environments, then the closed ones when the desk
     // shows them, each group with its count, List or Cards, the desk's own buttons in view. Every tag, figure and button
     // is the one the plain table carried; a hold now sits with the team's name, where it is read first.
+    const month = new Date().toISOString().slice(0, 7);   // the bandwidth month is the calendar month, UTC (backend egressWatch.js)
     const marksOf = (t) => `${t.realOrders?.armed ? '<span class="acct-tag is-bad" title="Real orders are on: this environment\'s orders are placed at Pax8 and billed to PragOptics">real orders</span>' : ''}${holdTag(t).replace(/^<div>|<\/div>$/g, '')}`;
     const tableHtml = (list, mode) => !list.length
       ? `<p class="adm-empty">${mode === 'CLOSED' ? 'No closed environments.' : 'No open environments.'}</p>`
@@ -1303,14 +1327,17 @@ export async function renderTenants(main, deps) {
           { head: 'Environment id', table: false, cell: t => `<code>${e(String(t.environmentId).slice(0, 8))}</code>` },
           { head: 'Owner', clip: true, tip: t => t.ownerEmail || '', cell: t => `${e(t.ownerEmail || '')}${t.ownerStatus && t.ownerStatus !== 'ACTIVE' ? ` <span class="acct-tag is-pending">${e(String(t.ownerStatus).toLowerCase())}</span>` : ''}` },
           { head: 'Plan', cell: t => tierBadge(t.tier) },
-          { head: 'Storage', cell: t => storageCell(t) },
+          // this month's bandwidth against the allowance, and the pause (2026-12-07): a line under Storage in the table (a column
+          // of its own did not fit a 1400px window), its own fact on the cards
+          { head: 'Storage', cls: 'ev-label-wrap', cell: t => `${storageCell(t)}${tenantBandwidthLine(t, { month })}`, cardCell: t => storageCell(t) },
+          { head: 'Bandwidth', table: false, cell: t => tenantBandwidthCell(t, { month }) },
           { head: 'Seats', headCls: 'adm-num', cls: 'ev-label-number adm-num', cell: t => `${e(String(t.seats?.used ?? 0))} / ${e(String(t.seats?.limit ?? 0))}${Number(t.seats?.pending) ? `<span class="ev-label-sub">+${e(String(t.seats.pending))} pending</span>` : ''}` },
           { head: 'Members', headCls: 'adm-num', cls: 'ev-label-number adm-num', cell: t => `${e(String(t.members ?? 0))}${Number(t.viewers) ? `<span class="ev-label-sub">${e(String(t.viewers))} viewer${t.viewers === 1 ? '' : 's'}</span>` : ''}` },
           { head: 'Created', table: false, cell: t => e(D.fmtDate(t.createdAt)) }   // in the table it sits under the team's name, so the columns fit the page
         ],
         groups: [{ key: 'open', heading: 'Open', rows: list.filter(t => !isClosed(t)) }, { key: 'closed', heading: 'Closed', rows: list.filter(isClosed) }].filter(g => g.rows.length),
         title: t => e(t.organizationName || 'Unnamed'), marks: marksOf,
-        actions: t => `<span class="act-row">${repairable(t) ? iconBtn({ tenant: 'repair' }, 'tool', 'Repair: run provisioning', `data-user="${e(t.ownerUserId)}" data-name="${e(t.organizationName || t.ownerEmail || 'this team')}"`) : ''}${iconBtn({ tenant: 'conduct' }, 'shield', 'Community standards', `data-env="${e(t.environmentId)}"`)}${realOrdersBtnHtml(t, realOrdersOn)}${licensingResetBtnHtml(t)}</span>`
+        actions: t => `<span class="act-row">${repairable(t) ? iconBtn({ tenant: 'repair' }, 'tool', 'Repair: run provisioning', `data-user="${e(t.ownerUserId)}" data-name="${e(t.organizationName || t.ownerEmail || 'this team')}"`) : ''}${iconBtn({ tenant: 'conduct' }, 'shield', 'Community standards', `data-env="${e(t.environmentId)}"`)}${realOrdersBtnHtml(t, realOrdersOn)}${bandwidthResetButton(t, { month, admin: !!D.isAdmin?.(), iconBtn })}${licensingResetBtnHtml(t)}</span>`
       })}
       ${d.truncated ? `<p class="adm-note">Showing the first ${rows.length}.</p>` : ''}`;
     const sel = document.getElementById('tnStatus');

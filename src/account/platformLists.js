@@ -3,7 +3,8 @@
 // THE PLATFORM DESKS' LISTS (2026-12-07, Cameron: every table across the front end at the look of the Shippo label list,
 // on "the platform layer ... that I see on my admin login" first). Users, the Overview's top consumers and Azure spend,
 // Payments' charges and payouts, the Warranty code inventory and the Catalog's plans and goods, each drawn with the
-// panel's shared list (recordList.js): states with their counts, List or Cards, the actions in view.
+// panel's shared list (recordList.js): states with their counts, List or Cards, the actions in view. Also the Tenants
+// desk's bandwidth cell and its Reset bandwidth button (at the end; the desk itself is drawn in team.js).
 //
 // This file draws; it reads nothing. The rows are the ones each desk already reads, and every figure, tag, tooltip and
 // button is the one the plain table carried: the panel's own formats and buttons arrive in `h` (account.js passes its
@@ -184,4 +185,66 @@ export function catalogGoodsHtml({ goods, view = '', h } = {}) {
     groups: [{ key: 'active', heading: 'Active', rows: all.filter(g => g.active) }, { key: 'retired', heading: 'Retired', rows: all.filter(g => !g.active) }].filter(g => g.rows.length),
     title: g => esc(g.name || g.sku), marks: g => (g.active ? tag('active', 'is-verified') : `<span class="acct-tag" title="${esc(g.retiredAt || '')}">retired</span>`)
   });
+}
+
+/* ---------- Tenants: this month's bandwidth and the platform admin's reset (2026-12-07) ---------- */
+// Cameron: "i need a bandwidth reset for users that i can reset for them from the admin panel". The desk's rows carry
+// the environment's bandwidth as the tenant view reads it (usedBytes, limitBytes, month, paused); the reset is
+// POST v1/admin/tenants/bandwidth/reset (backend auth/bandwidthReset.js), pressed and confirmed in team.js.
+
+/** Bytes in the desk's words: MB under a GB (one decimal under 10 MB), GB with up to two decimals under 10 GB, whole above. */
+export function bandwidthWords(n) {
+  const v = Math.max(0, Number(n) || 0), MB = 1024 * 1024, GB = 1024 * MB;
+  if (v < GB) { const m = v / MB; return `${m < 10 ? Math.round(m * 10) / 10 : Math.round(m)} MB`; }
+  const g = v / GB;
+  return `${g < 10 ? Math.round(g * 100) / 100 : Math.round(g)} GB`;
+}
+/** One environment's bandwidth on the desk: this month's figure (a figure the pass wrote in an earlier month is not this month's), the allowance, the pause. */
+export function tenantBandwidth(t, month) {
+  const b = t?.bandwidth || {};
+  return { used: String(b.month || '') === String(month) ? Math.max(0, Number(b.usedBytes) || 0) : 0, limit: Math.max(0, Number(b.limitBytes) || 0), paused: b.paused === true };
+}
+const PAUSED_TAG = '<span class="acct-tag is-bad" title="Its published sites are paused for bandwidth until the month turns or its bandwidth is reset">paused</span>';
+/** The desk's Bandwidth cell: this month's figure against the allowance, the share of it, and the pause. */
+export function tenantBandwidthCell(t, { month } = {}) {
+  const { used, limit, paused } = tenantBandwidth(t, month);
+  if (!limit && !used) return paused ? PAUSED_TAG : dash;
+  return `<span class="adm-num">${esc(bandwidthWords(used))} / ${esc(bandwidthWords(limit))}</span>${sub(limit ? `${Math.floor((used / limit) * 100)}% this month` : 'this month')}${paused ? `<div>${PAUSED_TAG}</div>` : ''}`;
+}
+/**
+ * The same figure as a line under the Storage cell, for the desk's table. A column of its own made the table wider than
+ * its frame in a 1400px window and turned the desk into cards (measured 2026-12-07 in the local run: 1,085px needed,
+ * 958px there); the cards keep a Bandwidth fact of their own (tenantBandwidthCell). It is the list's sub-line, which
+ * wraps in a cell marked ev-label-wrap rather than widen the column. Shown for an environment that is running (READY, or
+ * SUSPENDED with its figure kept).
+ */
+export function tenantBandwidthLine(t, { month } = {}) {
+  const phase = String(t?.phase || (t?.provisioned ? 'READY' : '')).toUpperCase();
+  if (phase !== 'READY' && phase !== 'SUSPENDED') return '';
+  const { used, limit, paused } = tenantBandwidth(t, month);
+  if (!limit && !used && !paused) return '';
+  return `${sub(`bandwidth ${bandwidthWords(used)}${limit ? ` / ${bandwidthWords(limit)}` : ''}`)}${paused ? `<div>${PAUSED_TAG}</div>` : ''}`;
+}
+/**
+ * The row's Reset bandwidth: for the platform admin only (the server refuses anyone else, and an operations reader sees the
+ * figure without the button), on a READY environment with something to reset. iconBtn is the panel's (cards.js).
+ */
+export function bandwidthResetButton(t, { month, admin = false, iconBtn } = {}) {
+  const phase = String(t?.phase || (t?.provisioned ? 'READY' : '')).toUpperCase();
+  if (!admin || phase !== 'READY' || typeof iconBtn !== 'function') return '';
+  const { used, paused } = tenantBandwidth(t, month);
+  if (!used && !paused) return '';
+  const name = t.organizationName || t.ownerEmail || 'this environment';
+  return iconBtn({ tenant: 'bandwidth-reset' }, 'refresh', `Reset this month's bandwidth for ${name}: it counts from now${paused ? ' and its paused sites come back' : ''}; the plan and its allowance stay as they are`,
+    `data-env="${esc(t.environmentId)}" data-name="${esc(name)}" data-paused="${paused ? '1' : '0'}"`, 'is-risky');
+}
+/** What the desk says once the reset is done (text, not HTML): what had counted, and what came back. */
+export function bandwidthResetDone(r, name) {
+  const parts = [`The bandwidth of ${name} counts from now.`, `${bandwidthWords(r?.bytesBefore)} had counted this month before the reset.`];
+  if (r?.resumed) {
+    const back = Array.isArray(r.back) ? r.back.filter(Boolean).map(String) : [];
+    parts.push(back.length ? `Its ${back.join(' and ')} sites are being served again.` : 'The pause is lifted; no site came back, because none was set aside or its lane is held for the community standards.');
+  }
+  if (r?.note) parts.push(String(r.note));
+  return parts.join(' ');
 }
