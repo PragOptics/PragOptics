@@ -43,23 +43,17 @@ test('paused, slow, nothing counted, a paid plan with pay as you go, the top pla
   assert.doesNotMatch(forecastHtml({ ...shady }, { label: '<img src=x onerror=1>' }), /<img/);
 });
 
-test('the owner\'s reset on the card: Free resets once a month, then says when it was used and when the next comes; a paid owner asks once and sees what became of it; a member sees the state and no button', () => {
+test('the owner\'s request on the card, Free or paid (Cameron: "i wanted the free to have to ask once a month as well, not just get it"): one a month, then what became of it; a member sees the state and no button; a reset of the owner\'s own is never offered', () => {
   const at = new Date('2026-12-08T12:00:00Z');
-  let h = resetHtml({ kind: 'self', canAct: true, available: true, usedAt: null }, { at });
-  assert.match(h, /data-acct-action="bw-reset"/); assert.ok(text(h).includes('Once a month you can reset this month\'s bandwidth yourself'));
-  h = resetHtml({ kind: 'self', canAct: true, available: false, usedAt: '2026-12-08T09:00:00.000Z' }, { at });
-  assert.doesNotMatch(h, /data-acct-action/); assert.ok(text(h).includes('You used this month\'s reset on December 8. The next one is there on January 1.'));
-  h = resetHtml({ kind: 'self', canAct: false, available: true, usedAt: null }, { at });
-  assert.doesNotMatch(h, /data-acct-action/); assert.ok(text(h).includes('The account owner can reset this month\'s bandwidth once a month.'));
-  assert.equal(resetHtml({ kind: 'self', canAct: true, available: false, usedAt: null }, { at }), '', 'nothing counted yet: nothing to offer');
-  h = resetHtml({ kind: 'request', canAct: true, available: true, request: null }, { at });
-  assert.match(h, /data-acct-action="bw-ask"/); assert.ok(text(h).includes('Once a month you can ask PragOptics to reset this month\'s bandwidth'));
+  for (const kind of ['self']) assert.equal(resetHtml({ kind, canAct: true, available: true, usedAt: null }, { at }), '', 'no reset of the owner\'s own');
+  let h = resetHtml({ kind: 'request', canAct: true, available: true, request: null }, { at });
+  assert.match(h, /data-acct-action="bw-ask"/); assert.doesNotMatch(h, /bw-reset/); assert.ok(text(h).includes('Once a month you can ask PragOptics to reset this month\'s bandwidth'));
   const words = { pending: 'You asked on December 8. PragOptics has not decided yet; you hear by email.', approved: 'PragOptics approved your request on December 8: this month counts from then.', declined: 'PragOptics did not approve this month\'s request. You can ask again on January 1.', expired: 'This month\'s request closed when the month turned.' };
   for (const [status, w] of Object.entries(words)) {
     h = resetHtml({ kind: 'request', canAct: true, available: false, request: { status, at: '2026-12-08T09:00:00.000Z', decidedAt: '2026-12-08T10:00:00.000Z' } }, { at });
     assert.doesNotMatch(h, /data-acct-action/); assert.ok(text(h).includes(w), status);
   }
   assert.ok(text(resetHtml({ kind: 'request', canAct: false, available: true, request: null }, { at })).includes('The account owner can ask PragOptics for a reset once a month.'));
-  assert.match(resetHtml({ kind: 'self', canAct: true, available: true }, { at, busy: true }), /disabled/);
+  assert.match(resetHtml({ kind: 'request', canAct: true, available: true, request: null }, { at, busy: true }), /disabled/);
   assert.equal(resetHtml(null), '');
 });

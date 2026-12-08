@@ -23,11 +23,10 @@
 // free site's figure is counted from the shared account's storage logs once a night; when those logs could not be read
 // (siteSplit "unavailable") the card says the figure may be behind, and nothing is paused on the server's side.
 //
-// THE FORECAST AND THE OWNER'S RESET (2026-12-07; bandwidthForecast.js words them, the backend works them out). Each live
-// site's visits this month and a month at worst and best, the date it would pause at this month's pace and the plan above;
-// on Free the owner's own reset once a month, on a paid plan one request a month that PragOptics approves:
-//   POST v1/account/bandwidth/reset            -> the same shape with resetResult; the owner only (Free)
-//   POST v1/account/bandwidth/reset-request    -> the same shape with requested; the owner only (paid)
+// THE FORECAST AND THE OWNER'S REQUEST (2026-12-07; bandwidthForecast.js words them, the backend works them out). Each
+// live site's visits this month and a month at worst and best, the date it would pause at this month's pace and the plan
+// above; and the owner's request, Free or paid, one a month, which PragOptics approves (no owner resets by their own press):
+//   POST v1/account/bandwidth/reset-request    -> the same shape with requested; the owner only
 //
 // Shared helpers arrive through `deps` from account.js: apiFetch, friendlyError, meterRowHtml, gbFmt, cachedPing,
 // pickedTeam.
@@ -35,11 +34,10 @@
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { cardHtml, leadBtn, stateLead, armed } from './cards.js';
 import { esc, cents, countWord } from '../ui/words.js';
-import { forecastHtml, resetHtml, sizeWords } from './bandwidthForecast.js';
+import { forecastHtml, resetHtml } from './bandwidthForecast.js';
 
 const READ_URL = `${PRAG_API_BASE}/usage/bandwidth`;
 const PAYG_URL = `${PRAG_API_BASE}/account/bandwidth/payg`;
-const RESET_URL = `${PRAG_API_BASE}/account/bandwidth/reset`;
 const ASK_URL = `${PRAG_API_BASE}/account/bandwidth/reset-request`;
 const HOST_ID = 'acctBandwidthCard';
 const CARD_KEY = 'billing:bandwidth';
@@ -469,27 +467,21 @@ function saveCap(btn) {
   send({ on: true, capCents }, 'cap');
 }
 
-/** What a reset did, in the card's words. */
-function resetDoneWords(r) {
-  if (!r) return 'This month\'s bandwidth counts from now.';
-  const back = r.resumed ? (Array.isArray(r.back) && r.back.length ? ' Your sites are being served again.' : ' The pause is lifted.') : '';
-  return `This month's bandwidth counts from now; ${sizeWords(r.bytesBefore)} had counted.${back}`;
-}
-/** The owner's reset (Free, once a month) or request (paid, once a month): it asks first, then sends, then repaints. */
-async function resetPress(btn, kind) {
+/** The owner's request, Free or paid, once a month: it asks first, then sends, then repaints. */
+async function askPress(btn) {
   const r = bw.data?.reset;
   if (btn.disabled || bw.busy || !r?.canAct || !r.available) return;
-  if (!armed(btn, kind === 'reset' ? 'Use this month\'s reset?' : 'Ask PragOptics?', { keep: kind === 'reset' ? 'Keep it for later' : 'Not now' })) return;
-  bw.busy = kind; bw.error = ''; bw.note = '';
+  if (!armed(btn, 'Ask PragOptics?', { keep: 'Not now' })) return;
+  bw.busy = 'ask'; bw.error = ''; bw.note = '';
   paint();
   try {
-    const d = await D.apiFetch(kind === 'reset' ? RESET_URL : ASK_URL, { method: 'POST', body: JSON.stringify({}) });
+    const d = await D.apiFetch(ASK_URL, { method: 'POST', body: JSON.stringify({}) });
     bw.data = { ...bw.data, ...(d || {}), history: Array.isArray(d?.history) ? d.history : bw.data?.history, bySite: Array.isArray(d?.bySite) ? d.bySite : bw.data?.bySite };
-    bw.note = kind === 'reset' ? resetDoneWords(d?.resetResult) : 'Asked. PragOptics is told and decides, and you hear by email either way.';
+    bw.note = 'Asked. PragOptics is told and decides, and you hear by email either way.';
   } catch (ex) {
     bw.error = ex?.status === 404 && !ex?.data?.code
-      ? 'Resets are not on this lane yet. Try again after the platform\'s next update.'
-      : errText(ex, kind === 'reset' ? 'The reset did not go through. Nothing changed; press it again.' : 'The request did not go through. Nothing was asked; press it again.');
+      ? 'Asking for a reset is not on this lane yet. Try again after the platform\'s next update.'
+      : errText(ex, 'The request did not go through. Nothing was asked; press it again.');
   } finally {
     bw.busy = '';
     paint();
@@ -500,8 +492,7 @@ async function resetPress(btn, kind) {
 export function bandwidthAction(btn, action) {
   if (action === 'bw-payg') { togglePayg(btn); return true; }
   if (action === 'bw-cap') { saveCap(btn); return true; }
-  if (action === 'bw-reset') { resetPress(btn, 'reset'); return true; }
-  if (action === 'bw-ask') { resetPress(btn, 'ask'); return true; }
+  if (action === 'bw-ask') { askPress(btn); return true; }
   return false;
 }
 

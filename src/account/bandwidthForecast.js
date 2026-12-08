@@ -11,8 +11,9 @@
 // the figures are not, with the explainer (docs/explain/bandwidth-forecast.md) one press away. The Bandwidth card draws it
 // whole; the Environment page's line under "Bandwidth this month" keeps the worst case, the pace and the plan above.
 //
-// The owner's reset (auth/bandwidthReset.js): on Free, their own once a month; on a paid plan, one request a month that
-// PragOptics approves. resetHtml words what the month allows and what was done; the card's handler (bandwidth.js) presses.
+// The owner's request (auth/bandwidthReset.js): Free or paid, one a month, which PragOptics approves; no owner resets by
+// their own press (Cameron, 2026-12-07). resetHtml words what the month allows and what became of the request; the card's
+// handler (bandwidth.js) presses.
 
 import { esc } from '../ui/words.js';
 import { leadBtn } from './cards.js';
@@ -71,13 +72,6 @@ export function resetHtml(reset, { at = new Date(), busy = false } = {}) {
   if (!reset || typeof reset !== 'object') return '';
   const dis = busy ? ' disabled aria-busy="true"' : '';
   const next = firstOfNext(at);
-  if (reset.kind === 'self') {
-    if (reset.usedAt) return line(`You used this month's reset on ${esc(dayWords(reset.usedAt))}. The next one is there on ${esc(next)}.`);
-    if (!reset.available) return '';
-    if (!reset.canAct) return line('The account owner can reset this month\'s bandwidth once a month.');
-    return `${line('Once a month you can reset this month\'s bandwidth yourself: it counts from the moment you press, and paused sites come back. Your plan and its allowance stay as they are.')}
-      <div class="acct-actions-row">${leadBtn({ acct: 'bw-reset' }, 'refresh', 'Reset this month\'s bandwidth', dis)}</div>`;
-  }
   if (reset.kind === 'request') {
     const r = reset.request;
     if (r) {

@@ -4922,7 +4922,7 @@ function bindOnce() {
       if (a === 'pm-update') return void startPmUpdate(act);
       if (a === 'pm-save') return void savePmUpdate(act);
       if (a === 'pm-cancel') return void cancelPmUpdate();
-      if (a === 'bw-payg' || a === 'bw-cap' || a === 'bw-reset' || a === 'bw-ask') return void bandwidthAction(act, a);
+      if (a === 'bw-payg' || a === 'bw-cap' || a === 'bw-ask') return void bandwidthAction(act, a);
       if (a === 'mail-offer-go') { mailOfferDone(); return void showSection('licensing'); }
       if (a === 'mail-offer-later') return void mailOfferDone();
       if (a === 'lic-role-retry') return void showSection('licensing');

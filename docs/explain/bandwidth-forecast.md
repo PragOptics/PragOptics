@@ -27,8 +27,8 @@ Bandwidth is read once a night, and every hour when a site is busy or near its a
 
 ## When the month runs out early
 
-On Free, you can reset this month's bandwidth yourself once a month, from the Bandwidth card on Billing. The month counts from the moment you press, and a paused site comes back at once. Your plan and its allowance stay as they are.
+Once a month, on any plan, you can ask PragOptics to reset this month's bandwidth, from the Bandwidth card on Billing. If PragOptics approves, the month counts from that moment and a paused site comes back at once; you hear by email either way. Your plan and its allowance stay as they are.
 
-On a paid plan, you can ask PragOptics for a reset once a month, from the same card. It is reset as soon as PragOptics approves it, and you hear by email either way. Pay as you go keeps your sites up past the allowance without asking.
+On a paid plan, pay as you go keeps your sites up past the allowance without asking.
 
 A reset never brings back a site held for the community standards.
