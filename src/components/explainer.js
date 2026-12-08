@@ -55,6 +55,7 @@ const DOCS = {
   'shop-goods': { title: 'Physical goods' },
   'launch-interest': { title: 'Launch interest' },
   tenants:     { title: 'The Tenants desk' },
+  'bandwidth-forecast': { title: 'Your bandwidth forecast' },
   'lic-billing': { title: 'Licensing charges' },
   'lic-pax8':  { title: 'Pax8' },
   'lic-requests': { title: 'License requests' }

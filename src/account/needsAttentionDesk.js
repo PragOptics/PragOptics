@@ -98,6 +98,8 @@ const KIND_LABEL = {
   'tenant.admin-ask': 'Administrator account asked',
   // decision 37 (2026-09-24)
   'close.owed': 'Owed after closing',
+  // a paid owner's request to reset this month's bandwidth (2026-12-07, backend auth/bandwidthReset.js): Approve resets it
+  'bandwidth.reset-request': 'Bandwidth reset request',
   'closing.sites': 'Sites not down after closing',
   'agreement.notice': 'Agreement notice not sent',
   // the money plan (2026-09-24): a failed license payment still owed (decision 21), a Microsoft price change (37(11)),

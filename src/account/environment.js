@@ -38,6 +38,7 @@ import { openShipmentTracking, closeShipmentTracking, trackingWords } from './sh
 import { shippingLabelsHtml, labelView, rememberLabelView, LABEL_LIST } from './shippingLabels.js';
 import { watchList } from './listControls.js';
 import { stripeAppearance } from '../api/stripeAppearance.js';
+import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
 import { cardErrorWords } from '../api/stripeWords.js';
@@ -708,7 +709,8 @@ function summaryHtml(v) {
       ${bw.paused ? `<p class="acct-error ev-note">${paidTier
         ? `Your published sites are paused: they served the month's bandwidth allowance. Every file is kept, and they are served again on the first of next month. ${bwLink ? 'Bandwidth details says when they clear and how to bring them back now.' : 'The account owner can bring them back now with pay as you go on Billing.'}`
         : `Your free site is paused: it served this month's ${e(gb(bwLimit).replace(/\.0 GB$/, ' GB'))}. Every file is kept, and it is back on the first of next month. A paid plan brings it back now, with 10 GB or more a month.`}</p>`
-        : bwPct >= 80 ? `<p class="acct-card-note ev-note">Near the month's bandwidth allowance. At the allowance ${paidTier ? 'the published sites pause until the first of next month, unless pay as you go is on' : 'your free site pauses until the first of next month, and a paid plan keeps it up'}. Nothing is deleted.</p>` : ''}` : ''}
+        : bwPct >= 80 ? `<p class="acct-card-note ev-note">Near the month's bandwidth allowance. At the allowance ${paidTier ? 'the published sites pause until the first of next month, unless pay as you go is on' : 'your free site pauses until the first of next month, and a paid plan keeps it up'}. Nothing is deleted.</p>` : ''}
+      ${bw.forecast ? forecastHtml(bw.forecast, { compact: true, label: bw.forecast.site || '' }) : ''}` : ''}
       ${pct >= 70 ? `<p class="acct-card-note ev-note">${pct >= 95 ? 'Almost full.' : 'Filling up.'} A write past the allowance plus ${e(gb(s.graceBytes || Math.ceil(limit * 0.1)))} of grace is refused; nothing is ever deleted to make room.</p>` : ''}
       <span class="ev-status" id="evExportStatus" aria-live="polite"></span><p class="acct-error" id="evExportError" hidden></p>
       ${phase === 'SUSPENDED' ? `<p class="acct-error ev-note">This environment is paused${t.suspendReason === 'closed' ? ' because the account was closed' : ' because the subscription ended'}. Everything in it can still be read and downloaded, nothing new can be written.${t.keepUntil ? ` It is kept until ${e(D.fmtDate(t.keepUntil))}, then removed.` : ''}${t.suspendReason === 'closed' ? '' : ' Restore a paid plan on Billing and it resumes exactly as it was.'}</p>` : ''}` : ''}
