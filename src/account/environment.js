@@ -1741,10 +1741,21 @@ function domainHtml(d, { live = null } = {}) {
   if (d.registrar) {
     const r = d.registrar;
     const owner = myRole() === 'owner';
+    // MOVE OUT (2026-12-10): the owner, or the Live Agent they requested, unlocks a name held at Spaceship and gets its
+    // transfer code to take it to any registrar. Two steps; the code lives only in this page's memory, never stored.
+    const atSpaceship = r.provider === 'spaceship';
+    const moved = (ev.moveOut || {})[d.host];
+    const moArmed = ev.domArm === `moveout:${d.host}`;
+    const moveOutHtml = !atSpaceship || !(owner || myRole() === 'agent') ? ''
+      : moved
+        ? `<div class="ev-link-box"><code class="ev-code">${e(moved.authCode)}</code>${iconBtn('domain-copy', 'copy', 'Copy the transfer code', `data-text="${e(moved.authCode)}"`)}</div>
+      <p class="acct-card-note ev-dom-note">${e(moved.note || '')}${moved.authCodeExpires ? ` The code expires ${e(D.fmtDate(moved.authCodeExpires))}.` : ''}</p>`
+        : `<div class="ev-dom-actions"><button class="btn btn-sm ${moArmed ? 'is-armed' : ''}" type="button" data-env-action="domain-moveout" data-host="${e(d.host)}" data-tip="${moArmed ? 'Press again to unlock it and show the transfer code' : 'Move this domain to another registrar'}">${ico('lock')}<span>${moArmed ? 'Unlock and show the code?' : 'Move away'}</span></button></div>`;
     body += `
-      <p class="acct-card-note ev-dom-note">Registered through PragOptics${r.expiresAt ? `, current term ends ${e(D.fmtDate(r.expiresAt))}` : ''}. ${r.autoRenew ? (Number.isInteger(r.renewalCents) ? `Renews yearly at ${e(money(r.renewalCents))}, the registrar’s renewal price passed through, charged to your account a month ahead.` : 'Renews yearly at the registrar’s price that day, charged to your account a month ahead.') : 'Renewal is off: the name expires at the end of its term unless you turn renewal back on.'}</p>
+      <p class="acct-card-note ev-dom-note">${atSpaceship ? 'Registered at Spaceship, an ICANN-accredited registrar, through PragOptics' : 'Registered through PragOptics'}${r.expiresAt ? `, current term ends ${e(D.fmtDate(r.expiresAt))}` : ''}. ${r.autoRenew ? (Number.isInteger(r.renewalCents) ? `Renews yearly at ${e(money(r.renewalCents))}, the registrar’s renewal price passed through, charged to your account a month ahead.` : 'Renews yearly at the registrar’s price that day, charged to your account a month ahead.') : 'Renewal is off: the name expires at the end of its term unless you turn renewal back on.'}</p>
       ${owner ? `
-      <label class="ev-agree ev-renew"><input type="checkbox" data-env-toggle="domain-renew" data-host="${e(d.host)}" ${r.autoRenew ? 'checked' : ''} /> <span>Renew automatically each year</span></label>` : ''}`;
+      <label class="ev-agree ev-renew"><input type="checkbox" data-env-toggle="domain-renew" data-host="${e(d.host)}" ${r.autoRenew ? 'checked' : ''} /> <span>Renew automatically each year</span></label>` : ''}
+      ${moveOutHtml}`;
   }
   // A linked name says so, and a link whose account is gone says that.
   if (linked) {
@@ -2055,6 +2066,7 @@ function domainsHtml() {
     key: 'domains', icon: 'globe', title: 'Domains', summary, explain: explainLink('domains', 'How domains work'),
     body: `
       ${list}
+      ${attachHtml()}
       ${registrationsHtml(regs)}
       ${addBtn}
       ${chooser}
@@ -2151,7 +2163,7 @@ function registerHtml() {
         <dt>Contact</dt><dd>${e(c2.email)}, ${e(c2.phone)}</dd><dd></dd>
       </dl>
       <p class="acct-card-note ev-dom-note">Taken from your billing details. Edit if the domain should be registered to someone else.</p>
-      ${r.retryOrderId ? '' : `<label class="ev-agree"><input type="checkbox" id="evRegAgree" ${r.agree ? 'checked' : ''} /> <span>I accept the registrar agreements: ${(q.agreements || []).map(a => a.url ? `<a class="acct-inline-link" href="${e(a.url)}" target="_blank" rel="noopener noreferrer">${e(a.title || a.key)}</a>` : e(a.title || a.key)).join(', ')}.</span></label>`}
+      ${r.retryOrderId ? '' : `${(q.agreements || []).filter(a => a.disclosure).map(a => `<p class="acct-card-note ev-dom-note">${e(a.disclosure)}</p>`).join('')}<label class="ev-agree"><input type="checkbox" id="evRegAgree" ${r.agree ? 'checked' : ''} /> <span>I accept the registrar agreements: ${(q.agreements || []).map(a => a.url ? `<a class="acct-inline-link" href="${e(a.url)}" target="_blank" rel="noopener noreferrer">${e(a.title || a.key)}</a>` : e(a.title || a.key)).join(', ')}, and I consent to the registrant's contact details being used for this registration.</span></label>`}
       <p class="acct-error" id="evRegError" ${r.error ? '' : 'hidden'}>${e(r.error)}</p>
       <div class="ev-dom-actions">
         ${leadBtn('domain-reg-pay', 'card', r.busy ? (r.retryOrderId ? 'Trying…' : 'Starting…') : r.retryOrderId ? 'Save and try again' : `Hold ${money(q.priceCents)} and register`, r.busy ? 'disabled' : '', 'btn-primary')}
@@ -2176,7 +2188,7 @@ function registerHtml() {
         ${f('evRegZip', 'Postal code', c.postalCode, 'autocomplete="postal-code"')}
         ${f('evRegCountry', 'Country (two letters)', c.country || 'US', 'autocomplete="country" maxlength="2"')}
       </div>
-      ${r.retryOrderId ? '' : `<label class="ev-agree"><input type="checkbox" id="evRegAgree" ${r.agree ? 'checked' : ''} /> <span>I accept the registrar agreements: ${(q.agreements || []).map(a => a.url ? `<a class="acct-inline-link" href="${e(a.url)}" target="_blank" rel="noopener noreferrer">${e(a.title || a.key)}</a>` : e(a.title || a.key)).join(', ')}.</span></label>`}
+      ${r.retryOrderId ? '' : `${(q.agreements || []).filter(a => a.disclosure).map(a => `<p class="acct-card-note ev-dom-note">${e(a.disclosure)}</p>`).join('')}<label class="ev-agree"><input type="checkbox" id="evRegAgree" ${r.agree ? 'checked' : ''} /> <span>I accept the registrar agreements: ${(q.agreements || []).map(a => a.url ? `<a class="acct-inline-link" href="${e(a.url)}" target="_blank" rel="noopener noreferrer">${e(a.title || a.key)}</a>` : e(a.title || a.key)).join(', ')}, and I consent to the registrant's contact details being used for this registration.</span></label>`}
       <p class="acct-error" id="evRegError" ${r.error ? '' : 'hidden'}>${e(r.error)}</p>
       <div class="ev-dom-actions">
         ${leadBtn('domain-reg-pay', 'card', r.busy ? (r.retryOrderId ? 'Trying…' : 'Starting…') : r.retryOrderId ? 'Save and try again' : `Hold ${money(q.priceCents)} and register`, r.busy ? 'disabled' : '', 'btn-primary')}
@@ -3473,6 +3485,46 @@ async function unbindDomain(host, btn = null) {
   try { await post(`${ENV_URL}/domains/unbind`, { host }); await loadDomains(); }
   catch (ex) { paintDomains(); D.showError('evDomainError', errText(ex, 'Could not unbind that domain.')); }
   finally { done(); }
+}
+
+// ATTACH (2026-12-10): the Live Agent the customer requested (or platform staff) binds a domain already in the PragOptics
+// Spaceship account to this environment. A customer never sees this; the server refuses them anyway.
+function attachHtml() {
+  const e = D.escapeHtml;
+  const staff = D.cachedPing?.()?.user?.isAdmin === true;
+  if (!(myRole() === 'agent' || staff)) return '';
+  return `
+    <div class="ev-dom-attach">
+      <p class="acct-card-note">Attach a domain already in the PragOptics Spaceship account to this environment. Spaceship's auto-renew is turned off, its DNS stays as it is, and renewals bill the owner a month ahead.</p>
+      <div class="ev-dom-row">
+        <input class="acct-input" type="text" id="evAttachHost" maxlength="253" placeholder="example.com" autocomplete="off" spellcheck="false" autocapitalize="off" ${ev.attachBusy ? 'disabled' : ''} />
+        ${stateLead('domain-attach', 'plus', 'Attach', { out: !!ev.attachBusy, busyWord: 'Attaching…' }, '', 'btn-primary')}
+      </div>
+      <p class="acct-error" id="evAttachError" ${ev.attachError ? '' : 'hidden'}>${e(ev.attachError || '')}</p>
+    </div>`;
+}
+async function attachDomain() {
+  const host = String(document.getElementById('evAttachHost')?.value || '').trim();
+  ev.attachError = '';
+  if (!host) { ev.attachError = 'Type the domain, like example.com.'; return paintDomains(); }
+  ev.attachBusy = true; paintDomains();
+  try {
+    await post(`${ENV_URL}/domains/attach`, { host });
+    ev.attachBusy = false;
+    ev.domainNote = `${host} is attached. Spaceship's auto-renew is off; renewals bill the owner a month ahead.`;
+    await loadDomains();
+  } catch (ex) { ev.attachBusy = false; ev.attachError = errText(ex, 'Could not attach that domain.'); paintDomains(); }
+}
+// MOVE OUT (2026-12-10): two steps; the transfer code is shown once, kept only in this page's memory.
+async function moveOutDomain(host) {
+  if (ev.domArm !== `moveout:${host}`) return armDomain(`moveout:${host}`);
+  disarmDomain();
+  D.showError('evDomainError', '');
+  try {
+    const r = await post(`${ENV_URL}/domains/move-out`, { host });
+    ev.moveOut = { ...(ev.moveOut || {}), [host]: { authCode: r.authCode, authCodeExpires: r.authCodeExpires || null, note: r.note || '' } };
+    paintDomains();
+  } catch (ex) { paintDomains(); D.showError('evDomainError', errText(ex, 'Could not unlock that domain.')); }
 }
 
 async function removeDomain(host, btn = null) {
@@ -4776,6 +4828,8 @@ export function bindEnvironmentActions(deps) {
     if (a === 'domain-add') return void addDomain(btn);
     if (a === 'domain-verify') return void verifyDomain(btn.dataset.host || '');
     if (a === 'domain-remove') return void removeDomain(btn.dataset.host || '', btn);
+    if (a === 'domain-moveout') return void moveOutDomain(btn.dataset.host || '');
+    if (a === 'domain-attach') return void attachDomain();
     if (a === 'domain-family-unserve') return void unserveFamily(btn.dataset.host || '');
     if (a === 'domain-family-remove') return void removeFamily(btn.dataset.host || '', btn);
     if (a === 'domain-bind') return void bindDomain(btn.dataset.host || '');

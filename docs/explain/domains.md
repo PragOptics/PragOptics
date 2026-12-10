@@ -72,11 +72,15 @@ Unlink hands the records back to you. The name stays connected and verified, and
 
 ## Registering a new one here
 
-If you do not have a domain yet, the card registers one for you. Type the name you want; the card says whether it is free, what the registrar charges for the first year and what it renews at. That price is passed through with no markup: you pay what the registrar charges, plus any sales tax, as an ordinary order on your account with a receipt. Your name and address go to the registry as the domain's contact; that is what makes the domain yours.
+If you do not have a domain yet, the card registers one for you. It is registered through Spaceship, Inc., an ICANN-accredited registrar; PragOptics is not a registrar and registers the name for you through Spaceship. Type the name you want; the card says whether it is free, what the registrar charges for the first year and what it renews at. That price is passed through with no markup: you pay what the registrar charges, plus any sales tax, as an ordinary order on your account with a receipt. Your name and address go to Spaceship and the registry as the domain's contact; that is what makes the domain yours.
 
 The registry records a contact for every domain: a name, an email, a phone number and a mailing address. The card takes those from the billing details you already gave, and you can edit them if the domain should be registered to someone else. The domain is registered in your name, not ours. Privacy protection is on, so the public record shows the registrar's proxy instead of your details.
 
-Registration takes a few minutes. The domain then appears on the card as verified, with its DNS held by the platform at the registrar under your account, so nothing needs pointing anywhere. It renews yearly at the same price unless you turn renewal off. If the registry cannot complete a registration, nothing is registered, you get an email, and support refunds the charge in full.
+Registration takes a few minutes. The domain then appears on the card as verified, with its DNS held by the platform at the registrar under your account, so nothing needs pointing anywhere. Thirty days before each term ends, the renewal is billed to your account at the registrar's current renewal price, and you get an email. The domain renews once that invoice is paid; the registrar never renews it on its own. If the invoice is still unpaid a week before the term ends, you get a reminder, and an unpaid domain is not renewed. Renewal is billed to your PragOptics subscription, so without an active subscription it is not renewed either. Turn renewal off and nothing is billed. If the registry cannot complete a registration, nothing is registered, you get an email, and support refunds the charge in full.
+
+## Moving a domain away
+
+A domain registered here is yours to take to any registrar. On the card, the owner, or the Live Agent they requested, presses Move away and presses again to confirm. The platform unlocks the domain at Spaceship and shows its transfer code once, with the date the code expires. Give the code to the registrar you are moving to: it starts the transfer, and Spaceship has up to five days to release the domain. The code is not stored or emailed; press Move away again to see it again.
 
 ## What it costs
 
