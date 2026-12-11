@@ -945,7 +945,7 @@ async function loadName() {
   finally { done(); }
   if (!first.isConnected) return;
   if (failed) {
-    setCardSummary('profile:name', 'not read');
+    setCardSummary('profile:name', 'couldn’t load');
     showError('acctNameError', failed?.sessionInvalidated ? '' : friendlyError(failed, 'Could not read your name.'));
     shutName('Your name could not be read; open Profile again to read it');
     return;

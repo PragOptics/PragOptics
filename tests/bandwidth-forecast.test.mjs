@@ -26,7 +26,9 @@ test('the forecast leads with the worst case, then the best, the date it would p
   assert.match(forecastHtml(shady), /data-explain="bandwidth-forecast"/);
   // the compact line beside "Bandwidth this month" keeps the worst case, the pace, the plan above and the link
   const c = text(forecastHtml(shady, { compact: true }));
-  assert.ok(c.includes('At worst, about 11 more full visits this month') && c.includes('pauses on December 14') && c.includes('the User plan carries about 238') && c.includes('How this forecast works'), c);
+  // 2026-12-11: one sentence, the plan above, the link; the card below keeps every figure
+  assert.ok(c.includes('About 11 more full visits this month, pausing December 14 at this pace.') && c.includes('On the User plan, about 238 a month.') && c.includes('Estimates. How this forecast works'), c);
+  assert.ok(!c.includes('every photo loaded'), 'the compact line leaves what a full visit is to the card');
   assert.ok(!c.includes('At best'), 'the compact line leaves the best case to the card');
 });
 

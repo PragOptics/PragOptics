@@ -132,8 +132,8 @@ function glanceRow() {
   const connUp = hm.errs.connections === 'upgrade';
   const connN = hm.connections ? hm.connections.length : null;
   const tiles = [
-    tile('database', 'Data', dataN != null ? String(dataN) : '–', dataN != null ? (dataN === 1 ? 'table' : 'tables') : (hm.errs.data ? 'not read' : ''), 'environment', 'data'),
-    tile('folder', 'Files', filesN != null ? String(filesN) : '–', filesN != null ? (filesN === 1 ? 'file' : 'files') : (hm.errs.files ? 'not read' : ''), 'environment', 'files'),
+    tile('database', 'Data', dataN != null ? String(dataN) : '–', dataN != null ? (dataN === 1 ? 'table' : 'tables') : (hm.errs.data ? 'couldn’t load' : ''), 'environment', 'data'),
+    tile('folder', 'Files', filesN != null ? String(filesN) : '–', filesN != null ? (filesN === 1 ? 'file' : 'files') : (hm.errs.files ? 'couldn’t load' : ''), 'environment', 'files'),
     tile('globe', accountSelection(sessionStorage).workLane === 'sandbox' ? 'Live domain' : 'Domain', dom ? e(dom.host) : (hm.domains ? 'none yet' : '–'), dom ? (String(dom.status || '').toUpperCase() === 'VERIFIED' ? 'verified' : String(dom.status || '').toLowerCase()) : '', 'environment', 'domains'),
     tile('users', 'Team', teamN != null ? String(teamN) : '–', teamN != null ? (teamN === 1 ? 'person' : 'people') : (hm.errs.members === 'members' ? 'members only' : ''), 'team'),
     tile('plug', 'Connected', connUp ? 'paid' : (connN != null ? String(connN) : '–'), connUp ? 'plans' : hm.connectionAccess ? 'Shopify review · expires ' + when(hm.connectionAccess.expiresAt) : (connN != null ? (connN === 1 ? 'account' : 'accounts') : ''), connUp ? 'subscription' : 'environment', connUp ? '' : 'connections')
@@ -145,7 +145,8 @@ function glanceRow() {
 function cleanupSection() {
   const e = D.escapeHtml;
   if (!hm.sites?.length) return '';
-  if (!hm.projectsComplete) return '<p class="adm-note">Published-site project links could not be fully verified. Review them in Studio before removing anything.</p>';
+  // nothing to review until the whole project list is read: the Projects card already says it could not load (2026-12-11)
+  if (!hm.projectsComplete) return '';
   const projIds = new Set(hm.projects.map(p => p.id));
   const orphans = (hm.sites || []).filter(s => !s.project || !projIds.has(s.project));
   if (!orphans.length) return '';
@@ -155,9 +156,9 @@ function cleanupSection() {
       ? `<button class="btn btn-sm is-risky" type="button" data-home-action="remove-site" data-slug="${e(s.slug)}">${ico('trash')}<span>Remove for good?</span></button><button class="btn btn-sm" type="button" data-home-action="remove-cancel">${ico('x')}<span>Keep</span></button>`
       : `<button class="btn btn-sm is-risky" type="button" data-home-action="remove-arm" data-slug="${e(s.slug)}">${ico('trash')}<span>Remove</span></button>`;
     const address = /^https?:\/\//i.test(String(s.address || '')) ? `<a class="btn btn-sm" href="${e(s.address)}" target="_blank" rel="noopener">Open site</a>` : '';
-    return `<div class="hm-row hm-row-sub"><div class="hm-row-main"><p class="hm-row-t">${e(s.slug || 'site')} <span class="acct-tag">${s.project ? 'project link unavailable' : 'published independently'}</span></p><p class="hm-row-s adm-muted">Public site${s.publishedAt ? ` · ${e(when(s.publishedAt))}` : ''}${s.files != null ? ` · ${e(count(s.files, 'file', 'files'))}` : ''}.</p></div><div class="hm-row-act act-row">${address}${act}</div></div>`;
+    return `<div class="hm-row hm-row-sub"><div class="hm-row-main"><p class="hm-row-t">${e(s.slug || 'site')} <span class="acct-tag">${s.project ? 'no project here' : 'published independently'}</span></p><p class="hm-row-s adm-muted">Public site${s.publishedAt ? ` · ${e(when(s.publishedAt))}` : ''}${s.files != null ? ` · ${e(count(s.files, 'file', 'files'))}` : ''}.</p></div><div class="hm-row-act act-row">${address}${act}</div></div>`;
   }).join('');
-  return `<p class="hm-glance-h">Published sites to review</p><p class="adm-note">A site can be valid without a linked Studio project. Check its address and purpose before choosing Remove.</p><div class="hm-list">${rows}</div>`;
+  return `<p class="hm-glance-h">Published sites to review</p><p class="adm-note">No Studio project here builds these live sites. Open one to see what it is before you remove it.</p><div class="hm-list">${rows}</div>`;
 }
 
 async function removeSite(slug) {
@@ -228,13 +229,14 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
   // Keep projects separate unless Studio has an actual connection between them.
   model.openWs = model.openWs || new Set();
   const wsRow = (w) => {
-    const meta = [kindWord(w.kind), w.version != null ? `v${w.version}` : '', w.updatedAt ? `updated ${when(w.updatedAt, deps)}` : ''].filter(Boolean).join(' · ');
+    // the tag already says website project; the line starts with what changed (2026-12-11)
+    const meta = [w.version != null ? `v${w.version}` : '', w.updatedAt ? `updated ${when(w.updatedAt, deps)}` : ''].filter(Boolean).join(' · ');
     return `
     <div class="hm-ws">
       <div class="hm-ws-head">
         <div class="hm-row-main">
           <p class="hm-row-t">${e(w.name || w.id)}${e(identity(w))} <span class="acct-tag is-primary">website project</span></p>
-          <p class="hm-row-s">${e(meta)} · ${stateLine(w)}${peopleLine(w)}</p>
+          <p class="hm-row-s">${meta ? `${e(meta)} · ` : ''}${stateLine(w)}${peopleLine(w)}</p>
         </div>
         <div class="hm-row-act">${leadBtn({ home: 'open-project' }, 'external', 'Open in the studio', `data-id="${e(w.id)}"`, 'btn-primary')}</div>
       </div>
@@ -266,14 +268,14 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
   const waiting = (model.studioRequests || []).filter(r => r.status === 'PENDING' && r.canDecide).length;
   const pulse = (workers.size || waiting) ? `<p class="acct-card-note hm-pulse">${workers.size ? `${count(workers.size, 'person', 'people')} working on ${count(worked, 'project', 'projects')}, each in their own copy` : ''}${workers.size && waiting ? ' · ' : ''}${waiting ? `<a class="acct-inline-link" href="#account?section=approvals">${count(waiting, 'request', 'requests')} waiting for you</a>` : ''}</p>` : '';
   const tree = connected + primarySites.map(w => wsRow(w)).join('') + (parts.length
-    ? partsDrawer('__parts__', 'Other projects', 'Apps, notebooks and data projects. Open Studio to inspect their connections.', parts) : '');
+    ? partsDrawer('__parts__', 'Other projects', 'Web apps, notebooks, tables and the rest.', parts) : '');
   const body = `
     <div class="acct-actions-row act-row">${model.environment && model.createAllowed !== false ? leadBtn({ home: 'start-project' }, 'plus', 'Start a project', '', 'btn-primary') : ''}${leadBtn({ home: 'open-studio' }, 'external', 'Studio home')}</div>
     ${pulse}
     ${model.errs.projects ? `<p class="acct-error">${e(model.errs.projects)}</p>` : ''}
     ${model.projects === null ? '' : (list.length ? `${tree}` : '<p class="acct-empty">Your saved projects will appear here.</p>')}
     ${model.projects && !model.projectsComplete ? '<p class="acct-card-note">Showing the available projects. This is not the full inventory.</p>' : ''}`;
-  const summary = model.projects ? `${model.projectsComplete ? '' : 'Showing '}${count(list.filter(isSite).length, 'website', 'websites')}${parts.length ? ` · ${count(parts.length, 'other project', 'other projects')}` : ''}` : (model.errs.projects ? 'not read' : '');
+  const summary = model.projects ? `${model.projectsComplete ? '' : 'Showing '}${count(list.filter(isSite).length, 'website', 'websites')}${parts.length ? ` · ${count(parts.length, 'other project', 'other projects')}` : ''}` : (model.errs.projects ? 'couldn’t load' : '');
   // Projects is what a person signs in to work on: the section starts open in both views (2026-12-07). The folds
   // inside it (a connected workspace's projects, Other projects) stay closed until the person opens them.
   return renderCard({ key: 'projects', icon: 'box', title: 'Projects', summary, body, startOpen: true });
@@ -303,7 +305,7 @@ function sitesCard() {
           ? `<p class="acct-empty">All ${count(list.length, 'published site', 'published sites')} ${list.length === 1 ? 'is' : 'are'} shown on ${list.length === 1 ? 'its project' : 'their projects'} above.</p>`
           : '<p class="acct-empty">Nothing published yet. Publish from the studio and it appears here.</p>'))}
     <div class="acct-actions-row act-row">${goBtn('environment', 'Open Environment', 'files')}</div>`;
-  return card({ key: 'sites', icon: 'globe', title: 'Published sites', summary: hm.sites ? count(list.length, 'site', 'sites') : (hm.errs.sites ? 'not read' : ''), body });
+  return card({ key: 'sites', icon: 'globe', title: 'Published sites', summary: hm.sites ? count(list.length, 'site', 'sites') : (hm.errs.sites ? 'couldn’t load' : ''), body });
 }
 
 function dataCard() {
@@ -315,7 +317,7 @@ function dataCard() {
     ${errLine('data')}
     ${hm.data === null && !hm.errs.data ? '' : (list.length ? `<div class="hm-list">${rows}</div>` : '<p class="acct-empty">No tables yet. A table you build in the Studio, or a connected supplier’s products, lands here.</p>')}
     <div class="acct-actions-row act-row">${goBtn('environment', 'Open Data', 'data')}</div>`;
-  return card({ key: 'data', icon: 'database', title: 'Data', summary: hm.data ? count(list.length, 'table', 'tables') : (hm.errs.data ? 'not read' : ''), body });
+  return card({ key: 'data', icon: 'database', title: 'Data', summary: hm.data ? count(list.length, 'table', 'tables') : (hm.errs.data ? 'couldn’t load' : ''), body });
 }
 
 function filesCard() {
@@ -328,7 +330,7 @@ function filesCard() {
     ${errLine('files')}
     ${hm.files === null && !hm.errs.files ? '' : (list.length ? `<div class="hm-list">${rows}${list.length > 8 ? `<p class="acct-card-note">and ${list.length - 8} more</p>` : ''}</div>` : '<p class="acct-empty">No files yet.</p>')}
     <div class="acct-actions-row act-row">${goBtn('environment', 'Open Files', 'files')}</div>`;
-  return card({ key: 'files', icon: 'folder', title: 'Files', summary: hm.files ? count(list.length, 'file', 'files') : (hm.errs.files ? 'not read' : ''), body });
+  return card({ key: 'files', icon: 'folder', title: 'Files', summary: hm.files ? count(list.length, 'file', 'files') : (hm.errs.files ? 'couldn’t load' : ''), body });
 }
 
 function domainsCard() {
@@ -343,7 +345,7 @@ function domainsCard() {
     ${errLine('domains')}
     ${hm.domains === null && !hm.errs.domains ? '' : (list.length ? `<div class="hm-list">${rows}</div>` : '<p class="acct-empty">No domain yet. Your own domain comes before licensing and mail.</p>')}
     <div class="acct-actions-row act-row">${goBtn('environment', 'Open Domains', 'domains')}</div>`;
-  return card({ key: 'domains', icon: 'globe', title: 'Domains', summary: hm.domains ? count(list.length, 'domain', 'domains') : (hm.errs.domains ? 'not read' : ''), body });
+  return card({ key: 'domains', icon: 'globe', title: 'Domains', summary: hm.domains ? count(list.length, 'domain', 'domains') : (hm.errs.domains ? 'couldn’t load' : ''), body });
 }
 
 function connectionsCard() {
@@ -358,7 +360,7 @@ function connectionsCard() {
     ${upgrade ? '<p class="acct-card-note">Connected accounts are part of a paid plan.</p>' : errLine('connections')}
     ${hm.connections === null ? '' : (list.length ? `<div class="hm-list">${rows}</div>` : '<p class="acct-empty">Nothing connected yet.</p>')}
     <div class="acct-actions-row act-row">${upgrade ? goBtn('subscription', 'See the plans') : goBtn('environment', 'Open Connected accounts', 'connections')}</div>`;
-  return card({ key: 'connections', icon: 'plug', title: 'Connected accounts', summary: hm.connections ? count(list.length, 'connection', 'connections') : (upgrade ? 'paid plans' : (hm.errs.connections ? 'not read' : '')), body });
+  return card({ key: 'connections', icon: 'plug', title: 'Connected accounts', summary: hm.connections ? count(list.length, 'connection', 'connections') : (upgrade ? 'paid plans' : (hm.errs.connections ? 'couldn’t load' : '')), body });
 }
 
 function teamCard() {
@@ -373,7 +375,7 @@ function teamCard() {
     ${forMembers ? '<p class="acct-card-note">The member list is for members and above.</p>' : errLine('members')}
     ${hm.members === null ? '' : (list.length ? `<div class="hm-list">${rows}${list.length > 8 ? `<p class="acct-card-note">and ${list.length - 8} more</p>` : ''}</div>` : '<p class="acct-empty">Just you so far.</p>')}
     <div class="acct-actions-row act-row">${goBtn('team', 'Open Team')}</div>`;
-  return card({ key: 'team', icon: 'users', title: 'Team', summary: hm.members ? count(list.length, 'person', 'people') : (forMembers ? 'members only' : (hm.errs.members ? 'not read' : '')), body });
+  return card({ key: 'team', icon: 'users', title: 'Team', summary: hm.members ? count(list.length, 'person', 'people') : (forMembers ? 'members only' : (hm.errs.members ? 'couldn’t load' : '')), body });
 }
 
 /* ---------- actions ---------- */

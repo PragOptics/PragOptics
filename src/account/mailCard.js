@@ -437,7 +437,8 @@ function themesHtml() {
   const e = D.escapeHtml;
   const list = sites();
   const head = '<h4 class="acct-card-sub ev-mail-sub">The look of the mail</h4>';
-  const hint = '<p class="lic-hint">Every message a site\'s forms send is framed in the site\'s look: its name or logo, its colour, its font, its footer words. The website\'s look is read again at every publish; a look you set here holds until you let it go.</p>';
+  // one line (2026-12-11); the rest (read again at every publish, a set look holds) is on the explainer page
+  const hint = '<p class="lic-hint">Form messages go out in the site\'s look: its name or logo, colour, font and footer.</p>';
   if (mc.sitesErr) return `${head}${hint}<p class="lic-hint is-bad">${e(mc.sitesErr)}</p>`;
   if (list == null) return `${head}${hint}<p class="acct-loading">Reading the published sites…</p>`;
   if (!list.length) return `${head}${hint}<p class="lic-hint">No published site yet. Publish one from the studio and its look appears here.</p>`;
@@ -453,7 +454,7 @@ function siteHtml(s) {
   const toggle = X.canWrite() ? stateIcon('mail-theme-open', t.open ? 'x' : 'edit', t.open ? 'Close' : `Set the look of ${name}'s mail`, busyState(`theme-read:${s.slug}`, 'Reading…'), `data-slug="${e(s.slug)}"`) : '';
   return `
     <div class="ev-mail-item ev-mail-site" data-row="site:${e(s.slug)}">
-      <div class="ev-mail-head"><span class="ev-mail-name">${e(name)}</span><span class="acct-tag ${tag.cls}">${e(tag.word)}</span>${s.address ? `<span class="lic-state is-quiet">${e(String(s.address).replace(/^https?:\/\//, '').replace(/\/+$/, ''))}</span>` : ''}<span class="ev-mail-act">${toggle}</span></div>
+      <div class="ev-mail-head"><span class="ev-mail-name">${e(name)}</span><span class="acct-tag ${tag.cls}">${e(tag.word)}</span>${s.address ? `<a class="lic-state is-quiet acct-inline-link" href="${e(/^https?:\/\//.test(s.address) ? s.address : `https://${s.address}`)}" target="_blank" rel="noopener">open the site</a>` : ''}<span class="ev-mail-act">${toggle}</span></div>
       <p class="ev-mail-line">${e(themeWords(source))}</p>
       ${t.open ? themeEditHtml(s, t) : ''}
     </div>`;

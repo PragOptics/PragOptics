@@ -16,14 +16,14 @@ test('same-name projects remain separately visible and are never called older co
  assert.equal((card.body.match(/website project/g)||[]).length,2);
 });
 test('a failed or partial project list never offers public-site removal',()=>{
- for(const projects of [null,[]]){const f=fixture({projects,complete:false,sites:[{slug:'real-business',project:'not-in-index'}]});const html=f.cleanupSection();assert.match(html,/could not be fully verified/);assert.doesNotMatch(html,/data-home-action|leftover/);}
+ for(const projects of [null,[]]){const f=fixture({projects,complete:false,sites:[{slug:'real-business',project:'not-in-index'}]});const html=f.cleanupSection();assert.equal(html,'','nothing to review or remove until the whole project list is read; the Projects card says it could not load');}
 });
 test('an unread project list never tells the owner that they have no projects',()=>{
  const f=fixture({projects:null,complete:false});f.hm.errs.projects='Read failed';assert.doesNotMatch(f.projectsCard().body,/No projects yet/);
 });
 test('an independently published site is a neutral review item with its address and explicit removal guard',()=>{
  const f=fixture({sites:[{slug:'independent',address:'https://business.example.test'}]});const html=f.cleanupSection();
- assert.match(html,/published independently/);assert.match(html,/can be valid/);assert.match(html,/Open site/);assert.doesNotMatch(html,/leftover|remove-site/);
+ assert.match(html,/published independently/);assert.match(html,/Open one to see what it is before you remove it/);assert.match(html,/Open site/);assert.doesNotMatch(html,/leftover|remove-site/);
  f.hm.removeArm='independent';assert.match(f.cleanupSection(),/Remove for good/);
 });
 test('Home discards reads after an account or environment work area changes',async()=>{

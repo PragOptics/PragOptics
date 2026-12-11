@@ -171,8 +171,8 @@ function viewTypeFor(name) {
 }
 function phaseOf(t) { return String(t?.phase || (t?.provisioned ? 'READY' : 'NONE')).toUpperCase(); }
 function phaseTag(phase) {
-  if (phase === 'READY') return '<span class="acct-tag is-verified">provisioned</span>';
-  if (phase === 'PROVISIONING') return '<span class="acct-tag is-pending">provisioning</span>';
+  if (phase === 'READY') return '<span class="acct-tag is-verified">ready</span>';
+  if (phase === 'PROVISIONING') return '<span class="acct-tag is-pending">setting up</span>';
   if (phase === 'SUSPENDED') return '<span class="acct-tag is-bad">suspended</span>';
   return '<span class="acct-tag">no storage yet</span>';
 }
@@ -702,7 +702,7 @@ function summaryHtml(v) {
       ${bw ? `
       <div class="use-row ev-meter">
         <div class="use-head">
-          <span class="use-name">Bandwidth this month${bw.readAt ? ` <span class="acct-tag" title="${paidTier ? "Read by the platform from the storage account's own metric, once a night, and every hour near the allowance." : 'Counted by the platform once a night.'}">read ${e(D.fmtDate(bw.readAt))}</span>` : ''}</span>
+          <span class="use-name">Bandwidth this month${bw.readAt ? ` <span class="acct-tag" title="${paidTier ? "Read by the platform from the storage account's own metric, once a night, and every hour near the allowance." : 'Counted by the platform once a night.'}">as of ${e(D.fmtDate(bw.readAt))}</span>` : ''}</span>
           <span class="use-val">${e(bwUsed > 0 && bwUsed < 0.05 * 1024 ** 3 ? bytesFmt(bwUsed) : gb(bwUsed))} / ${e(gb(bwLimit))}</span>${bwLink ? `<a class="ev-more" href="#account?section=subscription&amp;card=bandwidth" data-acct-section="subscription" data-acct-card="bandwidth" data-tip="This month by site, pay as you go, and the past months">Bandwidth details</a>` : ''}
         </div>
         <div class="use-track"><div class="use-fill ${bwCls}" style="width:${bwPct.toFixed(1)}%"></div></div>
@@ -1542,8 +1542,9 @@ function studioResourceAction(kind, name) {
   if (!environment || !name || !canWrite() || ev.resourceTeam !== ev.teamId || teamId() !== ev.teamId) return '';
   const e = D.escapeHtml;
   const attrs = `data-kind="${kind}" data-name="${e(name)}" data-environment="${e(environment)}" data-team="${e(ev.teamId)}" data-area="${ev.lane}" data-session="${sessionVersion()}"`;
-  const attach = leadBtn('studio-resource', 'external', kind === 'file' ? 'Use in Studio' : 'Use in a project', attrs);
-  return kind === 'table' ? leadBtn('studio-resource', 'plus', 'Build an app from this table', attrs + ' data-purpose="build-app"') + attach : attach;
+  // a table row has one worded action, View rows; its Studio actions are icons that say themselves (2026-12-11, cards.js)
+  if (kind === 'table') return iconBtn('studio-resource', 'plus', 'Build an app from this table', attrs + ' data-purpose="build-app"') + iconBtn('studio-resource', 'external', 'Use this table in a project', attrs);
+  return leadBtn('studio-resource', 'external', 'Use in Studio', attrs);
 }
 
 function filesHtml() {
@@ -1625,7 +1626,7 @@ function unserveBtn(d) {
   const e = D.escapeHtml;
   return ev.domArm === `unserve:${d.host}`
     ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-unserve" data-host="${e(d.host)}" aria-label="Take it off ${e(d.host)}? Press again to confirm." data-tip="Press again to confirm">${ico('x')}<span>Take it off ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
-    : iconBtn('domain-unserve', 'x', 'Take it off this domain (it stays published at its share address)', `data-host="${e(d.host)}"`, 'is-risky');
+    : iconBtn('domain-unserve', 'x', 'Take it off this domain (it stays published at its own address)', `data-host="${e(d.host)}"`, 'is-risky');
 }
 function serveControl(d, { live: liveHosts = null } = {}) {
   const e = D.escapeHtml;
@@ -1680,7 +1681,7 @@ function serveControl(d, { live: liveHosts = null } = {}) {
     const f = facts[0];
     chooser = `
       <p class="ev-serve-what">Published: <b>${e(f.name)}</b> (${e(f.kind)})</p>
-      ${f.addr ? `<p class="ev-serve-what">Now at: <a href="${e(/^https?:\/\//.test(f.addr) ? f.addr : `https://${f.addr}`)}" class="acct-inline-link" target="_blank" rel="noopener" title="${e(hostOnly(f.addr))}">its share address</a></p>` : ''}
+      ${f.addr ? `<p class="ev-serve-what">Now at: <a href="${e(/^https?:\/\//.test(f.addr) ? f.addr : `https://${f.addr}`)}" class="acct-inline-link" target="_blank" rel="noopener" title="${e(hostOnly(f.addr))}">its own address</a></p>` : ''}
       <input type="hidden" id="svs-${host}" value="${e(f.slug)}" />`;
   } else {
     chooser = `
@@ -1864,7 +1865,7 @@ function domainFamilyHtml(fam) {
   const source = shared ? `<p class="acct-card-note ev-dom-note">Source: <a href="${e(shared)}" target="_blank" rel="noopener">${e(hostOnly(shared))}</a>. This is where the platform publishes and stores the site.</p>` : '';
   const openBtn = liveUrl ? `<a class="btn btn-sm" href="${e(liveUrl)}" target="_blank" rel="noopener" data-tip="Open the live site">${ico('globe')}<span>Open site</span></a>` : '';
   const actions = manage
-    ? `<div class="ev-dom-actions act-row">${openBtn}${live.length ? two(fam.host, 'family-unserve', 'x', 'Take the website off this domain, every name of it (it stays published at its share address)', 'Take it off?') : ''}${two(fam.host, 'family-remove', 'trash', 'Remove this domain and every name under it', 'Remove the domain?')}</div>`
+    ? `<div class="ev-dom-actions act-row">${openBtn}${live.length ? two(fam.host, 'family-unserve', 'x', 'Take the website off this domain, every name of it (it stays published at its own address)', 'Take it off?') : ''}${two(fam.host, 'family-remove', 'trash', 'Remove this domain and every name under it', 'Remove the domain?')}</div>`
     : (openBtn ? `<div class="ev-dom-actions act-row">${openBtn}</div>` : '');
   return `
     <div class="ev-dom ev-dom-family">
@@ -2412,6 +2413,8 @@ async function pollRegistration(host) {
 const PROVIDER_ICON = { printful: 'Print', twilio: 'SMS', shippo: 'Ship', stripe: 'Pay', github: 'Git', microsoft: '365', shopify: 'Shop', google: 'AI', openai: 'AI', anthropic: 'AI' };
 
 function providerOf(id) { return (ev.connProviders || []).find(p => p.id === id) || null; }
+/** The name a provider goes by, when the backend's list has not said it (2026-12-11: never "Github"). */
+const PROVIDER_NAMES = { github: 'GitHub', microsoft: 'Microsoft 365', google: 'Google', shopify: 'Shopify', stripe: 'Stripe', twilio: 'Twilio', shippo: 'Shippo', printful: 'Printful', spaceship: 'Spaceship', openai: 'OpenAI', anthropic: 'Anthropic' };
 
 /** The non-secret identity of a connection for the row: the provider says
  *  which field or detail names the account (never a secret). */
@@ -2729,7 +2732,7 @@ function connectionsHtml() {
               const confirming = ev.connConfirming === c.id;
               return `
               <tr class="${c.status === 'REJECTED' ? 'ev-muted-row' : ''}" data-row="${e(c.provider)}">
-                <td class="cell-ellip" data-th="Account"><span class="ev-conn-name" title="${e(c.label)}"><span class="acct-tag is-primary">${e(PROVIDER_ICON[c.provider] || c.provider)}</span> ${e(c.label)}</span><span class="ev-conn-kind adm-muted">${e(p?.label || cap(c.provider))} · ${kind}</span></td>
+                <td class="cell-ellip" data-th="Account"><span class="ev-conn-name" title="${e(c.label)}"><span class="acct-tag is-primary">${e(PROVIDER_ICON[c.provider] || c.provider)}</span> ${e(c.label)}</span><span class="ev-conn-kind adm-muted">${e(p?.label || PROVIDER_NAMES[c.provider] || cap(c.provider))} · ${kind}</span></td>
                 <td class="cell-ellip adm-muted" data-th="Identity">${connIdentity(c)}${stripeNeedsHtml(c)}</td>
                 <td class="cell-tight" data-th="Status">${connStatusTag(c)}</td>
                 <td class="cell-tight adm-muted" data-th="Checked">${c.verifiedAt ? e(D.fmtDate(c.verifiedAt)) : 'never'}</td>
@@ -2984,7 +2987,7 @@ function keysHtml() {
         </div>
         ${leadBtn('key-make', 'key', 'Make a key', '', 'btn-primary')}
       </div>
-      <p class="acct-card-note ev-dom-door">A key lets a program use this environment as you: data and files, nothing else. Each member holds up to ten. A service's own key, OpenAI's, Stripe's, a weather service's, goes under Environment variables instead.</p>
+      <p class="acct-card-note ev-dom-door">A key lets a program use this environment's data and files as you, up to ten keys each. Keys for other services, like OpenAI or Stripe, go under Environment variables.</p>
       <p class="acct-error" id="evKeyError" hidden></p>
       ${ev.madeKey ? madeKeyHtml(ev.madeKey) : ''}
       ${list}`

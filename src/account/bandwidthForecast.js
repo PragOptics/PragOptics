@@ -48,6 +48,14 @@ export function forecastHtml(f, { label = '', compact = false } = {}) {
   if (!f || !f.worst || !f.best) return '';
   const head = label ? `<strong class="bw-fc-site">${esc(label)}:</strong> ` : '';
   const out = [];
+  // the Environment page's line (2026-12-11): one sentence, the plan above, the link; the card below keeps every figure
+  if (compact && !f.paused) {
+    const left = num(f.worst.left);
+    const pace = f.pace ? (f.pace.thisMonth ? `, pausing ${esc(dayWords(f.pace.pauseAt))} at this pace` : ', enough for the month at this pace') : '';
+    out.push(`${head}<strong>About ${esc(count(f.worst.left))} more full visit${left === 1 ? '' : 's'} this month${pace}.</strong>`);
+    if (f.next) out.push(`On ${esc(planWords(f.next.tier))}, about ${esc(count(f.next.worst.perMonth))} a month.`);
+    return `<div class="bw-forecast is-compact">${out.map((t) => line(t)).join('')}${line(`Estimates. ${EXPLAIN}`, 'bw-fc-note')}</div>`;
+  }
   if (f.paused) {
     const when = f.pace && dayWords(f.pace.pauseAt);
     out.push(`${head}<strong>Paused${when ? ` on ${esc(when)}` : ''}: no visits are served until the month turns or the bandwidth is reset.</strong>`);
