@@ -49,8 +49,9 @@ import { closeBillOf, closeChargeWord } from './closeBill.js';
 import { accessToken } from '../runtime/session.js';
 import { dayWord, money, cents, esc as escapeHtml } from '../ui/words.js';
 
-/** A clock time the platform keeps in UTC ("03:25"), in the viewer's own time on today's date, so daylight saving is
- *  right ("9:25 PM" in Chicago in winter, "10:25 PM" in summer). An unreadable value is shown as it came (2026-12-11). */
+/** A clock time the platform keeps in UTC ("03:25"), in each viewer's own time zone, on today's date so daylight saving
+ *  is right: a viewer in Chicago sees 9:25 PM in winter, one in London 3:25 AM. Never one zone for everyone; an
+ *  unreadable value is shown as it came (2026-12-11). */
 function utcClockToLocal(hhmm, now = new Date()) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
   if (!m) return String(hhmm || '');
