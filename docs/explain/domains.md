@@ -44,6 +44,8 @@ The plan is full. Each plan holds a set number of domains (see What it costs); r
 
 ## Connecting your software at the name
 
+Connect is for your PragOptics software, the Studio app, at your own name. It is not for a website: a website goes live with **Put this website live**, below.
+
 Once a name is verified, **Connect** puts it on your software and asks Azure for a certificate.
 
 If you manage the domain's DNS yourself, the card first shows two more records: a TXT record at asuid.your-name that proves the name to Azure, and a record that points the name at the software: a CNAME for a name like www.example.com, an A record for example.com itself. Add both where you manage the DNS, then press **Connect**.
@@ -52,11 +54,13 @@ If the platform holds the domain's DNS (a name registered here, a name linked th
 
 While Azure issues the certificate, usually a few minutes, the button reads **Check**; press it, or wait, since the platform checks nightly. When it is done, the card reads "Connected: your software opens at" your address, with a certificate that renews on its own. If a record is missing, the card shows Azure's sentence and the button reads **Try again**.
 
-**Disconnect** takes the name off your software. The name stays added and verified, and the platform does not connect it again on its own; **Connect** puts it back any time.
+**Disconnect** takes the name off your software at any point: beside **Check** while the certificate is pending, beside **Try again** after a failed connect, or once connected. Press it twice to confirm. The name stays added and verified, and the platform does not connect it again on its own; **Connect** puts it back any time. Disconnect does not remove records the platform already wrote where the name's DNS is kept.
 
 ## Putting a website live at the name
 
-A website you published in the Studio can open at a verified name. Pick the website and press **Put this website live**; www goes live with it. The card reads "Putting your website live at" the address while it works. If it does not finish, the card says why and the button reads **Try again**.
+A website you published in the Studio can open at a verified name. On the name's row, the card shows three lines: **Website**, the site it will put live (a dropdown when you have more than one); **Now at**, a link to where that site is shared today; and **Goes live at**, the names that will open it: the name and its www, or the name alone for any other subdomain. Press **Put this website live**. The card reads "Putting your website live at" the address while it works. If it does not finish, the card says why and the button reads **Try again**.
+
+Going live costs nothing. The site's visitors count against your plan's monthly bandwidth; past that, the site pauses until the first of the month, or the overage is billed at $0.20 per GB if you turn that on.
 
 ## Let PragOptics run it, step by step
 

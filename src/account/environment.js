@@ -46,7 +46,7 @@ import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
 import { newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
-import { familiesOf, liveHostsOf, familyState, listWords } from './domainFamilies.js';
+import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt } from './domainFamilies.js';
 import { rowShape, innerOf, whenOf, statusOf, cellText, headlineOf } from './dataColumns.js';
 import { mailShort, mailLines } from './rowMail.js';
 // THE MAIL CARD (2026-11-03): who sends, from which mailer, who is told, who decides, the look of the mail; its own module,
@@ -1614,7 +1614,8 @@ function serveCostLine() {
   const e = D.escapeHtml;
   const bw = ev.view?.tenant?.bandwidth;
   const allow = bw && Number(bw.limitBytes) > 0 ? e(gb(Number(bw.limitBytes)).replace(/\.0 GB$/, ' GB')) : '';
-  return `<p class="acct-card-note ev-dom-note">Going live is free. A live site draws on your plan's monthly visitor bandwidth${allow ? ` (${allow} included)` : ''}; past that it pauses until the first of the month, or bills overage at $0.20/GB if you turn that on.</p>`;
+  // The full rule (free to serve; pauses past the allowance until the first, or overage if turned on) is on the Domains page.
+  return `<p class="ev-serve-what">Its visitors count against your plan's monthly bandwidth${allow ? ` (${allow})` : ''}.</p>`;
 }
 
 /** Put a published site live at a verified domain over HTTPS (2026-10-20, the App Service serving app). */
@@ -1669,15 +1670,19 @@ function serveControl(d, { live: liveHosts = null } = {}) {
   if (facts.length === 1) {
     const f = facts[0];
     chooser = `
-      <p class="ev-serve-what">Put <b>${e(f.name)}</b> <span class="adm-muted">(${e(f.kind)}${f.addr ? `, published at ${e(hostOnly(f.addr))}` : ''})</span> live at this domain.</p>
+      <p class="ev-serve-what">Website: <b>${e(f.name)}</b> (${e(f.kind)})</p>
+      ${f.addr ? `<p class="ev-serve-what">Now at: <a href="${e(/^https?:\/\//.test(f.addr) ? f.addr : `https://${f.addr}`)}" class="acct-inline-link" target="_blank" rel="noopener" title="${e(hostOnly(f.addr))}">its share address</a></p>` : ''}
       <input type="hidden" id="svs-${host}" value="${e(f.slug)}" />`;
   } else {
     chooser = `
-      <label class="ev-serve-pick"><span class="adm-muted">Which website?</span>
+      <label class="ev-serve-pick"><span>Website:</span>
         <select class="acct-input acct-select ev-serve-site" id="svs-${host}" aria-label="Website to put live">${facts.map(f => `<option value="${e(f.slug)}">${e(f.name)} — ${e(f.kind)}</option>`).join('')}</select>
       </label>`;
   }
-  return `<div class="ev-serve">${chooser}${serveCostLine()}</div>`
+  // What changes, in plain lines (2026-12-11, Cameron: the faint sentence was not readable): the names it goes live at.
+  const names = goesLiveAt(d.host);
+  const goes = names.length ? `<p class="ev-serve-what">Goes live at: ${names.map(n => `<b>${e(n)}</b>`).join(' and ')}</p>` : '';
+  return `<div class="ev-serve">${chooser}${goes}${serveCostLine()}</div>`
     + stateLead('domain-serve', 'globe', 'Put this website live', { out: ev.serveBusy === d.host, busyWord: 'Going live…' }, `data-host="${host}" data-tip="Put the chosen website live at this domain over HTTPS"`, 'btn-primary');
 }
 
@@ -1780,9 +1785,17 @@ function domainHtml(d, { live = null } = {}) {
       ${manage ? `
       <div class="ev-dom-actions act-row">
         ${verified || (d.hosted && d.hosted.phase !== 'MANAGED') ? '' : stateLead('domain-verify', 'checkCircle', 'Verify', { out: !!checking, busyWord: 'Checking…' }, `data-host="${e(d.host)}" data-tip="Look for the TXT record now"`, 'btn-primary')}
-        ${verified && hosted ? (bs === 'BOUND'
-          ? twoStep('unbind', 'x', 'Disconnect: your software stops opening at this domain', 'Disconnect this domain?')
-          : stateLead('domain-bind', 'link', bs === 'BINDING' ? 'Check' : bs === 'BIND_FAILED' ? 'Try again' : 'Connect', { out: !!busy, busyWord: 'Connecting…' }, `data-host="${e(d.host)}" data-tip="Open your software at this domain, with HTTPS"`, 'btn-primary')) : ''}
+        ${verified && hosted ? (() => {
+          // Disconnect beside Check and Try again too (2026-12-11): whoever pressed Connect takes it back from the card.
+          const cb = connectButtonsFor(bs);
+          return (cb.lead ? stateLead('domain-bind', 'link', cb.lead, { out: !!busy, busyWord: 'Connecting…' }, `data-host="${e(d.host)}" data-tip="Open your software at this domain, with HTTPS"`, 'btn-primary') : '')
+            + (cb.disconnect ? (() => {
+              const tip = bs === 'BOUND' ? 'Your software stops opening at this domain' : 'Stop connecting this domain to your software';
+              // the word, not a bare X (2026-12-11, Cameron's naming rule); the armed press asks once more
+              return armed('unbind') ? twoStep('unbind', 'x', tip, 'Disconnect this domain?')
+                : `<button class="btn btn-sm is-risky" type="button" data-env-action="domain-unbind" data-host="${e(d.host)}" data-tip="${e(tip)}">${ico('x')}<span>Disconnect</span></button>`;
+            })() : '');
+        })() : ''}
         ${verified ? serveControl(d, { live }) : ''}
         ${d.hosted ? (ev.dnsBusy === d.host
           ? stateIcon('domain-dns-cancel', 'undo', 'Hand DNS back', { out: ev.dnsAct === 'cancel', busyWord: 'Handing DNS back…', waiting: ev.dnsAct === 'cancel' ? '' : 'Wait for the DNS change being made' }, `data-host="${e(d.host)}"`)

@@ -87,3 +87,24 @@ export function listWords(items) {
   if (a.length <= 1) return a.join('');
   return a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 }
+
+/** The software buttons on a domain row by its binding state (2026-12-11, Cameron: the card drives a Disconnect, not
+ *  Claude): Connect when not connected; while the certificate is pending (Check) or after a failed connect (Try again),
+ *  Disconnect sits beside it so whoever pressed Connect can take it back; once connected, Disconnect alone. */
+export function connectButtonsFor(bindStatus) {
+  const s = String(bindStatus || "UNBOUND").toUpperCase();
+  if (s === "BOUND") return { lead: "", disconnect: true };
+  if (s === "BINDING") return { lead: "Check", disconnect: true };
+  if (s === "BIND_FAILED") return { lead: "Try again", disconnect: true };
+  return { lead: "Connect", disconnect: false };
+}
+
+/** The names a website goes live at on this row: the name and its www companion (the backend's companionOf: an apex
+ *  brings www, www brings the apex, any other subdomain stands alone). A two-label name is read as the apex. */
+export function goesLiveAt(host) {
+  const h = String(host || "").trim().toLowerCase().replace(/\.+$/, "");
+  if (!h) return [];
+  if (h.startsWith("www.") && h.split(".").length >= 3) return [h, h.slice(4)];
+  if (h.split(".").length === 2) return [h, `www.${h}`];
+  return [h];
+}

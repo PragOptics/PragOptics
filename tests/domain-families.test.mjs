@@ -51,3 +51,19 @@ assert.equal(listWords(["a", "b"]), "a and b");
 assert.equal(listWords(["a", "b", "c"]), "a, b and c");
 assert.deepEqual(familiesOf(null), []);
 console.log("domain-families: ok");
+
+// 2026-12-11 (Cameron: the card, not Claude, drives a Disconnect): while the certificate is pending (Check) or after a
+// failed connect (Try again), Disconnect sits beside it, so whoever pressed Connect can take it back from the card.
+{
+  const { connectButtonsFor, goesLiveAt } = await import("../src/account/domainFamilies.js");
+  assert.deepEqual(connectButtonsFor("UNBOUND"), { lead: "Connect", disconnect: false });
+  assert.deepEqual(connectButtonsFor(""), { lead: "Connect", disconnect: false });
+  assert.deepEqual(connectButtonsFor("BINDING"), { lead: "Check", disconnect: true });
+  assert.deepEqual(connectButtonsFor("BIND_FAILED"), { lead: "Try again", disconnect: true });
+  assert.deepEqual(connectButtonsFor("BOUND"), { lead: "", disconnect: true });
+  // What changes when a website goes live: the name, and its www companion (the backend's companionOf rule).
+  assert.deepEqual(goesLiveAt("shadyease.com"), ["shadyease.com", "www.shadyease.com"]);
+  assert.deepEqual(goesLiveAt("www.shadyease.com"), ["www.shadyease.com", "shadyease.com"]);
+  assert.deepEqual(goesLiveAt("shop.example.com"), ["shop.example.com"], "any other subdomain stands alone");
+  assert.deepEqual(goesLiveAt("Example.COM."), ["example.com", "www.example.com"]);
+}
