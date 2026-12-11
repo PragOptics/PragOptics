@@ -113,7 +113,7 @@ const ACTION_LABEL = {
   'licensing.qualification.ask': 'Asked for Microsoft approval',
   'licensing.qualification.answer': 'Microsoft answered the approval',
   'domain.add': 'Added a domain', 'domain.verify': 'Verified a domain', 'domain.remove': 'Removed a domain',
-  'domain.renewal': 'Changed a domain renewal', 'domain.bind': 'Served the software at a domain', 'domain.unbind': 'Stopped serving at a domain',
+  'domain.renewal': 'Changed a domain renewal', 'domain.bind': 'Connected a domain to the software', 'domain.unbind': 'Disconnected a domain', 'domain.attach': 'Attached a domain', 'domain.move-out': 'Unlocked a domain for transfer',
   'domain.link': 'Linked a domain', 'domain.unlink': 'Unlinked a domain', 'domain.register.retry': 'Tried a domain registration again',
   'connection.add': 'Added a connection', 'connection.remove': 'Removed a connection', 'connection.test': 'Tested a connection',
   'connection.authorize': 'Connection authorized', 'connection.webhook': 'Connection event',

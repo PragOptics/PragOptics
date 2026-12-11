@@ -1713,22 +1713,22 @@ function domainHtml(d, { live = null } = {}) {
   } else if (hosted) {
     const recs = (d.records || []).map(r => recordHtml(r.purpose === 'ownership' ? 'The ownership record for the software' : 'The serving record', r)).join('');
     if (bs === 'BOUND') {
-      body = `<p class="acct-card-note ev-dom-note">Serving at <a href="${e(b.url || `https://${d.host}`)}" target="_blank" rel="noopener">${e(b.url || `https://${d.host}`)}</a> since ${e(D.fmtDate(b.boundAt))}, with a certificate Azure issues and renews. Keep the two records in place.</p>`;
+      body = `<p class="acct-card-note ev-dom-note">Connected: your software opens at <a href="${e(b.url || `https://${d.host}`)}" target="_blank" rel="noopener">${e(b.url || `https://${d.host}`)}</a> since ${e(D.fmtDate(b.boundAt))}, with a certificate Azure issues and renews. Keep the two records in place.</p>`;
     } else if (bs === 'BINDING') {
       body = `<p class="acct-card-note ev-dom-note">Proven ${e(D.fmtDate(d.verifiedAt))}. The certificate for this name is being issued; that usually takes a few minutes, sometimes longer. ${manage ? 'Press Check to see whether it is done; the platform also checks nightly.' : 'The platform checks nightly.'}</p>`;
     } else if (bs === 'BIND_FAILED') {
       body = `
-      <p class="acct-error ev-dom-note">Binding did not complete: ${e(b.error || 'Azure did not say why.')}</p>
+      <p class="acct-error ev-dom-note">Connecting did not complete: ${e(b.error || 'Azure did not say why.')}</p>
       <p class="acct-card-note ev-dom-note">${platformWrites ? `${writesLine} and has written the records; DNS can take up to an hour to show. It tries again nightly, or now with Try again.` : 'Check the two records below, give DNS a few minutes, then press Try again.'}</p>
       ${recs}`;
     } else {
       body = `
-      <p class="acct-card-note ev-dom-note">Proven ${e(D.fmtDate(d.verifiedAt))}. ${platformWrites ? `${writesLine} and points it at the software on its own: binding starts within a day, or now with Bind.` : 'Create these two records where you manage the domain’s DNS, then press Bind. The software then serves your site at this name, with a certificate Azure issues and renews.'}</p>
+      <p class="acct-card-note ev-dom-note">Proven ${e(D.fmtDate(d.verifiedAt))}. ${platformWrites ? `${writesLine} ${b.auto === false ? 'and leaves its records as they are until you press Connect. Connect writes the two records and your software opens at this name.' : 'and connects it to your software on its own within a day, or now with Connect.'}` : 'Create these two records where you manage the domain’s DNS, then press Connect. Your software then opens at this name, with a certificate Azure issues and renews.'}</p>
       ${platformWrites ? '' : recs}`;
     }
   } else if (d.cname) {
     body = `
-      <p class="acct-card-note ev-dom-note">Proven ${e(D.fmtDate(d.verifiedAt))}. Point the name at the software with this record, and it serves your site.</p>
+      <p class="acct-card-note ev-dom-note">Proven ${e(D.fmtDate(d.verifiedAt))}. Add this record where you manage the domain’s DNS, and your software opens at this name.</p>
       ${recordHtml('The serving record', d.cname)}`;
   } else {
     // Verified, software not hosted here: this domain is a place to put a published WEBSITE live.
@@ -1750,7 +1750,7 @@ function domainHtml(d, { live = null } = {}) {
       : moved
         ? `<div class="ev-link-box"><code class="ev-code">${e(moved.authCode)}</code>${iconBtn('domain-copy', 'copy', 'Copy the transfer code', `data-text="${e(moved.authCode)}"`)}</div>
       <p class="acct-card-note ev-dom-note">${e(moved.note || '')}${moved.authCodeExpires ? ` The code expires ${e(D.fmtDate(moved.authCodeExpires))}.` : ''}</p>`
-        : `<div class="ev-dom-actions"><button class="btn btn-sm ${moArmed ? 'is-armed' : ''}" type="button" data-env-action="domain-moveout" data-host="${e(d.host)}" data-tip="${moArmed ? 'Press again to unlock it and show the transfer code' : 'Move this domain to another registrar'}">${ico('lock')}<span>${moArmed ? 'Unlock and show the code?' : 'Move away'}</span></button></div>`;
+        : `<div class="ev-dom-actions"><button class="btn btn-sm ${moArmed ? 'is-armed' : ''}" type="button" data-env-action="domain-moveout" data-host="${e(d.host)}" data-tip="${moArmed ? 'Press again to unlock it and show the transfer code' : 'Transfer this domain to another registrar'}">${ico('lock')}<span>${moArmed ? 'Unlock and show the transfer code?' : 'Transfer'}</span></button></div>`;
     body += `
       <p class="acct-card-note ev-dom-note">${atSpaceship ? 'Registered at Spaceship, an ICANN-accredited registrar, through PragOptics' : 'Registered through PragOptics'}${r.expiresAt ? `, current term ends ${e(D.fmtDate(r.expiresAt))}` : ''}. ${r.autoRenew ? (Number.isInteger(r.renewalCents) ? `Renews yearly at ${e(money(r.renewalCents))}, the registrar’s renewal price passed through, charged to your account a month ahead.` : 'Renews yearly at the registrar’s price that day, charged to your account a month ahead.') : 'Renewal is off: the name expires at the end of its term unless you turn renewal back on.'}</p>
       ${owner ? `
@@ -1774,22 +1774,23 @@ function domainHtml(d, { live = null } = {}) {
         <span class="ev-dom-host">${e(d.host)}</span>
         ${d.hosted ? hostedTag(d.hosted) : domainTag(d)}
         ${linked ? '<span class="acct-tag">linked</span>' : d.registrar ? '<span class="acct-tag">registered here</span>' : ''}
-        ${d.addedBy ? `<span class="ev-dom-when">connected by ${e(d.addedBy)} ${e(D.fmtDate(d.addedAt))}</span>` : ''}
+        ${d.addedBy ? `<span class="ev-dom-when">added by ${e(d.addedBy)} ${e(D.fmtDate(d.addedAt))}</span>` : ''}
       </div>
       ${body}
       ${manage ? `
       <div class="ev-dom-actions act-row">
         ${verified || (d.hosted && d.hosted.phase !== 'MANAGED') ? '' : stateLead('domain-verify', 'checkCircle', 'Verify', { out: !!checking, busyWord: 'Checking…' }, `data-host="${e(d.host)}" data-tip="Look for the TXT record now"`, 'btn-primary')}
         ${verified && hosted ? (bs === 'BOUND'
-          ? twoStep('unbind', 'x', 'Unbind: stop serving the software at this domain', 'Stop serving here?')
-          : stateLead('domain-bind', 'link', bs === 'BINDING' ? 'Check' : bs === 'BIND_FAILED' ? 'Try again' : 'Bind', { out: !!busy, busyWord: 'Working…' }, `data-host="${e(d.host)}" data-tip="Serve the software at this domain"`, 'btn-primary')) : ''}
+          ? twoStep('unbind', 'x', 'Disconnect: your software stops opening at this domain', 'Disconnect this domain?')
+          : stateLead('domain-bind', 'link', bs === 'BINDING' ? 'Check' : bs === 'BIND_FAILED' ? 'Try again' : 'Connect', { out: !!busy, busyWord: 'Connecting…' }, `data-host="${e(d.host)}" data-tip="Open your software at this domain, with HTTPS"`, 'btn-primary')) : ''}
         ${verified ? serveControl(d, { live }) : ''}
         ${d.hosted ? (ev.dnsBusy === d.host
           ? stateIcon('domain-dns-cancel', 'undo', 'Hand DNS back', { out: ev.dnsAct === 'cancel', busyWord: 'Handing DNS back…', waiting: ev.dnsAct === 'cancel' ? '' : 'Wait for the DNS change being made' }, `data-host="${e(d.host)}"`)
           : twoStep('dns-cancel', 'undo', 'Hand DNS back to where it was', 'Hand DNS back?')) : ''}
         ${linked ? iconBtn('domain-unlink', 'link', 'Unlink: manage its records yourself again', `data-host="${e(d.host)}"`) : ''}
         ${d.registrar
-          ? twoStep('remove', 'trash', 'Cancel and delete this domain at the registrar. If a refund is due, it is handled by our team.', 'Cancel & delete?')
+          // A domain held at Spaceship is never deleted from here (2026-12-11): Transfer, or renewal off, is the way out.
+          ? (d.registrar.provider === 'spaceship' ? '' : twoStep('remove', 'trash', 'Cancel and delete this domain at the registrar. If a refund is due, it is handled by our team.', 'Cancel & delete?'))
           : twoStep('remove', 'trash', 'Remove this domain', 'Remove?')}
       </div>` : ''}
     </div>`;
@@ -1841,7 +1842,7 @@ function domainFamilyHtml(fam) {
     <div class="ev-dom ev-dom-family">
       <div class="ev-dom-head">
         <span class="ev-dom-host">${e(fam.host)}</span>${tags}
-        ${p.addedBy ? `<span class="ev-dom-when">connected by ${e(p.addedBy)} ${e(D.fmtDate(p.addedAt))}</span>` : ''}
+        ${p.addedBy ? `<span class="ev-dom-when">added by ${e(p.addedBy)} ${e(D.fmtDate(p.addedAt))}</span>` : ''}
       </div>
       ${sentence}${list}${needs}${source}${actions}
     </div>`;
@@ -2050,9 +2051,9 @@ function domainsHtml() {
       if (ev.domTab === 'connect') inner = `
         <div class="ev-dom-row">
           <input class="acct-input" type="text" id="evDomainHost" maxlength="253" placeholder="example.com" autocomplete="off" spellcheck="false" autocapitalize="off" ${full ? 'disabled' : ''} />
-          ${leadBtn('domain-add', 'plus', 'Connect', full ? 'disabled' : '', 'btn-primary')}
+          ${leadBtn('domain-add', 'plus', 'Add', full ? 'disabled' : '', 'btn-primary')}
         </div>
-        <p class="acct-card-note ev-dom-door">Enter the domain you own, like example.com. We give you one TXT record to add at your registrar; nothing else changes. Then press Verify. When you put a website live on it, www goes live with it.${full ? ' This plan is full: remove one to connect another, or move up a plan.' : ''}</p>`;
+        <p class="acct-card-note ev-dom-door">Enter the domain you own, like example.com. We give you one TXT record to add at your registrar; nothing else changes. Then press Verify. When you put a website live on it, www goes live with it.${full ? ' This plan is full: remove one to add another, or move up a plan.' : ''}</p>`;
       else if (ev.domTab === 'link') inner = linkDoorHtml(full);
       else if (ev.domTab === 'dns') inner = dnsDoorHtml(full);
       door = `${waysBar}${inner}`;
@@ -3458,10 +3459,10 @@ async function bindDomain(host) {
     const r = await post(`${ENV_URL}/domains/bind`, { host });
     ev.binding = '';
     await loadDomains();
-    if (r.outcome === 'failed') D.showError('evDomainError', r.domain?.binding?.error || 'Binding did not complete.');
+    if (r.outcome === 'failed') D.showError('evDomainError', r.domain?.binding?.error || 'Connecting did not complete.');
   } catch (ex) {
     ev.binding = ''; paintDomains();
-    D.showError('evDomainError', errText(ex, 'Binding did not run.'));
+    D.showError('evDomainError', errText(ex, 'Connecting did not run.'));
   }
 }
 
@@ -3481,9 +3482,9 @@ async function unbindDomain(host, btn = null) {
   disarmDomain();
   if (btn?.disabled) return;
   D.showError('evDomainError', '');
-  const done = busy(btn, 'Unbinding…');
+  const done = busy(btn, 'Disconnecting…');
   try { await post(`${ENV_URL}/domains/unbind`, { host }); await loadDomains(); }
-  catch (ex) { paintDomains(); D.showError('evDomainError', errText(ex, 'Could not unbind that domain.')); }
+  catch (ex) { paintDomains(); D.showError('evDomainError', errText(ex, 'Could not disconnect that domain.')); }
   finally { done(); }
 }
 
@@ -3495,7 +3496,7 @@ function attachHtml() {
   if (!(myRole() === 'agent' || staff)) return '';
   return `
     <div class="ev-dom-attach">
-      <p class="acct-card-note">Attach a domain already in the PragOptics Spaceship account to this environment. Spaceship's auto-renew is turned off, its DNS stays as it is, and renewals bill the owner a month ahead.</p>
+      <p class="acct-card-note">Attach a domain already in the PragOptics Spaceship account to this environment. Spaceship's auto-renew is turned off, its DNS stays as it is until someone presses Connect, and renewals bill the owner a month ahead.</p>
       <div class="ev-dom-row">
         <input class="acct-input" type="text" id="evAttachHost" maxlength="253" placeholder="example.com" autocomplete="off" spellcheck="false" autocapitalize="off" ${ev.attachBusy ? 'disabled' : ''} />
         ${stateLead('domain-attach', 'plus', 'Attach', { out: !!ev.attachBusy, busyWord: 'Attaching…' }, '', 'btn-primary')}
