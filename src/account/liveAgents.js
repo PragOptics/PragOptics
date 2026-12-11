@@ -136,7 +136,7 @@ function paint() {
       cards.push(agentsCard());
     } else {
       // an agent's own desk: the open cases they may answer, scoped to them; plus how they get paid
-      lead = 'Your agent desk. These are the open cases you can answer. Take one to join that environment, then switch to it at the top of the panel to work.';
+      lead = 'Your agent desk: the cases agents are working on, and the open cases you can take.';
       cards.push(activeCard());
       cards.push(queueCard());
     }
@@ -315,7 +315,7 @@ function agentsCard() {
 function activeCard() {
   const owner = isPlatformOwner();
   const body = `
-    <p class="acct-card-note">${owner ? 'Every case an agent holds across the platform: who has it, and for how long. History keeps the closed cases.' : 'The cases agents hold now. Yours carries the door into its environment. History keeps the closed cases.'}</p>
+    <p class="acct-card-note">${owner ? 'Every case an agent holds across the platform: who has it, and for how long. History keeps the closed cases.' : 'Cases agents are working on now. Yours opens its environment. Closed cases are under History.'}</p>
     ${activeCasesHtml({ queue: la.reqs?.queue, closed: la.closed, closedError: la.closedErr, filter: la.caseFilter, view: listView('agent-active'), me: myId(), formatDate: when, historyShown: la.historyShown })}`;
   return card({ key: 'active', icon: 'activity', title: 'Active', summary: casesSummary(la.reqs?.queue).active, body, startOpen: true });
 }
@@ -324,7 +324,7 @@ function queueCard() {
   const owner = isPlatformOwner();
   const waiting = caseGroups(la.reqs?.queue).open.length;
   const body = `
-    <p class="acct-card-note">${owner ? 'Every request for a live hand across the platform, the longest wait first. Take one to join that environment as an agent, then switch to it to work.' : 'Open cases you can answer, the longest wait first. Take one to join that environment as an agent, then switch to it to work.'}</p>
+    <p class="acct-card-note">${owner ? 'Every request for a live hand across the platform, the longest wait first. Take one to join that environment as an agent, then switch to it to work.' : 'The longest wait first. Take one to join that environment, then switch to it at the top of the panel to work.'}</p>
     ${openCasesHtml({ queue: la.reqs?.queue, view: listView('agent-requests'), busy: la.busy, owner, me: myId(), formatDate: when })}`;
   // a request that waits on an agent shows itself; with nothing waiting the section stays a folded line that says so
   return card({ key: 'queue', icon: 'bell', title: owner ? 'Requests across the platform' : 'Open cases', summary: casesSummary(la.reqs?.queue).open, body, startOpen: waiting > 0 });

@@ -171,22 +171,22 @@ const APPROVED_SAID = {
 };
 const APPROVAL_SAID = {
   approved: APPROVED_SAID.unknown,
-  'wrong-tenant': "Microsoft approved a different tenant than the one this item is for, so the item stays open. Press Approve at Microsoft again and sign in with that tenant's administrator account. The approval given in the other tenant stays there until its administrator removes it.",
-  declined: 'The approval at Microsoft was not given, so nothing changed and the item stays open. Press Approve at Microsoft again when you are ready.',
-  failed: 'Microsoft did not finish the approval, so the item stays open. Press Approve at Microsoft to try again.',
-  expired: 'The approval took longer than ten minutes, so it was not accepted and the item stays open. Press Approve at Microsoft for a fresh page.',
+  'wrong-tenant': "Microsoft approved a different tenant than the one this item is for, so the item stays open. Try again and sign in with that tenant's administrator account. The approval given in the other tenant stays there until its administrator removes it.",
+  declined: 'The approval at Microsoft was not given, so nothing changed and the item stays open. Try again when you are ready.',
+  failed: 'Microsoft did not finish the approval, so the item stays open. Try again.',
+  expired: 'The approval took longer than ten minutes, so it was not accepted and the item stays open. Try again for a fresh page.',
   superseded: 'Microsoft answered an approval page that a later press replaced, or one already answered, so nothing was recorded. The item below says where it stands.'
 };
 // Back from Connect this tenant's page (Pax8 Part 2, decision 16; functions/environmentLicensingTenant.js consent, the
 // operator's leg): the same address with approval=tenant. The item's own note says what happened when it stays open.
 const TENANT_SAID = {
   connected: 'Microsoft approved it and the tenant is connected. The item moved to the Resolved tab; the subscriber\'s seats get their mailboxes on the next hourly pass.',
-  declined: 'The approval at Microsoft was not given, so nothing changed and the item stays open. Press Connect this tenant again when you are ready.',
-  failed: 'Microsoft did not finish the approval, so the item stays open. Its note says what came back; press Connect this tenant to try again.',
-  unproven: 'Microsoft reported an approval, but the platform\'s token for that tenant is still refused; Microsoft can take a minute to apply it. Press Connect this tenant again in a minute.',
+  declined: 'The approval at Microsoft was not given, so nothing changed and the item stays open. Try again when you are ready.',
+  failed: 'Microsoft did not finish the approval, so the item stays open. Its note says what came back. Try again.',
+  unproven: 'Microsoft reported an approval, but the platform\'s token for that tenant is still refused; Microsoft can take a minute to apply it. Try again in a minute.',
   taken: 'That Microsoft organization is already connected to another environment, so nothing was recorded. The item\'s note says which.',
-  changed: 'The environment\'s tenant changed since the page was opened, so nothing was recorded. Press Connect this tenant again.',
-  expired: 'That page had been used or was more than ten minutes old, so nothing was recorded. Press Connect this tenant for a fresh one.',
+  changed: 'The environment\'s tenant changed since the page was opened, so nothing was recorded. Try again.',
+  expired: 'That page had been used or was more than ten minutes old, so nothing was recorded. Try again for a fresh one.',
   missing: 'The environment of that item no longer exists.'
 };
 /** Microsoft's answer to the operator's approval or connect page, read once: its sentence, or '' when this visit is not that return. */
