@@ -147,7 +147,7 @@ function meterHtml(d) {
   // a free site's total IS the logs' count, so logs that could not be read leave it behind (paid totals come from the
   // account's own metric and only the per-site list waits)
   return isFree(d) && splitUnavailable(d)
-    ? `${meter}<p class="acct-card-note bw-line">The latest traffic could not be counted yet, so this figure may be behind. It is counted once a night.</p>`
+    ? `${meter}<p class="acct-card-note bw-line">The latest traffic could not be counted yet, so this figure may be behind.</p>`
     : meter;
 }
 
@@ -313,7 +313,7 @@ function bodyHtml(d) {
     <p class="acct-error" id="bwError" ${bw.error ? '' : 'hidden'}>${esc(bw.error)}</p>
     <p class="acct-card-note bw-msg" role="status" ${bw.note ? '' : 'hidden'}>${esc(bw.note)}</p>
     ${historyHtml(d)}
-    <p class="lic-hint">${free ? 'Your free site\'s bandwidth is counted once a night.' : 'Bandwidth is read from Azure once a night, and every hour once the sites pass 75 percent of the allowance.'}</p>`;
+    <p class="lic-hint">${free ? 'Your free site\'s bandwidth is counted once a night.' : 'Bandwidth is counted once a night, and every hour once the sites pass 75 percent of the allowance.'}</p>`;
 }
 
 function paint() {

@@ -87,7 +87,7 @@ export function phase2Lead() {
   return `
     <div class="lic-wiz-lead">
       <p class="lic-wiz-lead-head">One sign-in, and the rest is automatic</p>
-      <p class="acct-card-note">Microsoft asks you to approve PragOptics before it lets us set anything up in your tenant. It is the one step only you can do. Sign in once with the administrator login Microsoft emailed you, grant PragOptics permission to manage your tenant, and the moment you do, we connect it and build your mailbox for you.</p>
+      <p class="acct-card-note">Microsoft needs your approval before PragOptics can set anything up, and only you can give it. Sign in with the administrator login Microsoft emailed you and approve; PragOptics then connects your tenant and builds your mailbox.</p>
     </div>`;
 }
 

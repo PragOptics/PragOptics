@@ -513,7 +513,7 @@ function sandboxSetupHtml(v) {
   return `
     <section class="acct-card">
       <h3 class="acct-card-h">A place to build and test</h3>
-      <p class="acct-card-note">A sandbox is a second environment of your own: its own storage account, its own vault, its own connected accounts. Build and test here with test keys, and nothing touches what your customers use. When you are ready, the software pushes your work live. ${explainLink('environment', 'How your environment works')}</p>
+      <p class="acct-card-note">A sandbox is a second environment of your own for building and testing with test keys. Nothing in it touches what your customers use. ${explainLink('environment', 'How your environment works')}</p>
       ${canSetup
         ? `<div class="acct-actions-row">${stateLead('sandbox-setup', 'plus', 'Set up a sandbox', { out: !!ev.sandboxBusy, busyWord: 'Setting up…' }, '', 'btn-primary')}</div>`
         : `<p class="acct-card-note ev-note">The owner or an admin sets up the sandbox. Once it exists, it shows here for the team's builders.</p>`}
@@ -628,7 +628,7 @@ function emptyHtml(view) {
     return `
       <section class="acct-card">
         <h3 class="acct-card-h">Your environment is being set up.</h3>
-        <p class="acct-card-note">It happens on its own within a moment of signing in: a place for your data, your files and your keys, with the allowance your plan carries. Press Refresh, or set it up now.</p>
+        <p class="acct-card-note">This happens on its own within a moment of signing in: a place for your data, files and keys.</p>
         <div class="acct-actions-row act-row">${leadBtn('provision', 'zap', 'Set it up now', '', 'btn-primary')}${refreshCtl()}</div>
         <p class="acct-error" id="evProvError" hidden></p>
       </section>`;
@@ -1343,7 +1343,7 @@ function aiHtml() {
         ? `<p class="acct-card-note ev-note">Your <b>${ownName}</b> account is connected. On it, answers are on your own bill and nothing of the platform's limits them; the caps you set per assistant below are the only limits. This month: ${e(String(month.ownCalls || 0))} answers, about ${e(dollars(month.ownCostCents || 0))} at the provider's rates. Manage the account under Connected accounts on the Environment tab.</p>`
         : `<p class="acct-card-note ev-note">${isOwner ? 'You can connect' : 'The owner can connect'} an OpenAI, Google, Anthropic or compatible account under Connected accounts on the Environment tab. Answers then run on that account and that bill.</p>`}
       ${own && isOwner ? `<div class="ev-key-row"><input class="acct-input" type="number" id="evAiOwnCap" min="0" step="0.01" value="${a.ownCapCents ? e((a.ownCapCents / 100).toFixed(2)) : ''}" placeholder="no limit" aria-label="Monthly limit on your own account, in dollars" /> ${leadBtn('ai-own-cap', 'save', 'Set the limit', '')}</div>
-      <p class="acct-card-note ev-dom-door">A limit in dollars on what this environment may spend on your own account through PragOptics each month, by the provider's estimate; blank is none. At the limit your account stops answering here${source === 'own' ? '' : ', and platform credit answers instead'}.</p>` : ''}
+      <p class="acct-card-note ev-dom-door">The most this environment may spend on your own AI account each month, by the provider's estimate. Leave it blank for no limit. At the limit your account stops answering here${source === 'own' ? '' : ', and platform credit answers instead'}.</p>` : ''}
       <h4 class="acct-card-sub">Platform credit</h4>
       <div class="use-row ev-meter">
         <div class="use-head"><span class="use-name">Balance</span><span class="use-val">${e(dollars(bal))}</span></div>
@@ -1365,8 +1365,8 @@ function aiHtml() {
           </tbody>
         </table>
       </div>
-      <p class="acct-card-note ev-note">Per answer is a typical question and answer, about 2,000 words in and 400 out. Spent adds what platform credit was charged and, on your own account, the provider's estimate.${onOwn ? 'On your own account the figure is the provider\'s rate, an estimate for your eyes.' : 'On platform credit it is what comes off your balance.'} The Studio picks the model on each call.</p>` : ''}
-      <p class="acct-card-note ev-note">Answers come from this environment's own knowledge files and its installed modules on the lane, nothing else. AI answers can be wrong: check anything that matters.</p>
+      <p class="acct-card-note ev-note">Per answer is a typical question and answer, about 2,000 words in and 400 out. Spent is the platform credit charged${onOwn ? ', plus your own account\'s use at the provider\'s rate (an estimate)' : ', which is what comes off your balance'}. The Studio picks the model for each call.</p>` : ''}
+      <p class="acct-card-note ev-note">Answers come only from this environment's knowledge files and installed modules. AI can be wrong: check anything that matters.</p>
       ${budgetHtml(manage)}`}`;
   }
   return cardHtml({
@@ -2766,7 +2766,7 @@ function connectionsHtml() {
                 <td colspan="5" data-th="Supplier link">
                   <div class="ev-link-box"><code class="ev-code">${e(ev.shopifyLink)}</code>${iconBtn('domain-copy', 'copy', 'Copy the link', `data-text="${e(ev.shopifyLink)}"`)}</div>
                   <div class="ev-key-row ev-invite-row"><input class="acct-input" type="email" inputmode="email" autocomplete="off" placeholder="supplier@email.com" aria-label="The Shopify store administrator’s designated email address" id="evShopInvite-${e(c.id)}">${doorBtn('conn-shopify-email', 'send', 'Email it to them', 'Sending…', 'We email this link to your supplier from your own mailer', `data-id="${e(c.id)}" data-shop="${e(c.detail?.shop || '')}"`)}</div>
-                  <p class="acct-card-note ev-note">Copy and send the link, or enter the Shopify store administrator’s designated email address to send it from your own mailer. They review and approve access independently in Shopify. The row reads connected after approval.</p>
+                  <p class="acct-card-note ev-note">Send the link to the store’s Shopify administrator, or enter their email to send it from your mailer. Once they approve in Shopify, the row says connected.</p>
                 </td>
               </tr>` : ''}`; }).join('')}
           </tbody>
@@ -2812,13 +2812,13 @@ function connectionsHtml() {
     else if (pick === 'm:shippo' && !switchShippo && !has(c => isManagedShippo(c) && !c.detail.historyOnly)) door = shippoSwitchHtml(null);
     else if (pick === 'm:microsoft') door = `
         <div class="ev-key-row">${stateLead('conn-microsoft-start', 'external', 'Connect Microsoft 365', { out: ev.connBusy && !ev.connRow, busyWord: 'Opening with Microsoft…', waiting: pickWait }, '', 'btn-primary')}</div>
-        <p class="acct-card-note ev-dom-door">Sign in at Microsoft with a work or school account in your organization and approve PragOptics. It asks Microsoft only to read: your profile and the SharePoint sites that account can open, so the software can import their lists and Excel workbooks. Your organization's Microsoft administrator may have to approve it first.</p>`;
+        <p class="acct-card-note ev-dom-door">Sign in with a work or school Microsoft account and approve PragOptics. It only reads your profile and the SharePoint sites you can open, to import their lists and workbooks. Your Microsoft administrator may need to approve it first.</p>`;
     else if (pick === 'm:github-app') door = `
         <div class="ev-key-row">${stateLead('conn-github-app-start', 'external', 'Install on GitHub', { out: ev.connBusy && !ev.connRow, busyWord: 'Opening GitHub…', waiting: pickWait }, '', 'btn-primary')}</div>
-        <p class="acct-card-note ev-dom-door">GitHub asks where to install PragOptics, your account or an organization, and which repositories it may reach. No token to paste: the platform asks GitHub for a short-lived one whenever it archives to a repository or imports from one. Remove the app at GitHub any time and the connection says so.</p>`;
+        <p class="acct-card-note ev-dom-door">GitHub asks where to install PragOptics and which repositories it may use. There is no token to paste, and you can remove the app at GitHub any time.</p>`;
     else if (pick === 'm:google') door = `
         <div class="ev-key-row">${stateLead('conn-google-start', 'external', 'Sign in at Google', { out: ev.connBusy && !ev.connRow, busyWord: 'Opening with Google…', waiting: pickWait }, '', 'btn-primary')}</div>
-        <p class="acct-card-note ev-dom-door">Sign in with your Google account and approve PragOptics, then pick the Google Cloud project that pays for the answers. The project needs the Generative Language API enabled and billing set up in Google AI Studio; Google asks that of every project. Your assistants then run on your Google account and bill, with no key to make.</p>`;
+        <p class="acct-card-note ev-dom-door">Sign in with Google, approve PragOptics, and pick the Google Cloud project that pays for the answers. That project needs the Generative Language API turned on and billing set up in Google AI Studio. No key to make.</p>`;
     else if (pick === 'm:shopify') door = shopifyDoorHtml(e, pickWait);
     else if (picked) door = `${connFieldsHtml(picked)}<div class="ev-key-row">${stateLead('conn-add', 'plug', 'Connect', { out: ev.connBusy && !ev.connRow, busyWord: `Checking with ${picked.label}…`, waiting: pickWait }, '', 'btn-primary')}</div>`;
     form = `
@@ -2936,7 +2936,7 @@ function archiveHtml() {
     key: 'archive', icon: 'upload', title: 'Archive', summary, explain,
     body: `
       ${form}
-      <p class="acct-card-note ev-dom-door">One commit on your own GitHub with this environment's work: projects, tables, files, installs, connected accounts. Never a credential. Nothing in the repository is ever deleted by an archive; the scheduled runs take the live lane.</p>
+      <p class="acct-card-note ev-dom-door">Saves this environment's projects, tables, files, installs and connected accounts as one commit on your GitHub, never a password or key. An archive never deletes anything in the repository; scheduled archives save Live.</p>
       <p class="acct-error" id="evArchiveError" hidden></p>
       ${ev.archiveStatus ? `<p class="acct-card-note" id="evArchiveStatus">${e(ev.archiveStatus)}</p>` : ''}
       ${last}`

@@ -1004,7 +1004,7 @@ async function renderProfile(main) {
       <div class="av-edit">
         ${avatarHtml(cachedPing()?.user, 60)}
         <div class="av-edit-main">
-          <p class="acct-card-note ev-dom-door">A photo of you, so the people you interact with see who they are talking to. No photo shows the default alien, and it carries to the studio.</p>
+          <p class="acct-card-note ev-dom-door">Shown to the people you work with, here and in the Studio. Without one, the alien shows.</p>
           <div class="acct-add-row act-row">
             <label class="btn btn-sm btn-lead btn-primary av-pick">${ico('upload')}<span>Choose photo</span><input type="file" id="acctAvatarFile" accept="image/*" hidden></label>
             ${cachedPing()?.user?.avatar ? iconBtn({ acct: 'avatar-remove' }, 'trash', 'Remove the photo, back to the alien') : ''}
@@ -1028,7 +1028,7 @@ async function renderProfile(main) {
         <span class="ev-switch-track" aria-hidden="true"><span class="ev-switch-thumb"></span></span>
         <span class="ev-switch-text">Reduce noise ${noise === 'reduced' ? 'on' : 'off'}</span>
       </label>
-      <p class="acct-card-note ev-dom-door">Remembered on your account, so the site looks the same wherever you sign in. Reduce noise hides the explanations under the cards and the How-it-works links; every button, form and field stays.</p>
+      <p class="acct-card-note ev-dom-door">Saved to your account, so it looks the same wherever you sign in. Reduce noise hides the explanations under the cards; every button and field stays.</p>
       <p class="acct-error" id="acctThemeError" hidden></p>` })}
     ${cardHtml({ key: 'profile:emails', icon: 'mail', title: 'Email addresses', summary: 'loading', body: `
       <ul class="acct-alias-list" id="acctAliasList"><li class="acct-loading">Loading…</li></ul>
@@ -1068,7 +1068,7 @@ async function renderProfile(main) {
       <p class="acct-card-note ev-dom-door">Changing it signs out every other device.</p>
       <p class="acct-error" id="acctPasswordError" hidden></p>` })}
     ${cardHtml({ key: 'profile:close', icon: 'alert', title: 'Close account', summary: 'permanent', danger: true, body: `
-      <p class="acct-card-note ev-dom-door">Closing is permanent: it signs you out everywhere, removes your sign-in, and ends any subscription of yours now, with no refund for the rest of a paid period. If you own your environment, closing also takes down every site it published, and a Microsoft license still under commitment is paid to the end of its commitment on your final bill; the amount is shown before you confirm. If you are a member of someone else's team, only your own sign-in goes: the team keeps its environment and its sites as they are. To keep service until the period ends, cancel on Billing instead.</p>
+      <p class="acct-card-note ev-dom-door">Closing is permanent. It signs you out everywhere and ends your subscription now, with no refund for the rest of a paid period. If you own your environment, its sites go down and a committed Microsoft license is billed to the end of its term (the amount is shown before you confirm). On someone else's team, only your own sign-in goes. To keep service until the period ends, cancel on Billing instead.</p>
       <div class="acct-add-row">
         ${leadBtn({ acct: 'close-account' }, 'alert', 'Close my account', 'data-tip="Opens a confirmation step; nothing changes until you confirm there"', 'is-danger')}
       </div>
@@ -2281,7 +2281,7 @@ function subNotSubscribedHtml(data) {
         ? `You chose the ${escapeHtml(reqLabel)}, but it is not active yet. Add a payment method to finish subscribing.`
         : status === 'CANCELED'
           ? 'Your subscription has ended and you are on the Free tier. Subscribe again any time.'
-          : 'You are on the Free tier. Subscribe for cloud sync, API access with your own keys, and a provisioned workspace.';
+          : 'You are on Free. A paid plan adds storage, bandwidth, connected accounts and environment variables.';
   return `
     <section class="acct-card">
       <div class="acct-plan">

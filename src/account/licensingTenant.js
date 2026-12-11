@@ -149,7 +149,7 @@ export function tenantHtml() {
   const editing = !gate && p.canNameTenant && (!named || lc.tnEdit);
   let inner;
   if (gate) inner = p.canNameTenant && !v.readOnly ? formHtml(v, m, gate)
-    : '<p class="acct-card-note">The owner names your Microsoft tenant here once the licensing account is created: a new one Microsoft makes for your business, or one your business already has.</p>';
+    : '<p class="acct-card-note">The owner picks your Microsoft tenant here once licensing is set up: a new one, or one your business already has.</p>';
   else if (editing) inner = formHtml(v, m, '');
   else if (!named) inner = p.isOwner
     ? `<p class="acct-card-note">${e(v.readOnlyWhy || 'The tenant cannot be named right now.')}</p>`
@@ -501,11 +501,11 @@ export function myMailboxHtml() {
       <div class="lic-pw" role="group" aria-label="Your first password">
         <label class="acct-label" for="licMbPw">Your first password</label>
         <div class="lic-pw-row"><input class="acct-input ev-code" id="licMbPw" type="text" readonly value="${e(pw.password)}" autocomplete="off" spellcheck="false" autocapitalize="off">${iconBtn({ lic: 'mb-pw-copy' }, 'copy', 'Copy the password')}</div>
-        <p class="acct-card-note ev-note is-bad">Copy it now and keep it somewhere safe until you sign in. It is not kept anywhere any more, so it cannot be shown again. Microsoft asks you to choose your own password the first time you sign in.</p>
+        <p class="acct-card-note ev-note is-bad">Copy it now: it cannot be shown again. Microsoft asks you to choose your own password the first time you sign in.</p>
         <div class="acct-actions-row">${leadBtn({ lic: 'mb-pw-hide' }, 'check', 'I have kept it: hide it')}</div>
       </div>`;
   else if (mine.firstPasswordWaiting) first = `
-      <p class="acct-card-note">Your first password is waiting for you. It is shown once, then deleted, so have somewhere safe to keep it before you press. Microsoft asks you to choose your own password the first time you sign in.</p>
+      <p class="acct-card-note">Your first password is ready. It is shown once, then deleted, so have somewhere safe to keep it.</p>
       <div class="acct-actions-row">${reqLead('mb-pw', { lic: 'mb-pw' }, 'lock', 'Show my first password', 'Getting it…', '', 'btn-primary')}</div>`;
   else if (mine.firstPasswordFailed) first = '<p class="acct-card-note ev-note is-bad">Your first password could not be kept for you. Reset it below and a new one waits here.</p>';
   else if (mine.firstPasswordShownAt) first = `<p class="acct-card-note">You saw your first password on ${e(dayWord(mine.firstPasswordShownAt))}; it is no longer kept. If you did not keep it, reset it below.</p>`;
@@ -617,10 +617,10 @@ function adminAskHtml(m, p) {
       <div class="lic-pw" role="group" aria-label="The first password">
         <label class="acct-label" for="licTnAdminPw">First password</label>
         <div class="lic-pw-row"><input class="acct-input ev-code" id="licTnAdminPw" type="text" readonly value="${e(pw.password)}" autocomplete="off" spellcheck="false" autocapitalize="off">${iconBtn({ lic: 'tn-admin-pw-copy' }, 'copy', 'Copy the password')}</div>
-        <p class="acct-card-note ev-note is-bad">Copy it now and keep it somewhere safe until you sign in. It is not kept anywhere any more, so it cannot be shown again. Microsoft asks you to choose a new password the first time you sign in.</p>
+        <p class="acct-card-note ev-note is-bad">Copy it now: it cannot be shown again. Microsoft asks you to choose a new password the first time you sign in.</p>
         <div class="acct-actions-row">${leadBtn({ lic: 'tn-admin-pw-hide' }, 'check', 'I have kept it: hide it')}</div>
       </div>` : a.passwordWaiting ? `
-      <p class="acct-card-note">Its first password is waiting for you. It is shown once, then deleted, so have somewhere safe to keep it before you press. Microsoft asks you to choose a new password the first time you sign in.</p>
+      <p class="acct-card-note">Its first password is ready. It is shown once, then deleted, so have somewhere safe to keep it.</p>
       <div class="acct-actions-row">${reqLead('tn-admin-pw', { lic: 'tn-admin-pw' }, 'lock', 'Show the first password', 'Getting it…', '', 'btn-primary')}</div>`
       : a.passwordShownAt ? `<p class="acct-card-note">You saw its first password on ${e(dayWord(a.passwordShownAt))}; it is no longer kept. If you did not keep it, write to support@bridgesindust.com and PragOptics sets a new one.</p>` : '';
     return `<div class="lic-admin">${head}
