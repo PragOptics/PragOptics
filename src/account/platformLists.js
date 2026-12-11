@@ -19,7 +19,8 @@ const sub = text => (text ? `<span class="ev-label-sub">${esc(text)}</span>` : '
 const tag = (text, cls = '') => `<span class="acct-tag ${cls}">${esc(text)}</span>`;
 const code = text => `<code>${esc(text)}</code>`;
 const NUM = 'ev-label-number adm-num';
-const day = iso => String(iso || '').slice(0, 10);
+// "Oct 1, 2026", read in UTC like the server's own words (2026-12-11; was "2026-10-01")
+const day = iso => { const t = Date.parse(String(iso || '')); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : ''; };
 
 /* ---------- Users ---------- */
 
@@ -160,7 +161,7 @@ export function catalogPlansHtml({ rows, view = '' } = {}) {
     columns: [
       { head: 'Lookup key', card: false, cell: r => code(r.lookupKey) },
       { head: 'Interval', cell: r => esc(r.interval || '') || dash },
-      { head: 'Amount', cls: 'ev-label-number', cell: r => (r.amount !== '' && r.amount != null ? `$${(Number(r.amount) / 100).toFixed(2)}` : dash) }
+      { head: 'Amount', cls: 'ev-label-number', cell: r => (r.amount !== '' && r.amount != null ? `$${(Number(r.amount) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : dash) }
     ],
     groups: [{ key: 'plans', rows: Array.isArray(rows) ? rows : [], empty: 'No catalog rows on this lane yet.' }],
     title: r => code(r.lookupKey)

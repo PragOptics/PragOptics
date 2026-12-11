@@ -20,7 +20,7 @@ export function subscriptionReportHtml(report, legacyCounts) {
   const title = '<h3 class="adm-card-h">Subscriptions in force</h3>';
   if (!report) {
     const legacy = Object.entries(legacyCounts || {}).map(([key, value]) => ({ key, value }));
-    return `<div class="adm-card">${title}<p class="adm-note">Partial price breakdown. The current backend reports only prices with lookup keys. Figures count units and use the legacy USD estimate; Stripe currency and billing cadence are unverified.</p>
+    return `<div class="adm-card">${title}<p class="adm-note">Partial: only prices with lookup keys are counted, in US dollars; Stripe's currency and billing cycle are not checked here.</p>
       ${legacy.length ? listHost('admin-subscriptions', () => recordListHtml({
         name: 'admin-subscriptions', noun: 'prices',
         columns: [

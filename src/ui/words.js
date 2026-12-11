@@ -11,7 +11,11 @@ export function esc(s) {
 }
 
 /** "$46.80" from dollars. */
-export function money(n) { return `$${Number(n || 0).toFixed(2)}`; }
+/** "$1,845.00", "-$5.00": one way every dollar amount reads (2026-12-11; was "$1845.00"). */
+export function money(n) {
+  const v = Number(n || 0);
+  return `${v < 0 ? '-' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 /** "$46.80" from cents. */
 export function cents(c) { return money((Number(c) || 0) / 100); }

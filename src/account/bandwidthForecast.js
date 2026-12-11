@@ -32,7 +32,7 @@ export function sizeWords(bytes) {
 /** Cents as the card says them: under a dollar in cents (0.84¢), a dollar and up in dollars. */
 export function centsWords(c) {
   const v = Math.max(0, num(c));
-  return v >= 100 ? `$${(v / 100).toFixed(2)}` : `${Number(v.toFixed(2))}¢`;
+  return v >= 100 ? `$${(v / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `${Number(v.toFixed(2))}¢`;
 }
 function dayWords(iso) { const t = Date.parse(iso); return Number.isNaN(t) ? '' : new Date(t).toLocaleString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }); }
 function firstOfNext(at) { const d = new Date(at); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toLocaleString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }); }

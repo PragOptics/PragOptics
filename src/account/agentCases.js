@@ -61,7 +61,7 @@ const whenCell = (at, formatDate, tail = '') => at ? `${esc(formatDate(at))}${su
 const tag = (text, cls) => `<span class="acct-tag ${cls}">${text}</span>`;
 const muted = text => `<span class="adm-muted">${esc(text)}</span>`;
 
-const usd = c => `$${(Math.max(0, Math.round(Number(c) || 0)) / 100).toFixed(2)}`;
+const usd = c => `$${(Math.max(0, Math.round(Number(c) || 0)) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** Logged time in hours and minutes: "40 min", "1 h 30 min", "2 h". */
 export function minutesWords(minutes) {
   const m = Math.max(0, Math.round(Number(minutes) || 0)), h = Math.floor(m / 60), rest = m % 60;
@@ -186,7 +186,7 @@ export function rosterHtml({ agents, queue, view = 'list' } = {}) {
   const list = Array.isArray(agents) ? agents : [];
   const { active } = caseGroups(queue);
   const cents = n => Math.max(0, Math.round(Number(n) || 0));
-  const money = n => `$${(cents(n) / 100).toFixed(2)}`;
+  const money = n => `$${(cents(n) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const held = a => active.filter(c => String(c.takenBy || '') === String(a.userId || ''));
   const nameOf = c => c.environmentName || c.organizationName || c.environmentId;
   const heldCell = a => {

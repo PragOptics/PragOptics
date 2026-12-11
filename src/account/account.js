@@ -48,6 +48,15 @@ import { cardHtml, iconBtn, leadBtn, btnLabel, armed, ico, setCardSummary, initC
 import { closeBillOf, closeChargeWord } from './closeBill.js';
 import { accessToken } from '../runtime/session.js';
 import { dayWord, money, cents, esc as escapeHtml } from '../ui/words.js';
+
+/** A clock time the platform keeps in UTC ("03:25"), in the viewer's own time on today's date, so daylight saving is
+ *  right ("9:25 PM" in Chicago in winter, "10:25 PM" in summer). An unreadable value is shown as it came (2026-12-11). */
+function utcClockToLocal(hhmm, now = new Date()) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+  if (!m) return String(hhmm || '');
+  const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), Number(m[1]), Number(m[2])));
+  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
 import { subscriptionReportHtml } from './subscriptionReport.js';
 import { writeClipboard } from '../ui/clipboard.js';
 import { cardErrorWords } from '../api/stripeWords.js';
@@ -2084,7 +2093,7 @@ let subPmCtx = null;     // { stripe, elements } while a card update is open
 function usdCents(cents) {
   const n = Number(cents);
   if (!Number.isFinite(n)) return '';
-  return `${n < 0 ? '-' : ''}$${(Math.abs(n) / 100).toFixed(2)}`;
+  return `${n < 0 ? '-' : ''}$${(Math.abs(n) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 // Two-step confirm for money buttons: first click arms (the button opens into what will happen, with a Keep-it
@@ -2929,8 +2938,7 @@ async function renderOverview(main) {
     </div>
     <div class="adm-card">
       <h3 class="adm-card-h">Integrations</h3>
-      <p class="adm-note">Each sync converges the provider to the exact event list this backend
-      dispatches: nothing hand-maintained in a dashboard, nothing silently missing.</p>
+      <p class="adm-note">Each sync sets the provider to send exactly the events the platform handles, no more and none missing.</p>
       <div class="adm-actions-row">
         <button class="btn btn-sm btn-lead" type="button" data-adm-action="wh-stripe"
           data-tip="Creates or updates this lane's Stripe webhook endpoint to the canonical event list">${ico('zap')}<span>Sync Stripe webhooks</span></button>
@@ -2941,10 +2949,7 @@ async function renderOverview(main) {
       </div>
       <p class="muted" id="admIntegrationsResult" hidden></p>
       <h4 class="adm-card-h">Reconcile billing from Stripe</h4>
-      <p class="adm-note">For an account whose live, paid subscription is no longer linked (a canceled
-      profile, migrated customer, or stale metadata). Finds the live subscription on the customer,
-      stamps this account on it, relinks the profile, and brings status and tier to what Stripe says,
-      under the same proofs the webhook uses. Dry run shows the plan and writes nothing.</p>
+      <p class="adm-note">For an account whose paid Stripe subscription is no longer linked to it. Finds the subscription, links it again and sets the plan to what Stripe says, with the webhook's own checks. Dry run shows what it would do and changes nothing.</p>
       <div class="adm-actions-row">
         <input class="adm-input" type="text" id="admReconcileWho" placeholder="account email or userId" autocomplete="off" spellcheck="false">
         <button class="btn btn-sm btn-lead" type="button" data-adm-action="billing-reconcile-dry"
@@ -3004,7 +3009,7 @@ async function loadAdminUsage() {
       </div>
       ${(d.top || []).length ? `
         <div class="adm-card">
-          <h3 class="adm-card-h">Top consumers (${escapeHtml(d.month)}) ${explainLink('top-consumers', 'How this works')}</h3>
+          <h3 class="adm-card-h">Top consumers, ${escapeHtml(/^\d{4}-\d{2}$/.test(String(d.month || '')) ? new Date(`${d.month}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : String(d.month || ''))} ${explainLink('top-consumers', 'How this works')}</h3>
           ${listHost('admin-top-consumers', () => topConsumersHtml({ rows: d.top, h: { tierPill, nFmt } }))}
         </div>
       ` : ''}
@@ -3044,7 +3049,7 @@ async function loadAdminCosts(force) {
         ${d.lastQueryError ? `<p class="acct-error" role="status">${escapeHtml(d.lastQueryError.message || 'The latest Azure cost query failed.')} ${d.lastQueryError.providerStatus ? `Azure HTTP ${escapeHtml(String(d.lastQueryError.providerStatus))}.` : ''}</p>` : ''}
         ${rows.length ? `
           ${listHost('admin-cost-groups', () => costGroupsHtml({ rows, h: { money } }))}
-          <p class="adm-note">Whole subscription, month to date, by resource group. Cached; Refresh re-queries Cost Management.</p>
+          <p class="adm-note">The whole Azure subscription, month to date, by resource group. Refresh reads it again.</p>
         ` : `<p class="adm-note">No cost recorded yet this month.</p>`}
       </div>`;
   } catch (ex) {
@@ -3117,7 +3122,7 @@ function renderCostAlert(host, a) {
         <button class="btn btn-sm btn-lead" type="button" data-adm-action="cost-alert-run" data-tip="Run the check now against live Azure spend and email a test alert if a level is reached">${ico('refresh')}<span>Run now</span></button>
       </div>
       ${fired.length ? `<p class="adm-note">Already alerted this month at ${escapeHtml(fired.map(p => p + '%').join(', '))}.</p>` : ''}
-      <p class="adm-note">Checked daily at ${escapeHtml(a.scheduleUtc || '03:25')} UTC. Alerts are sent by the daily check after a threshold is reached.</p>
+      <p class="adm-note">Checked every night at ${escapeHtml(utcClockToLocal(a.scheduleUtc || '03:25'))}, your time. An alert is emailed when spending first passes a threshold.</p>
       ${a.lastCheckedAt ? `<p class="adm-note">Last check: ${escapeHtml(new Date(a.lastCheckedAt).toLocaleString())}. ${escapeHtml(({ sent: 'Email sent.', 'no-new-band': 'No new threshold reached.', 'email-not-sent': 'Email was not sent; the next check will retry.', 'needs-cost-role': 'Azure cost permission is missing.', 'no-subscription': 'Azure subscription is not configured.', 'cost-unavailable': 'Azure cost is unavailable.', error: 'The check failed; inspect platform diagnostics.' })[a.lastCheckReason] || 'Check recorded.')}</p>` : ''}
       ${a.lastEmailAt ? `<p class="adm-note">Last email sent: ${escapeHtml(new Date(a.lastEmailAt).toLocaleString())}.</p>` : ''}
       <p class="adm-note" id="admCostAlertRun" hidden></p>
@@ -4288,7 +4293,8 @@ async function renderPayments(main) {
   const host = document.getElementById('admPayBody');
   try {
     const d = await apiFetch(STRIPE_OVERVIEW_URL);
-    const balances = (arr) => (arr || []).map(b => `${usdCents(b.amountCents)} ${escapeHtml(b.currency)}`).join(' · ') || '$0.00';
+    // dollars read as dollars; another currency keeps its code, in capitals (2026-12-11; was "$2843.10 usd")
+    const balances = (arr) => (arr || []).map(b => `${usdCents(b.amountCents)}${String(b.currency || 'usd').toLowerCase() === 'usd' ? '' : ` ${escapeHtml(String(b.currency).toUpperCase())}`}`).join(' · ') || '$0.00';
     host.innerHTML = `
       <div class="adm-stat-grid">
         ${statCard(balances(d.balance?.available), 'Available balance')}
@@ -5021,7 +5027,7 @@ function bindOnce() {
         apiFetch(ADMIN_COST_ALERT_URL, { method: 'POST', body: JSON.stringify({ run: true }) })
           .then(d => {
             const r = (d && d.run) || {};
-            const dollars = (n) => '$' + (Number(n) || 0).toFixed(2);
+            const dollars = (n) => '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             let msg;
             if (!r.ran) msg = r.reason === 'disabled' ? 'Turn the alert on and save a budget first, then run it.'
               : r.reason === 'needs-cost-role' ? 'The platform identity needs the Cost Management Reader role to read spend.'

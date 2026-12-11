@@ -88,7 +88,7 @@ test('the roster says how many cases each agent holds, counted from the same que
   const agents = [{ userId: 'u-agent', email: 'agent@example.test', earnings: { earnedCents: 184500, owedCents: 64500 } }, { userId: 'u-idle', email: 'idle@example.test', earnings: { earnedCents: 0, owedCents: 0 } }];
   for (const view of ['list', 'cards']) {
     const html = rosterHtml({ agents, queue, view });
-    for (const text of ['agent@example.test', 'idle@example.test', '$1845.00', '$645.00', 'Theirs Co', 'No active case', 'data-la-action="revoke-agent"', 'data-user="u-agent"']) assert.ok(html.includes(text), `${view}: ${text}`);
+    for (const text of ['agent@example.test', 'idle@example.test', '$1,845.00', '$645.00', 'Theirs Co', 'No active case', 'data-la-action="revoke-agent"', 'data-user="u-agent"']) assert.ok(html.includes(text), `${view}: ${text}`);
   }
   assert.match(rosterHtml({ agents: [], queue }), /No agents yet\./);
 });

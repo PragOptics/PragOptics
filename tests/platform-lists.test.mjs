@@ -25,7 +25,7 @@ test('Users are grouped by the state of the account, each with its count; an emp
   assert.deepEqual(userGroups([users[0]]).map(g => g.heading), ['Active']);
   for (const view of ['list', 'cards']) {
     const html = adminUsersHtml({ users, view, h });
-    for (const text of ['ann@example.test', 'u-1aaaaa', 'Role admin', 'admin</span>', 'dev</span>', 'module publisher', 'agent</span>', 'phone paused', '2026-10-01', 'Shopify review grant · active', 'data-adm-action="user-manage" data-user="u-2bbbbbbbbbbb"', 'data-adm-action="user-copy-id" data-user="u-1aaaaaaaaaaa"', 'data-list="admin-users"']) assert.ok(html.includes(text), `${view}: ${text}`);
+    for (const text of ['ann@example.test', 'u-1aaaaa', 'Role admin', 'admin</span>', 'dev</span>', 'module publisher', 'agent</span>', 'phone paused', 'Oct 1, 2026', 'Shopify review grant · active', 'data-adm-action="user-manage" data-user="u-2bbbbbbbbbbb"', 'data-adm-action="user-copy-id" data-user="u-1aaaaaaaaaaa"', 'data-list="admin-users"']) assert.ok(html.includes(text), `${view}: ${text}`);
     assert.equal(html.includes('<table'), view === 'list');
   }
   const list = adminUsersHtml({ users, view: 'list', h });
@@ -73,7 +73,7 @@ test('Warranty: the code inventory groups Available and Claimed, and says who cl
   const codes = [{ code: 'AAAA-1111', status: 'AVAILABLE', productId: '', issuedAt: '2026-11-01T00:00:00Z' }, { code: 'BBBB-2222', status: 'CLAIMED', productId: 'omnibus', issuedAt: '2026-10-01T00:00:00Z', claimedByEmail: 'owner@example.test' }];
   for (const view of ['list', 'cards']) {
     const html = warrantyCodesHtml({ codes, view });
-    for (const text of ['AAAA-1111', 'BBBB-2222', 'Any', 'omnibus', '2026-11-01', 'owner@example.test', 'Available <span>1</span>', 'Claimed <span>1</span>']) assert.ok(html.includes(text), `${view}: ${text}`);
+    for (const text of ['AAAA-1111', 'BBBB-2222', 'Any', 'omnibus', 'Nov 1, 2026', 'owner@example.test', 'Available <span>1</span>', 'Claimed <span>1</span>']) assert.ok(html.includes(text), `${view}: ${text}`);
   }
   assert.equal(warrantyCodesHtml({ codes: [] }), '<p class="adm-empty">No codes in this view.</p>');
 });

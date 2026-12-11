@@ -6,7 +6,7 @@ test('legacy and partial replies cannot render a complete monthly total', () => 
   assert.match(subscriptionReportHtml(), /only prices with lookup keys/);
   const legacy=subscriptionReportHtml(undefined,{'user<plan>':{count:2,runRateCents:1500}});
   assert.match(legacy,/Units<\/th>/); assert.match(legacy,/user&lt;plan&gt;/);
-  assert.match(legacy,/USD\s15\.00/u); assert.match(legacy,/billing cadence are unverified/);
+  assert.match(legacy,/USD\s15\.00/u); assert.match(legacy,/billing cycle are not checked/);
   const partial=subscriptionReportHtml({warnings:['subscriptions-incomplete'], rows:[]});
   assert.match(partial, /Partial Stripe read/);
   assert.doesNotMatch(partial, /No active subscriptions/);

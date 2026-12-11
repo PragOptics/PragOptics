@@ -43,7 +43,7 @@ export function paintImport() { const h = document.getElementById('evImport'); i
 
 const STATUS_WORDS = { RUNNING: 'running', PAUSED: 'paused', DONE: 'finished', CANCELLED: 'cancelled', FAILED: 'stopped' };
 function minutesWords(sec) { sec = Number(sec || 0); if (sec < 90) return `${Math.max(1, Math.round(sec))} seconds`; if (sec < 5400) return `${Math.round(sec / 60)} minutes`; if (sec < 172800) return `${Math.round(sec / 360) / 10} hours`; return `${Math.round(sec / 8640) / 10} days`; }
-function centsWords(c) { c = Number(c || 0); return c >= 100 ? `$${(c / 100).toFixed(2)}` : `${c} cents`; }
+function centsWords(c) { c = Number(c || 0); return c >= 100 ? `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `${c} cents`; }
 function sizeWords(n) { n = Number(n || 0); return n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : n < 1024 ** 3 ? `${Math.round(n / 1024 / 1024 * 10) / 10} MB` : `${Math.round(n / 1024 ** 3 * 100) / 100} GB`; }
 
 export function importHtml() {

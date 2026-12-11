@@ -1290,8 +1290,8 @@ async function saveBudget(btn) {
   try { ev.aiBudget = await D.apiFetch(url(`${ENV_URL}/ai/budget`, {}, AI_LANE), { method: 'PUT', body: body({ installs }, AI_LANE) }); ev.budgetBusy = false; paintAi(); const s = document.getElementById('evBudgetStatus'); if (s) s.textContent = 'Saved.'; }
   catch (ex) { ev.budgetBusy = false; paintAi(); D.showError('evAiError', errText(ex, 'Could not save the rows.')); }
 }
-function cents(n) { const v = Number(n || 0); return v >= 100 ? `$${(v / 100).toFixed(2)}` : `${v % 1 ? v.toFixed(2) : v}¢`; }
-function dollars(n) { const c = Number(n || 0); return c > 0 && c < 1 ? `${c.toFixed(2)}¢` : `$${(c / 100).toFixed(2)}`; }
+function cents(n) { const v = Number(n || 0); return v >= 100 ? `$${(v / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `${v % 1 ? v.toFixed(2) : v}¢`; }
+function dollars(n) { const c = Number(n || 0); return c > 0 && c < 1 ? `${c.toFixed(2)}¢` : `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
 async function setAi(on) {
   if (ev.aiBusy) return;
   ev.aiBusy = true; paintAi();
@@ -3066,7 +3066,7 @@ function shippingHtml() {
       ${rates.map(r => `
         <button type="button" class="ev-ship-rate ${s.picked === r.id ? 'is-on' : ''}" data-env-action="ship-rate-pick" data-id="${e(r.id)}" role="radio" aria-checked="${s.picked === r.id}">
           <span class="ev-ship-rate-car">${e(r.carrier)} ${e(r.service)}</span>
-          <span class="ev-ship-rate-amt">$${e(Number(r.amount).toFixed(2))}${r.estDays ? ` · ${e(r.estDays)} day${r.estDays === 1 ? '' : 's'}` : ''}${r.test ? ' · test' : ''}</span>
+          <span class="ev-ship-rate-amt">$${e(Number(r.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}${r.estDays ? ` · ${e(r.estDays)} day${r.estDays === 1 ? '' : 's'}` : ''}${r.test ? ' · test' : ''}</span>
         </button>`).join('')}
     </div>
     <div class="ev-key-row">${stateLead('ship-buy', 'check', 'Buy this label', { out: s.busy === 'buy', busyWord: 'Buying…', waiting: s.picked ? '' : 'Pick a rate first' }, '', 'btn-primary')}</div>`;

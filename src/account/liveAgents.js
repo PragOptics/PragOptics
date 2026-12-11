@@ -36,7 +36,7 @@ function base() { return PRAG_API_BASE; }
 function tq(path) { const t = teamId(); return t ? `${base()}${path}${path.includes('?') ? '&' : '?'}tenant=${encodeURIComponent(t)}` : `${base()}${path}`; }
 
 function cents(n) { return Math.max(0, Math.round(Number(n) || 0)); }
-function money(c) { return `$${(cents(c) / 100).toFixed(2)}`; }
+function money(c) { return `$${(cents(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
 function rateWord(c) { return `${money(c)}/hr`; }
 function when(s) { try { return D.fmtDate ? D.fmtDate(s) : new Date(s).toLocaleString(); } catch { return ''; } }
 function card(o) { return sharedCard({ ...o, key: 'liveagents:' + o.key }); }
