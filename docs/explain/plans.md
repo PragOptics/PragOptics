@@ -13,7 +13,7 @@ Free | Every owner. Warranty registration, all the software, the docs and print 
 
 **Free** is a real plan, not a trial. If you own the hardware, everything about owning it is free forever: registering it, transferring it, running the software, downloading what other people have built. You get an environment the moment you sign in, on shared storage with the Free allowance, so the software has somewhere to keep your things from day one. You never enter a card.
 
-**User** is where the platform becomes yours. You get an environment provisioned the moment the subscription settles, with storage behind it, keys for your own programs, and up to five domains you own connected to it. One seat. If you outgrow the storage or the API allowance, the two add-ons raise them.
+**User** is where the platform becomes yours. The environment you have had since your first sign-in gets the plan's storage the moment the subscription settles, with keys for your own programs, and up to five domains you own connected to it. One seat. If you outgrow the storage or the API allowance, the two add-ons raise them.
 
 **Partner** is for building for others. Five seats for your team, the ability to publish what you build, and the arrangement that matters: what you build serves your own customers, through your own connected accounts, and the money they pay you is yours. They are your customers, not accounts on PragOptics.
 

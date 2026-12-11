@@ -24,7 +24,7 @@ Nobody outside your team. Inside it, a viewer reads and a seat writes. The publi
 
 On the platform's storage in the region you signed up in, encrypted at rest, in a partition and a container that carry your environment's id and no one else's. A dedicated, separately keyed store is available later as an add-on for anyone who needs the isolation to be physical rather than logical.
 
-## If the environment says PROVISIONING
+## If the environment says setting up
 
 Something in the setup did not finish, usually a store still being created. It completes on its own within minutes; if it does not, support can finish it from their side, and nothing you have is lost.
 

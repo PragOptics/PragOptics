@@ -58,9 +58,9 @@ While the Studio is at a name, the path for what you published is hidden: discon
 
 ## Putting what you published live at the name
 
-Anything you published from the Studio, a website, a web app or anything else, can open at a verified name. On the name's row the card shows **Published**, what it will put live (a dropdown when you published more than one); **Now at**, a link to where it is shared today; and **Goes live at**, the names that will open it: the name and its www, or the name alone for any other subdomain. Press **Put it live**. The card reads "Putting it live at" the name while it works and updates on its own; if it does not finish, it says why and the button reads **Try again**. The x icon takes it off the name after asking once; it stays published at its share address.
+Anything you published from the Studio, a website, a web app or anything else, can open at a verified name. On the name's row the card shows **Published**, what it will put live (a dropdown when you published more than one); **Now at**, a link to its own address, where it is published today; and **Goes live at**, the names that will open it: the name and its www, or the name alone for any other subdomain. Press **Put it live**. The card reads "Putting it live at" the name while it works, and **Check** asks again; if it does not finish, it says why and the button reads **Try again**. The x icon takes it off the name after asking once; it stays published at its share address.
 
-Everything published is public at its share address.
+Everything published is public at its own address.
 
 Nothing published yet? The card offers **Open the Studio**.
 
