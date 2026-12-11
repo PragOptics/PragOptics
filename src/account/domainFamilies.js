@@ -108,3 +108,13 @@ export function goesLiveAt(host) {
   if (h.split(".").length === 2) return [h, `www.${h}`];
   return [h];
 }
+
+/** A failed go-live in plain words (2026-12-11, Cameron: Azure's raw sentence on the card). The common case, Azure looking
+ *  before the new address is published, says so; Azure's own sentence stays under the line for whoever reads it. */
+export function plainDomainError(raw, host) {
+  const s = String(raw || "");
+  const h = String(host || "This name");
+  if (/points to empty|must point to|Missing one DNS record|no DNS record|record (is )?not found/i.test(s)) return `${h}’s new address isn’t showing on the internet yet. This usually takes a few minutes.`;
+  if (/certificate/i.test(s)) return `Azure hasn’t issued the certificate for ${h} yet.`;
+  return "Going live didn’t finish.";
+}

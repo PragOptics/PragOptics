@@ -46,7 +46,7 @@ import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
 import { newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
-import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt } from './domainFamilies.js';
+import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError } from './domainFamilies.js';
 import { rowShape, innerOf, whenOf, statusOf, cellText, headlineOf } from './dataColumns.js';
 import { mailShort, mailLines } from './rowMail.js';
 // THE MAIL CARD (2026-11-03): who sends, from which mailer, who is told, who decides, the look of the mail; its own module,
@@ -1655,7 +1655,7 @@ function serveControl(d, { live: liveHosts = null } = {}) {
         : `<p class="acct-card-note ev-dom-note">The <code>${e(r.type)}</code> record for <b>${e(r.name)}</b> is not ready: the platform has no serving address to point ${e(d.host)} at yet, so there is nothing to add for it. The ownership record above can go in now.</p>`;
     }).join('') : '';
     const note = s.status === 'SERVE_FAILED'
-      ? `<p class="acct-card-note ev-dom-note">Going live did not finish${s.error ? ': ' + e(s.error) : ''}. Press Try again.</p>`
+      ? `<p class="ev-serve-what">${e(plainDomainError(s.error, d.host))}</p>${s.error ? `<details class="ev-dom-details"><summary class="adm-muted">What Azure said</summary><p class="acct-card-note">${e(s.error)}</p></details>` : ''}`
       : `<p class="acct-card-note ev-dom-note">Putting your website live at <b>${host}</b>.${showRecs ? ` Add these records where you manage ${e(d.host)}'s DNS, then press Check.` : ' The certificate takes a few minutes; this updates on its own.'}</p>${recsHtml}`;
     return note
       + stateLead('domain-serve-check', 'refresh', s.status === 'SERVE_FAILED' ? 'Try again' : 'Check', { out: ev.serveBusy === d.host, busyWord: 'Checking…' }, `data-host="${host}" data-tip="Finish going live now"`, 'btn-primary')
