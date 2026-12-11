@@ -94,7 +94,7 @@ A domain already held in PragOptics's Spaceship account, for example one transfe
 
 ## Transferring a domain away
 
-A domain held at Spaceship is yours to take to any registrar. On the card, the owner, or the Live Agent they requested, presses **Transfer**, then **Unlock and show the transfer code?** to confirm. The platform unlocks the domain at Spaceship and shows its transfer code once, with the date the code expires and a button to copy it. Give the code to the registrar you are transferring to: it starts the transfer, and Spaceship has up to five days to release the domain. The code is not stored or emailed; press **Transfer** again to see it again.
+A domain held at Spaceship is yours to take to any registrar. On the card, the owner, or the Live Agent they requested, presses **Transfer**, then **Unlock and show the transfer code?** to confirm. The platform unlocks the domain at Spaceship and shows its transfer code once, with a button to copy it, and the date the code expires when Spaceship gives one. Give the code to the registrar you are transferring to: it starts the transfer, and Spaceship has up to five days to release the domain. The code is not stored or emailed; press **Transfer** again to see it again.
 
 A domain held at Spaceship has no Remove button: it is never deleted from here. **Transfer** takes it elsewhere, and turning off **Renew automatically each year** lets it end with its term.
 
