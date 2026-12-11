@@ -118,3 +118,13 @@ export function plainDomainError(raw, host) {
   if (/certificate/i.test(s)) return `Azure hasn’t issued the certificate for ${h} yet.`;
   return "Going live didn’t finish.";
 }
+
+/** What a domain row is used for (2026-12-11, Cameron: "the Studio creates websites, and anything else"): something the
+ *  environment published, OR the Studio itself at that name, one at a time. "studio" once Connect has run (pending,
+ *  connected or failed); "website" once something published is going live, live or failed; "none" for a fresh name. */
+export function domainUseOf(row) {
+  const bs = String(row?.binding?.status || "UNBOUND").toUpperCase();
+  if (bs === "BINDING" || bs === "BOUND" || bs === "BIND_FAILED") return "studio";
+  if (row?.serve && row.serve.status) return "website";
+  return "none";
+}

@@ -46,7 +46,7 @@ import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
 import { newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
-import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError } from './domainFamilies.js';
+import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf } from './domainFamilies.js';
 import { rowShape, innerOf, whenOf, statusOf, cellText, headlineOf } from './dataColumns.js';
 import { mailShort, mailLines } from './rowMail.js';
 // THE MAIL CARD (2026-11-03): who sends, from which mailer, who is told, who decides, the look of the mail; its own module,
@@ -389,6 +389,7 @@ async function loadDomains(projects) {
     const d = await D.apiFetch(url(`${ENV_URL}/domains`));
     scopedDomains = d.domains || []; ev.domains = scopedDomains;
     ev.domainLimit = Number(d.limit || 0);
+    ev.planRenews = typeof d.planRenews === 'boolean' ? d.planRenews : null;   // the backend says whether the owner's plan bills renewals
     ev.cnameTarget = d.cnameTarget || null;
     ev.serving = d.serving || null;
     ev.registrations = d.registrations || [];
@@ -1615,10 +1616,17 @@ function serveCostLine() {
   const bw = ev.view?.tenant?.bandwidth;
   const allow = bw && Number(bw.limitBytes) > 0 ? e(gb(Number(bw.limitBytes)).replace(/\.0 GB$/, ' GB')) : '';
   // The full rule (free to serve; pauses past the allowance until the first, or overage if turned on) is on the Domains page.
-  return `<p class="ev-serve-what">Its visitors count against your plan's monthly bandwidth${allow ? ` (${allow})` : ''}.</p>`;
+  return `<p class="acct-card-note ev-note">Its visitors count against this plan’s monthly bandwidth${allow ? ` (${allow})` : ''}.</p>`;
 }
 
 /** Put a published site live at a verified domain over HTTPS (2026-10-20, the App Service serving app). */
+/** Take it off the domain: an icon that asks once, in words (2026-12-11; cards.js armed look). It stays published at its share address. */
+function unserveBtn(d) {
+  const e = D.escapeHtml;
+  return ev.domArm === `unserve:${d.host}`
+    ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-unserve" data-host="${e(d.host)}" aria-label="Take it off ${e(d.host)}? Press again to confirm." data-tip="Press again to confirm">${ico('x')}<span>Take it off ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
+    : iconBtn('domain-unserve', 'x', 'Take it off this domain (it stays published at its share address)', `data-host="${e(d.host)}"`, 'is-risky');
+}
 function serveControl(d, { live: liveHosts = null } = {}) {
   const e = D.escapeHtml;
   const s = d.serve;
@@ -1635,11 +1643,11 @@ function serveControl(d, { live: liveHosts = null } = {}) {
     return `
       <div class="ev-serve">
         <p class="ev-serve-what">${f ? `<b>${e(f.name)}</b> <span class="adm-muted">(${e(f.kind)})</span>` : 'Your website'} is <b>live</b> at ${at}.</p>
-        ${shared ? `<p class="acct-card-note ev-dom-note">Source: <a href="${e(shared)}" target="_blank" rel="noopener">${e(hostOnly(shared))}</a>. This is where the platform publishes and stores the site.</p>` : ''}
+        ${shared ? `<p class="acct-card-note ev-note">Published copy: <a href="${e(shared)}" target="_blank" rel="noopener">${e(hostOnly(shared))}</a></p>` : ''}
       </div>
       <div class="act-row">
         <a class="btn btn-sm" href="${e(live)}" target="_blank" rel="noopener" data-tip="Open the live site">${ico('globe')}<span>Open site</span></a>
-        ${iconBtn('domain-unserve', 'x', 'Take this website off the domain (it stays published at its share address)', `data-host="${host}"`, 'is-risky')}
+        ${unserveBtn(d)}
       </div>`;
   }
   if (s && (s.status === 'SERVE_PENDING' || s.status === 'SERVE_FAILED')) {
@@ -1656,26 +1664,27 @@ function serveControl(d, { live: liveHosts = null } = {}) {
     }).join('') : '';
     const note = s.status === 'SERVE_FAILED'
       ? `<p class="ev-serve-what">${e(plainDomainError(s.error, d.host))}</p>${s.error ? `<details class="ev-dom-details"><summary class="adm-muted">What Azure said</summary><p class="acct-card-note">${e(s.error)}</p></details>` : ''}`
-      : `<p class="acct-card-note ev-dom-note">Putting your website live at <b>${host}</b>.${showRecs ? ` Add these records where you manage ${e(d.host)}'s DNS, then press Check.` : ' The certificate takes a few minutes; this updates on its own.'}</p>${recsHtml}`;
+      : `<p class="ev-serve-what">Putting it live at <b>${host}</b>.${showRecs ? ` These records go where ${e(d.host)}’s DNS is kept:` : ' The certificate takes a few minutes; this updates on its own.'}</p>${recsHtml}`;
     return note
       + stateLead('domain-serve-check', 'refresh', s.status === 'SERVE_FAILED' ? 'Try again' : 'Check', { out: ev.serveBusy === d.host, busyWord: 'Checking…' }, `data-host="${host}" data-tip="Finish going live now"`, 'btn-primary')
-      + iconBtn('domain-unserve', 'x', 'Stop putting this website live', `data-host="${host}"`, 'is-risky');
+      + unserveBtn(d);
   }
   // Not live yet: choose which published website to put live, with its clean facts and the cost.
   // Only real sites (tied to a project, plus the root site) are offered -- an orphan leftover publish
   // like "first-site" is not a website you'd put on a domain, so it never clutters the chooser.
   const facts = (ev.sites || []).filter(x => x.project || x.slug === 'root').map(siteFacts);
-  if (!facts.length) return `<p class="acct-card-note ev-dom-note">Publish a website in the Studio, then put it live here. Nothing is live at this domain yet.</p>`;
+  if (!facts.length) return `<p class="ev-serve-what">Nothing is published yet. Publish from the Studio and it can go live here.</p>`
+    + leadBtn('domain-open-studio', 'globe', 'Open the Studio', '', 'btn-primary');
   let chooser;
   if (facts.length === 1) {
     const f = facts[0];
     chooser = `
-      <p class="ev-serve-what">Website: <b>${e(f.name)}</b> (${e(f.kind)})</p>
+      <p class="ev-serve-what">Published: <b>${e(f.name)}</b> (${e(f.kind)})</p>
       ${f.addr ? `<p class="ev-serve-what">Now at: <a href="${e(/^https?:\/\//.test(f.addr) ? f.addr : `https://${f.addr}`)}" class="acct-inline-link" target="_blank" rel="noopener" title="${e(hostOnly(f.addr))}">its share address</a></p>` : ''}
       <input type="hidden" id="svs-${host}" value="${e(f.slug)}" />`;
   } else {
     chooser = `
-      <label class="ev-serve-pick"><span>Website:</span>
+      <label class="ev-serve-pick"><span>Published:</span>
         <select class="acct-input acct-select ev-serve-site" id="svs-${host}" aria-label="Website to put live">${facts.map(f => `<option value="${e(f.slug)}">${e(f.name)} — ${e(f.kind)}</option>`).join('')}</select>
       </label>`;
   }
@@ -1683,7 +1692,7 @@ function serveControl(d, { live: liveHosts = null } = {}) {
   const names = goesLiveAt(d.host);
   const goes = names.length ? `<p class="ev-serve-what">Goes live at: ${names.map(n => `<b>${e(n)}</b>`).join(' and ')}</p>` : '';
   return `<div class="ev-serve">${chooser}${goes}${serveCostLine()}</div>`
-    + stateLead('domain-serve', 'globe', 'Put this website live', { out: ev.serveBusy === d.host, busyWord: 'Going live…' }, `data-host="${host}" data-tip="Put the chosen website live at this domain over HTTPS"`, 'btn-primary');
+    + stateLead('domain-serve', 'globe', 'Put it live', { out: ev.serveBusy === d.host, busyWord: 'Going live…' }, `data-host="${host}" data-tip="Put what you chose live at this domain, with HTTPS"`, 'btn-primary');
 }
 
 function domainHtml(d, { live = null } = {}) {
@@ -1695,6 +1704,14 @@ function domainHtml(d, { live = null } = {}) {
   const b = d.binding || {};
   const bs = b.status || 'UNBOUND';
   const busy = ev.binding === d.host;
+  // One use per name (2026-12-11, Cameron: "the Studio creates websites, and anything else"): what was published goes
+  // live here, or the Studio opens here; the row shows the path it is on.
+  const use = domainUseOf(d);
+  const armed = (k) => ev.domArm === `${k}:${d.host}`;
+  // the panel's armed look (cards.js armed()), kept by this card's own state: the icon opens into its question
+  const twoStep = (k, icon, tip, sure) => armed(k)
+    ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-${k}" data-host="${e(d.host)}" aria-label="${e(sure)} Press again to confirm." data-tip="Press again to confirm">${ico(icon)}<span>${e(sure)}</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
+    : iconBtn(`domain-${k}`, icon, tip, `data-host="${e(d.host)}"`, 'is-risky');
   // Who manages this name's DNS: the customer (connect), a linked registrar
   // account (link), or the platform's own account (register).
   const dnsm = d.dns?.managed || (d.registrar ? 'platform' : 'self');
@@ -1712,35 +1729,36 @@ function domainHtml(d, { live = null } = {}) {
       <p class="acct-card-note ev-dom-note">${conn ? `The platform wrote the proof record at ${e(prov)} through ${via}. DNS needs a moment to show it; press Verify, or leave it, the platform checks daily.` : 'The registrar account this name was linked through was removed. Link the name again, or add the record below yourself and press Verify.'}${d.status === 'FAILED' ? ' The record was found before and is missing now.' : ''}</p>
       ${conn ? '' : recordHtml('The verification record', d.verifyRecord)}
       ${d.lastCheckedAt ? `<p class="acct-card-note ev-dom-note"><span class="adm-muted">Last checked ${e(D.fmtDate(d.lastCheckedAt))}.</span> ${e(d.lastCheckError || '')}</p>` : ''}` : `
-      <p class="acct-card-note ev-dom-note">Add this record where you manage the domain's DNS, then press Verify.${d.status === 'FAILED' ? ' The record was found before and is missing now; put it back to keep the domain.' : ''}</p>
+      <p class="ev-serve-what">${d.status === 'FAILED' ? 'This record was found before and is missing now. Put it back where the domain’s DNS is kept, to keep the domain:' : 'Add this record where the domain’s DNS is kept:'}</p>
       ${recordHtml('The verification record', d.verifyRecord)}
       ${d.lastCheckedAt ? `<p class="acct-card-note ev-dom-note"><span class="adm-muted">Last checked ${e(D.fmtDate(d.lastCheckedAt))}.</span> ${e(d.lastCheckError || '')}</p>` : ''}`;
   } else if (hosted) {
     const recs = (d.records || []).map(r => recordHtml(r.purpose === 'ownership' ? 'The ownership record for the software' : 'The serving record', r)).join('');
     if (bs === 'BOUND') {
-      body = `<p class="acct-card-note ev-dom-note">Connected: your software opens at <a href="${e(b.url || `https://${d.host}`)}" target="_blank" rel="noopener">${e(b.url || `https://${d.host}`)}</a> since ${e(D.fmtDate(b.boundAt))}, with a certificate Azure issues and renews. Keep the two records in place.</p>`;
+      body = `<p class="ev-serve-what">The Studio opens at <a href="${e(b.url || `https://${d.host}`)}" target="_blank" rel="noopener">${e(b.url || `https://${d.host}`)}</a>.</p>`;
     } else if (bs === 'BINDING') {
-      body = `<p class="acct-card-note ev-dom-note">Proven ${e(D.fmtDate(d.verifiedAt))}. The certificate for this name is being issued; that usually takes a few minutes, sometimes longer. ${manage ? 'Press Check to see whether it is done; the platform also checks nightly.' : 'The platform checks nightly.'}</p>`;
+      body = `<p class="ev-serve-what">Opening the Studio at ${e(d.host)}: Azure is issuing its certificate. This usually takes a few minutes.</p>`;
     } else if (bs === 'BIND_FAILED') {
+      const said = plainDomainError(b.error, d.host);
       body = `
-      <p class="acct-error ev-dom-note">Connecting did not complete: ${e(b.error || 'Azure did not say why.')}</p>
-      <p class="acct-card-note ev-dom-note">${platformWrites ? `${writesLine} and has written the records; DNS can take up to an hour to show. It tries again nightly, or now with Try again.` : 'Check the two records below, give DNS a few minutes, then press Try again.'}</p>
-      ${recs}`;
+      <p class="ev-serve-what">${e(said === 'Going live didn’t finish.' ? 'Opening the Studio here didn’t finish.' : said)}</p>${b.error ? `<details class="ev-dom-details"><summary class="adm-muted">What Azure said</summary><p class="acct-card-note">${e(b.error)}</p></details>` : ''}
+      ${platformWrites ? '' : `<p class="ev-serve-what">These two records go where ${e(d.host)}’s DNS is kept:</p>${recs}`}`;
     } else {
-      body = `
-      <p class="acct-card-note ev-dom-note">Proven ${e(D.fmtDate(d.verifiedAt))}. ${platformWrites ? `${writesLine} ${b.auto === false ? 'and leaves its records as they are until you press Connect. Connect writes the two records and your software opens at this name.' : 'and connects it to your software on its own within a day, or now with Connect.'}` : 'Create these two records where you manage the domain’s DNS, then press Connect. Your software then opens at this name, with a certificate Azure issues and renews.'}</p>
-      ${platformWrites ? '' : recs}`;
+      // A verified name with nothing on it says nothing more (2026-12-11): the Verified tag says it, the path below offers
+      // what the environment published, and the Studio at this name is its own icon.
+      body = '';
     }
   } else if (d.cname) {
     body = `
-      <p class="acct-card-note ev-dom-note">Proven ${e(D.fmtDate(d.verifiedAt))}. Add this record where you manage the domain’s DNS, and your software opens at this name.</p>
+      <p class="ev-serve-what">Add this record where the domain’s DNS is kept, and the Studio opens at this name:</p>
       ${recordHtml('The serving record', d.cname)}`;
   } else {
     // Verified, software not hosted here: this domain is a place to put a published WEBSITE live.
     // The serve control below carries the whole story (live at / put live / publish first) — so the
     // header must not also claim "nothing to do", which is the contradiction that read as senseless.
-    body = `<p class="acct-card-note ev-dom-note">Proven ${e(D.fmtDate(d.verifiedAt))}.</p>`;
+    body = '';
   }
+  let transferAction = '';
   // A name registered through PragOptics: its term and the renewal choice
   // (the owner's). The row is the truth the yearly renewal reads.
   if (d.registrar) {
@@ -1750,14 +1768,16 @@ function domainHtml(d, { live = null } = {}) {
     // transfer code to take it to any registrar. Two steps; the code lives only in this page's memory, never stored.
     const atSpaceship = r.provider === 'spaceship';
     const moved = (ev.moveOut || {})[d.host];
-    const moArmed = ev.domArm === `moveout:${d.host}`;
+    const renews = r.autoRenew && ev.planRenews !== false;   // a plan that does not bill renewals lets the name end with its term
     const moveOutHtml = !atSpaceship || !(owner || myRole() === 'agent') ? ''
       : moved
         ? `<div class="ev-link-box"><code class="ev-code">${e(moved.authCode)}</code>${iconBtn('domain-copy', 'copy', 'Copy the transfer code', `data-text="${e(moved.authCode)}"`)}</div>
       <p class="acct-card-note ev-dom-note">${e(moved.note || '')}${moved.authCodeExpires ? ` The code expires ${e(D.fmtDate(moved.authCodeExpires))}.` : ''}</p>`
-        : `<div class="ev-dom-actions"><button class="btn btn-sm ${moArmed ? 'is-armed' : ''}" type="button" data-env-action="domain-moveout" data-host="${e(d.host)}" data-tip="${moArmed ? 'Press again to unlock it and show the transfer code' : 'Transfer this domain to another registrar'}">${ico('lock')}<span>${moArmed ? 'Unlock and show the transfer code?' : 'Transfer'}</span></button></div>`;
+        : '';
+    // the Transfer icon sits with the row's other actions, not on a line of its own (2026-12-11)
+    transferAction = !atSpaceship || !(owner || myRole() === 'agent') || moved ? '' : twoStep('moveout', 'lock', 'Transfer this domain to another registrar', 'Unlock and show the transfer code?');
     body += `
-      <p class="acct-card-note ev-dom-note">${atSpaceship ? 'Registered at Spaceship, an ICANN-accredited registrar, through PragOptics' : 'Registered through PragOptics'}${r.expiresAt ? `, current term ends ${e(D.fmtDate(r.expiresAt))}` : ''}. ${r.autoRenew ? (Number.isInteger(r.renewalCents) ? `Renews yearly at ${e(money(r.renewalCents))}, the registrar’s renewal price passed through, charged to your account a month ahead.` : 'Renews yearly at the registrar’s price that day, charged to your account a month ahead.') : 'Renewal is off: the name expires at the end of its term unless you turn renewal back on.'}</p>
+      <p class="ev-serve-what">${atSpaceship ? 'Registered at Spaceship through PragOptics' : 'Registered through PragOptics'}${r.expiresAt ? ` · ${renews ? 'renews' : 'ends'} ${e(D.fmtDate(r.expiresAt))}` : ''}${renews && Number.isInteger(r.renewalCents) ? ` · ${e(money(r.renewalCents))} a year` : ''}${r.autoRenew && ev.planRenews === false ? ' · renewing needs a paid plan' : ''}</p>
       ${owner ? `
       <label class="ev-agree ev-renew"><input type="checkbox" data-env-toggle="domain-renew" data-host="${e(d.host)}" ${r.autoRenew ? 'checked' : ''} /> <span>Renew automatically each year</span></label>` : ''}
       ${moveOutHtml}`;
@@ -1768,11 +1788,7 @@ function domainHtml(d, { live = null } = {}) {
       ? `<p class="acct-card-note ev-dom-note ev-dom-dns">DNS managed by the platform through ${via}. Unlink to manage the records yourself again; nothing at the registrar changes.</p>`
       : `<p class="acct-error ev-dom-note">The registrar account this name was linked through was removed. Link it again under a connected account, or Unlink and manage its records yourself.</p>`;
   }
-  const armed = (k) => ev.domArm === `${k}:${d.host}`;
-  // the panel's armed look (cards.js armed()), kept by this card's own state: the icon opens into its question
-  const twoStep = (k, icon, tip, sure) => armed(k)
-    ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-${k}" data-host="${e(d.host)}" aria-label="${e(sure)} Press again to confirm." data-tip="Press again to confirm">${ico(icon)}<span>${e(sure)}</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
-    : iconBtn(`domain-${k}`, icon, tip, `data-host="${e(d.host)}"`, 'is-risky');
+  // (the armed look and twoStep are defined at the top of this function, 2026-12-11)
   return `
     <div class="ev-dom">
       <div class="ev-dom-head">
@@ -1781,22 +1797,21 @@ function domainHtml(d, { live = null } = {}) {
         ${linked ? '<span class="acct-tag">linked</span>' : d.registrar ? '<span class="acct-tag">registered here</span>' : ''}
         ${d.addedBy ? `<span class="ev-dom-when">added by ${e(d.addedBy)} ${e(D.fmtDate(d.addedAt))}</span>` : ''}
       </div>
-      ${body}
+      ${body}${use === 'studio' && hosted ? '<p class="acct-card-note ev-note">To put something you published here instead, disconnect the Studio first.</p>' : ''}
       ${manage ? `
       <div class="ev-dom-actions act-row">
         ${verified || (d.hosted && d.hosted.phase !== 'MANAGED') ? '' : stateLead('domain-verify', 'checkCircle', 'Verify', { out: !!checking, busyWord: 'Checking…' }, `data-host="${e(d.host)}" data-tip="Look for the TXT record now"`, 'btn-primary')}
-        ${verified && hosted ? (() => {
-          // Disconnect beside Check and Try again too (2026-12-11): whoever pressed Connect takes it back from the card.
+        ${verified && hosted && use === 'studio' ? (() => {
+          // The Studio at this name: Check or Try again in words, Disconnect as the card's icon that asks once (cards.js standard).
           const cb = connectButtonsFor(bs);
-          return (cb.lead ? stateLead('domain-bind', 'link', cb.lead, { out: !!busy, busyWord: 'Connecting…' }, `data-host="${e(d.host)}" data-tip="Open your software at this domain, with HTTPS"`, 'btn-primary') : '')
-            + (cb.disconnect ? (() => {
-              const tip = bs === 'BOUND' ? 'Your software stops opening at this domain' : 'Stop connecting this domain to your software';
-              // the word, not a bare X (2026-12-11, Cameron's naming rule); the armed press asks once more
-              return armed('unbind') ? twoStep('unbind', 'x', tip, 'Disconnect this domain?')
-                : `<button class="btn btn-sm is-risky" type="button" data-env-action="domain-unbind" data-host="${e(d.host)}" data-tip="${e(tip)}">${ico('x')}<span>Disconnect</span></button>`;
-            })() : '');
+          return (cb.lead ? stateLead('domain-bind', 'link', cb.lead, { out: !!busy, busyWord: 'Checking…' }, `data-host="${e(d.host)}" data-tip="Finish opening the Studio at this domain"`, 'btn-primary') : '')
+            + (cb.disconnect ? twoStep('unbind', 'x', 'Disconnect the Studio from this domain', 'Disconnect this domain?') : '');
         })() : ''}
-        ${verified ? serveControl(d, { live }) : ''}
+        ${verified && use !== 'studio' ? serveControl(d, { live }) : ''}
+        ${verified && hosted && use === 'none' ? (armed('studio')
+          ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-studio" data-host="${e(d.host)}" aria-label="Open the Studio at ${e(d.host)}? Press again to confirm." data-tip="Press again to confirm">${ico('link')}<span>Open the Studio at ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
+          : iconBtn('domain-studio', 'link', 'Open the Studio at this domain instead', `data-host="${e(d.host)}"`)) : ''}
+        ${transferAction}
         ${d.hosted ? (ev.dnsBusy === d.host
           ? stateIcon('domain-dns-cancel', 'undo', 'Hand DNS back', { out: ev.dnsAct === 'cancel', busyWord: 'Handing DNS back…', waiting: ev.dnsAct === 'cancel' ? '' : 'Wait for the DNS change being made' }, `data-host="${e(d.host)}"`)
           : twoStep('dns-cancel', 'undo', 'Hand DNS back to where it was', 'Hand DNS back?')) : ''}
@@ -2029,7 +2044,10 @@ function domainsHtml() {
   // THE SETUP WAITS BEHIND "ADD A DOMAIN" once a domain exists (2026-11-02): the chooser and its doors are a screen of
   // their own; a person with a domain in place sees their domain, not the walk to add one, until they ask for it.
   const showSetup = manage && !inFlight && (!(rows && rows.length) || !!ev.domAdd);
-  const addBtn = manage && !inFlight && rows && rows.length ? `<div class="acct-actions-row ev-dom-add">${ev.domAdd ? iconBtn('dom-add-toggle', 'x', 'Close the domain setup') : leadBtn('dom-add-toggle', 'plus', 'Add a domain')}</div>` : '';
+  // A full plan says so in place of Add a domain, with the way to more (2026-12-11).
+  const addBtn = manage && !inFlight && rows && rows.length && full && !ev.domAdd
+    ? `<div class="acct-actions-row ev-dom-add"><p class="ev-serve-what">This plan holds ${e(countWord(limit, 'domain', 'domains'))}, all in use.</p><a class="btn btn-sm" href="#account?section=subscription">See plans</a></div>`
+    : manage && !inFlight && rows && rows.length ? `<div class="acct-actions-row ev-dom-add">${ev.domAdd ? iconBtn('dom-add-toggle', 'x', 'Close the domain setup') : leadBtn('dom-add-toggle', 'plus', 'Add a domain')}</div>` : '';
   const chooser = showSetup ? `
     <p class="acct-card-note ev-dom-lead">Set up a domain for your team. Your mail, licenses and website go on a domain you control. Start with one you already own, or get one.</p>
     <div class="ev-dom-choose" role="group" aria-label="How do you want to set up your domain">
@@ -3465,6 +3483,12 @@ async function verifyDomain(host) {
   }
 }
 
+// The Studio at a name (2026-12-11): the first press asks in words, the second runs Connect.
+function studioDomain(host) {
+  if (ev.domArm !== `studio:${host}`) return armDomain(`studio:${host}`);
+  disarmDomain();
+  return bindDomain(host);
+}
 async function bindDomain(host) {
   D.showError('evDomainError', '');
   ev.binding = host; paintDomains();
@@ -3507,9 +3531,10 @@ function attachHtml() {
   const e = D.escapeHtml;
   const staff = D.cachedPing?.()?.user?.isAdmin === true;
   if (!(myRole() === 'agent' || staff)) return '';
+  if (ev.domains && ev.domainLimit && ev.domains.length >= ev.domainLimit) return '';   // the card's plan line already says the plan is full
   return `
     <div class="ev-dom-attach">
-      <p class="acct-card-note">Attach a domain already in the PragOptics Spaceship account to this environment. Spaceship's auto-renew is turned off, its DNS stays as it is until someone presses Connect, and renewals bill the owner a month ahead.</p>
+      <p class="ev-serve-what">Attach a domain from the PragOptics Spaceship account.</p>
       <div class="ev-dom-row">
         <input class="acct-input" type="text" id="evAttachHost" maxlength="253" placeholder="example.com" autocomplete="off" spellcheck="false" autocapitalize="off" ${ev.attachBusy ? 'disabled' : ''} />
         ${stateLead('domain-attach', 'plus', 'Attach', { out: !!ev.attachBusy, busyWord: 'Attaching…' }, '', 'btn-primary')}
@@ -3569,6 +3594,8 @@ async function checkServeDomain(host) {
   ev.serveBusy = ''; await loadDomains();
 }
 async function unserveDomain(host) {
+  if (ev.domArm !== `unserve:${host}`) return armDomain(`unserve:${host}`);
+  disarmDomain();
   ev.domainNote = '';
   try { await D.apiFetch(url(`${ENV_URL}/domains/serve`), { method: 'DELETE', body: body({ host }) }); }
   catch (ex) { ev.domainNote = ex?.data?.error || D.friendlyError(ex, 'Could not stop serving.'); }
@@ -4847,6 +4874,8 @@ export function bindEnvironmentActions(deps) {
     if (a === 'domain-family-unserve') return void unserveFamily(btn.dataset.host || '');
     if (a === 'domain-family-remove') return void removeFamily(btn.dataset.host || '', btn);
     if (a === 'domain-bind') return void bindDomain(btn.dataset.host || '');
+    if (a === 'domain-studio') return void studioDomain(btn.dataset.host || '');
+    if (a === 'domain-open-studio') { if (window.pragSessionActive?.() && ev.view?.tenant?.environmentId) window.pragOpenStudio({ start: 'home', environment: ev.view.tenant.environmentId, from: 'environment' }); return; }
     if (a === 'domain-serve') return void serveDomain(btn.dataset.host || '');
     if (a === 'domain-serve-check') return void checkServeDomain(btn.dataset.host || '');
     if (a === 'domain-unserve') return void unserveDomain(btn.dataset.host || '');

@@ -78,3 +78,12 @@ console.log("domain-families: ok");
   assert.equal(plainDomainError("", "x.com"), "Going live didn’t finish.");
   assert.equal(plainDomainError("something else entirely", "x.com"), "Going live didn’t finish.");
 }
+
+// 2026-12-11: one use per name on the Domains row: what was published, or the Studio, never both.
+{
+  const { domainUseOf } = await import("../src/account/domainFamilies.js");
+  assert.equal(domainUseOf({ binding: { status: "UNBOUND" } }), "none");
+  assert.equal(domainUseOf({}), "none");
+  for (const s of ["BINDING", "BOUND", "BIND_FAILED"]) assert.equal(domainUseOf({ binding: { status: s } }), "studio");
+  for (const s of ["SERVING", "SERVE_PENDING", "SERVE_FAILED"]) assert.equal(domainUseOf({ binding: { status: "UNBOUND" }, serve: { status: s } }), "website");
+}

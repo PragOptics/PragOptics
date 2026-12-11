@@ -1,6 +1,6 @@
 # Connecting a domain
 
-A domain you own can open your software, or a website you built here. The Domains card starts with one question: **I already own a domain**, or **I need a domain**.
+A domain you own can open what you published from the Studio, or the Studio itself. The Domains card starts with one question: **I already own a domain**, or **I need a domain**.
 
 ## If you already own a domain
 
@@ -21,7 +21,7 @@ Choose **I need a domain**, type the name and press **Check**. The card says whe
 ```flow
 Add | Type the name, e.g. www.example.com, and press Add. You get one TXT record to add where you manage the domain's DNS: a name and a value.
 Verify | Add that record, then press Verify. The platform reads the record back. That is the whole proof of ownership.
-Connect | Press Connect and your software opens at the name over HTTPS, with a certificate Azure issues and renews.
+Put it live | Choose what you published and press Put it live. It opens at the name and its www over HTTPS, with certificates Azure issues and renews.
 ```
 
 ## Where the record goes
@@ -40,27 +40,31 @@ The name is already added to another environment. One environment holds a name a
 
 A verified domain whose record later disappears is marked failed after three daily checks. Put the record back and press **Verify**.
 
-The plan is full. Each plan holds a set number of domains (see What it costs); remove one to add another, or move up a plan.
+The plan is full. Each plan holds a set number of domains (see What it costs). When they are all in use, the card says "This plan holds 1 domain, all in use" (or its number), with See plans, in place of Add a domain.
 
-## Connecting your software at the name
+## The Studio at your name
 
-Connect is for your PragOptics software, the Studio app, at your own name. It is not for a website: a website goes live with **Put this website live**, below.
+A name holds one thing at a time: something you published, or the PragOptics Studio itself.
 
-Once a name is verified, **Connect** puts it on your software and asks Azure for a certificate.
+On a verified name with nothing on it, the link icon opens the Studio there instead. Press it and confirm "Open the Studio at example.com?", or Keep it to back out. Nothing connects the Studio to a name on its own.
 
-If you manage the domain's DNS yourself, the card first shows two more records: a TXT record at asuid.your-name that proves the name to Azure, and a record that points the name at the software: a CNAME for a name like www.example.com, an A record for example.com itself. Add both where you manage the DNS, then press **Connect**.
+If you keep the name's DNS yourself, the card then shows two records to add: a TXT record at asuid.your-name that proves the name to Azure, and a record that points the name at the Studio (a CNAME for a name like studio.example.com, an A record for example.com itself). If the platform holds the name's DNS, it writes both itself.
 
-If the platform holds the domain's DNS (a name registered here, a name linked through your registrar account, or Let PragOptics run it), pressing **Connect** writes both records for you first. A name registered here is also connected on its own within a day. A name your Live Agent attached is not: its records stay exactly as they are until someone presses **Connect**.
+While Azure issues the certificate, usually a few minutes, the button reads **Check**. When it is done, the card reads "The Studio opens at" your address. If it does not finish, the card says why in plain words, with Azure's own sentence under "What Azure said", and the button reads **Try again**.
 
-While Azure issues the certificate, usually a few minutes, the button reads **Check**; press it, or wait, since the platform checks nightly. When it is done, the card reads "Connected: your software opens at" your address, with a certificate that renews on its own. If a record is missing, the card shows Azure's sentence and the button reads **Try again**.
+The x icon disconnects the Studio from the name at any point and asks once: "Disconnect this domain?". The name stays added and verified. Disconnecting does not remove records already written where the name's DNS is kept.
 
-**Disconnect** takes the name off your software at any point: beside **Check** while the certificate is pending, beside **Try again** after a failed connect, or once connected. Press it twice to confirm. The name stays added and verified, and the platform does not connect it again on its own; **Connect** puts it back any time. Disconnect does not remove records the platform already wrote where the name's DNS is kept.
+While the Studio is at a name, the path for what you published is hidden: disconnect the Studio first to put something there. While something you published is on a name, the Studio choice is hidden, and the platform never connects that name to the Studio on its own.
 
-## Putting a website live at the name
+## Putting what you published live at the name
 
-A website you published in the Studio can open at a verified name. On the name's row, the card shows three lines: **Website**, the site it will put live (a dropdown when you have more than one); **Now at**, a link to where that site is shared today; and **Goes live at**, the names that will open it: the name and its www, or the name alone for any other subdomain. Press **Put this website live**. The card reads "Putting your website live at" the address while it works. If it does not finish, the card says why and the button reads **Try again**.
+Anything you published from the Studio, a website, a web app or anything else, can open at a verified name. On the name's row the card shows **Published**, what it will put live (a dropdown when you published more than one); **Now at**, a link to where it is shared today; and **Goes live at**, the names that will open it: the name and its www, or the name alone for any other subdomain. Press **Put it live**. The card reads "Putting it live at" the name while it works and updates on its own; if it does not finish, it says why and the button reads **Try again**. The x icon takes it off the name after asking once; it stays published at its share address.
 
-Going live costs nothing. The site's visitors count against your plan's monthly bandwidth; past that, the site pauses until the first of the month, or the overage is billed at $0.20 per GB if you turn that on.
+Everything published is public at its share address.
+
+Nothing published yet? The card offers **Open the Studio**.
+
+Going live costs nothing. Its visitors count against your plan's monthly bandwidth; past that, the site pauses until the first of the month, or the overage is billed at $0.20 per GB if you turn that on.
 
 ## Let PragOptics run it, step by step
 
@@ -94,13 +98,13 @@ Thirty days before each term ends, the renewal is billed to your account at the 
 
 ## A domain your Live Agent attaches
 
-A domain already held in PragOptics's Spaceship account, for example one transferred there for you, is added to your environment by the Live Agent you requested, or by PragOptics staff, with the **Attach** box on this card. Customers do not see that box. Attaching turns Spaceship's own auto-renew off, so the domain renews only through PragOptics after you pay, billed a month ahead. Its DNS stays exactly as it is: nothing points at your software until someone presses **Connect**.
+A domain already held in PragOptics's Spaceship account, for example one transferred there for you, is added to your environment by the Live Agent you requested, or by PragOptics staff, with the **Attach** box on this card. Customers do not see that box. Attaching turns Spaceship's own auto-renew off, so the domain renews only through PragOptics after you pay, billed a month ahead. Its DNS stays exactly as it is until something is put live on it or the Studio is opened there. An attached domain counts against the plan's domains like any other: when they are all in use, the Attach box is not shown, and the platform refuses an attach.
 
 ## Transferring a domain away
 
-A domain held at Spaceship is yours to take to any registrar. On the card, the owner, or the Live Agent they requested, presses **Transfer**, then **Unlock and show the transfer code?** to confirm. The platform unlocks the domain at Spaceship and shows its transfer code once, with a button to copy it, and the date the code expires when Spaceship gives one. Give the code to the registrar you are transferring to: it starts the transfer, and Spaceship has up to five days to release the domain. The code is not stored or emailed; press **Transfer** again to see it again.
+A domain held at Spaceship is yours to take to any registrar. On the card, the owner, or the Live Agent they requested, presses the lock icon (Transfer this domain), then **Unlock and show the transfer code?** to confirm. The platform unlocks the domain at Spaceship and shows its transfer code once, with a button to copy it, and the date the code expires when Spaceship gives one. Give the code to the registrar you are transferring to: it starts the transfer, and Spaceship has up to five days to release the domain. The code is not stored or emailed; press **Transfer** again to see it again.
 
-A domain held at Spaceship has no Remove button: it is never deleted from here. **Transfer** takes it elsewhere, and turning off **Renew automatically each year** lets it end with its term.
+A domain held at Spaceship has no Remove button: it is never deleted from here. Transfer takes it elsewhere, and turning off **Renew automatically each year** lets it end with its term.
 
 ## What it costs
 
