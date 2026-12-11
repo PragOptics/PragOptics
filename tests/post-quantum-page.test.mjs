@@ -24,13 +24,16 @@ test('the page is a static, indexable article with its own address, description 
   for (const q of faq.mainEntity) assert.ok(html.includes('>' + q.name + '<'), q.name);
 });
 
-test('the claim is the measured one: two hosts on the hybrid exchange, Studio not yet, and no "quantum-safe"', () => {
+test('the claim is the measured one: the site, the API and a customer domain on the hybrid exchange, Studio and storage addresses not yet, and no "quantum-safe"', () => {
   const html = read('post-quantum/index.html'), md = read('docs/security/post-quantum.md');
   for (const text of [html, md]) {
     assert.match(text, /X25519MLKEM768/);
     assert.match(text, /openssl s_client -groups X25519MLKEM768 -connect api\.pragoptics\.com:443/);
     assert.match(text, /studio\.pragoptics\.com/, 'the host that is not on it is named');
     assert.match(text, /FIPS 203/);
+    assert.match(text, /Measured again December 11, 2026/, "the second measurement carries its date");
+    assert.match(text, /shadyease\.com/, "a customer site on its own domain is named as measured");
+    assert.match(text, /web\.core\.windows\.net/, "the storage address that is not on it yet is named");
     assert.doesNotMatch(text.replace(/(we do not|do not|never) (call|say)[^.]*\./gi, ''), /quantum-safe|quantum-proof|unbreakable/i, 'no claim beyond the measurement');
   }
   assert.doesNotMatch(html, /border-radius:\s*999px/, 'no pill-shaped button of its own');

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Guide for AI Assistants to pragoptics.com | PragOptics</title>
+<meta name="description" content="For an AI assistant helping a person use pragoptics.com: every section and control of the site and account panel, generated from its code, what each press does, and which presses are the person's alone.">
+<link rel="canonical" href="https://pragoptics.com/agent/">
+<link rel="alternate" type="text/markdown" href="https://pragoptics.com/agent/guide.md" title="This guide as Markdown">
+<meta name="color-scheme" content="dark light">
+<script src="/src/runtime/themeBoot.js"></script>
+<meta name="robots" content="index, follow, max-snippet:-1">
+<link rel="icon" type="image/png" href="https://pragoptics.com/images/favicon.png">
+<link rel="stylesheet" href="/hart/hart.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"The guide for AI assistants to pragoptics.com","description":"Every section and control of pragoptics.com and its account panel, generated from the site's code, with what each press does and which presses are the person's alone.","url":"https://pragoptics.com/agent/","publisher":{"@type":"Organization","name":"Bridges Industrial LLC","url":"https://pragoptics.com/"},"about":{"@id":"https://pragoptics.com/#platform"}}</script>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/"><img src="https://pragoptics.com/images/logo.png" alt="PragOptics logo" width="30" height="30"><span>PragOptics</span></a>
+  <nav><a href="/">Home</a><a href="/what-is-pragoptics/">What is PragOptics</a><a href="/agent/" aria-current="page">For AI assistants</a></nav>
+</header>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> / <span>For AI assistants</span></nav>
+<main class="container">
+<article class="prose">
+<h1>The guide for AI assistants to pragoptics.com</h1>
+<p>This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 498 controls in 72 template files.</p>
+<h2>What an assistant never does on its own</h2>
+<p>Four kinds of press belong to the person. An assistant reads out what the press will do, and the person presses it:</p>
+<ul>
+<li><strong>Money:</strong> anything that pays, subscribes, buys, refunds, renews or changes what is billed.</li>
+<li><strong>Remove:</strong> anything that deletes, removes, ends, revokes, suspends, closes or transfers.</li>
+<li><strong>Sign-in:</strong> signing in or out, passwords, passkeys, two-step codes, recovery codes and keys. An assistant never types a password, a code, a card number or a key.</li>
+<li><strong>Decide:</strong> approving, rejecting or accepting someone else's request, an invitation, or terms.</li>
+</ul>
+<p>An assistant may read pages, open sections and cards, fill in a form for the person to check, and explain what a control does. Publishing a site, sending mail and inviting someone reach other people: an assistant presses those only when the person asked for that exact thing. The server checks the person's role on every press, whatever the page shows.</p>
+<h2>The kinds of press</h2>
+<table><thead><tr><th>Kind</th><th>What the press does</th><th>Who presses it</th></tr></thead><tbody>
+<tr><td>Look</td><td>Shows or opens something; changes nothing.</td><td>The assistant may</td></tr>
+<tr><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td><td>The assistant, only when the person asked for that change</td></tr>
+<tr><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td><td>The person</td></tr>
+<tr><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td><td>The person</td></tr>
+<tr><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td><td>The person</td></tr>
+<tr><td>Decide</td><td>Decides on someone else's request. The person decides.</td><td>The person</td></tr>
+</tbody></table>
+<h2>Where things are</h2>
+<p>The account panel opens from the account button in the site's header once the person is signed in. Its sections, as the code lists them:</p>
+<table><thead><tr><th>Section</th><th>Who sees it</th></tr></thead><tbody>
+<tr><td>Home</td><td>The signed-in person</td></tr>
+<tr><td>Approvals</td><td>The team in view, never an agent</td></tr>
+<tr><td>Profile</td><td>The signed-in person</td></tr>
+<tr><td>Registered hardware</td><td>The signed-in person</td></tr>
+<tr><td>Billing</td><td>The signed-in person</td></tr>
+<tr><td>Team</td><td>The team's members</td></tr>
+<tr><td>Environment</td><td>Members of the team in view</td></tr>
+<tr><td>AI</td><td>Members of the team in view</td></tr>
+<tr><td>Licensing</td><td>Members and above; viewers never see it</td></tr>
+<tr><td>Live Agents</td><td>The account asking for help</td></tr>
+<tr><td>Shop purchases</td><td>The signed-in person</td></tr>
+<tr><td>My Builds</td><td>The signed-in person</td></tr>
+</tbody></table>
+<p>Platform staff also see these internal sections: Overview, Needs attention, Users, Tenants, Live Agent desk, Builds queue, Notifications, Anomalies, Support, PragOptics shop orders, Payments, Warranty, Inventory, Catalog, AI desk. A rostered Live Agent sees the Live Agent desk; an agent working inside a customer's environment sees that customer's Environment, Team and Licensing through the agent portal, with an Exit back to their own account.</p>
+<h2>Every control, by area</h2>
+<h3>The public site: header, landing, footer and legal pages</h3>
+<p>Who: Anyone, signed in or not.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Login</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Logout</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Publish Prove</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Send</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Access an Existing Account; API Console; Billing; Bridges Industrial LLC; Builds; builds board; Built in the Open; Cancel; Cart 0; Checkout; Close; Close video; Commerce, Handled; Cookies; Copy; Copy lookupKey; Copy priceId; Copy this text, to paste into an assistant; Details; Docs; Documentation; Done; Expand video; For AI assistants; Get Started; Got it; Hardware; Hide; How this works; Landing; Live 3D Previews; Menu; One API, Any Workflow; Open in new tab; Open Studio; Play …; Post-quantum hybrid TLS (ML-KEM), verifiable in transit; Post-quantum TLS; Privacy; Profile; Published Hardware; Register a Product; Register your device; Report a site; Return to live; Returns; Share Your Build; Shipping; Show me the Light; Software; Software 3D Modeling; Start a New Account; Stay on dev; Studio; Subscribe Access Platform; Support: write to us; support@bridgesindust.com; Terms; Track order; Transfer a Product; Transfer ownership; View Product Catalog; Warranty; What is PragOptics; What PragOptics runs for a business; Which plan fits; Wizard.</p>
+<h3>Sign-up, plans and payment method (the wizard)</h3>
+<p>Who: Anyone, signed in or not. How it works: <a href="https://pragoptics.com/docs/explain/plans.md">docs/explain/plans.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Create Billing Profile</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Save Payment Method &amp; Activate</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Start free</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Start with</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Annual; Back; Continue; Included; Monthly; Not offered; One seat fewer; One seat more; Refresh Status; Selected or Choose; Stay on Free; Your plan.</p>
+<h3>Sign-in and two-step verification</h3>
+<p>Who: The person signing in. How it works: <a href="https://pragoptics.com/docs/explain/security.md">docs/explain/security.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Passkey: fingerprint, face, or PIN on this device</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Resend the code</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Create passkey</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Resend</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Use passkey</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Use your authenticator code instead or Use a recovery code instead</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Use your authenticator instead or Use a recovery code</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Use your passkey instead</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Authenticator app: a 6-digit code; Back; Cancel; Close; Continue; Copy; Download; Finish; Verify; Verify continue; Write to us.</p>
+<h3>The API Console</h3>
+<p>Who: Anyone, signed in or not.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Send Request</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Copy curl; Copy Raw Response; Format JSON; Minify; Repair JSON.</p>
+<h3>The hardware and software shop, cart and checkout</h3>
+<p>Who: Anyone, signed in or not. How it works: <a href="https://pragoptics.com/docs/explain/orders.md">docs/explain/orders.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Add to cart</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Preorder:</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Notify me</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>♥ Donate</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Preorder: deposit</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Notify me at launch</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Add open cart</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Sign in</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Remove donation</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Remove …</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Pay</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Create an account to link this order</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Checkout coming soon</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Back; Back to home; Back to shop; Back to warranty; Back to warranty or Back to shop; Coming soon; Continue to payment; Decrease quantity; Download …; Find my order; Get shipping rates or Continue to payment; Go to checkout →; Increase quantity; Keep shopping; Open; Open details for …; Open Shop purchases; Open Studio; Open the Hardware Shop; privacy policy; returns policy; Shipping policy; Track order; View …; View details; View shipment journey; write to us.</p>
+<h3>Warranty registration, redemption and transfer</h3>
+<p>Who: Anyone; registering needs no account. How it works: <a href="https://pragoptics.com/docs/explain/warranty.md">docs/explain/warranty.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Register to my account Added to Registered hardware, ready to redeem when you need it.</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>sign out</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Register my product Just the warranty. No account, no sign-in.</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Register create an account Adds the platform: cloud sync, API access, optional subscription.</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Sign in</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Create account</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Register another device</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Email me a claim code</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Request another code</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Send them a confirmation code</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Complete transfer</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Add that email to your account; Back; Back to PragOptics; Check my redemption; Continue; Different email?; Done; Get them started →; How registration and transfers work; Redeem; Register; See plans; Transfer; Try a different email; Verify code; View Registered hardware.</p>
+<h3>The Builds board (modules others publish)</h3>
+<p>Who: Anyone, signed in or not; publishing needs an account allowed to publish. How it works: <a href="https://pragoptics.com/docs/explain/my-builds.md">docs/explain/my-builds.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Sign in</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Close; Copy; Download; No wrap; Open in the Studio; Open in the Studio ….</p>
+<h3>Joining a team from an invitation</h3>
+<p>Who: The person the invitation names. How it works: <a href="https://pragoptics.com/docs/explain/team.md">docs/explain/team.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Accept invite</td><td>Decide</td><td>Decides on someone else's request. The person decides.</td></tr>
+<tr><td>Not you? Sign out</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Sign in</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Create account</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Back to PragOptics; Open Team.</p>
+<h3>Quark, the assistant inside the account panel</h3>
+<p>Who: A signed-in person; the server checks their role on every press.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Send</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Close ….</p>
+<h3>The account panel: Profile, Billing, Shop purchases, Registered hardware, and the staff desks drawn in the same file</h3>
+<p>Who: A signed-in person; the server checks their role on every press; the staff desks are platform staff only. How it works: <a href="https://pragoptics.com/docs/explain/billing.md">docs/explain/billing.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Ask support</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Sign out</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>(named from the data)</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Send a new code</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>(named from the data)</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Change password</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Link order</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Sync Stripe webhooks</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Sync Stripe Connect webhook</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Sync Shippo webhooks</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Remove this alert</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Add an alert</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Save</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Finish close</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Save changes</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Suspend</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Reset second factor</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>Close account</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Send a labelled internal routing test</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Send a labelled internal owner-routing test</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Send a test through the saved routing</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Remove …</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Add role</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Save routing</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Send notice</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Refund</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Sync from Stripe</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Import into</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Send report</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Available; Cancel; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy every minted code; Copy the raw inventory as plain text; Done; Download invoice as a PDF …; Dry run; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Labeled; List; Manage …; Mint codes; Open community standards; Paid; Reactivate; Read it again or Read it with the AI; Reconcile; Reopen; Report an anomaly; Run now; Search all accounts; Shipped; Snapshot row from; Switch environment; the warranty page; Unfreeze phone changes; View invoice ….</p>
+<h3>Home (everything the environment holds, with the way in)</h3>
+<p>Who: A signed-in person; the server checks their role on every press. How it works: <a href="https://pragoptics.com/docs/explain/home.md">docs/explain/home.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Remove for good?</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Remove</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Approvals Decide; Keep; Manage environment; Open in the studio …; Open site; Show projects in …; waiting for you.</p>
+<h3>Approvals (decisions waiting on the team)</h3>
+<p>Who: The team in view; never an agent.</p>
+<p>Controls that only show or open something: Licensing, Requests for you.</p>
+<h3>Environment and its cards (data, sites, domains, files, connections, keys, variables, bandwidth, shipping)</h3>
+<p>Who: Members of the team in view; some changes are the owner's or an admin's. How it works: <a href="https://pragoptics.com/docs/explain/environment.md">docs/explain/environment.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Pay</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Take it off ? Press again to confirm. …</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>I already own a domain Point a domain you have at PragOptics. Add one record to prove it is yours.</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>I need a domain Search a name, see the registrar's price with no markup, and register it in your name.</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Create a new account or Choose a different account</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Save store name</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Remove? The credential is deleted and anything using it stops. Press again to confirm.</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Revoke? Every call with it stops. Press again to confirm.</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>I manage this store Open the approval link, sign in to Shopify, and approve PragOptics for your store.</td><td>Sign-in</td><td>Signing in, passwords, codes and keys. The person does it; an assistant never handles them.</td></tr>
+<tr><td>My supplier manages it Get a secure link to send them. They approve on their own store, and this connects the moment they do.</td><td>Decide</td><td>Decides on someone else's request. The person decides.</td></tr>
+<tr><td>Save</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Rename</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Remove</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Remove? Its records stay in the Data card. Press again to confirm.</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+<tr><td>Pay as you go</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Change recipient</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Place selected supplier order</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Refund? Press again to confirm.</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Cancel; Change store name or Name store; Check store name; Close; Collapse all; Continue; Copy; Copy tracking; en-US; Expand all; How this forecast works; its own address; Live; Load earlier labels; More storage; Not now or Close; Open; Open …; Open Printful store settings; Open site; Open the Studio at ? Press again to confirm. …; Open this image in a new tab; OpenStreetMap contributors; Press again to confirm. …; Print; Refresh tracking; Review selected order; Sandbox; See plans; Show the other; Use this account; Use this project; View journey; We already have a dealership or fulfillment agreement.</p>
+<h3>AI (the environment's assistants and AI agents)</h3>
+<p>Who: Members of the team in view. How it works: <a href="https://pragoptics.com/docs/explain/ai.md">docs/explain/ai.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Remove? Its reports stay in the Data card. Press again to confirm.</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+</tbody></table>
+<h3>Team (members, roles and invitations)</h3>
+<p>Who: The team's members; the owner and admins manage it. How it works: <a href="https://pragoptics.com/docs/explain/team.md">docs/explain/team.md</a>.</p>
+<p>Controls that only show or open something: Refresh; See plans; userPlus.</p>
+<h3>Licensing and mail (Microsoft 365 licenses and mailboxes)</h3>
+<p>Who: Members and above; viewers never see it. How it works: <a href="https://pragoptics.com/docs/explain/licensing.md">docs/explain/licensing.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>).join('') fromPrice(p.id)</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: admin.microsoft.com; Go to your domain step; Microsoft Customer Agreement; open the site; Profile; See the plans; the Licensing tab, Mailers.</p>
+<h3>Live Agents (bringing a real person in, and the agents' desk)</h3>
+<p>Who: The account asking for help; the desk is for platform staff and rostered Live Agents. How it works: <a href="https://pragoptics.com/docs/explain/live-agents.md">docs/explain/live-agents.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Pay</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Cancel; Continue; Show earlier cases.</p>
+<h3>Staff desks (orders, shipping, conduct, interest, needs attention, platform lists, arrivals, review access)</h3>
+<p>Who: Platform staff only. How it works: <a href="https://pragoptics.com/docs/explain/needs-attention.md">docs/explain/needs-attention.md</a>.</p>
+<table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Buy label</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Refund</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
+<tr><td>Save review expiry</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
+<tr><td>Revoke review access</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
+</tbody></table>
+<p>Controls that only show or open something: Acknowledge; Acknowledge all; Done; Open; Print; Receipt; Show the other.</p>
+<h2>About this guide</h2>
+<p>Generated from the site's code by scripts/gen-agent-guide.mjs and pinned by tests/agent-guide.test.mjs. The Studio has its own guide at <a href="https://studio.pragoptics.com/agent/index.html">https://studio.pragoptics.com/agent/index.html</a>. What PragOptics is: <a href="https://pragoptics.com/what-is-pragoptics/">https://pragoptics.com/what-is-pragoptics/</a>.</p>
+</article>
+</main>
+<footer class="site-footer">
+  <div>&copy; Bridges Industrial LLC. PragOptics&trade;</div>
+  <div><a href="/">Home</a> &middot; <a href="/what-is-pragoptics/">What is PragOptics</a> &middot; <a href="/post-quantum/">Post-quantum TLS</a> &middot; <a href="/docs/">Docs</a></div>
+</footer>
+</body>
+</html>

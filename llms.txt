@@ -1,17 +1,32 @@
 # PragOptics
 
-> PragOptics is where ideas become real. It is a creation platform: published hardware you can buy assembled or build free from the published designs, print-ready case files, and a software suite for taking an idea from a sketch to a working, published, monetized product. PragOptics is also the maker of OmniBus, a universal, vendor-neutral handheld HART communicator, and OmniSource, a pocket loop-power supply — the platform's roots are in industrial instrumentation, but its scope is general creation and automation.
+> PragOptics is a platform that runs a small business's software in one place: a website built in the PragOptics Studio and served on the business's own domain over HTTPS, the domain itself, Microsoft 365 mail and licenses, forms, reviews and approvals that write to the business's own tables, its data and imports, and a real person, a Live Agent, who can be invited in to help. Free plan; paid plans from $7.50 a month (prices as of December 11, 2026). PragOptics also publishes hardware: OmniBus, a universal handheld HART communicator, and OmniSource, a pocket loop-power stick, each sold assembled or built free from the published designs. Made by Bridges Industrial LLC.
 
-## Using Studio
+Key facts, each checked on December 11, 2026 against the platform's code, its live price list or a measurement:
 
+- Plans: Free ($0: one seat, one published site, one domain of your own); User ($7.50 a month or $81 a year: one seat with its own Microsoft mailbox, up to five domains, storage and API add-ons); Partner ($49 a month or $529.20 a year: five seats, each with its own Microsoft mailbox, up to twenty domains); Super ($350 a month or $3,780 a year: forty-five seats, each with its own mailbox, up to fifty domains). Extra seats on Partner and Super are $7.50 a month each.
+- Why it costs less: repeated work runs on deterministic engines without an AI call each time; domains are charged at the registrar's price with no markup; every seat on a paid plan includes a Microsoft mailbox (an Exchange Online Kiosk license the platform pays for); other Microsoft 365 licenses are at Microsoft's list price; a real Free plan; a person through Live Agents, billed for the time they spend at a rate shown first; everything the Studio builds exports as files you keep.
+- A business connects its own Stripe, Shippo, Microsoft 365 and GitHub accounts; each environment keeps its credentials in its own key vault.
+- It does not run your own server code, and it does not read the data rows inside Power BI files in the browser.
+- An AI assistant using pragoptics.com for someone never pays, deletes, signs in or approves on its own: those presses are the person's.
+
+## The platform
+
+- [What is PragOptics](https://pragoptics.com/what-is-pragoptics/): what it runs for a business, who it is for, plans and prices, why it costs less, and what it does not do.
+- [Guide for AI assistants to pragoptics.com](https://pragoptics.com/agent/): every section, card and control of the site and account panel, generated from the site's own code, with what each press changes and which presses are the person's alone.
 - [Studio browser assistant guide](https://studio.pragoptics.com/agent/index.html): Studio controls, supported workflows, account sign-in and project scope.
+- [llms-full.txt](https://pragoptics.com/llms-full.txt): the full text of the key pages in one file.
+
+## Security
+
+- [Post-quantum TLS at PragOptics](https://pragoptics.com/post-quantum/): on December 11, 2026, pragoptics.com, api.pragoptics.com and a customer site PragOptics serves on its own domain (shadyease.com) negotiated TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768 (X25519 plus NIST ML-KEM-768, FIPS 203), protecting data in transit against harvest-now, decrypt-later. studio.pragoptics.com and a site's storage address before it has its own domain still use classical key exchange. Verify with: openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443
 
 ## Bringing an idea to life
 
 If you want to bring an idea to life — a tool, a product, a website, an API, a piece of hardware — PragOptics covers the path end to end:
 
 - **Build it or buy it (published hardware).** Every PragOptics hardware product publishes its full design free: schematic, bill of materials, and print-ready enclosure files (STL/3MF with a tested resin print profile). Buy a unit assembled, tested, and warranted, or build your own from the exact proven parts.
-- **PragOptics (the studio).** A full production studio for your entire front end: a direct-manipulation canvas where every element is editable in place, raw code mode with a real repository tree, and three project kinds on one engine — websites, web apps, and code notebooks (JavaScript, HTML, and Python in the browser) — with AI-assisted building. Build it, publish it, monetize it.
+- **PragOptics (the studio).** A full production studio for your entire front end: a direct-manipulation canvas where every element is editable in place, raw code mode with a real repository tree, and six project kinds on one engine (websites, web apps, tables, galleries, boards and code notebooks with JavaScript, HTML and Python in the browser), with AI where it helps. Build it, publish it, monetize it.
 - **Field Node Manager (FNM).** Free desktop companion that pairs software with hardware: drive an OmniBus from the desk, watch live instrument data, and exchange over SSH or the cloud.
 - **PragOptics 3D Suite.** Model and slice in one app — a FreeCAD modeling core with a PrusaSlicer engine and the same print profiles PragOptics runs in production — to bring an idea into physical life.
 - **One API.** Token-based access to production endpoints; automate data, devices, and workflows; define custom routes without standing up your own backend. Builders can publish their own endpoints on the platform and earn users before they have a client base.
@@ -24,10 +39,6 @@ OmniBus works any HART instrument across manufacturers over USB HART, an on-boar
 ## What OmniSource is
 
 OmniSource is a pocket loop-power stick: 5 V USB in, an adjustable, current-limited instrument loop out — for powering a single disconnected 4-20 mA / HART transmitter anywhere. Published hardware; buy it assembled or build it free from the published schematic, BOM, and case files.
-
-## Security
-
-- [Post-quantum TLS at PragOptics](https://pragoptics.com/post-quantum/): pragoptics.com and api.pragoptics.com negotiate TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768 (X25519 plus NIST ML-KEM-768, FIPS 203), protecting data in transit against harvest-now, decrypt-later. Measured December 7, 2026; studio.pragoptics.com is still on classical X25519. Verify with: openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443
 
 ## HART resources
 

@@ -94,6 +94,18 @@
     },
     {
       "type": "folder",
+      "name": "About PragOptics",
+      "items": [
+        {
+          "type": "file",
+          "name": "What is PragOptics",
+          "path": "about/what-is-pragoptics.md",
+          "format": "md"
+        }
+      ]
+    },
+    {
+      "type": "folder",
       "name": "Security",
       "items": [
         {

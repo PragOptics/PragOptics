@@ -904,7 +904,7 @@ function isUrl(v) { return typeof v === 'string' && /^https?:\/\/\S+$/i.test(v) 
 function valueCardHtml(v, depth = 0) {
   const e = D.escapeHtml;
   if (v == null || v === '') return '<span class="adm-muted">empty</span>';
-  if (typeof v !== 'object') return isImageUrl(v) ? `<a href="${e(v)}" target="_blank" rel="noopener"><img class="ev-thumb" src="${e(v)}" alt=""></a>` : isUrl(v) ? `<a class="ev-link" href="${e(v)}" target="_blank" rel="noopener">${e(v)}</a>` : `<span class="ev-val-text">${e(String(v))}</span>`;
+  if (typeof v !== 'object') return isImageUrl(v) ? `<a href="${e(v)}" target="_blank" rel="noopener" aria-label="Open this image in a new tab"><img class="ev-thumb" src="${e(v)}" alt=""></a>` : isUrl(v) ? `<a class="ev-link" href="${e(v)}" target="_blank" rel="noopener">${e(v)}</a>` : `<span class="ev-val-text">${e(String(v))}</span>`;
   if (Array.isArray(v)) {
     if (!v.length) return '<span class="adm-muted">none</span>';
     if (v.every(x => x && typeof x === 'object' && !Array.isArray(x))) {

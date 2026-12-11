@@ -1,0 +1,563 @@
+# PragOptics
+
+> PragOptics is a platform that runs a small business's software in one place: a website built in the PragOptics Studio and served on the business's own domain over HTTPS, the domain itself, Microsoft 365 mail and licenses, forms, reviews and approvals that write to the business's own tables, its data and imports, and a real person, a Live Agent, who can be invited in to help. Free plan; paid plans from $7.50 a month (prices as of December 11, 2026). PragOptics also publishes hardware: OmniBus, a universal handheld HART communicator, and OmniSource, a pocket loop-power stick, each sold assembled or built free from the published designs. Made by Bridges Industrial LLC.
+
+Key facts, each checked on December 11, 2026 against the platform's code, its live price list or a measurement:
+
+- Plans: Free ($0: one seat, one published site, one domain of your own); User ($7.50 a month or $81 a year: one seat with its own Microsoft mailbox, up to five domains, storage and API add-ons); Partner ($49 a month or $529.20 a year: five seats, each with its own Microsoft mailbox, up to twenty domains); Super ($350 a month or $3,780 a year: forty-five seats, each with its own mailbox, up to fifty domains). Extra seats on Partner and Super are $7.50 a month each.
+- Why it costs less: repeated work runs on deterministic engines without an AI call each time; domains are charged at the registrar's price with no markup; every seat on a paid plan includes a Microsoft mailbox (an Exchange Online Kiosk license the platform pays for); other Microsoft 365 licenses are at Microsoft's list price; a real Free plan; a person through Live Agents, billed for the time they spend at a rate shown first; everything the Studio builds exports as files you keep.
+- A business connects its own Stripe, Shippo, Microsoft 365 and GitHub accounts; each environment keeps its credentials in its own key vault.
+- It does not run your own server code, and it does not read the data rows inside Power BI files in the browser.
+- An AI assistant using pragoptics.com for someone never pays, deletes, signs in or approves on its own: those presses are the person's.
+
+This file holds the full text of the pages an AI model should read about PragOptics, made from the pages themselves. The short index is https://pragoptics.com/llms.txt.
+
+## What is PragOptics? (https://pragoptics.com/what-is-pragoptics/)
+
+Written December 11, 2026. Every statement on this page was checked against the platform's own code, its live price list, or a measurement made that day.
+
+**PragOptics is a platform that runs a small business's software in one place.** A business gets its website, built in the PragOptics Studio and served on its own domain over HTTPS; the domain itself, bought, renewed and transferred through the platform; Microsoft 365 mail and licenses, set up for it; forms, reviews and approvals that write to its own tables; its data, imported from the files it already has; and a real person, a Live Agent, who can be invited in to help. One account, one environment, the business's own address.
+
+### What it runs for a business
+
+- **The website.** Built in the PragOptics Studio, an editor where every element can be changed in place, and published to the business's environment. Once its domain is connected, the site is served at that domain over HTTPS.
+- **The domain.** Bought, renewed and connected through the platform, and always transferable away with its transfer code.
+- **Mail.** Microsoft 365 mailboxes and licenses set up through the platform. On the paid plans every seat includes a Microsoft mailbox, and any other Microsoft 365 license is bought at Microsoft's list price.
+- **Forms, reviews and approvals.** Modules placed on the site write each submission to the business's own tables. Reviews wait for approval, and an approval can be decided from its email.
+- **Data.** Tables the business owns, with imports from Excel workbooks, Access databases, Power BI files and SharePoint lists, and exports back out.
+- **Its own accounts, connected.** The business connects its own Stripe, Shippo, Microsoft 365 and GitHub accounts. Each environment keeps its credentials in its own key vault, and the platform acts through them for the business.
+- **A person to help.** Through Live Agents, a real person can be brought into the environment to do the work alongside the owner.
+
+### Who it is for
+
+Small businesses that want their site, domain, mail and data in one place with one account, and the people who build and look after software for those businesses. A builder on the Partner plan works with five seats included and can publish their own APIs under the platform.
+
+### Why it costs less
+
+- **Repeated work runs without an AI call each time.** The Studio's import and rebuild engines are deterministic: the same input gives the same result, so routine work does not carry a per-use AI cost. AI is optional and used where it helps.
+- **No markup on domains.** A domain is charged at the registrar's price; the platform adds nothing to it.
+- **Mailboxes included with seats.** On User, Partner and Super, each seat comes with a Microsoft mailbox, an Exchange Online Kiosk license the platform pays for.
+- **A real Free plan.** Free gives an environment of its own, one published site and room for one domain.
+- **A person when you need one.** A Live Agent is billed for the time they spend, at a rate you see before you let them in.
+- **Nothing to buy twice.** What the Studio builds exports as files you keep, so leaving never means rebuilding.
+
+### Plans
+
+Prices from the live price list on December 11, 2026, in US dollars, before any sales tax.
+
+| Plan | Price | Included |
+|---|---|---|
+| Free | $0 | One seat, one published site, one domain of your own |
+| User | $7.50 a month, or $81 a year | One seat with its own mailbox, up to five domains, storage and API add-ons |
+| Partner | $49 a month, or $529.20 a year | Five seats, each with its own mailbox; up to twenty domains |
+| Super | $350 a month, or $3,780 a year | Forty-five seats, each with its own mailbox; up to fifty domains; the highest limits |
+
+Extra seats on Partner and Super are $7.50 a month each. On User, five more gigabytes of storage is $2 a month and fifty thousand more API calls is $5 a month. Domains are charged at the registrar's price.
+
+### What it does not do
+
+- It does not run your own server code. A site is its pages and files plus the platform's own forms and modules.
+- It does not read the data rows stored inside a Power BI file in the browser. A Power BI import brings the visuals and the model; the rows stay in Power BI.
+- It does not call anything secure that it has not measured. The [post-quantum page](https://pragoptics.com/post-quantum/) lists exactly which addresses negotiate the post-quantum key exchange and which do not yet.
+
+### Security you can check
+
+On December 11, 2026, pragoptics.com, api.pragoptics.com and a customer site PragOptics serves on its own domain, shadyease.com, negotiated TLS 1.3 with the hybrid post-quantum key exchange `X25519MLKEM768`. studio.pragoptics.com and a site's storage address before it has its own domain still use classical key exchange. Check it yourself with OpenSSL 3.5 or newer:
+
+`openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443`
+
+Look for `Negotiated TLS1.3 group: X25519MLKEM768`. [What was measured, and what it protects](https://pragoptics.com/post-quantum/).
+
+### For AI assistants
+
+An assistant helping someone use pragoptics.com can read [the guide to every section and control](https://pragoptics.com/agent/), generated from the site's own code, and [llms.txt](https://pragoptics.com/llms.txt). An assistant never pays, deletes, signs in or approves on its own: those presses are the person's.
+
+### Frequently asked questions
+
+#### What is PragOptics?
+
+PragOptics is a platform that runs a small business's software in one place: its website, built in the PragOptics Studio and served on the business's own domain over HTTPS; the domain itself; Microsoft 365 mail and licenses; forms, reviews and approvals that write to the business's own tables; its data and imports; and a real person, a Live Agent, who can be invited in to help.
+
+#### Who is PragOptics for?
+
+Small businesses that want their site, domain, mail and data in one place with one account, and the people who build and look after software for those businesses.
+
+#### How much does PragOptics cost?
+
+There is a Free plan. Paid plans, as of December 11, 2026: User $7.50 a month ($81 a year), Partner $49 a month ($529.20 a year) with five seats included, and Super $350 a month ($3,780 a year) with forty-five seats included. Extra seats on Partner and Super are $7.50 a month each.
+
+#### Is there a free plan?
+
+Yes. A Free account gets an environment of its own with one published site at its platform address and room for one domain of its own.
+
+#### Can I take my site and data with me?
+
+Yes. What the Studio builds exports as files you keep, and it works without an account; connecting an account adds publishing and pushing to your services, never a lock. A domain bought through PragOptics can be transferred away with its transfer code.
+
+#### Does PragOptics use AI?
+
+Only where it helps. The Studio's import and rebuild engines do repeated work without calling an AI model each time. When AI is used, it runs on the platform's monthly allowance for your plan or on your own AI provider account.
+
+#### Can a real person help me?
+
+Yes. Through Live Agents you can bring a person into your environment to help with your work, and you see their rate before you let them in.
+
+#### Is PragOptics post-quantum secure?
+
+In transit, on the addresses measured. On December 11, 2026, pragoptics.com, api.pragoptics.com and a customer site PragOptics serves on its own domain (shadyease.com) negotiated TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768. studio.pragoptics.com and a site's storage address before it has its own domain still use classical key exchange. Anyone can check with: `openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443`
+
+#### Who makes PragOptics?
+
+Bridges Industrial LLC. Support: [support@bridgesindust.com](mailto:support@bridgesindust.com).
+
+### Read more
+
+- [Post-quantum TLS at PragOptics](https://pragoptics.com/post-quantum/)
+- [The guide for AI assistants](https://pragoptics.com/agent/)
+- [The PragOptics docs](https://pragoptics.com/docs/)
+
+## Post-quantum TLS at PragOptics (https://pragoptics.com/post-quantum/)
+
+Measured and published December 7, 2026. Measured again December 11, 2026, with customer sites added.
+
+Connections to **pragoptics.com**, to the **PragOptics API at api.pragoptics.com** and to **customer sites PragOptics serves on their own domains** are encrypted with **TLS 1.3 using the hybrid post-quantum key exchange `X25519MLKEM768`**. It pairs classical X25519 with **ML-KEM-768**, the key-encapsulation mechanism NIST standardized in **FIPS 203**. Your data in transit to those addresses is protected against **"harvest now, decrypt later"**: traffic recorded today stays unreadable to a future quantum computer, as long as ML-KEM holds.
+
+You do not have to take our word for it. One command shows it.
+
+**Verify it yourself** (OpenSSL 3.5 or newer):
+
+`openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443` Look for `Negotiated TLS1.3 group: X25519MLKEM768`. Swap in `pragoptics.com:443` for the website.
+
+### What we measured
+
+On December 7, 2026 we connected to each PragOptics address offering only `X25519MLKEM768`, with OpenSSL 3.5.5 and with Node.js 24 (OpenSSL 3.5.7). This is what each one did.
+
+| Address | What it serves | Key exchange offered only ML-KEM hybrid |
+|---|---|---|
+| `pragoptics.com`, `www.pragoptics.com` | The website | X25519MLKEM768, TLS 1.3 |
+| `api.pragoptics.com` | The PragOptics API | X25519MLKEM768, TLS 1.3 |
+| `studio.pragoptics.com` | Studio | Not yet: it completes on classical X25519 |
+| `shadyease.com`, `www.shadyease.com` | A customer site PragOptics serves on its own domain | X25519MLKEM768, TLS 1.3 (December 11) |
+| A site's storage address, such as `<account>.z19.web.core.windows.net` | A site before it has its own domain | Not yet: classical key exchange on TLS 1.3 (December 11) |
+
+On December 11, 2026 we measured again with OpenSSL 3.5.5, adding the addresses customer sites are served at; the rows for the website, the API and Studio did not change. A browser or client that offers the hybrid exchange gets it automatically on the website, the API and customer sites on their own domains. One that does not offer it negotiates a classical key exchange, as it always has. The certificates that prove these servers' identity are RSA 2048 with RSA-PSS signatures.
+
+### What "harvest now, decrypt later" means
+
+An attacker does not need a quantum computer today to threaten today's traffic. They can record encrypted sessions now and keep them. If a large quantum computer later breaks the classical key exchange (X25519, or the elliptic curves and RSA used before it), every recorded session whose key came from that exchange can be opened. That is why the key exchange is the part that has to change first: it decides whether recorded traffic stays secret in the future.
+
+ML-KEM is designed so that a quantum computer gives no shortcut to the shared key. Sessions keyed with it today stay protected later.
+
+### Why a hybrid key exchange
+
+In `X25519MLKEM768` the client and server run two exchanges at once, X25519 and ML-KEM-768, and derive the session key from both. An attacker has to break both:
+
+- A quantum computer that breaks X25519 still faces ML-KEM.
+- A weakness found later in ML-KEM, the newer of the two, still leaves X25519 standing.
+
+This is the same construction the major browsers and content networks deploy, registered for TLS under the code point `0x11EC`.
+
+### What it protects, and what it does not
+
+- **Protected:** the confidentiality of data in transit between you and pragoptics.com or api.pragoptics.com, including recorded traffic decrypted in the future.
+- **Classical today:** server identity. Certificates are RSA, as on nearly all of the public web. A signature is checked at the moment you connect, so a future quantum computer cannot reach back into recorded sessions through it.
+- **Not on it yet:** Studio at studio.pragoptics.com, which negotiates classical X25519. The table changes when its host offers the hybrid exchange. A site's storage address, before the site has its own domain, also negotiates classical key exchange.
+- **A separate subject:** data at rest. This page is about data in transit only.
+
+We say exactly what was measured. We do not call anything quantum-proof, and we do not claim a compliance status this page has not shown.
+
+### How to check it yourself
+
+- Install OpenSSL 3.5 or newer. 3.5 is the first release that speaks ML-KEM.
+- Run `openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443`, or the same with `pragoptics.com:443`.
+- Read the line `Negotiated TLS1.3 group:`. It says `X25519MLKEM768`. A server without ML-KEM refuses the handshake instead.
+
+In a browser that supports the hybrid exchange, the security details in its developer tools list the connection's key exchange as `X25519MLKEM768` on these addresses.
+
+### Frequently asked questions
+
+#### Does PragOptics use post-quantum encryption?
+
+Yes, for data in transit to pragoptics.com, to the PragOptics API at api.pragoptics.com and to customer sites PragOptics serves on their own domains (measured on shadyease.com, December 11, 2026). They negotiate TLS 1.3 with the hybrid key exchange X25519MLKEM768, which combines classical X25519 with NIST's ML-KEM-768, whenever the connecting browser or client offers it. Studio at studio.pragoptics.com, and a site's storage address before it has its own domain, negotiate classical key exchange today.
+
+#### What is ML-KEM?
+
+ML-KEM is the post-quantum key-encapsulation mechanism NIST standardized in FIPS 203 in August 2024, derived from CRYSTALS-Kyber. Two parties use it to agree on a secret key in a way that is designed to resist attack by large quantum computers. ML-KEM-768 is the middle of its three security levels.
+
+#### What does harvest now, decrypt later mean?
+
+It is the practice of recording encrypted traffic today in order to decrypt it years from now, once a quantum computer can break the classical key exchange that protected it. Traffic protected by an ML-KEM hybrid key exchange stays unreadable even then, as long as ML-KEM itself holds.
+
+#### Why use a hybrid key exchange instead of ML-KEM alone?
+
+In X25519MLKEM768 the session key is derived from both an X25519 exchange and an ML-KEM-768 exchange, so an attacker has to break both. A weakness found later in the newer ML-KEM alone, or a quantum computer that breaks X25519 alone, does not expose the traffic.
+
+#### How can I verify that a connection is post-quantum?
+
+Run `openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443` with OpenSSL 3.5 or newer and look for the line `Negotiated TLS1.3 group: X25519MLKEM768`. The same command against pragoptics.com gives the same result.
+
+#### Does this make my data safe from quantum computers?
+
+It protects data in transit on the addresses above, which is where harvest now, decrypt later applies. The certificates that prove those servers' identity are classical RSA, as on nearly all of the public web, and data stored at rest is a separate subject this page does not cover. We state what was measured and do not call anything quantum-proof.
+
+#### Does post-quantum TLS slow the connection down?
+
+Barely. ML-KEM-768 adds about 1.1 KB to the first message in each direction of the TLS handshake. The data itself is still encrypted with AES-GCM exactly as before, and nothing else about the connection changes.
+
+### Read more
+
+- [This article in the PragOptics docs](https://pragoptics.com/docs/#doc=security%2Fpost-quantum.md)
+- [NIST FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard](https://csrc.nist.gov/pubs/fips/203/final)
+
+## The guide for AI assistants to pragoptics.com (https://pragoptics.com/agent/)
+
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 498 controls in 72 template files.
+
+#### What an assistant never does on its own
+
+Four kinds of press belong to the person. An assistant reads out what the press will do, and the person presses it:
+
+- **Money:** anything that pays, subscribes, buys, refunds, renews or changes what is billed.
+- **Remove:** anything that deletes, removes, ends, revokes, suspends, closes or transfers.
+- **Sign-in:** signing in or out, passwords, passkeys, two-step codes, recovery codes and keys. An assistant never types a password, a code, a card number or a key.
+- **Decide:** approving, rejecting or accepting someone else's request, an invitation, or terms.
+
+An assistant may read pages, open sections and cards, fill in a form for the person to check, and explain what a control does. Publishing a site, sending mail and inviting someone reach other people: an assistant presses those only when the person asked for that exact thing. The server checks the person's role on every press, whatever the page shows.
+
+#### The kinds of press
+
+| Kind | What the press does | Who presses it |
+|---|---|---|
+| Look | Shows or opens something; changes nothing. | The assistant may |
+| Change | Saves or sends something for the person; the page says what happened. | The assistant, only when the person asked for that change |
+| Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. | The person |
+| Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. | The person |
+| Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. | The person |
+| Decide | Decides on someone else's request. The person decides. | The person |
+
+#### Where things are
+
+The account panel opens from the account button in the site's header once the person is signed in. Its sections, as the code lists them:
+
+| Section | Who sees it |
+|---|---|
+| Home | The signed-in person |
+| Approvals | The team in view, never an agent |
+| Profile | The signed-in person |
+| Registered hardware | The signed-in person |
+| Billing | The signed-in person |
+| Team | The team's members |
+| Environment | Members of the team in view |
+| AI | Members of the team in view |
+| Licensing | Members and above; viewers never see it |
+| Live Agents | The account asking for help |
+| Shop purchases | The signed-in person |
+| My Builds | The signed-in person |
+
+Platform staff also see these internal sections: Overview, Needs attention, Users, Tenants, Live Agent desk, Builds queue, Notifications, Anomalies, Support, PragOptics shop orders, Payments, Warranty, Inventory, Catalog, AI desk. A rostered Live Agent sees the Live Agent desk; an agent working inside a customer's environment sees that customer's Environment, Team and Licensing through the agent portal, with an Exit back to their own account.
+
+#### Every control, by area
+
+##### The public site: header, landing, footer and legal pages
+
+Who: Anyone, signed in or not.
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Login | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Logout | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Publish Prove | Change | Saves or sends something for the person; the page says what happened. |
+| Send | Change | Saves or sends something for the person; the page says what happened. |
+
+Controls that only show or open something: Access an Existing Account; API Console; Billing; Bridges Industrial LLC; Builds; builds board; Built in the Open; Cancel; Cart 0; Checkout; Close; Close video; Commerce, Handled; Cookies; Copy; Copy lookupKey; Copy priceId; Copy this text, to paste into an assistant; Details; Docs; Documentation; Done; Expand video; For AI assistants; Get Started; Got it; Hardware; Hide; How this works; Landing; Live 3D Previews; Menu; One API, Any Workflow; Open in new tab; Open Studio; Play …; Post-quantum hybrid TLS (ML-KEM), verifiable in transit; Post-quantum TLS; Privacy; Profile; Published Hardware; Register a Product; Register your device; Report a site; Return to live; Returns; Share Your Build; Shipping; Show me the Light; Software; Software 3D Modeling; Start a New Account; Stay on dev; Studio; Subscribe Access Platform; Support: write to us; support@bridgesindust.com; Terms; Track order; Transfer a Product; Transfer ownership; View Product Catalog; Warranty; What is PragOptics; What PragOptics runs for a business; Which plan fits; Wizard.
+
+##### Sign-up, plans and payment method (the wizard)
+
+Who: Anyone, signed in or not. How it works: [docs/explain/plans.md](https://pragoptics.com/docs/explain/plans.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Create Billing Profile | Change | Saves or sends something for the person; the page says what happened. |
+| Save Payment Method & Activate | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Start free | Change | Saves or sends something for the person; the page says what happened. |
+| Start with | Change | Saves or sends something for the person; the page says what happened. |
+
+Controls that only show or open something: Annual; Back; Continue; Included; Monthly; Not offered; One seat fewer; One seat more; Refresh Status; Selected or Choose; Stay on Free; Your plan.
+
+##### Sign-in and two-step verification
+
+Who: The person signing in. How it works: [docs/explain/security.md](https://pragoptics.com/docs/explain/security.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Passkey: fingerprint, face, or PIN on this device | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Resend the code | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Create passkey | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Resend | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Use passkey | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Use your authenticator code instead or Use a recovery code instead | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Use your authenticator instead or Use a recovery code | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Use your passkey instead | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+
+Controls that only show or open something: Authenticator app: a 6-digit code; Back; Cancel; Close; Continue; Copy; Download; Finish; Verify; Verify continue; Write to us.
+
+##### The API Console
+
+Who: Anyone, signed in or not.
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Send Request | Change | Saves or sends something for the person; the page says what happened. |
+
+Controls that only show or open something: Copy curl; Copy Raw Response; Format JSON; Minify; Repair JSON.
+
+##### The hardware and software shop, cart and checkout
+
+Who: Anyone, signed in or not. How it works: [docs/explain/orders.md](https://pragoptics.com/docs/explain/orders.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Add to cart | Change | Saves or sends something for the person; the page says what happened. |
+| Preorder: | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Notify me | Change | Saves or sends something for the person; the page says what happened. |
+| ♥ Donate | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Preorder: deposit | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Notify me at launch | Change | Saves or sends something for the person; the page says what happened. |
+| Add open cart | Change | Saves or sends something for the person; the page says what happened. |
+| Sign in | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Remove donation | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove … | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Pay | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Create an account to link this order | Change | Saves or sends something for the person; the page says what happened. |
+| Checkout coming soon | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+
+Controls that only show or open something: Back; Back to home; Back to shop; Back to warranty; Back to warranty or Back to shop; Coming soon; Continue to payment; Decrease quantity; Download …; Find my order; Get shipping rates or Continue to payment; Go to checkout →; Increase quantity; Keep shopping; Open; Open details for …; Open Shop purchases; Open Studio; Open the Hardware Shop; privacy policy; returns policy; Shipping policy; Track order; View …; View details; View shipment journey; write to us.
+
+##### Warranty registration, redemption and transfer
+
+Who: Anyone; registering needs no account. How it works: [docs/explain/warranty.md](https://pragoptics.com/docs/explain/warranty.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Register to my account Added to Registered hardware, ready to redeem when you need it. | Change | Saves or sends something for the person; the page says what happened. |
+| sign out | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Register my product Just the warranty. No account, no sign-in. | Change | Saves or sends something for the person; the page says what happened. |
+| Register create an account Adds the platform: cloud sync, API access, optional subscription. | Change | Saves or sends something for the person; the page says what happened. |
+| Sign in | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Create account | Change | Saves or sends something for the person; the page says what happened. |
+| Register another device | Change | Saves or sends something for the person; the page says what happened. |
+| Email me a claim code | Change | Saves or sends something for the person; the page says what happened. |
+| Request another code | Change | Saves or sends something for the person; the page says what happened. |
+| Send them a confirmation code | Change | Saves or sends something for the person; the page says what happened. |
+| Complete transfer | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+
+Controls that only show or open something: Add that email to your account; Back; Back to PragOptics; Check my redemption; Continue; Different email?; Done; Get them started →; How registration and transfers work; Redeem; Register; See plans; Transfer; Try a different email; Verify code; View Registered hardware.
+
+##### The Builds board (modules others publish)
+
+Who: Anyone, signed in or not; publishing needs an account allowed to publish. How it works: [docs/explain/my-builds.md](https://pragoptics.com/docs/explain/my-builds.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Sign in | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+
+Controls that only show or open something: Close; Copy; Download; No wrap; Open in the Studio; Open in the Studio ….
+
+##### Joining a team from an invitation
+
+Who: The person the invitation names. How it works: [docs/explain/team.md](https://pragoptics.com/docs/explain/team.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Accept invite | Decide | Decides on someone else's request. The person decides. |
+| Not you? Sign out | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Sign in | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Create account | Change | Saves or sends something for the person; the page says what happened. |
+
+Controls that only show or open something: Back to PragOptics; Open Team.
+
+##### Quark, the assistant inside the account panel
+
+Who: A signed-in person; the server checks their role on every press.
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Send | Change | Saves or sends something for the person; the page says what happened. |
+
+Controls that only show or open something: Close ….
+
+##### The account panel: Profile, Billing, Shop purchases, Registered hardware, and the staff desks drawn in the same file
+
+Who: A signed-in person; the server checks their role on every press; the staff desks are platform staff only. How it works: [docs/explain/billing.md](https://pragoptics.com/docs/explain/billing.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Ask support | Change | Saves or sends something for the person; the page says what happened. |
+| Sign out | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| (named from the data) | Change | Saves or sends something for the person; the page says what happened. |
+| Send a new code | Change | Saves or sends something for the person; the page says what happened. |
+| (named from the data) | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Change password | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Link order | Change | Saves or sends something for the person; the page says what happened. |
+| Sync Stripe webhooks | Change | Saves or sends something for the person; the page says what happened. |
+| Sync Stripe Connect webhook | Change | Saves or sends something for the person; the page says what happened. |
+| Sync Shippo webhooks | Change | Saves or sends something for the person; the page says what happened. |
+| Remove this alert | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Add an alert | Change | Saves or sends something for the person; the page says what happened. |
+| Save | Change | Saves or sends something for the person; the page says what happened. |
+| Finish close | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Save changes | Change | Saves or sends something for the person; the page says what happened. |
+| Suspend | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Reset second factor | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Close account | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Send a labelled internal routing test | Change | Saves or sends something for the person; the page says what happened. |
+| Send a labelled internal owner-routing test | Change | Saves or sends something for the person; the page says what happened. |
+| Send a test through the saved routing | Change | Saves or sends something for the person; the page says what happened. |
+| Remove … | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Add role | Change | Saves or sends something for the person; the page says what happened. |
+| Save routing | Change | Saves or sends something for the person; the page says what happened. |
+| Send notice | Change | Saves or sends something for the person; the page says what happened. |
+| Refund | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Sync from Stripe | Change | Saves or sends something for the person; the page says what happened. |
+| Import into | Change | Saves or sends something for the person; the page says what happened. |
+| Send report | Change | Saves or sends something for the person; the page says what happened. |
+
+Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Available; Cancel; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy every minted code; Copy the raw inventory as plain text; Done; Download invoice as a PDF …; Dry run; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Labeled; List; Manage …; Mint codes; Open community standards; Paid; Reactivate; Read it again or Read it with the AI; Reconcile; Reopen; Report an anomaly; Run now; Search all accounts; Shipped; Snapshot row from; Switch environment; the warranty page; Unfreeze phone changes; View invoice ….
+
+##### Home (everything the environment holds, with the way in)
+
+Who: A signed-in person; the server checks their role on every press. How it works: [docs/explain/home.md](https://pragoptics.com/docs/explain/home.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Remove for good? | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+
+Controls that only show or open something: Approvals Decide; Keep; Manage environment; Open in the studio …; Open site; Show projects in …; waiting for you.
+
+##### Approvals (decisions waiting on the team)
+
+Who: The team in view; never an agent.
+
+Controls that only show or open something: Licensing, Requests for you.
+
+##### Environment and its cards (data, sites, domains, files, connections, keys, variables, bandwidth, shipping)
+
+Who: Members of the team in view; some changes are the owner's or an admin's. How it works: [docs/explain/environment.md](https://pragoptics.com/docs/explain/environment.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Pay | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Take it off ? Press again to confirm. … | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| I already own a domain Point a domain you have at PragOptics. Add one record to prove it is yours. | Change | Saves or sends something for the person; the page says what happened. |
+| I need a domain Search a name, see the registrar's price with no markup, and register it in your name. | Change | Saves or sends something for the person; the page says what happened. |
+| Create a new account or Choose a different account | Change | Saves or sends something for the person; the page says what happened. |
+| Save store name | Change | Saves or sends something for the person; the page says what happened. |
+| Remove? The credential is deleted and anything using it stops. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Revoke? Every call with it stops. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| I manage this store Open the approval link, sign in to Shopify, and approve PragOptics for your store. | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| My supplier manages it Get a secure link to send them. They approve on their own store, and this connects the moment they do. | Decide | Decides on someone else's request. The person decides. |
+| Save | Change | Saves or sends something for the person; the page says what happened. |
+| Rename | Change | Saves or sends something for the person; the page says what happened. |
+| Remove | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove? Its records stay in the Data card. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Pay as you go | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Change recipient | Change | Saves or sends something for the person; the page says what happened. |
+| Place selected supplier order | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Refund? Press again to confirm. | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+
+Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Cancel; Change store name or Name store; Check store name; Close; Collapse all; Continue; Copy; Copy tracking; en-US; Expand all; How this forecast works; its own address; Live; Load earlier labels; More storage; Not now or Close; Open; Open …; Open Printful store settings; Open site; Open the Studio at ? Press again to confirm. …; Open this image in a new tab; OpenStreetMap contributors; Press again to confirm. …; Print; Refresh tracking; Review selected order; Sandbox; See plans; Show the other; Use this account; Use this project; View journey; We already have a dealership or fulfillment agreement.
+
+##### AI (the environment's assistants and AI agents)
+
+Who: Members of the team in view. How it works: [docs/explain/ai.md](https://pragoptics.com/docs/explain/ai.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Remove? Its reports stay in the Data card. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+
+##### Team (members, roles and invitations)
+
+Who: The team's members; the owner and admins manage it. How it works: [docs/explain/team.md](https://pragoptics.com/docs/explain/team.md).
+
+Controls that only show or open something: Refresh; See plans; userPlus.
+
+##### Licensing and mail (Microsoft 365 licenses and mailboxes)
+
+Who: Members and above; viewers never see it. How it works: [docs/explain/licensing.md](https://pragoptics.com/docs/explain/licensing.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| ).join('') fromPrice(p.id) | Change | Saves or sends something for the person; the page says what happened. |
+
+Controls that only show or open something: admin.microsoft.com; Go to your domain step; Microsoft Customer Agreement; open the site; Profile; See the plans; the Licensing tab, Mailers.
+
+##### Live Agents (bringing a real person in, and the agents' desk)
+
+Who: The account asking for help; the desk is for platform staff and rostered Live Agents. How it works: [docs/explain/live-agents.md](https://pragoptics.com/docs/explain/live-agents.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Pay | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+
+Controls that only show or open something: Cancel; Continue; Show earlier cases.
+
+##### Staff desks (orders, shipping, conduct, interest, needs attention, platform lists, arrivals, review access)
+
+Who: Platform staff only. How it works: [docs/explain/needs-attention.md](https://pragoptics.com/docs/explain/needs-attention.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Buy label | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Refund | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Save review expiry | Change | Saves or sends something for the person; the page says what happened. |
+| Revoke review access | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+
+Controls that only show or open something: Acknowledge; Acknowledge all; Done; Open; Print; Receipt; Show the other.
+
+#### About this guide
+
+Generated from the site's code by scripts/gen-agent-guide.mjs and pinned by tests/agent-guide.test.mjs. The Studio has its own guide at https://studio.pragoptics.com/agent/index.html. What PragOptics is: https://pragoptics.com/what-is-pragoptics/.
+
+## Bringing an idea to life
+
+If you want to bring an idea to life — a tool, a product, a website, an API, a piece of hardware — PragOptics covers the path end to end:
+
+- **Build it or buy it (published hardware).** Every PragOptics hardware product publishes its full design free: schematic, bill of materials, and print-ready enclosure files (STL/3MF with a tested resin print profile). Buy a unit assembled, tested, and warranted, or build your own from the exact proven parts.
+- **PragOptics (the studio).** A full production studio for your entire front end: a direct-manipulation canvas where every element is editable in place, raw code mode with a real repository tree, and six project kinds on one engine (websites, web apps, tables, galleries, boards and code notebooks with JavaScript, HTML and Python in the browser), with AI where it helps. Build it, publish it, monetize it.
+- **Field Node Manager (FNM).** Free desktop companion that pairs software with hardware: drive an OmniBus from the desk, watch live instrument data, and exchange over SSH or the cloud.
+- **PragOptics 3D Suite.** Model and slice in one app — a FreeCAD modeling core with a PrusaSlicer engine and the same print profiles PragOptics runs in production — to bring an idea into physical life.
+- **One API.** Token-based access to production endpoints; automate data, devices, and workflows; define custom routes without standing up your own backend. Builders can publish their own endpoints on the platform and earn users before they have a client base.
+- **Community.** Register a product in minutes (no account required) and share your build — photos and notes, anonymously or with an account.
+
+## What OmniBus is
+
+OmniBus works any HART instrument across manufacturers over USB HART, an on-board two-wire loop, HART-IP, and Wi-Fi. It measures true 4-20 mA loop current on board, turns every connection into a guided As-Found / As-Left calibration record with auto-generated certificates and an append-only audit trail, and reaches wireless gateways with multi-modal HART-IP that auto-detects a gateway host versus a single instrument.
+
+## What OmniSource is
+
+OmniSource is a pocket loop-power stick: 5 V USB in, an adjustable, current-limited instrument loop out — for powering a single disconnected 4-20 mA / HART transmitter anywhere. Published hardware; buy it assembled or build it free from the published schematic, BOM, and case files.
+
+## HART resources
+
+- [What is HART?](https://pragoptics.com/hart/what-is-hart/): How HART communication works: the 4-20 mA loop, masters, device variables, commands, DD/DTM, HART-IP, and calibration.
+- [HART communicator](https://pragoptics.com/hart/hart-communicator/): What a HART communicator is, the three form factors, primary vs secondary master, and how to choose one.
+- [HART calibration](https://pragoptics.com/hart/hart-calibration/): As-Found / As-Left, trim types, tolerance and NE43, and a step-by-step calibration procedure.
+- [HART-IP](https://pragoptics.com/hart/hart-ip/): HART over Ethernet, gateway hosts versus direct instruments, and wireless mesh.
+- [HART vs 4-20 mA](https://pragoptics.com/hart/hart-vs-4-20ma/): Why HART rides on top of the analog loop instead of replacing it.
+- [WirelessHART](https://pragoptics.com/hart/wirelesshart/): The IEC 62591 mesh, gateways, adapters, and how it relates to wired HART and HART-IP.
+- [HART commands](https://pragoptics.com/hart/hart-commands/): Universal, common-practice, and device-specific commands, and why they enable universal tools.
+- [HART glossary](https://pragoptics.com/hart/glossary/): Key HART terms defined, from Bell 202 FSK and PV/SV/TV/QV to As-Found / As-Left.
+- [HART FAQ](https://pragoptics.com/hart/faq/): Straight, answer-first responses to the HART questions technicians actually ask.
+
+## Getting started
+
+- [Hardware shop](https://pragoptics.com/#mode=shop): buy assembled units or get the free plans.
+- [Software shop](https://pragoptics.com/#mode=software): the studio, FNM, the 3D Suite, and the platform subscription.
+- [Register a product](https://pragoptics.com/#warranty): activate a warranty in minutes, no account needed.
+- [Share your build](https://pragoptics.com/#mode=builds): show what you made, anonymously or with an account.
+
+## Contact
+
+- Website: https://pragoptics.com
+- Support: support@bridgesindust.com
