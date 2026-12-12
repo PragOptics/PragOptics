@@ -3277,14 +3277,17 @@ function userManageHtml(u, { self }) {
   const tier = String(u.tier || 'free').toLowerCase();
   const email = u.email || ''; const noEmail = !String(email).trim();
   const lockTitle = 'You cannot change your own role, status, or admin flag.';
-  const lock = self ? `disabled title="${lockTitle}"` : '';
+  // the owner's own account (2026-12-12): every other Admin sees it locked, as the API refuses them (adminUsersPatch.js)
+  const ownerRow = u.isOwner === true && !self && !isOwner();
+  const ownerTitle = "Only the platform owner changes the owner's account.";
+  const lock = self ? `disabled title="${lockTitle}"` : ownerRow ? `disabled title="${ownerTitle}"` : '';
   return `
     <div class="acct-modal-mask" data-um-close></div>
     <div class="acct-modal is-wide um" role="dialog" aria-modal="true" aria-label="Manage account">
       <header class="um-head">
         <div class="um-head-main">
           <h3 class="acct-modal-h">Manage account</h3>
-          <p class="um-email"><strong>${escapeHtml(email)}</strong></p>
+          <p class="um-email"><strong>${escapeHtml(email)}</strong></p>${ownerRow ? `<p class="acct-modal-note">${escapeHtml(ownerTitle)}</p>` : ''}
         </div>
         <div class="um-pills">
           ${tierPill(tier)} ${statusPill(status)}
@@ -3316,8 +3319,8 @@ function userManageHtml(u, { self }) {
                 <label class="um-check ${self || !isOwner() ? 'is-locked' : ''}" title="${self ? lockTitle : !isOwner() ? 'Only the platform owner grants or removes Admin' : 'Admin accounts see the Internal sections and every admin route'}">
                   <input type="checkbox" id="umAdmin" ${u.isAdmin ? 'checked' : ''} ${self || !isOwner() ? 'disabled' : ''}> Admin
                 </label>
-                <label class="um-check" title="Dev accounts can route this browser to the dev lane">
-                  <input type="checkbox" id="umDev" ${u.isDev ? 'checked' : ''}> Dev lane access
+                <label class="um-check ${!isOwner() ? 'is-locked' : ''}" title="${!isOwner() ? 'Only the platform owner grants or removes dev lane access' : 'Dev accounts can route this browser to the dev lane'}">
+                  <input type="checkbox" id="umDev" ${u.isDev ? 'checked' : ''} ${!isOwner() ? 'disabled' : ''}> Dev lane access
                 </label>
                 <label class="um-check ${self || !isOwner() ? 'is-locked' : ''}" title="${!isOwner() ? 'Only the platform owner grants or removes the Agent role' : 'Agents take support requests and build in a customer\'s environment; no operator panel'}">
                   <input type="checkbox" id="umAgent" ${u.isAgent ? 'checked' : ''} ${self || !isOwner() ? 'disabled' : ''}> Agent
@@ -3328,7 +3331,7 @@ function userManageHtml(u, { self }) {
           </div>
           ${tier !== 'free' ? `<p class="um-note">Paying: on the ${escapeHtml(tierName(tier))} plan. Suspension does not pause billing.</p>` : ''}
           <div class="um-actions">
-            <button class="btn btn-sm btn-lead btn-primary" type="button" data-um-save data-tip="Saves the role and flags above in one change">${ico('check')}<span>Save changes</span></button>
+            <button class="btn btn-sm btn-lead btn-primary" type="button" data-um-save ${ownerRow ? 'disabled' : ''} data-tip="Saves the role and flags above in one change">${ico('check')}<span>Save changes</span></button>
           </div>
         </section>
         <section class="um-sec">
@@ -3339,16 +3342,16 @@ function userManageHtml(u, { self }) {
             ${status === 'SUSPENDED'
               ? `<button class="btn btn-sm btn-lead" type="button" data-um-status="ACTIVE" ${lock || 'title="Click twice to confirm."'}>${ico('play')}<span>Reactivate</span></button>`
               : `<button class="btn btn-sm btn-lead is-danger" type="button" data-um-status="SUSPENDED" ${lock || 'title="Click twice to confirm."'}>${ico('pause')}<span>Suspend</span></button>`}
-            ${u.phoneChangesFrozen ? `<button class="btn btn-sm btn-lead" type="button" data-um-unfreeze data-tip="Lets the account add, verify, and remove mobile numbers again">${ico('lock')}<span>Unfreeze phone changes</span></button>` : ''}
+            ${u.phoneChangesFrozen ? `<button class="btn btn-sm btn-lead" type="button" data-um-unfreeze ${ownerRow ? 'disabled' : ''} data-tip="Lets the account add, verify, and remove mobile numbers again">${ico('lock')}<span>Unfreeze phone changes</span></button>` : ''}
           </div>
         </section>
         ${reviewAccessPanel({ user: u, owner: isOwner(), self, escapeHtml, platform: LANE })}
         <section class="um-sec">
           <div class="um-sec-h">Support recovery</div>
           <p class="acct-modal-note">Clears the authenticator and every passkey and signs the account out everywhere. The customer enrolls a new second factor on their next sign-in. The password is untouched. A reason is required.</p>
-          <input class="adm-input" id="umResetReason" type="text" maxlength="200" placeholder="Ticket number or short note" ${self ? 'disabled' : ''} aria-label="Reason for the second factor reset">
+          <input class="adm-input" id="umResetReason" type="text" maxlength="200" placeholder="Ticket number or short note" ${self || ownerRow ? 'disabled' : ''} aria-label="Reason for the second factor reset">
           <div class="um-actions">
-            <button class="btn btn-sm btn-lead is-danger" type="button" data-um-2fa-reset ${self ? `disabled data-tip="${lockTitle}"` : 'title="Click twice to confirm."'}>${ico('refresh')}<span>Reset second factor</span></button>
+            <button class="btn btn-sm btn-lead is-danger" type="button" data-um-2fa-reset ${self ? `disabled data-tip="${lockTitle}"` : ownerRow ? `disabled data-tip="${ownerTitle}"` : 'title="Click twice to confirm."'}>${ico('refresh')}<span>Reset second factor</span></button>
           </div>
         </section>
       `}
