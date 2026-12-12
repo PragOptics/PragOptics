@@ -160,23 +160,57 @@ export const LEDGER_LIST = 'agent-ledger';
  * entries: the ledger lines GET v1/environment/agent-support answers, newest first. A charge is stored negative; the
  * sign shown comes from the kind of line (found on the first real charge, 2026-10-11). filter and view: the list's own
  * remembered choices unless the caller says them.
+ *
+ * activity: what agents did here, the summary GET v1/environment/agent-activity answers (auth/agentActivity.js), or
+ * null. It lives in the Ledger (PO-0124, Cameron 2026-12-12: "all my comments about this ... were all me talking about
+ * the damn ledger"): an agent-time line carries the changes recorded in its session and the cost per change (the
+ * session's charge averaged over them, as Cameron asked); work with no clock running is a Free service line for its day;
+ * Each change lists every recorded change in order with its share. Without it the Ledger reads exactly as it did.
  */
-export function ledgerHtml({ entries, filter = '', view = '', formatDate = v => v } = {}) {
+export function ledgerHtml({ entries, activity = null, filter = '', view = '', formatDate = v => v } = {}) {
   const all = Array.isArray(entries) ? entries : [];
   const top = x => x.kind === 'topup';
-  const asked = filter || listFilter(LEDGER_LIST, 'all'), chosen = ['time', 'topups'].includes(asked) ? asked : 'all';
-  const rows = chosen === 'time' ? all.filter(x => !top(x)) : chosen === 'topups' ? all.filter(top) : all;
-  const amount = x => { const amt = Math.abs(Math.round(Number(x.amountCents) || 0)); return `<span class="la-amt ${top(x) ? 'is-plus' : amt ? 'is-minus' : 'is-free'}">${top(x) ? '+' : amt ? '-' : ''}${usd(amt)}</span>`; };
+  const act = activity && typeof activity === 'object' ? activity : null;
+  const sessions = new Map((act && Array.isArray(act.sessions) ? act.sessions : []).map(s => [String(s.key || ''), s]));
+  const sessionOf = x => !top(x) && x.startedAt ? sessions.get(`${x.agentUserId || ''}@${x.startedAt}`) || null : null;
+  const freeRows = (act && Array.isArray(act.free) ? act.free : []).map(d => ({ kind: 'free', at: d.day, lines: Array.isArray(d.lines) ? d.lines : [] }));
+  const changes = (act && Array.isArray(act.timeline) ? act.timeline : []).map(l => ({ ...l, kind: 'change' }));
+  const asked = filter || listFilter(LEDGER_LIST, 'all');
+  const chosen = ['time', 'topups', ...(act ? ['free', 'changes'] : [])].includes(asked) ? asked : 'all';
+  const newestFirst = (a, b) => String(b.at || '').localeCompare(String(a.at || ''));
+  const rows = chosen === 'time' ? all.filter(x => !top(x)) : chosen === 'topups' ? all.filter(top)
+    : chosen === 'free' ? freeRows : chosen === 'changes' ? changes : freeRows.length ? [...all, ...freeRows].sort(newestFirst) : all;
+  const counted = n => `${n} ${n === 1 ? 'change' : 'changes'}`;
+  const share = c => usd(Math.round(Number(c) || 0));
+  const who = x => top(x) ? 'Top-up'
+    : x.kind === 'free' ? [...new Set(x.lines.map(l => l && l.agentEmail).filter(Boolean))].join(', ') || 'Agent' : x.agentEmail || 'Agent';
+  const detail = x => {
+    if (top(x)) return x.source ? 'Card' : 'Added';
+    if (x.kind === 'free') return `Free agent service · ${counted(x.lines.length)}`;
+    if (x.kind === 'change') { const n = Math.max(1, Number(x.count) || 1); return `${x.label || 'A change'}${x.target ? ` · ${x.target}` : ''}${n > 1 ? ` (${n} times)` : ''}`; }
+    const s = sessionOf(x), n = s && Array.isArray(s.lines) ? s.lines.length : 0;
+    return ledgerDetail(x) + (n ? ` · ${counted(n)}${s.charged ? `, about ${share(s.shareCents)} each` : ''}` : '');
+  };
+  const amount = x => {
+    if (x.kind === 'free') return '<span class="la-amt is-free">Free</span>';
+    if (x.kind === 'change') return `<span class="la-amt ${x.charged ? 'is-minus' : 'is-free'}">${x.running ? 'Clock running' : x.charged ? `about ${share(x.shareCents)}` : 'Free'}</span>`;
+    const amt = Math.abs(Math.round(Number(x.amountCents) || 0)); return `<span class="la-amt ${top(x) ? 'is-plus' : amt ? 'is-minus' : 'is-free'}">${top(x) ? '+' : amt ? '-' : ''}${usd(amt)}</span>`;
+  };
+  const heading = { time: 'Agent time', topups: 'Top-ups', free: 'Free service', changes: 'Each change' }[chosen] || 'Everything';
+  const empty = !all.length && !freeRows.length && !changes.length ? 'Nothing yet. A top-up, or an agent\'s logged time, appears here.'
+    : chosen === 'changes' ? 'No agent change is recorded here yet.' : chosen === 'free' ? 'No free agent work is recorded here yet.' : 'Nothing in this view.';
   return recordListHtml({
     name: LEDGER_LIST, noun: 'ledger lines', filter: chosen, view,
-    filters: [{ value: 'all', text: 'All', count: all.length }, { value: 'time', text: 'Agent time', count: all.filter(x => !top(x)).length }, { value: 'topups', text: 'Top-ups', count: all.filter(top).length }],
+    filters: [{ value: 'all', text: 'All', count: all.length + freeRows.length }, { value: 'time', text: 'Agent time', count: all.filter(x => !top(x)).length },
+      ...(act ? [{ value: 'free', text: 'Free service', count: freeRows.length }] : []), { value: 'topups', text: 'Top-ups', count: all.filter(top).length },
+      ...(act ? [{ value: 'changes', text: 'Each change', count: changes.length }] : [])],
     columns: [
       { head: 'When', card: false, cell: x => esc(formatDate(x.at)) },
-      { head: 'Who', clip: true, tip: x => top(x) ? '' : x.agentEmail || '', cell: x => esc(top(x) ? 'Top-up' : x.agentEmail || 'Agent') },
-      { head: 'Detail', cls: 'ev-label-fill', headCls: 'ev-label-fill', cell: x => esc(top(x) ? (x.source ? 'Card' : 'Added') : ledgerDetail(x)) },
+      { head: 'Who', clip: true, tip: x => top(x) ? '' : who(x), cell: x => esc(who(x)) },
+      { head: 'Detail', cls: 'ev-label-fill', headCls: 'ev-label-fill', cell: x => esc(detail(x)) },
       { head: 'Amount', cls: 'ev-label-number', cell: amount }
     ],
-    groups: [{ key: 'ledger', heading: chosen === 'time' ? 'Agent time' : chosen === 'topups' ? 'Top-ups' : 'Everything', rows, empty: all.length ? 'Nothing in this view.' : 'Nothing yet. A top-up, or an agent\'s logged time, appears here.' }],
+    groups: [{ key: 'ledger', heading, rows, empty }],
     title: x => esc(formatDate(x.at))
   });
 }

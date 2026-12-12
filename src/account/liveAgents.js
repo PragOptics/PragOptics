@@ -28,8 +28,8 @@ let D = null;
 const la = { mode: 'customer', reqs: null, canSupport: false, mine: null, support: null, agents: null, busy: '', err: '', note: '', amount: '',
   // the desk's Active section: its filter, and the closed cases once the person has asked for History
   caseFilter: 'active', closed: null, closedErr: '', closedBusy: false, historyShown: HISTORY_STEP,
-  // the agent's log (PO-0124): what agents did here, read with the rest; By session or Timeline
-  activity: null, activityView: 'sessions' };
+  // the agent's log (PO-0124): what agents did here, read with the rest and shown in the Ledger (agentCases.js ledgerHtml)
+  activity: null };
 
 const TEAM_KEY = 'pragoptics_team_id';
 function teamId() { try { return sessionStorage.getItem(TEAM_KEY) || ''; } catch { return ''; } }
@@ -132,7 +132,6 @@ function paint() {
       lead = `You are working in ${D.escapeHtml(currentEnvName() || 'a customer environment')}. Start a session to log your time, set your price for this customer, and your work shows in the ledger below.`;
       cards.push(myWorkCard());
       cards.push(ledgerCard());
-      cards.push(activityCard());
     } else if (owner) {
       // the OWNER'S ADMIN PANEL: the whole program. Every agent on the roster, and every request across the platform.
       lead = 'Your live agents, end to end. Every agent you have put on the roster, and every request across the platform. Take a request yourself, or hand it to an agent.';
@@ -154,7 +153,6 @@ function paint() {
     if (prop) cards.push(prop);
     cards.push(balanceCard());
     cards.push(ledgerCard());
-    cards.push(activityCard());
   } else {
     // a member viewing a team they are part of: agent support for that team is its OWNER's to request, not theirs
     lead = 'Agent support for this team is the owner\'s to request. Switch to your own team at the top of the panel to ask for a live hand on your environment.';
@@ -295,49 +293,15 @@ function balanceCard() {
 
 /* ---------- the ledger ---------- */
 
-// The ledger is the panel's list (agentCases.js ledgerHtml): All, Agent time or Top-ups with their counts, List or Cards.
-// It runs its own controls (listControls.js) and is redrawn in its own host from the lines this section already read.
+// The ledger is the panel's list (agentCases.js ledgerHtml): All, Agent time, Free service, Top-ups or Each change with
+// their counts, List or Cards. What agents did lives here (PO-0124, Cameron 2026-12-12: no second card beside it): each
+// agent-time line carries the changes recorded in it and the cost per change, unclocked work is a Free service line, and
+// Each change lists every change in order. It runs its own controls (listControls.js) and is redrawn in its own host
+// from the lines this section already read.
 function ledgerCard() {
   const entries = Array.isArray(la.support?.entries) ? la.support.entries : [];
-  const body = listHost(LEDGER_LIST, () => ledgerHtml({ entries, formatDate: when }));
+  const body = listHost(LEDGER_LIST, () => ledgerHtml({ entries, activity: la.activity, formatDate: when }));
   return card({ key: 'ledger', icon: 'list', title: 'Ledger', summary: `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`, body });
-}
-
-/* ---------- what agents did (PO-0124) ---------- */
-// Cameron, 2026-12-11: "a clean, human readable audit trail" of everything an agent does here, with its cost. Clocked
-// sessions grouped with their minutes and charge (the charge shared across the session's lines), free agent service by
-// day, or the same lines as one timeline in order. From GET v1/environment/agent-activity (auth/agentActivity.js).
-// Every value from the answer is escaped.
-function activityLineHtml(l, cost) {
-  const esc = (s) => D.escapeHtml(String(s ?? ''));
-  const n = Math.max(1, Number(l.count) || 1);
-  const at = n > 1 && l.lastAt && l.lastAt !== l.at ? `${when(l.at)} to ${when(l.lastAt)}` : when(l.at);
-  return `<li class="la-act-line"><span class="la-act-when">${esc(at)}</span> · <span class="la-act-what">${esc(l.label || 'A change')}${l.target ? ` · ${esc(l.target)}` : ''}${n > 1 ? ` (${n} times)` : ''}</span>${cost ? ` · <span class="la-act-cost">${esc(cost)}</span>` : ''}</li>`;
-}
-function activityCard() {
-  const esc = (s) => D.escapeHtml(String(s ?? ''));
-  const a = la.activity;
-  if (!a) return card({ key: 'activity', icon: 'list', title: 'What your agents did', summary: '', body: '<p class="acct-card-note">The record of agent work could not be read just now.</p>' });
-  const tot = a.totals || {};
-  const lines = Number(tot.lines) || 0;
-  if (!lines) return card({ key: 'activity', icon: 'list', title: 'What your agents did', summary: 'Nothing yet', body: '<p class="acct-card-note">No agent work is recorded here yet. Each change an agent makes here shows in this list, with what it cost.</p>' });
-  const view = la.activityView === 'timeline' ? 'timeline' : 'sessions';
-  const tabs = `<div class="acct-actions-row" role="tablist">${['sessions', 'timeline'].map((v) => `<button class="btn btn-sm ${view === v ? 'is-on' : ''}" type="button" role="tab" aria-selected="${view === v}" data-la-action="activity-view" data-value="${v}">${v === 'sessions' ? 'By session' : 'Timeline'}</button>`).join('')}</div>`;
-  const sums = `<p class="acct-card-note">${lines} ${lines === 1 ? 'line' : 'lines'}: ${esc(money(tot.chargedCents))} charged across ${Number(tot.chargedLines) || 0}, ${Number(tot.freeLines) || 0} free.</p>`;
-  let body;
-  if (view === 'timeline') {
-    body = `<ul class="la-act-lines">${(a.timeline || []).map((l) => activityLineHtml(l, l.running ? 'clock running' : l.charged ? `about ${money(l.shareCents)}` : 'free')).join('')}</ul>`;
-  } else {
-    const sessions = (a.sessions || []).map((s) => {
-      const who = s.agentEmail || 'An agent';
-      const span = s.running ? `since ${when(s.startedAt)}, clock running` : `${when(s.startedAt)} to ${when(s.endedAt)}, ${Number(s.minutes) || 0} min`;
-      const cost = s.running ? 'not charged yet' : s.charged ? `${money(s.chargedCents)}, about ${money(s.shareCents)} a line` : 'free';
-      return `<section class="la-act-group"><h4 class="la-act-head">${esc(who)} · ${esc(span)} · ${esc(cost)}</h4><ul class="la-act-lines">${(s.lines || []).map((l) => activityLineHtml(l, '')).join('')}</ul></section>`;
-    }).join('');
-    const free = (a.free || []).map((d) => `<section class="la-act-group"><h4 class="la-act-head">Free agent service · ${esc(d.day)}</h4><ul class="la-act-lines">${(d.lines || []).map((l) => activityLineHtml(l, '')).join('')}</ul></section>`).join('');
-    body = sessions + free;
-  }
-  return card({ key: 'activity', icon: 'list', title: 'What your agents did', summary: `${lines} ${lines === 1 ? 'line' : 'lines'}`, body: tabs + sums + body });
 }
 
 /* ---------- the owner's roster of agents (admin) ---------- */
@@ -459,7 +423,6 @@ export function bindLiveAgentsActions(deps) {
       if (a === 'revoke-agent') { if (!armed(btn, 'Remove the agent badge from this person?', { keep: 'Keep it', ms: 6000 })) return; return void await doRevokeAgent(btn.dataset.user || '', btn.dataset.email || ''); }
       if (a === 'accept-rate') return void await doAcceptRate(btn.dataset.agent || '');
       if (a === 'open-env') return void openEnv(env);
-      if (a === 'activity-view') { la.activityView = btn.dataset.value === 'timeline' ? 'timeline' : 'sessions'; return void paint(); }
       if (a === 'case-filter' || a === 'history-more' || /^(active|requests|roster)-view$/.test(a)) return void listControl(a, btn.dataset.value || '');
       if (a === 'throttle') return void await doThrottle();
       if (a === 'topup') return void await doTopup();
