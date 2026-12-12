@@ -48,7 +48,6 @@ let idlePrivacyGate = null;
     import { initAdminView, onAdminEnter, refreshAdminNav } from '../admin/admin.js';
     import { initAccountView, onAccountEnter, presetAccountSection } from '../account/account.js';
     import { createIdleGate } from '../account/idleGate.js';
-    import { IDLE_MS, HOLD_MS } from '../account/sessionGate.js';
     import { busy } from '../account/cards.js';
     import { initJoinView, onJoinEnter } from '../team/join.js';
     import initQuark from '../assistant/quark.js';
@@ -414,9 +413,10 @@ function setToken(tokens, {renewal=false} = {}) {
     /* ===========================
        SLIDING SESSION
        A token lives one hour. In its last ten minutes, if the person has
-       clicked or typed within the last hour (the idle prompt's 30 minutes and
-       the 30 it holds the session for, PO-0134), the app trades it for a
-       fresh one (POST v1/auth/refresh re-reads the account row and refuses
+       clicked or typed within the last 30 minutes (the idle prompt's own
+       limit, account/sessionGate.js, so the token is good when "Are you
+       still there?" offers I'm Back; it was 15, so a token could run out
+       before the prompt, PO-0134), the app trades it for a fresh one (POST v1/auth/refresh re-reads the account row and refuses
        past the absolute session age). Idle tabs lapse on their own. A lane
        without the route answers 404 once and the app stops asking for the
        rest of this session. Any other failure changes nothing: the next
@@ -424,7 +424,7 @@ function setToken(tokens, {renewal=false} = {}) {
        =========================== */
     const REFRESH_URL = `${PRAG_API_BASE}/auth/refresh`;
     const REFRESH_WINDOW_S = 600;
-    const ACTIVE_WITHIN_MS = IDLE_MS + HOLD_MS;
+    const ACTIVE_WITHIN_MS = 30 * 60 * 1000;
     let lastActivityAt = Date.now();
     let refreshUnsupported = false;
     let refreshInFlight = false;
