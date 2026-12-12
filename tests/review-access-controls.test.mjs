@@ -1,11 +1,13 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const source = fs.readFileSync(path.resolve(__dirname, '../../src/account/reviewAccessControls.js'), 'utf8').replace(/export function /g, 'function ');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+// the module as a plain script for the sandbox: every import line and every export keyword dropped (PO-0127: a
+// rewrite that handled one form of export crashed the review-email test on load once its module gained another)
+const asScript = (t) => t.replace(/^import\s[\s\S]*?;[ \t]*\r?\n/gm, "").replace(/^export\s*\{[^}]*\};?[ \t]*$/gm, "").replace(/^export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|class\b)/gm, "");
+const source = fs.readFileSync(new URL('../src/account/reviewAccessControls.js', import.meta.url), 'utf8');
 const ctx = vm.createContext({ Date, Intl });
-vm.runInContext(source, ctx);
+vm.runInContext(asScript(source), ctx);
 const now = Date.parse('2026-12-01T18:00:00Z');
 const user = { environmentId: 'own-environment', tier: 'free', status: 'ACTIVE' };
 const esc = value => String(value || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');

@@ -1,9 +1,8 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const vm = require('node:vm');
-const fs = require('node:fs');
-const path = require('node:path');
-const source = fs.readFileSync(path.resolve(__dirname, '../../src/account/account.js'), 'utf8');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+const source = fs.readFileSync(new URL('../src/account/account.js', import.meta.url), 'utf8');
 function desk(owner = true) {
   const ev = { key: 'security.vault_audit', label: 'Credential-storage incident', detail: 'Reason, impact and action', ownerManaged: true, ownerRequired: true, canManage: owner };
   const ctx = vm.createContext({

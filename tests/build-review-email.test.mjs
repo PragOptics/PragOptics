@@ -1,9 +1,12 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const vm = require('node:vm');
-const fs = require('node:fs');
-const path = require('node:path');
-const source = fs.readFileSync(path.resolve(__dirname, '../../src/account/buildsDesk.js'), 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/export async function /g, 'async function ');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+// the module as a plain script for the sandbox: every import line and every export keyword dropped (PO-0127: a
+// rewrite that handled one form of export crashed the review-email test on load once its module gained another)
+const asScript = (t) => t.replace(/^import\s[\s\S]*?;[ \t]*\r?\n/gm, "").replace(/^export\s*\{[^}]*\};?[ \t]*$/gm, "").replace(/^export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|class\b)/gm, "");
+const source = fs.readFileSync(new URL('../src/account/buildsDesk.js', import.meta.url), 'utf8');
+const runnable = asScript(source);
 function desk() {
   const elements = new Map();
   const element = id => {
@@ -16,7 +19,7 @@ function desk() {
   const requests = [], notices = [];
   const iconBtn = (data, icon, label, attrs) => `<button ${attrs} data-build-action="${data.build || ''}">${label}</button>`;
   const ctx = vm.createContext({ PRAG_API_BASE: 'https://api.example.test/api/v1', iconBtn, leadBtn: iconBtn, armed() {}, busy: () => () => {}, explainLink: () => '', CSS: { escape: x => x }, document: { getElementById: element } });
-  vm.runInContext(source, ctx);
+  vm.runInContext(runnable, ctx);
   const rows = [{ buildId: 'pending001', name: 'Apparel Designer', version: '1.0.1', status: 'pending' }, { buildId: 'published001', name: 'Prior', status: 'published' }];
   const deps = { escapeHtml: x => String(x ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'), apiFetch: async (url, options) => { requests.push({ url, options }); return options ? { ok: true, mailed: 1 } : { builds: rows, reviewEmail: true }; }, showError: (id, msg) => notices.push(msg), friendlyError: e => e.message };
   ctx.testDeps = deps;
