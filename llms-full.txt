@@ -211,7 +211,7 @@ Barely. ML-KEM-768 adds about 1.1 KB to the first message in each direction of t
 
 ## The guide for AI assistants to pragoptics.com (https://pragoptics.com/agent/)
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 498 controls in 72 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 502 controls in 72 template files.
 
 #### What an assistant never does on its own
 
@@ -457,6 +457,8 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Revoke? Every call with it stops. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | I manage this store Open the approval link, sign in to Shopify, and approve PragOptics for your store. | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
 | My supplier manages it Get a secure link to send them. They approve on their own store, and this connects the moment they do. | Decide | Decides on someone else's request. The person decides. |
+| Save the card | Change | Saves or sends something for the person; the page says what happened. |
+| Add a card for renewals | Change | Saves or sends something for the person; the page says what happened. |
 | Save | Change | Saves or sends something for the person; the page says what happened. |
 | Rename | Change | Saves or sends something for the person; the page says what happened. |
 | Remove | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
@@ -466,7 +468,7 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Place selected supplier order | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Refund? Press again to confirm. | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 
-Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Cancel; Change store name or Name store; Check store name; Close; Collapse all; Continue; Copy; Copy tracking; en-US; Expand all; How this forecast works; its own address; Live; Load earlier labels; More storage; Not now or Close; Open; Open …; Open Printful store settings; Open site; Open the Studio at ? Press again to confirm. …; Open this image in a new tab; OpenStreetMap contributors; Press again to confirm. …; Print; Refresh tracking; Review selected order; Sandbox; See plans; Show the other; Use this account; Use this project; View journey; We already have a dealership or fulfillment agreement.
+Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Cancel; Change store name or Name store; Check store name; Close; Collapse all; Continue; Copy; Copy tracking; en-US; Expand all; How this forecast works; its own address; Live; Load earlier labels; More storage; Not now or Close; Open; Open …; Open billing details; Open Printful store settings; Open site; Open the Studio at ? Press again to confirm. …; Open this image in a new tab; OpenStreetMap contributors; Press again to confirm. …; Print; Refresh tracking; Review selected order; Sandbox; See plans; Show the other; Use this account; Use this project; View journey; We already have a dealership or fulfillment agreement.
 
 ##### AI (the environment's assistants and AI agents)
 

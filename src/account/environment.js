@@ -389,6 +389,7 @@ async function loadDomains(projects) {
     const d = await D.apiFetch(url(`${ENV_URL}/domains`));
     scopedDomains = d.domains || []; ev.domains = scopedDomains;
     ev.domainLimit = Number(d.limit || 0);
+    ev.cardOnFile = d.cardOnFile === true; ev.billingProfile = d.billingProfile === true;   // PO-0123: the owner's own card and billing profile, for the renewal line
     ev.planRenews = typeof d.planRenews === 'boolean' ? d.planRenews : null;   // the backend says whether the owner's plan bills renewals
     ev.cnameTarget = d.cnameTarget || null;
     ev.serving = d.serving || null;
@@ -1781,6 +1782,7 @@ function domainHtml(d, { live = null } = {}) {
       <p class="ev-serve-what">${atSpaceship ? 'Registered at Spaceship through PragOptics' : 'Registered through PragOptics'}${r.expiresAt ? ` · ${renews ? 'renews' : 'ends'} ${e(D.fmtDate(r.expiresAt))}` : ''}${renews && Number.isInteger(r.renewalCents) ? ` · ${e(money(r.renewalCents))} a year` : ''}${r.autoRenew && ev.planRenews === false ? ' · renewing needs a paid plan' : ''}</p>
       ${owner ? `
       <label class="ev-agree ev-renew"><input type="checkbox" data-env-toggle="domain-renew" data-host="${e(d.host)}" ${r.autoRenew ? 'checked' : ''} /> <span>Renew automatically each year</span></label>` : ''}
+      ${owner && r.autoRenew && ev.planRenews === false ? renewCardHtml(d.host, r) : ''}
       ${moveOutHtml}`;
   }
   // A linked name says so, and a link whose account is gone says that.
@@ -4754,6 +4756,73 @@ async function removeConnection(id, label, btn = null) {
   finally { done(); }
 }
 
+/* PO-0123 (Cameron, 2026-12-11: "auto-renew should be default to on for the domain, and after the user adds a billing
+ * profile"): a name the owner wants renewed that nothing can bill says so in plain words, with the way to fix it: a card
+ * on file, no subscription needed (POST v1/billing/card-on-file saves it; the renewal then bills it). With no billing
+ * details yet, the press opens the Billing details card first. Every value from the answer is escaped. */
+function renewCardHtml(host, r) {
+  const h = e(host);
+  const ends = r.expiresAt ? e(D.fmtDate(r.expiresAt)) : 'the end of its term';
+  if (!ev.billingProfile) {
+    return `<p class="acct-card-note ev-dom-note">No card is on file to renew ${h}, so it ends ${ends}. Fill in your billing details, then add a card here. No subscription is needed.</p>
+      <div class="acct-actions-row"><a class="btn btn-sm" href="#account?section=subscription&amp;card=details">Open billing details</a></div>`;
+  }
+  return `<p class="acct-card-note ev-dom-note">No card is on file to renew ${h}, so it ends ${ends}. Add a card for renewals; no subscription is needed. Renewal is on, so it renews once the card is there.</p>
+      <div class="ev-renew-card" data-renew-card="${h}" hidden><div data-renew-el></div>
+        <div class="acct-actions-row"><button class="btn btn-sm" type="button" data-env-action="domain-card-save" data-host="${h}">Save the card</button><button class="btn btn-sm" type="button" data-env-action="domain-card-cancel" data-host="${h}">Cancel</button></div></div>
+      <p class="acct-card-note" data-renew-msg="${h}" hidden></p><p class="acct-error" data-renew-err="${h}" hidden></p>
+      <div class="acct-actions-row" data-renew-acts="${h}"><button class="btn btn-sm" type="button" data-env-action="domain-card" data-host="${h}">Add a card for renewals</button></div>`;
+}
+const renewCards = new Map();   // host -> { stripe, elements } while a name's card form is open
+const renewPart = (kind, host) => document.querySelector(`[${kind}="${CSS.escape(host)}"]`);
+function renewSay(kind, host, words) { const x = renewPart(kind, host); if (x) { x.textContent = words; x.hidden = !words; } }
+async function startRenewCard(host, btn) {
+  if (!host || renewCards.has(host) || btn?.disabled) return;   // every extra press would mint another SetupIntent
+  renewSay('data-renew-err', host, '');
+  const done = busy(btn, 'Opening the card form…');
+  try {
+    const res = await D.apiFetch(`${PRAG_API_BASE}/billing/card-on-file`, { method: 'POST', body: '{}' });
+    await ensureStripeJs().catch(() => null);
+    const stripe = window.Stripe?.(window.STRIPE_PUBLISHABLE_KEY);
+    if (!stripe) throw new Error('Stripe is not available.');
+    const elements = stripe.elements({ clientSecret: res.clientSecret, appearance: stripeAppearance() });
+    const box = renewPart('data-renew-card', host);
+    elements.create('payment').mount(box.querySelector('[data-renew-el]'));
+    renewCards.set(host, { stripe, elements });
+    box.hidden = false;
+    const acts = renewPart('data-renew-acts', host); if (acts) acts.hidden = true;
+  } catch (ex) {
+    renewSay('data-renew-err', host, errText(ex, 'Could not open the card form.'));
+  } finally { done(); }
+}
+async function saveRenewCard(host, btn) {
+  const ctx = renewCards.get(host);
+  if (!ctx || btn?.disabled) return;
+  renewSay('data-renew-err', host, '');
+  btn.disabled = true;
+  try {
+    const { error } = await ctx.stripe.confirmSetup({
+      elements: ctx.elements,
+      confirmParams: { return_url: `${location.origin}${location.pathname}#account?section=environment&card=domains` },
+      redirect: 'if_required'
+    });
+    // the site's own sentence for what Stripe answered, never Stripe's own text
+    if (error) throw Object.assign(new Error(cardErrorWords(error, { doing: 'save' })), { plain: true });
+    renewCards.delete(host);
+    const box = renewPart('data-renew-card', host); if (box) box.hidden = true;
+    renewSay('data-renew-msg', host, 'Card saved. Renewal bills this card; this line updates in a few seconds.');
+    setTimeout(() => { void loadDomains(); }, 3000);
+  } catch (ex) {
+    btn.disabled = false;
+    renewSay('data-renew-err', host, ex?.plain ? ex.message : cardErrorWords(ex, { doing: 'save' }));
+  }
+}
+function cancelRenewCard(host) {
+  renewCards.delete(host);
+  const box = renewPart('data-renew-card', host); if (box) box.hidden = true;
+  const acts = renewPart('data-renew-acts', host); if (acts) acts.hidden = false;
+}
+
 async function setRenewal(host, autoRenew, input) {
   D.showError('evDomainError', '');
   const done = busy(input, autoRenew ? 'Turning renewal on…' : 'Turning renewal off…');
@@ -4881,6 +4950,9 @@ export function bindEnvironmentActions(deps) {
     if (a === 'domain-open-studio') { if (window.pragSessionActive?.() && ev.view?.tenant?.environmentId) window.pragOpenStudio({ start: 'home', environment: ev.view.tenant.environmentId, from: 'environment' }); return; }
     if (a === 'domain-serve') return void serveDomain(btn.dataset.host || '');
     if (a === 'domain-serve-check') return void checkServeDomain(btn.dataset.host || '');
+    if (a === 'domain-card') return void startRenewCard(btn.dataset.host || '', btn);
+    if (a === 'domain-card-save') return void saveRenewCard(btn.dataset.host || '', btn);
+    if (a === 'domain-card-cancel') return void cancelRenewCard(btn.dataset.host || '');
     if (a === 'domain-unserve') return void unserveDomain(btn.dataset.host || '');
     if (a === 'domain-unbind') return void unbindDomain(btn.dataset.host || '', btn);
     if (a === 'domain-copy') return void copyText(btn.dataset.text || '', btn, () => codeBeside(btn));
