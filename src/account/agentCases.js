@@ -156,6 +156,28 @@ function ledgerDetail(x) {
   return bits.join(', ');
 }
 export const LEDGER_LIST = 'agent-ledger';
+
+// The Ledger's lines as ledgerHtml and the card's header both count them: the paid lines (charges, top-ups), the Free
+// service lines worked out from what agents did, and every recorded change.
+function ledgerParts({ entries, activity }) {
+  const all = Array.isArray(entries) ? entries : [];
+  const act = activity && typeof activity === 'object' ? activity : null;
+  const freeRows = (act && Array.isArray(act.free) ? act.free : []).map(d => ({ kind: 'free', at: d.day, lines: Array.isArray(d.lines) ? d.lines : [] }));
+  const changes = (act && Array.isArray(act.timeline) ? act.timeline : []).map(l => ({ ...l, kind: 'change' }));
+  return { all, act, freeRows, changes };
+}
+
+/**
+ * The Ledger card's header (Cameron 2026-12-12, "why does ledger show 0 entries"): what All counts, the paid lines and
+ * the Free service lines, and the changes Each change lists. It counted the paid lines alone, so a Ledger holding a Free
+ * service line with 11 changes read "0 entries".
+ */
+export function ledgerSummary({ entries, activity = null } = {}) {
+  const { all, act, freeRows, changes } = ledgerParts({ entries, activity });
+  const lines = all.length + freeRows.length;
+  const words = `${lines} ${lines === 1 ? 'entry' : 'entries'}`;
+  return act && changes.length ? `${words} · ${changes.length} ${changes.length === 1 ? 'change' : 'changes'}` : words;
+}
 /**
  * entries: the ledger lines GET v1/environment/agent-support answers, newest first. A charge is stored negative; the
  * sign shown comes from the kind of line (found on the first real charge, 2026-10-11). filter and view: the list's own
@@ -168,13 +190,10 @@ export const LEDGER_LIST = 'agent-ledger';
  * Each change lists every recorded change in order with its share. Without it the Ledger reads exactly as it did.
  */
 export function ledgerHtml({ entries, activity = null, filter = '', view = '', formatDate = v => v } = {}) {
-  const all = Array.isArray(entries) ? entries : [];
+  const { all, act, freeRows, changes } = ledgerParts({ entries, activity });
   const top = x => x.kind === 'topup';
-  const act = activity && typeof activity === 'object' ? activity : null;
   const sessions = new Map((act && Array.isArray(act.sessions) ? act.sessions : []).map(s => [String(s.key || ''), s]));
   const sessionOf = x => !top(x) && x.startedAt ? sessions.get(`${x.agentUserId || ''}@${x.startedAt}`) || null : null;
-  const freeRows = (act && Array.isArray(act.free) ? act.free : []).map(d => ({ kind: 'free', at: d.day, lines: Array.isArray(d.lines) ? d.lines : [] }));
-  const changes = (act && Array.isArray(act.timeline) ? act.timeline : []).map(l => ({ ...l, kind: 'change' }));
   const asked = filter || listFilter(LEDGER_LIST, 'all');
   const chosen = ['time', 'topups', ...(act ? ['free', 'changes'] : [])].includes(asked) ? asked : 'all';
   const newestFirst = (a, b) => String(b.at || '').localeCompare(String(a.at || ''));

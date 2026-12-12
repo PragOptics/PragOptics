@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { ledgerHtml } from '../src/account/agentCases.js';
+import { ledgerHtml, ledgerSummary } from '../src/account/agentCases.js';
 
 const fmt = (v) => String(v || '');
 const entries = [
@@ -70,4 +70,21 @@ test('a hostile label or address from the record is escaped', () => {
     free: [{ day: '2026-12-09', lines: [{ at: 'D', agentEmail: evil, label: evil, count: 1 }] }] };
   assert.doesNotMatch(ledgerHtml({ entries, activity: bad, filter: 'changes', formatDate: fmt }), /<img src=x/);
   assert.doesNotMatch(ledgerHtml({ entries, activity: bad, filter: 'free', formatDate: fmt }), /<img src=x/);
+});
+
+// Cameron 2026-12-12 ("why does ledger show 0 entries"): the card's header counted only the paid lines (charges and
+// top-ups) while the list beneath it held a Free service line with 11 changes. Claude's 7074efb moved agent work into
+// the list and left the header counting the old way. The header now counts what All counts, and the changes.
+test('the Ledger header counts what All counts, and the changes', () => {
+  assert.equal(typeof ledgerSummary, 'function', 'agentCases.js names the Ledger header');
+  const eleven = Array.from({ length: 11 }, (_, i) => ({ at: `2026-12-12T1${i % 10}:00:00Z`, agentEmail: 'cam@example.com', label: 'Changed a module', count: 1, charged: false, shareCents: 0 }));
+  const robbie = { ok: true, sessions: [], free: [{ day: '2026-12-12', lines: eleven }], timeline: eleven, totals: { chargedCents: 0, chargedLines: 0, freeLines: 11, lines: 11 } };
+  assert.equal(ledgerSummary({ entries: [], activity: robbie }), '1 entry · 11 changes', 'the pane on 2026-12-12: one Free service line, eleven changes');
+  const html = ledgerHtml({ entries: [], activity: robbie, filter: 'all', view: 'list', formatDate: fmt });
+  assert.ok(html.includes('All (1)') && html.includes('Each change (11)'), 'and the All and Each change tabs count the same');
+  assert.equal(ledgerSummary({ entries, activity }), '3 entries · 3 changes', 'a charge, a top-up and a Free service line');
+  assert.equal(ledgerSummary({ entries: [], activity: null }), '0 entries', 'with no agent record it reads as it did');
+  assert.equal(ledgerSummary({ entries: entries.slice(0, 1), activity: null }), '1 entry');
+  const src = fs.readFileSync(new URL('../src/account/liveAgents.js', import.meta.url), 'utf8');
+  assert.match(src, /title: 'Ledger', summary: ledgerSummary\(\{ entries, activity: la\.activity \}\)/, 'the Ledger card shows that count');
 });

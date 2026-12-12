@@ -20,7 +20,7 @@ import { avatarHtml } from './avatar.js';
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { cardErrorWords } from '../api/stripeWords.js';
-import { activeCasesHtml, openCasesHtml, rosterHtml, casesSummary, caseGroups, HISTORY_STEP, ledgerHtml, LEDGER_LIST } from './agentCases.js';
+import { activeCasesHtml, openCasesHtml, rosterHtml, casesSummary, caseGroups, HISTORY_STEP, ledgerHtml, ledgerSummary, LEDGER_LIST } from './agentCases.js';
 import { listView, rememberListView, measureAgain } from './recordList.js';
 import { listHost, watchList } from './listControls.js';
 
@@ -301,7 +301,7 @@ function balanceCard() {
 function ledgerCard() {
   const entries = Array.isArray(la.support?.entries) ? la.support.entries : [];
   const body = listHost(LEDGER_LIST, () => ledgerHtml({ entries, activity: la.activity, formatDate: when }));
-  return card({ key: 'ledger', icon: 'list', title: 'Ledger', summary: `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`, body });
+  return card({ key: 'ledger', icon: 'list', title: 'Ledger', summary: ledgerSummary({ entries, activity: la.activity }), body });
 }
 
 /* ---------- the owner's roster of agents (admin) ---------- */
