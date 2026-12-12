@@ -211,7 +211,7 @@ Barely. ML-KEM-768 adds about 1.1 KB to the first message in each direction of t
 
 ## The guide for AI assistants to pragoptics.com (https://pragoptics.com/agent/)
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 502 controls in 72 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 503 controls in 72 template files.
 
 #### What an assistant never does on its own
 
@@ -502,7 +502,7 @@ Who: The account asking for help; the desk is for platform staff and rostered Li
 |---|---|---|
 | Pay | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 
-Controls that only show or open something: Cancel; Continue; Show earlier cases.
+Controls that only show or open something: By session or Timeline; Cancel; Continue; Show earlier cases.
 
 ##### Staff desks (orders, shipping, conduct, interest, needs attention, platform lists, arrivals, review access)
 
