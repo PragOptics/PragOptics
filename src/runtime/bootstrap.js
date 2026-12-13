@@ -413,11 +413,13 @@ function setToken(tokens, {renewal=false} = {}) {
     /* ===========================
        SLIDING SESSION
        A token lives one hour. In its last ten minutes, if the person has
-       clicked or typed within the last 30 minutes (the idle prompt's own
-       limit, account/sessionGate.js, so the token is good when "Are you
-       still there?" offers I'm Back; it was 15, so a token could run out
-       before the prompt, PO-0134), the app trades it for a fresh one (POST v1/auth/refresh re-reads the account row and refuses
-       past the absolute session age). Idle tabs lapse on their own. A lane
+       clicked or typed within the token's own lifetime (its expiry minus its
+       issue time; 30 minutes for a token without an issue time), the app
+       trades it for a fresh one (POST v1/auth/refresh re-reads the account row
+       and refuses past the absolute session age), so "Are you still there?"
+       offers I'm Back through that hour and a tab left longer lapses when its
+       token runs out (PO-0134, Cameron 2026-12-12: "WHY WOULD IT NOT BE WHAT
+       THE TOKEN IS"; it was 15 minutes, then 30, both shorter than the token). A lane
        without the route answers 404 once and the app stops asking for the
        rest of this session. Any other failure changes nothing: the next
        real request decides, exactly as before.
@@ -440,6 +442,7 @@ function setToken(tokens, {renewal=false} = {}) {
         return Number(JSON.parse(atob(b64)).exp) || 0;
       } catch { return 0; }
     }
+    function accessTokenLifetimeMs(token) { try { let b64 = String(token || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); while (b64.length % 4) b64 += "="; const claims = JSON.parse(atob(b64)); const ms = (Number(claims.exp) - Number(claims.iat)) * 1000; return ms > 0 ? ms : 0; } catch { return 0; } }
     // `force` skips the window and activity gates (an explicit extend, or a proof on dev).
     async function maybeRefreshSession(force = false) {
       if (refreshUnsupported || refreshInFlight) return { refreshed: false, reason: "busy-or-unsupported" };
@@ -448,7 +451,7 @@ function setToken(tokens, {renewal=false} = {}) {
       const left = accessTokenExp(tokens.access_token) - Math.floor(Date.now() / 1000);
       if (left <= 0) { invalidateSession("expired"); openLoginModal("login"); return { refreshed: false, reason: "already-expired" }; }
       if (!force && left > REFRESH_WINDOW_S) return { refreshed: false, reason: "not-yet", secondsLeft: left };
-      if (!force && Date.now() - lastActivityAt > ACTIVE_WITHIN_MS) return { refreshed: false, reason: "idle" };
+      if (!force && Date.now() - lastActivityAt > (accessTokenLifetimeMs(tokens.access_token) || ACTIVE_WITHIN_MS)) return { refreshed: false, reason: "idle" };
       refreshInFlight = true;
       try {
         const res = await fetch(REFRESH_URL, { method: "POST", headers: { Authorization: `Bearer ${tokens.access_token}` } });

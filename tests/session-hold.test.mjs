@@ -2,9 +2,10 @@
 // unanswered after 60 minutes, as soon as that fucking token expires, it fucking goes to the sign in / cancel ... this was
 // designed months ago and fucking working". Claude's d4590d2 added a renewal when the prompt appears and an end at 60 idle
 // minutes with the token still good; neither is the design, and both were taken out (the gate is the one that ran, 7535a45).
-// One gap against the design stays fixed: the site renewed a token only after input within the last 15 minutes while the
-// prompt comes at 30, so a token could run out before I'm Back ever showed; it now renews while input is within the
-// prompt's own 30 minutes, as Studio does (api/auth.js STUDIO_IDLE_MS).
+// The renewal follows the token itself (Cameron 2026-12-12: "WHY WOULD IT NOT BE WHAT THE TOKEN IS"): in the token's last ten
+// minutes it is traded for a fresh one while the last click is within the token's own lifetime (its expiry minus its issue
+// time, one hour today), so I'm Back gets a fresh token through that hour and a tab left longer lapses when its token runs
+// out. It was 15 minutes, then 30 (7d44cba), both shorter than the token, so the token could die before 60 minutes.
 //
 //   node --test tests/session-hold.test.mjs
 import test from 'node:test';
@@ -57,9 +58,13 @@ test('unanswered: as soon as the token expires the card goes to Sign In, and not
   assert.deepEqual(at(h, 'Sign In').length, 1, JSON.stringify(h.log));
 });
 
-test("the site renews while input is within the prompt's 30 minutes, so the token is good when I'm Back appears", () => {
+test("the site renews while the last click is within the token's own lifetime, read from the token (its expiry minus its issue time)", () => {
   const boot = fs.readFileSync(new URL('../src/runtime/bootstrap.js', import.meta.url), 'utf8');
-  assert.match(boot, /const ACTIVE_WITHIN_MS = 30 \* 60 \* 1000;/, 'the same 30 minutes as the prompt (sessionGate.js idleMs)');
-  const gate = fs.readFileSync(new URL('../src/account/sessionGate.js', import.meta.url), 'utf8');
-  assert.match(gate, /idleMs=30\*60\*1000/);
+  const line = boot.split(/\r?\n/).find(l => l.trim().startsWith('function accessTokenLifetimeMs('));
+  assert.ok(line, 'bootstrap.js reads the lifetime from the token');
+  const lifetime = new Function(line.trim() + '; return accessTokenLifetimeMs;')();
+  const tok = claims => ['e30', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'sig'].join('.');
+  assert.equal(lifetime(tok({ iat: 1000, exp: 4600 })), 3600 * 1000, 'a one-hour token');
+  assert.equal(lifetime(tok({ exp: 4600 })), 0, 'no issue time: nothing to read');
+  assert.match(boot, /Date\.now\(\) - lastActivityAt > \(accessTokenLifetimeMs\(tokens\.access_token\) \|\| ACTIVE_WITHIN_MS\)/, 'the renewal waits on the token\'s lifetime; 30 minutes only for a token without an issue time');
 });
