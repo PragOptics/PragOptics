@@ -45,7 +45,7 @@ import { formsOf, resolvedMailer } from './mailerUse.js';
 import { ROLE_WORDS, emailList, teamOf, roleCounts, mailerRecord, toldBy, confirmsOf, whoWords, roleWord, decidersOf, decidersWords, namedDecidersWords, formTags, settingsFor, mailerBodyFor, lostWords, recipientHoldWords, approversChanged, tellsWords, toldNote, asMailerWords, approveRoles, mailerLine, mailerAfter, formAfter, decidersChanged, decideNote } from './mailRouting.js';
 import { FONTS, FONT_WORDS, MAX_LOGO, themeOf, sourceOf, validTheme, themeChanges, themeAfterSave, siteGoneWords, themeWords, themeTag } from './mailTheme.js';
 import { countWord } from '../ui/words.js';
-import { freeMailPartHtml } from './freeMailWords.js';
+import { noticePartHtml } from './notifyWords.js';
 
 const ENV_URL = `${PRAG_API_BASE}/environment`;
 const TENANT_URL = `${PRAG_API_BASE}/tenant`;
@@ -63,7 +63,7 @@ function fresh() {
   Object.assign(mc, {
     forms: null, formsErr: '', mailers: null, dflt: '', sendProvenAt: null, mailersNote: '', mailersLink: false, mailersUnknown: false,
     team: null, teamErr: '', scopes: null, sites: null, sitesErr: '',
-    // a Free owner's email from PragOptics (PO-0121): GET v1/environment/notices, the owner only, on live; null = not shown
+    // notices from PragOptics (PO-0121: Notify, and the carry-over after subscribing): GET v1/environment/notices, the owner only, on live; null = not shown
     notices: null,
     edit: '', editMailer: '', busy: '', err: {}, note: '', noteBad: false, theme: {},
     // the installs whose approvers a Save changed since the tab last read who decides: their line reads the card's own reading
@@ -163,7 +163,7 @@ export function mailHtml() {
   const note = mc.note ? `<p class="acct-card-note ev-note ${mc.noteBad ? 'is-bad' : ''}" role="status">${e(mc.note)}</p>` : '';
   const body = forms == null && mailers == null
     ? '<p class="acct-loading">Reading your mail settings…</p>'
-    : `${note}${freeMailPartHtml(mc.notices, e)}${mailersHtml()}${formsHtml()}${themesHtml()}`;
+    : `${note}${noticePartHtml(mc.notices, e)}${mailersHtml()}${formsHtml()}${themesHtml()}`;
   return X.cardHtml({ key: 'mail', icon: 'mail', title: 'Mail', summary, explain: explainLink('licensing', 'What a mailer is'), body });
 }
 

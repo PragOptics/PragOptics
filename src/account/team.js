@@ -15,7 +15,7 @@
 // server would refuse anyway.
 
 import { PRAG_API_BASE } from '../runtime/config.js';
-import { freeMailLine, freeMailCell } from './freeMailWords.js';   // PO-0121: a Free environment's mail
+import { notifyLine, notifyCell } from './notifyWords.js';   // PO-0121: an environment's notices from PragOptics (Notify)
 import { tierName, tierBadge } from '../components/tierCopy.js';
 import { explainLink } from '../components/explainer.js';
 import { cardHtml, iconBtn, leadBtn, ico, armed, busy, hold, stateLead, copyButton, initCards } from './cards.js';
@@ -1327,9 +1327,9 @@ export async function renderTenants(main, deps) {
           { head: 'Team', card: false, cls: 'ev-label-fill', headCls: 'ev-label-fill', cell: t => `<span class="ev-label-main" title="${e(t.organizationName || 'Unnamed')} (${e(t.environmentId)})">${e(t.organizationName || 'Unnamed')}</span> ${marksOf(t)}<span class="ev-label-sub"><code>${e(String(t.environmentId).slice(0, 8))}</code> · since ${e(D.fmtDate(t.createdAt))}</span>${tenantLineHtml(t)}` },
           { head: 'Environment id', table: false, cell: t => `<code>${e(String(t.environmentId).slice(0, 8))}</code>` },
           { head: 'Owner', clip: true, tip: t => t.ownerEmail || '', cell: t => `${e(t.ownerEmail || '')}${t.ownerStatus && t.ownerStatus !== 'ACTIVE' ? ` <span class="acct-tag is-pending">${e(String(t.ownerStatus).toLowerCase())}</span>` : ''}` },
-          // a Free environment's mail (PO-0121) under its plan in the table, its own fact on the cards: the mailbox, today, held
-          { head: 'Plan', cell: t => `${tierBadge(t.tier)}${freeMailLine(t, e)}`, cardCell: t => tierBadge(t.tier) },
-          { head: 'Free mail', table: false, cell: t => freeMailCell(t, e) },
+          // an environment's Notify (PO-0121) under its plan in the table, its own fact on the cards: the sender, today, held
+          { head: 'Plan', cell: t => `${tierBadge(t.tier)}${notifyLine(t, e)}`, cardCell: t => tierBadge(t.tier) },
+          { head: 'Notify', table: false, cell: t => notifyCell(t, e) },
           // this month's bandwidth against the allowance, and the pause (2026-12-07): a line under Storage in the table (a column
           // of its own did not fit a 1400px window), its own fact on the cards
           { head: 'Storage', cls: 'ev-label-wrap', cell: t => `${storageCell(t)}${tenantBandwidthLine(t, { month })}`, cardCell: t => storageCell(t) },

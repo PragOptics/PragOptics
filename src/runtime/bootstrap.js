@@ -1012,9 +1012,10 @@ window.applyPostLoginResolution = applyPostLoginResolution;
         }
       } catch { /* the card reads the runtime's state live anyway */ }
       try {
-        // the desk's two Microsoft pages: Approve at Microsoft (approval=microsoft) and Connect this tenant (approval=tenant)
+        // the desk's Microsoft pages: Approve at Microsoft (approval=microsoft), Connect this tenant (approval=tenant), a mail
+        // tenant's sign-in (approval=mail) and the mail runtime's approval for a customer's tenant (approval=exchange)
         const approval = q.get("approval");
-        if (approval === "microsoft" || approval === "tenant") {
+        if (approval === "microsoft" || approval === "tenant" || approval === "mail" || approval === "exchange") {
           const emailed = q.get("emailed");
           sessionStorage.setItem("pragoptics_approval_return", JSON.stringify({ kind: approval, outcome: q.get("outcome") || "", ...(emailed === "1" || emailed === "0" ? { emailed: emailed === "1" } : {}) }));
           q.delete("approval"); q.delete("outcome"); q.delete("emailed"); took = true;

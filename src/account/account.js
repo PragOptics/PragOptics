@@ -40,7 +40,7 @@ import { myOrdersHtml } from './customerLists.js';          // a person's purcha
 import { adminUsersHtml, USERS_LIST, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml } from './platformLists.js';   // the platform desks' tables on the shared list (2026-12-07)
 import { createAdminShipping } from './adminShipping.js';   // the shop orders desk's labels and print queue, drawn as a customer's Shipping card draws theirs (2026-12-07)
 import { renderAgreementNotice } from './agreementNotice.js';
-import { freeMailersCardHtml } from './freeMailWords.js';
+import { mailTenantsCardHtml } from './notifyWords.js';
 import { renderSetup, markSetupStale } from './setup.js';
 import { billingDetailsHtml, editBillingDetails, cancelBillingDetails, saveBillingDetails } from './billingDetails.js';
 import { loadBandwidthCard, bandwidthAction } from './bandwidth.js';
@@ -113,7 +113,7 @@ const PRINT_QUEUE_URL = `${PRAG_API_BASE}/admin/print-queue`;
 const USAGE_MINE_URL = `${PRAG_API_BASE}/usage/mine`;
 const ADMIN_USAGE_URL = `${PRAG_API_BASE}/admin/usage/overview`;
 const ADMIN_AI_URL = `${PRAG_API_BASE}/admin/ai/usage`;
-const ADMIN_FREE_MAILERS_URL = `${PRAG_API_BASE}/admin/free-mailers`;   // PO-0121: the platform owner's only
+const ADMIN_MAIL_TENANTS_URL = `${PRAG_API_BASE}/admin/mail-tenants`;   // PO-0121, PO-0137: the platform owner's only
 const ADMIN_COSTS_URL = `${PRAG_API_BASE}/admin/costs`;
 const ADMIN_COST_ALERT_URL = `${PRAG_API_BASE}/admin/costs/alert`;
 const NOTIFY_PREFS_URL = `${PRAG_API_BASE}/account/notifications`;
@@ -2939,7 +2939,7 @@ async function renderOverview(main) {
       ${statCard('…', 'Users')}${statCard('…', 'Active')}
       ${statCard('…', 'Codes available')}${statCard('…', 'Codes claimed')}${statCard('…', 'Launch interest')}
     </div>
-    <div id="admFreeMailersBlock"></div>
+    <div id="admMailTenantsBlock"></div>
     <div class="adm-card">
       <h3 class="adm-card-h">Integrations</h3>
       <p class="adm-note">Each sync sets the provider to send exactly the events the platform handles, no more and none missing.</p>
@@ -2972,7 +2972,7 @@ async function renderOverview(main) {
   loadAdminUsage();
   loadAdminCosts();
   loadCostAlert();
-  if (isOwner()) loadFreeMailers();
+  if (isOwner()) loadMailTenants();
   const grid = main.querySelector('#admOverviewGrid');
   try {
     const [users, avail, claimed, interest] = await Promise.all([
@@ -3001,12 +3001,12 @@ async function renderOverview(main) {
   }
 }
 
-/** The Free mailers (PO-0121), for the platform owner: each one's day against its stop; a lane without the route shows nothing. */
-async function loadFreeMailers() {
-  const host = document.getElementById('admFreeMailersBlock');
+/** Notify and Platform mail (PO-0121, PO-0137), for the platform owner: each mail tenant's day against its stop; a lane without the route shows nothing. */
+async function loadMailTenants() {
+  const host = document.getElementById('admMailTenantsBlock');
   if (!host) return;
-  try { host.innerHTML = freeMailersCardHtml(await apiFetch(ADMIN_FREE_MAILERS_URL), { statCard }); }
-  catch (ex) { host.innerHTML = ex?.status === 404 || ex?.status === 403 ? '' : `<div class="adm-card"><h3 class="adm-card-h">Free mailers</h3><p class="adm-empty">${escapeHtml(friendlyError(ex, 'Could not read the Free mailers.'))}</p></div>`; }
+  try { host.innerHTML = mailTenantsCardHtml(await apiFetch(ADMIN_MAIL_TENANTS_URL), { statCard, e: escapeHtml }); }
+  catch (ex) { host.innerHTML = ex?.status === 404 || ex?.status === 403 ? '' : `<div class="adm-card"><h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-empty">${escapeHtml(friendlyError(ex, 'Could not read the mail tenants.'))}</p></div>`; }
 }
 
 async function loadAdminUsage() {

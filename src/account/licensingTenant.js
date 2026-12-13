@@ -47,6 +47,7 @@
 //
 // licensing.js paints the card and routes its clicks here.
 
+import { mailReadyHtml, seatWaitWords } from './notifyWords.js';   // PO-0106: a domain's readiness for mail, in words
 import { iconBtn, leadBtn, ico, copyButton, armed } from './cards.js';
 import { LIC_URL, lc, st, url, cardHtml, perms, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, sentence, showsLicensing, dayWord, countWord, stepWord, stepNo, STEPS, stepGate, tenantNamed, heroHtml } from './licensingShared.js';
 import { listWords, familiesOf } from './domainFamilies.js';
@@ -348,7 +349,7 @@ function domainsHtml(t) {
   const rows = familyHeads(hosts).map(host => {
     const d = inTenant.find(x => x.host === host) || null;
     const plan = lc.tnPlan[host] || null;
-    let state, actions = '';
+    let state, actions = '', ready = '';
     if (!d) {
       state = 'not in your tenant';
       if (can) actions = reqIcon(`tn-dom:${host}`, { lic: 'tn-dom-add' }, 'userPlus', `Add ${host} to your tenant`, 'Adding…', `data-host="${e(host)}"`, 'btn-primary');
@@ -356,7 +357,11 @@ function domainsHtml(t) {
       state = d.planned ? sentence(d.planned) : 'waiting for Microsoft to see its record';
       if (can) actions = reqIcon(`tn-dom:${host}`, { lic: 'tn-dom-verify' }, 'refresh', `Check ${host} again at Microsoft`, 'Checking…', `data-host="${e(host)}"`);
     } else if (d.mailAt) {
-      state = `in your tenant · mail at Microsoft since ${dayWord(d.mailAt)}`;
+      // PO-0106: a domain is ready for mail once DKIM is on and it has one DMARC record; until then no mailbox is made on it.
+      // A server that says nothing about readiness yet reads as before.
+      const mr = d.mailReady || null;
+      state = mr && mr.ready ? `in your tenant · ready for mail since ${dayWord(mr.at)}` : mr ? `in your tenant · mail at Microsoft since ${dayWord(d.mailAt)} · not ready for mail yet` : `in your tenant · mail at Microsoft since ${dayWord(d.mailAt)}`;
+      ready = mailReadyHtml(host, mr, { e, can, checkBtn: (h) => reqLead(`tn-ready:${h}`, { lic: 'tn-mail-ready' }, 'refresh', 'Check', 'Checking…', `data-host="${e(h)}"`), copyBtn: (id) => iconBtn({ lic: 'tn-ready-copy' }, 'copy', 'Copy the record', `data-id="${e(id)}"`) });
     } else {
       state = 'in your tenant · mail not switched yet';
       if (can && !plan) actions = reqIcon(`tn-dom:${host}`, { lic: 'tn-mail-plan' }, 'mail', `Switch ${host}'s mail to Microsoft: see what changes first`, 'Reading the plan…', `data-host="${e(host)}"`, 'btn-primary');
@@ -367,7 +372,7 @@ function domainsHtml(t) {
         <div class="lic-pw-row"><input class="acct-input ev-code" id="licTxt-${e(host)}" type="text" readonly value="${e(d.txt.value)}" autocomplete="off" spellcheck="false">${iconBtn({ lic: 'tn-dom-copy' }, 'copy', 'Copy the record', `data-host="${e(host)}"`)}</div>
       </div>` : '';
     const why = d && d.why && d.state !== 'verified' ? `<p class="lic-hint">${e(sentence(d.why))}</p>` : '';
-    return `<li><div class="lic-dom-line"><code>${e(host)}</code><span class="ev-dom-state">${e(state)}</span>${actions ? `<span class="lic-dom-act">${actions}</span>` : ''}</div>${why}${txt}${plan ? planHtml(host, plan, t) : ''}</li>`;
+    return `<li><div class="lic-dom-line"><code>${e(host)}</code><span class="ev-dom-state">${e(state)}</span>${actions ? `<span class="lic-dom-act">${actions}</span>` : ''}</div>${why}${txt}${ready}${plan ? planHtml(host, plan, t) : ''}</li>`;
   }).join('');
   return `${head}${errHtml('tenant-domains')}<ul class="ev-dom-list lic-dom-lines">${rows}</ul>`;
 }
@@ -424,9 +429,11 @@ async function syncSeats() {
     const d = await call(`${LIC_URL}/tenant/seats/sync`, 'POST');
     const seats = d?.seats || [];
     const ready = seats.filter(s => s.state === 'ready').length, waiting = seats.filter(s => s.state === 'waiting').length, planned = seats.filter(s => s.state === 'planned').length, failed = seats.filter(s => s.state === 'failed').length;
+    const forDomain = seats.filter(s => s.state === 'domain').length;   // PO-0106: waiting for a domain, never a license shortage
     const parts = [];
     if (ready) parts.push(`${countWord(ready, 'seat is', 'seats are')} ready`);
     if (waiting) parts.push(`${countWord(waiting, 'seat waits', 'seats wait')} for Microsoft's license (the next hourly check gives it)`);
+    if (forDomain) parts.push(seatWaitWords(forDomain));
     if (planned) parts.push(`${countWord(planned, 'seat would be', 'seats would be')} made on a lane that writes`);
     if (failed) parts.push(`${countWord(failed, 'seat could', 'seats could')} not be made; we are looking into it`);
     setNote('tenant', seats.length ? `${parts.join('; ')}.` : 'No seat holds a mailbox yet. Give people their mailboxes on the Mailboxes card.', failed > 0);
@@ -445,6 +452,22 @@ async function domainAction(btn, what) {
     setNote('tenant', dom.state === 'verified' ? `${host} is in your tenant and verified.` : dom.planned ? sentence(dom.planned) : dom.written ? `${host} is added. Microsoft's record was written for you; Microsoft usually sees it within the hour. Check again then.` : `${host} is added. Add the TXT record shown, then Check again.`);
     await st.load();
   }, { errKey: 'tenant-domains', fallback: what === 'add' ? 'The domain could not be added.' : 'The domain could not be checked.', codes: { ...LANE_CODES, DOMAIN_NOT_VERIFIED: 'Verify the domain on the Domains tab first.', DOMAIN_NOT_ADDED: 'Add the domain to your tenant first.' } });
+}
+
+/** Check a domain's readiness for mail now (PO-0106): the server runs the check within a minute, since it asks Exchange; Check again then reads the result. */
+async function mailReadyCheck(btn) {
+  const host = String(btn.dataset.host || '');
+  if (!host || lc.busy) return;
+  lc.err['tenant-domains'] = ''; setNote('tenant', '');
+  await send(`tn-ready:${host}`, 'Checking…', async () => {
+    const d = await call(`${LIC_URL}/tenant/domains/${encodeURIComponent(host)}/mail/ready`, 'POST');
+    setNote('tenant', d?.checking ? `${host} is being checked now. It takes up to a minute: press Check again then to read the result.` : `${host} is ready for mail.`);
+    await st.load();
+  }, { errKey: 'tenant-domains', fallback: 'The check could not be started.', codes: { ...LANE_CODES, MAIL_NOT_SWITCHED: "Switch the domain's mail to Microsoft first; DKIM and DMARC are set up right after." } });
+}
+function copyReadyRecord(btn) {
+  const box = document.getElementById(btn.dataset.id || '');
+  if (box) copyButton(btn, box.value, { select: () => box });
 }
 
 /** What switching the domain's mail writes, read and shown first; nothing is written by this. */
@@ -486,7 +509,7 @@ export function myMailboxHtml() {
   const v = lc.view, mine = lc.tn?.mine;
   if (!showsLicensing() || !v?.account || !mine || !mine.seat) return '';
   const e = st.D.escapeHtml, t = tn() || {};
-  const STATE = { ready: ['is-verified', 'Ready'], waiting: ['is-pending', 'Waiting for Microsoft\'s license'], 'waiting-license': ['is-pending', 'Waiting for Microsoft\'s license'], failed: ['is-bad', 'Not made yet. We are looking into it.'], planned: ['is-pending', 'Waiting'] };
+  const STATE = { ready: ['is-verified', 'Ready'], waiting: ['is-pending', 'Waiting for Microsoft\'s license'], 'waiting-license': ['is-pending', 'Waiting for Microsoft\'s license'], failed: ['is-bad', 'Not made yet. We are looking into it.'], planned: ['is-pending', 'Waiting'], domain: ['is-pending', 'Waiting for your domain to be ready for mail'] };
   // connected but not yet synced (the first read after Microsoft's redirect, 2026-10-05): the mailbox is being made by that very
   // read or the next; never "waiting for your tenant" once the tenant is there
   const [cls, word] = !mine.connected ? ['is-pending', 'Waiting for your Microsoft tenant'] : STATE[mine.state] || ['is-pending', 'Being made now. This card updates itself when it is ready.'];
@@ -494,7 +517,7 @@ export function myMailboxHtml() {
   // Copied on the button, or selects the text when the clipboard is refused, so nobody retypes an address
   const address = mine.address
     ? `<span class="lic-addr"><span class="ev-code" id="licMbAddr">${e(mine.address)}</span>${iconBtn({ lic: 'mb-addr-copy' }, 'copy', 'Copy your address')}</span>`
-    : '<span class="adm-muted">Your address is made with your mailbox</span>';
+    : `<span class="adm-muted">${mine.plannedWait ? e(mine.plannedWait) : 'Your address is made with your mailbox'}</span>`;
   const pw = mbShown && mbShown.address === mine.address ? mbShown : null;
   let first = '';
   if (pw) first = `
@@ -804,6 +827,8 @@ export function tenantAction(a, btn) {
   if (a === 'tn-dom-verify') { domainAction(btn, 'verify'); return true; }
   if (a === 'tn-dom-copy') { copyTxt(btn); return true; }
   if (a === 'tn-mail-plan') { mailPlan(btn); return true; }
+  if (a === 'tn-mail-ready') { mailReadyCheck(btn); return true; }
+  if (a === 'tn-ready-copy') { copyReadyRecord(btn); return true; }
   if (a === 'tn-mail-switch') { mailSwitch(btn, false); return true; }
   if (a === 'tn-mail-confirm') { mailSwitch(btn, true); return true; }
   if (a === 'tn-mail-cancel') { delete lc.tnPlan[btn.dataset.host || '']; st.paint(); return true; }

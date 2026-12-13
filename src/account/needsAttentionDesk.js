@@ -189,12 +189,31 @@ const TENANT_SAID = {
   expired: 'That page had been used or was more than ten minutes old, so nothing was recorded. Try again for a fresh one.',
   missing: 'The environment of that item no longer exists.'
 };
+// Back from a mail tenant's sign-in (Notify or Platform mail; auth/mailTenants.js approvalCallback): approval=mail. The item
+// itself follows each step and closes when the tenant is sending.
+const MAIL_SAID = {
+  approved: 'Microsoft took the approval. The item below goes on with its next step by itself and closes when the tenant is sending.',
+  declined: 'The approval at Microsoft was not given, so nothing changed. Press Approve on the item when you are ready.',
+  failed: 'Microsoft did not report an approval, so nothing changed. Press Approve on the item to try again.',
+  expired: 'That page had been used or was more than ten minutes old, so nothing was recorded. Press Approve on the item for a fresh one.'
+};
+// Back from the mail runtime's approval for a customer's tenant, in the sitting that connected it (PO-0106): approval=exchange.
+const EXCHANGE_SAID = {
+  approved: "The mail runtime is approved for that tenant. DKIM is turned on for the customer's domain once its mail is switched to Microsoft.",
+  declined: "The mail runtime's approval was not given. The tenant is connected all the same; the customer's domain waits on that approval before a mailbox is made on it.",
+  unproven: "Microsoft asked for an administrator of that tenant, so the mail runtime was not approved. The tenant is connected; the domain waits on that approval.",
+  mismatch: 'That approval was for a different Microsoft organization than the one connected, so nothing was recorded.',
+  expired: 'That page had been used or was more than ten minutes old, so nothing was recorded.',
+  missing: 'The environment of that item no longer exists.'
+};
 /** Microsoft's answer to the operator's approval or connect page, read once: its sentence, or '' when this visit is not that return. */
 function approvalReturn() {
   let r = null;
   try { r = JSON.parse(sessionStorage.getItem(APPROVAL_RETURN) || 'null'); sessionStorage.removeItem(APPROVAL_RETURN); } catch { r = null; }
   if (!r) return '';
   if (r.kind === 'tenant') return TENANT_SAID[String(r.outcome || '')] || 'Back from Microsoft. The list below shows where each item stands.';
+  if (r.kind === 'mail') return MAIL_SAID[String(r.outcome || '')] || 'Back from Microsoft. The list below shows where each item stands.';
+  if (r.kind === 'exchange') return EXCHANGE_SAID[String(r.outcome || '')] || 'Back from Microsoft. The list below shows where each item stands.';
   if (r.outcome === 'approved' && typeof r.emailed === 'boolean') return r.emailed ? APPROVED_SAID.sent : APPROVED_SAID.unsent;
   return APPROVAL_SAID[String(r.outcome || '')] || 'Back from Microsoft. The list below shows where each item stands.';
 }
