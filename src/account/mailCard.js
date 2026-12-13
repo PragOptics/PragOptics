@@ -45,6 +45,7 @@ import { formsOf, resolvedMailer } from './mailerUse.js';
 import { ROLE_WORDS, emailList, teamOf, roleCounts, mailerRecord, toldBy, confirmsOf, whoWords, roleWord, decidersOf, decidersWords, namedDecidersWords, formTags, settingsFor, mailerBodyFor, lostWords, recipientHoldWords, approversChanged, tellsWords, toldNote, asMailerWords, approveRoles, mailerLine, mailerAfter, formAfter, decidersChanged, decideNote } from './mailRouting.js';
 import { FONTS, FONT_WORDS, MAX_LOGO, themeOf, sourceOf, validTheme, themeChanges, themeAfterSave, siteGoneWords, themeWords, themeTag } from './mailTheme.js';
 import { countWord } from '../ui/words.js';
+import { noticesPartHtml } from './noticeWords.js';
 
 const ENV_URL = `${PRAG_API_BASE}/environment`;
 const TENANT_URL = `${PRAG_API_BASE}/tenant`;
@@ -62,6 +63,8 @@ function fresh() {
   Object.assign(mc, {
     forms: null, formsErr: '', mailers: null, dflt: '', sendProvenAt: null, mailersNote: '', mailersLink: false, mailersUnknown: false,
     team: null, teamErr: '', scopes: null, sites: null, sitesErr: '',
+    // a Free owner's notices by email (PO-0121): GET v1/environment/notices, the owner only, on live; null = not shown
+    notices: null, noticesBusy: false,
     edit: '', editMailer: '', busy: '', err: {}, note: '', noteBad: false, theme: {},
     // the installs whose approvers a Save changed since the tab last read who decides: their line reads the card's own reading
     stale: new Set()
@@ -98,14 +101,17 @@ export async function loadMail() {
   const live = X.lane() === 'live';
   const readsTeam = !!view.canReadTeam;
   const readsScopes = SCOPE_ROLES.has(X.myRole());
-  const [ms, fs, mem, sc, st] = await Promise.allSettled([
+  const [ms, fs, mem, sc, st, nt] = await Promise.allSettled([
     live ? D.apiFetch(X.url(`${ENV_URL}/mailers`)) : Promise.reject(Object.assign(new Error('sandbox'), { data: { code: 'LIVE_LANE_ONLY' } })),
     D.apiFetch(X.url(`${ENV_URL}/modules`)),
     readsTeam ? D.apiFetch(X.url(`${TENANT_URL}/members`)) : Promise.resolve(null),
     readsScopes ? D.apiFetch(X.url(`${TENANT_URL}/scopes`)) : Promise.resolve(null),
     // on live the Domains card reads the published sites (environment.js loadDomains) and paints this card after; the sandbox reads its own
-    live ? Promise.resolve(null) : D.apiFetch(X.url(`${ENV_URL}/publish`))
+    live ? Promise.resolve(null) : D.apiFetch(X.url(`${ENV_URL}/publish`)),
+    // the owner's own switch (PO-0121); a lane without the route, or any refusal, shows nothing
+    live && X.myRole() === 'owner' ? D.apiFetch(X.url(`${ENV_URL}/notices`)) : Promise.resolve(null)
   ]);
+  mc.notices = nt.status === 'fulfilled' && nt.value && typeof nt.value === 'object' ? nt.value : null;
   if (ms.status === 'fulfilled' && ms.value && typeof ms.value === 'object') {
     mc.mailers = (Array.isArray(ms.value.mailers) ? ms.value.mailers : []).map(mailerRecord).filter(Boolean);
     mc.dflt = String(ms.value.default || '').toLowerCase();
@@ -134,6 +140,19 @@ export async function loadMail() {
   paintMail();
 }
 
+/** A Free owner's notices switch (PO-0121): POST v1/environment/notices { on }; the result said on the card. */
+async function turnNotices(on) {
+  if (mc.noticesBusy) return;
+  mc.noticesBusy = true; setNote(''); paintMail();
+  try {
+    const d = await D.apiFetch(X.url(`${ENV_URL}/notices`), { method: 'POST', body: X.body({ on }) });
+    if (d && typeof d === 'object') mc.notices = d;
+    setNote(on ? `Notices are on. They come from ${d?.address || 'a PragOptics address'} to the address you signed up with.` : 'Notices are off. Nothing is emailed to you; your forms still store every message.');
+  } catch (ex) {
+    setNote(words(ex, on ? 'Notices could not be turned on right now.' : 'Notices could not be turned off right now.'), true);
+  } finally { mc.noticesBusy = false; paintMail(); }
+}
+
 /** The published sites this card speaks of: the Domains card's read on live (with their mailTheme), this card's own on the sandbox. */
 function sites() { return X.lane() === 'live' ? X.sites() : mc.sites; }
 
@@ -157,7 +176,7 @@ export function mailHtml() {
   const note = mc.note ? `<p class="acct-card-note ev-note ${mc.noteBad ? 'is-bad' : ''}" role="status">${e(mc.note)}</p>` : '';
   const body = forms == null && mailers == null
     ? '<p class="acct-loading">Reading your mail settings…</p>'
-    : `${note}${mailersHtml()}${formsHtml()}${themesHtml()}`;
+    : `${note}${noticesPartHtml(mc.notices, e, { busy: mc.noticesBusy })}${mailersHtml()}${formsHtml()}${themesHtml()}`;
   return X.cardHtml({ key: 'mail', icon: 'mail', title: 'Mail', summary, explain: explainLink('licensing', 'What a mailer is'), body });
 }
 
@@ -632,6 +651,7 @@ export function mailAction(a, btn) {
   if (!String(a || '').startsWith('mail-')) return false;
   const ds = btn?.dataset || {};
   if (a === 'mail-mailer-edit') { mc.editMailer = String(ds.address || '').toLowerCase(); mc.edit = ''; paintMail(); document.querySelector(`[data-mail-editor="mailer:${CSS.escape(mc.editMailer)}"] input`)?.focus(); return true; }
+  if (a === 'mail-notices-on' || a === 'mail-notices-off') { turnNotices(a === 'mail-notices-on'); return true; }
   if (a === 'mail-mailer-cancel') { mc.editMailer = ''; paintMail(); return true; }
   if (a === 'mail-mailer-save') { saveMailer(ds.address || ''); return true; }
   if (a === 'mail-form-edit') { mc.edit = String(ds.install || ''); mc.editMailer = ''; paintMail(); document.querySelector(`[data-mail-editor="form:${CSS.escape(mc.edit)}"] select, [data-mail-editor="form:${CSS.escape(mc.edit)}"] input`)?.focus(); return true; }

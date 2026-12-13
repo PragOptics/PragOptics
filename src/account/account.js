@@ -40,6 +40,7 @@ import { myOrdersHtml } from './customerLists.js';          // a person's purcha
 import { adminUsersHtml, USERS_LIST, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml } from './platformLists.js';   // the platform desks' tables on the shared list (2026-12-07)
 import { createAdminShipping } from './adminShipping.js';   // the shop orders desk's labels and print queue, drawn as a customer's Shipping card draws theirs (2026-12-07)
 import { renderAgreementNotice } from './agreementNotice.js';
+import { renderNoticeTenantsBlock } from './noticeTenantsDesk.js';
 import { renderSetup, markSetupStale } from './setup.js';
 import { billingDetailsHtml, editBillingDetails, cancelBillingDetails, saveBillingDetails } from './billingDetails.js';
 import { loadBandwidthCard, bandwidthAction } from './bandwidth.js';
@@ -3785,9 +3786,12 @@ async function renderNotify(main) {
     <p class="adm-error" id="ntError" hidden></p>
     <div id="ntBody"><p class="adm-note">Loading…</p></div>
     <div id="agNoticeHost"></div>
+    <div id="ntTenantsHost"></div>
   `;
   // decision 37(4): a material agreement change emailed to every owner, whatever their news setting (agreementNotice.js)
   renderAgreementNotice(document.getElementById('agNoticeHost'), { apiFetch, escapeHtml, friendlyError }).catch(() => {});
+  // the Microsoft tenants that carry Free owners' notices (PO-0121): the platform owner's, never another administrator's
+  if (isOwner()) renderNoticeTenantsBlock(document.getElementById('ntTenantsHost'), { apiFetch, escapeHtml, friendlyError }).catch(() => {});
   try {
     await refreshNotify();
   } catch (ex) {

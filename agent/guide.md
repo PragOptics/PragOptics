@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 502 controls in 72 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 508 controls in 74 template files.
 
 ## What an assistant never does on its own
 
@@ -280,8 +280,18 @@ Who: Members and above; viewers never see it. How it works: [docs/explain/licens
 | Control | Kind | What the press does |
 |---|---|---|
 | ).join('') fromPrice(p.id) | Change | Saves or sends something for the person; the page says what happened. |
+| Turn off | Change | Saves or sends something for the person; the page says what happened. |
+| Turn on | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: admin.microsoft.com; Go to your domain step; Microsoft Customer Agreement; open the site; Profile; See the plans; the Licensing tab, Mailers.
+Controls that only show or open something: admin.microsoft.com; Approve the Exchange runtime; Approve the Graph app; Check; Go to your domain step; Microsoft Customer Agreement; open the site; Profile; See the plans; the Licensing tab, Mailers.
+
+### Free owners' notice tenants (the Notifications desk)
+
+Who: The platform owner only. How it works: [docs/explain/licensing.md](https://pragoptics.com/docs/explain/licensing.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Add | Change | Saves or sends something for the person; the page says what happened. |
 
 ### Live Agents (bringing a real person in, and the agents' desk)
 
