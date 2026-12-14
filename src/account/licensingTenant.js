@@ -454,14 +454,21 @@ async function domainAction(btn, what) {
   }, { errKey: 'tenant-domains', fallback: what === 'add' ? 'The domain could not be added.' : 'The domain could not be checked.', codes: { ...LANE_CODES, DOMAIN_NOT_VERIFIED: 'Verify the domain on the Domains tab first.', DOMAIN_NOT_ADDED: 'Add the domain to your tenant first.' } });
 }
 
-/** Check a domain's readiness for mail now (PO-0106): the server runs the check within a minute, since it asks Exchange; Check again then reads the result. */
+/**
+ * Check a domain's readiness for mail now (PO-0106). The server runs the step in the press and answers with what it found,
+ * so the press shows the result (the step has no timer of its own: it also runs at the mail switch and inside the hourly
+ * licensing pass). A backend from before 2026-12-13 evening answers `checking` instead; those words are kept until it is gone.
+ */
 async function mailReadyCheck(btn) {
   const host = String(btn.dataset.host || '');
   if (!host || lc.busy) return;
   lc.err['tenant-domains'] = ''; setNote('tenant', '');
   await send(`tn-ready:${host}`, 'Checking…', async () => {
     const d = await call(`${LIC_URL}/tenant/domains/${encodeURIComponent(host)}/mail/ready`, 'POST');
-    setNote('tenant', d?.checking ? `${host} is being checked now. It takes up to a minute: press Check again then to read the result.` : `${host} is ready for mail.`);
+    const mr = d && d.mailReady;
+    setNote('tenant', d?.checking ? `${host} is being checked now. Press Check again in a minute to read the result.`
+      : mr && mr.ready === false ? `${host} is not ready for mail yet.${mr.why ? ` ${mr.why}` : ''} It is tried again every hour, and whenever you press Check.`
+        : `${host} is ready for mail.`);
     await st.load();
   }, { errKey: 'tenant-domains', fallback: 'The check could not be started.', codes: { ...LANE_CODES, MAIL_NOT_SWITCHED: "Switch the domain's mail to Microsoft first; DKIM and DMARC are set up right after." } });
 }
