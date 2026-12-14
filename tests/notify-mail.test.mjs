@@ -50,7 +50,7 @@ test('a failed delivery is said on the Mail card, and each reason an email was h
   assert.match(b, /Your address did not take the last email from PragOptics/);
   assert.match(b, /tried again a week after/);
   assert.equal(heldWords('environment-day', 20), "today's 20 were already sent");
-  assert.equal(heldWords('notify-day'), 'PragOptics reached its sending limit for today');
+  assert.equal(heldWords('notify-day'), 'PragOptics had reached its sending limit', 'a Notify is counted over a sliding 24 hours, so no day is named');
   assert.equal(heldWords('subscribed'), 'your own mailer sends your notices now, so it was not sent from PragOptics');
   assert.equal(heldWords('unconfirmed'), 'Microsoft never confirmed it took it, so it was not sent a second time');
   assert.equal(heldWords('bounced'), 'your address did not take the email before it');
@@ -59,9 +59,11 @@ test('a failed delivery is said on the Mail card, and each reason an email was h
 });
 
 test("the Tenants desk: an environment's Notify, today out of the share, what was held, a failed delivery; nothing for one Notify does not carry", () => {
-  const t = { tier: 'free', notify: { address: 'no-reply@notify.pragoptics.com', notify: 1, mode: 'notify', today: 4, held: 2, share: 20, bouncedAt: '' } };
-  assert.equal(notifyLine(t, e), '<span class="ev-label-sub" title="no-reply@notify.pragoptics.com">Notify 4 of 20 today, 2 held</span>');
-  assert.equal(notifyCell(t, e), '<code>no-reply@notify.pragoptics.com</code><br>Notify 4 of 20 today, 2 held');
+  // the owner's own mailbox in their Notify: no-reply-<environment id> on the Notify's domain
+  const BOX = 'no-reply-7c9e6679742540de944be07fc1f90ae7@notify.pragoptics.com';
+  const t = { tier: 'free', notify: { address: BOX, notify: 1, mode: 'notify', today: 4, held: 2, share: 20, bouncedAt: '' } };
+  assert.equal(notifyLine(t, e), `<span class="ev-label-sub" title="${BOX}">Notify 4 of 20 today, 2 held</span>`);
+  assert.equal(notifyCell(t, e), `<code>${BOX}</code><br>Notify 4 of 20 today, 2 held`);
   assert.equal(notifyLine({ tier: 'free', notify: { address: '', notify: null, mode: 'notify', today: 0, held: 0, share: 20, bouncedAt: '' } }, e), '<span class="ev-label-sub">Notify: nothing sent yet</span>');
   assert.match(notifyLine({ tier: 'user', notify: { address: 'no-reply@notify2.pragoptics.com', notify: 2, mode: 'carry', today: 1, held: 0, share: 20, bouncedAt: '' } }, e), />Notify 2, carried over until its mailer is proven: 1 of 20 today</);
   assert.match(notifyLine({ tier: 'user', notify: { address: 'no-reply@notify.pragoptics.com', notify: 1, mode: 'backup', today: 0, held: 0, share: 20, bouncedAt: '' } }, e), />Notify kept as a backup</);
@@ -74,17 +76,21 @@ test("the Tenants desk: an environment's Notify, today out of the share, what wa
   assert.equal(notifyCell({ tier: 'free' }, e), 'Not read yet');
 });
 
-test("the Overview's card: each mail tenant's day against its stop, its sender and state; the earlier mailbox; none yet says what happens until one is created", () => {
+test("the Overview's card: each mail tenant's last 24 hours against its stop, where it sends from and its state; the earlier mailbox; none yet says what happens until one is created", () => {
   const statCard = (n, label, hint, accent) => `[${n}|${label}|${hint}|${accent || ''}]`;
+  // as GET v1/admin/mail-tenants answers: a Notify has no sender of its own and counts the Free owners' mailboxes it holds
   const html = mailTenantsCardHtml({ tenants: [
-    { kind: 'notify', n: 1, name: 'Notify', domain: 'notify.pragoptics.com', sender: 'no-reply@notify.pragoptics.com', ready: true, state: 'ready', today: 12, stop: 900, fullLimit: 10000, share: 0.1 },
-    { kind: 'platform', n: 1, name: 'Platform mail', domain: 'mail.pragoptics.com', sender: 'no-reply@mail.pragoptics.com', ready: false, state: 'waiting for your sign-in', today: 0, stop: 900, fullLimit: 10000, share: 0.1 },
-    { kind: 'notify', n: 2, name: 'Notify 2', domain: 'notify2.pragoptics.com', sender: 'no-reply@notify2.pragoptics.com', ready: true, state: 'ready', today: null, stop: 9000, fullLimit: 10000, share: 1 }],
+    { kind: 'notify', n: 1, name: 'Notify', domain: 'notify.pragoptics.com', sender: '', mailboxes: 212, ready: true, state: 'ready', last24: 12, stop: 900, fullLimit: 10000, share: 0.1 },
+    { kind: 'platform', n: 1, name: 'Platform mail', domain: 'mail.pragoptics.com', sender: 'no-reply@mail.pragoptics.com', mailboxes: null, ready: false, state: 'waiting for your sign-in', last24: 0, stop: 900, fullLimit: 10000, share: 0.1 },
+    { kind: 'notify', n: 2, name: 'Notify 2', domain: 'notify2.pragoptics.com', sender: '', mailboxes: 0, ready: true, state: 'ready', last24: null, stop: 9000, fullLimit: 10000, share: 1 }],
     old: { address: 'no-reply@pragoptics.com', lastUsedAt: '2026-12-20T14:05:00.000Z', retiredAt: '' } }, { statCard, e });
   assert.match(html, /<h3 class="adm-card-h">Notify and Platform mail<\/h3>/);
-  assert.match(html, /\[12 of 900\|Notify: today\|Sending from no-reply@notify\.pragoptics\.com, at 10% of its 10,000 limit while it is new\.\|\]/);
-  assert.match(html, /\[0 of 900\|Platform mail: today\|Not sending yet: waiting for your sign-in\. no-reply@mail\.pragoptics\.com, at 10% of its 10,000 limit while it is new\.\|amber\]/);
-  assert.match(html, /\[\?\|Notify 2: today\|Sending from no-reply@notify2\.pragoptics\.com, at its full limit of 10,000\.\|\]/);
+  assert.match(html, /each from the owner's own mailbox/);
+  assert.match(html, /stops at 90% of Microsoft's limit for its age over any 24 hours/);
+  assert.match(html, /\[12 of 900\|Notify: last 24 hours\|Sending from each Free owner's own mailbox on notify\.pragoptics\.com \(212 made\), at 10% of its 10,000 limit while it is new\.\|\]/);
+  assert.match(html, /\[0 of 900\|Platform mail: last 24 hours\|Not sending yet: waiting for your sign-in\. no-reply@mail\.pragoptics\.com, at 10% of its 10,000 limit while it is new\.\|amber\]/);
+  assert.match(html, /\[\?\|Notify 2: last 24 hours\|Sending from each Free owner's own mailbox on notify2\.pragoptics\.com \(0 made\), at its full limit of 10,000\.\|\]/);
+  assert.doesNotMatch(html, /: today\|/, 'a tenant is counted over a sliding 24 hours, never named a day');
   assert.match(html, /no-reply@pragoptics\.com, the mailbox the platform sent from before, last sent on December 20, 2026 at 8:05 AM Central\./);
   const retired = mailTenantsCardHtml({ tenants: [], old: { address: 'no-reply@pragoptics.com', lastUsedAt: '2027-02-01T00:00:00.000Z', retiredAt: '2027-03-01T18:00:00.000Z' } }, { statCard, e });
   assert.match(retired, /was retired on March 1, 2027; the platform never sends from it/);

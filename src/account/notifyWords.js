@@ -24,7 +24,7 @@ function timeWords(iso) {
 /** Why an email was held, in words; the share is the account's day. */
 export function heldWords(reason, share = 20) {
   if (reason === 'environment-day') return `today's ${Number(share) || 0} were already sent`;
-  if (reason === 'notify-day') return 'PragOptics reached its sending limit for today';
+  if (reason === 'notify-day') return 'PragOptics had reached its sending limit';
   if (reason === 'subscribed') return 'your own mailer sends your notices now, so it was not sent from PragOptics';
   if (reason === 'unconfirmed') return 'Microsoft never confirmed it took it, so it was not sent a second time';
   if (reason === 'bounced') return 'your address did not take the email before it';
@@ -94,11 +94,16 @@ export function notifyCell(t, e) {
   return t && t.notify ? 'None' : 'Not read yet';
 }
 
-/** The Overview's card of the mail tenants, for the platform owner: each one's day against its stop, its sender and state, and the mailbox the platform sent from before. statCard escapes what it is given; `e` escapes the rest. */
+/**
+ * The Overview's card of the mail tenants, for the platform owner: what each one sent in its last 24 hours against its stop
+ * (Microsoft counts a tenant over a sliding 24 hours, not a calendar day), where it sends from and its state, and the
+ * mailbox the platform sent from before. A Notify sends from each Free owner's own mailbox and shows how many it holds;
+ * Platform mail sends from its one no-reply mailbox. statCard escapes what it is given; `e` escapes the rest.
+ */
 export function mailTenantsCardHtml(d, { statCard, e }) {
   const list = Array.isArray(d && d.tenants) ? d.tenants : [];
   const old = (d && d.old) || {};
-  const head = '<h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-note">The Microsoft tenants the platform owns that send email. Notify sends Free accounts\' notices to their owners; Platform mail sends the platform\'s own email. Each sends only once the platform has verified its SPF, DKIM, DMARC and DNSSEC, and stops at 90% of Microsoft\'s limit for its age. Needs attention says when to create the next.</p>';
+  const head = '<h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-note">The Microsoft tenants the platform owns that send email. Notify sends Free accounts\' notices to their owners, each from the owner\'s own mailbox; Platform mail sends the platform\'s own email. Each sends only once the platform has verified its SPF, DKIM, DMARC and DNSSEC, and stops at 90% of Microsoft\'s limit for its age over any 24 hours. Needs attention says when to create the next.</p>';
   const was = e(old.address || 'no-reply@pragoptics.com');
   const oldLine = old.retiredAt
     ? `<p class="adm-note">${was} was retired on ${e(dayWords(old.retiredAt))}; the platform never sends from it.</p>`
@@ -107,8 +112,12 @@ export function mailTenantsCardHtml(d, { statCard, e }) {
   const cards = list.map(f => {
     const share = Number(f.share) || 0, full = Number(f.fullLimit) || 0;
     const limit = share < 1 ? `at ${Math.round(share * 100)}% of its ${full.toLocaleString('en-US')} limit while it is new` : `at its full limit of ${full.toLocaleString('en-US')}`;
-    const hint = f.ready ? `Sending from ${f.sender}, ${limit}.` : `Not sending yet: ${f.state}. ${f.sender}, ${limit}.`;
-    return statCard(f.today == null ? '?' : `${f.today} of ${f.stop}`, `${f.name}: today`, hint, f.ready ? '' : 'amber');
+    const boxes = Number(f.mailboxes) || 0;
+    const from = f.kind === 'notify' || !f.sender
+      ? `each Free owner's own mailbox on ${f.domain} (${boxes} made)`
+      : f.sender;
+    const hint = f.ready ? `Sending from ${from}, ${limit}.` : `Not sending yet: ${f.state}. ${from}, ${limit}.`;
+    return statCard(f.last24 == null ? '?' : `${f.last24} of ${f.stop}`, `${f.name}: last 24 hours`, hint, f.ready ? '' : 'amber');
   }).join('');
   return `<div class="adm-card">${head}<div class="adm-stat-grid">${cards}</div>${oldLine}</div>`;
 }
