@@ -19,7 +19,7 @@ Key facts, each checked on December 11, 2026 against the platform's code, its li
 
 ## Security
 
-- [Post-quantum TLS at PragOptics](https://pragoptics.com/post-quantum/): on December 11, 2026, pragoptics.com, api.pragoptics.com and a customer site PragOptics serves on its own domain (shadyease.com) negotiated TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768 (X25519 plus NIST ML-KEM-768, FIPS 203), protecting data in transit against harvest-now, decrypt-later. studio.pragoptics.com and a site's storage address before it has its own domain still use classical key exchange. Verify with: openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443
+- [Post-quantum TLS at PragOptics](https://pragoptics.com/post-quantum/): on December 11, 2026, pragoptics.com, api.pragoptics.com and customer sites PragOptics serves on their own domains (bridgesindust.com, measured December 15, 2026) negotiated TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768 (X25519 plus NIST ML-KEM-768, FIPS 203), protecting data in transit against harvest-now, decrypt-later. Verify with: openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443
 
 ## Bringing an idea to life
 

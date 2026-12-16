@@ -62,8 +62,8 @@ console.log("domain-families: ok");
   assert.deepEqual(connectButtonsFor("BIND_FAILED"), { lead: "Try again", disconnect: true });
   assert.deepEqual(connectButtonsFor("BOUND"), { lead: "", disconnect: true });
   // What changes when a website goes live: the name, and its www companion (the backend's companionOf rule).
-  assert.deepEqual(goesLiveAt("shadyease.com"), ["shadyease.com", "www.shadyease.com"]);
-  assert.deepEqual(goesLiveAt("www.shadyease.com"), ["www.shadyease.com", "shadyease.com"]);
+  assert.deepEqual(goesLiveAt("bridgesindust.com"), ["bridgesindust.com", "www.bridgesindust.com"]);
+  assert.deepEqual(goesLiveAt("www.bridgesindust.com"), ["www.bridgesindust.com", "bridgesindust.com"]);
   assert.deepEqual(goesLiveAt("shop.example.com"), ["shop.example.com"], "any other subdomain stands alone");
   assert.deepEqual(goesLiveAt("Example.COM."), ["example.com", "www.example.com"]);
 }
@@ -72,8 +72,8 @@ console.log("domain-families: ok");
 // Azure's own sentence stays available under the line, never as the message.
 {
   const { plainDomainError } = await import("../src/account/domainFamilies.js");
-  const azure = "Azure could not issue a certificate for shadyease.com: Missing one DNS record: The A record for shadyease.com must point to 40.122.114.229,20.118.40.56. The current A record of the custom domain points to empty.";
-  assert.equal(plainDomainError(azure, "shadyease.com"), "shadyease.com’s new address isn’t showing on the internet yet. This usually takes a few minutes.");
+  const azure = "Azure could not issue a certificate for bridgesindust.com: Missing one DNS record: The A record for bridgesindust.com must point to 40.122.114.229,20.118.40.56. The current A record of the custom domain points to empty.";
+  assert.equal(plainDomainError(azure, "bridgesindust.com"), "bridgesindust.com’s new address isn’t showing on the internet yet. This usually takes a few minutes.");
   assert.equal(plainDomainError("Azure could not issue a certificate for x.com: quota", "x.com"), "Azure hasn’t issued the certificate for x.com yet.");
   assert.equal(plainDomainError("", "x.com"), "Going live didn’t finish.");
   assert.equal(plainDomainError("something else entirely", "x.com"), "Going live didn’t finish.");

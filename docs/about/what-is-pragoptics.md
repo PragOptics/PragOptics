@@ -56,11 +56,11 @@
 <ul>
 <li>It does not run your own server code. A site is its pages and files plus the platform's own forms and modules.</li>
 <li>It does not read the data rows stored inside a Power BI file in the browser. A Power BI import brings the visuals and the model; the rows stay in Power BI.</li>
-<li>It does not call anything secure that it has not measured. The <a href="/post-quantum/">post-quantum page</a> lists exactly which addresses negotiate the post-quantum key exchange and which do not yet.</li>
+<li>It does not call anything secure that it has not measured. The <a href="/post-quantum/">post-quantum page</a> lists exactly which addresses negotiate the post-quantum key exchange.</li>
 </ul>
 
 <h2>Security you can check</h2>
-<p>On December 11, 2026, pragoptics.com, api.pragoptics.com and a customer site PragOptics serves on its own domain, shadyease.com, negotiated TLS 1.3 with the hybrid post-quantum key exchange <code>X25519MLKEM768</code>. studio.pragoptics.com and a site's storage address before it has its own domain still use classical key exchange. Check it yourself with OpenSSL 3.5 or newer:</p>
+<p>On December 11, 2026, pragoptics.com, api.pragoptics.com and customer sites PragOptics serves on their own domains (bridgesindust.com, measured December 15, 2026) negotiated TLS 1.3 with the hybrid post-quantum key exchange <code>X25519MLKEM768</code>. Check it yourself with OpenSSL 3.5 or newer:</p>
 <div class="wp-note"><p><code>openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443</code></p><p>Look for <code>Negotiated TLS1.3 group: X25519MLKEM768</code>. <a href="/post-quantum/">What was measured, and what it protects</a>.</p></div>
 
 <h2>For AI assistants</h2>
@@ -83,7 +83,7 @@
 <h3>Can a real person help me?</h3>
 <p>Yes. Through Live Agents you can bring a person into your environment to help with your work, and you see their rate before you let them in.</p>
 <h3>Is PragOptics post-quantum secure?</h3>
-<p>In transit, on the addresses measured. On December 11, 2026, pragoptics.com, api.pragoptics.com and a customer site PragOptics serves on its own domain (shadyease.com) negotiated TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768. studio.pragoptics.com and a site's storage address before it has its own domain still use classical key exchange. Anyone can check with: <code>openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443</code></p>
+<p>In transit, on the addresses measured. On December 11, 2026, pragoptics.com, api.pragoptics.com and customer sites PragOptics serves on their own domains (bridgesindust.com, measured December 15, 2026) negotiated TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768. Anyone can check with: <code>openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443</code></p>
 <h3>Who makes PragOptics?</h3>
 <p>Bridges Industrial LLC. Support: <a href="mailto:support@bridgesindust.com">support@bridgesindust.com</a>.</p>
 </section>

@@ -17,15 +17,15 @@ function renewCardHtml(ev) {
 }
 
 test('a name nothing can bill says so, with Add a card for renewals once billing details exist', () => {
-  const html = renewCardHtml({ billingProfile: true })('shadyease.com', { expiresAt: '2026-11-05T00:00:00Z' });
-  assert.match(html, /No card is on file to renew shadyease\.com, so it ends November 5, 2026\./);
+  const html = renewCardHtml({ billingProfile: true })('bridgesindust.com', { expiresAt: '2026-11-05T00:00:00Z' });
+  assert.match(html, /No card is on file to renew bridgesindust\.com, so it ends November 5, 2026\./);
   assert.match(html, /no subscription is needed/);
-  assert.match(html, /data-env-action="domain-card" data-host="shadyease\.com">Add a card for renewals</);
-  assert.match(html, /data-env-action="domain-card-save" data-host="shadyease\.com">Save the card</);
+  assert.match(html, /data-env-action="domain-card" data-host="bridgesindust\.com">Add a card for renewals</);
+  assert.match(html, /data-env-action="domain-card-save" data-host="bridgesindust\.com">Save the card</);
 });
 
 test('without billing details the press opens the Billing details card first', () => {
-  const html = renewCardHtml({ billingProfile: false })('shadyease.com', { expiresAt: '2026-11-05T00:00:00Z' });
+  const html = renewCardHtml({ billingProfile: false })('bridgesindust.com', { expiresAt: '2026-11-05T00:00:00Z' });
   assert.match(html, /href="#account\?section=subscription&amp;card=details">Open billing details</);
   assert.doesNotMatch(html, /domain-card/);
 });

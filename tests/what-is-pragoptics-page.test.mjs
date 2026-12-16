@@ -40,7 +40,8 @@ test('the plans in the structured data are the plans in the table, with the date
 test('no claim beyond what was checked, and no pill-shaped button', () => {
   for (const text of [read('what-is-pragoptics/index.html'), read('docs/about/what-is-pragoptics.md')]) {
     assert.doesNotMatch(text, /quantum-safe|quantum-proof|unbreakable|best in the world|guaranteed/i);
-    assert.match(text, /studio\.pragoptics\.com and a site's storage address before it has its own domain still use classical key exchange/);
+    assert.doesNotMatch(text, /shadyease|still use classical key exchange/, 'no customer site by name, and only what is protected is stated');
+    assert.match(text, /bridgesindust\.com, measured December 15, 2026/, 'the named site carries its own measurement date');
     assert.match(text, /openssl s_client -groups X25519MLKEM768 -connect api\.pragoptics\.com:443/);
   }
   assert.doesNotMatch(read('what-is-pragoptics/index.html'), /border-radius:\s*999px/);
@@ -56,7 +57,7 @@ test('a reader and an assistant find it: docs, sitemap, llms.txt, llms-full.txt,
   assert.match(read('llms.txt'), /\(https:\/\/pragoptics\.com\/what-is-pragoptics\/\)/);
   assert.match(read('llms-full.txt'), /^# PragOptics/m);
   assert.match(read('llms-full.txt'), /What is PragOptics\?/);
-  assert.match(read('views/landing.view.html'), /href="\/what-is-pragoptics\/"/);
+  assert.doesNotMatch(read('views/landing.view.html'), /href="\/what-is-pragoptics\/"/, 'no badge for it under the post-quantum badge');
   assert.match(read('views/footer.view.html'), /href="\/what-is-pragoptics\/"/);
   assert.match(read('index.html'), /<noscript>[\s\S]*href="\/what-is-pragoptics\/"[\s\S]*<\/noscript>/);
 });

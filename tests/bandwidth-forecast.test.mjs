@@ -6,7 +6,7 @@ import { forecastHtml, resetHtml, sizeWords, centsWords } from '../src/account/b
 // everything 43 MB a visit, a first screen 1.4 MB, half of the month's 1 GB counted by December 7, 21:05 UTC
 const MB = 1024 * 1024, GB = 1024 * MB;
 const shady = {
-  site: 'shadyease', tier: 'free', allowanceBytes: GB, usedBytes: 512 * MB, remainingBytes: 512 * MB, paused: false,
+  site: 'bridgesindust', tier: 'free', allowanceBytes: GB, usedBytes: 512 * MB, remainingBytes: 512 * MB, paused: false,
   worst: { visitBytes: 43 * MB, perMonth: 23, left: 11 }, best: { visitBytes: 1468006, perMonth: 731, left: 365 },
   pace: { dailyBytes: 78e6, since: '2026-12-01T00:00:00.000Z', pauseAt: '2026-12-14T18:10:00.000Z', thisMonth: true },
   next: { tier: 'user', allowanceBytes: 10 * GB, worst: { perMonth: 238 }, best: { perMonth: 7314 } }, payg: null
@@ -19,8 +19,8 @@ test('sizes and cents in the words the card uses', () => {
 });
 
 test('the forecast leads with the worst case, then the best, the date it would pause at this month\'s pace, the plan above, and one line that says what the figures are not, linking the explainer', () => {
-  const t = text(forecastHtml(shady, { label: 'shadyease' }));
-  assert.ok(t.startsWith('shadyease: At worst, about 11 more full visits this month'), t);
+  const t = text(forecastHtml(shady, { label: 'bridgesindust' }));
+  assert.ok(t.startsWith('bridgesindust: At worst, about 11 more full visits this month'), t);
   for (const words of ['a full visit is 43 MB, every photo loaded and every video played', 'At best, about 365 visits that only open the first screen (1.4 MB each)', 'At this month\'s pace it pauses on December 14.', 'Your plan carries about 23 full visits a month; the User plan carries about 238.', 'Estimates from the site\'s published files, not a promise', 'How this forecast works']) assert.ok(t.includes(words), words);
   assert.ok(t.indexOf('At worst') < t.indexOf('At best'), 'worst first');
   assert.match(forecastHtml(shady), /data-explain="bandwidth-forecast"/);

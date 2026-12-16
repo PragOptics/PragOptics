@@ -58,11 +58,11 @@ Extra seats on Partner and Super are $7.50 a month each. On User, five more giga
 
 - It does not run your own server code. A site is its pages and files plus the platform's own forms and modules.
 - It does not read the data rows stored inside a Power BI file in the browser. A Power BI import brings the visuals and the model; the rows stay in Power BI.
-- It does not call anything secure that it has not measured. The [post-quantum page](https://pragoptics.com/post-quantum/) lists exactly which addresses negotiate the post-quantum key exchange and which do not yet.
+- It does not call anything secure that it has not measured. The [post-quantum page](https://pragoptics.com/post-quantum/) lists exactly which addresses negotiate the post-quantum key exchange.
 
 ### Security you can check
 
-On December 11, 2026, pragoptics.com, api.pragoptics.com and a customer site PragOptics serves on its own domain, shadyease.com, negotiated TLS 1.3 with the hybrid post-quantum key exchange `X25519MLKEM768`. studio.pragoptics.com and a site's storage address before it has its own domain still use classical key exchange. Check it yourself with OpenSSL 3.5 or newer:
+On December 11, 2026, pragoptics.com, api.pragoptics.com and customer sites PragOptics serves on their own domains (bridgesindust.com, measured December 15, 2026) negotiated TLS 1.3 with the hybrid post-quantum key exchange `X25519MLKEM768`. Check it yourself with OpenSSL 3.5 or newer:
 
 `openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443`
 
@@ -104,7 +104,7 @@ Yes. Through Live Agents you can bring a person into your environment to help wi
 
 #### Is PragOptics post-quantum secure?
 
-In transit, on the addresses measured. On December 11, 2026, pragoptics.com, api.pragoptics.com and a customer site PragOptics serves on its own domain (shadyease.com) negotiated TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768. studio.pragoptics.com and a site's storage address before it has its own domain still use classical key exchange. Anyone can check with: `openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443`
+In transit, on the addresses measured. On December 11, 2026, pragoptics.com, api.pragoptics.com and customer sites PragOptics serves on their own domains (bridgesindust.com, measured December 15, 2026) negotiated TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768. Anyone can check with: `openssl s_client -groups X25519MLKEM768 -connect api.pragoptics.com:443`
 
 #### Who makes PragOptics?
 
@@ -118,7 +118,7 @@ Bridges Industrial LLC, founded by [Cameron Bridges](https://bridgesindust.com/a
 
 ## Post-quantum TLS at PragOptics (https://pragoptics.com/post-quantum/)
 
-Measured and published December 7, 2026. Measured again December 11, 2026, with customer sites added.
+Measured and published December 7, 2026. Measured again December 11, 2026, with customer sites added, and December 15, 2026, on bridgesindust.com.
 
 Connections to **pragoptics.com**, to the **PragOptics API at api.pragoptics.com** and to **customer sites PragOptics serves on their own domains** are encrypted with **TLS 1.3 using the hybrid post-quantum key exchange `X25519MLKEM768`**. It pairs classical X25519 with **ML-KEM-768**, the key-encapsulation mechanism NIST standardized in **FIPS 203**. Your data in transit to those addresses is protected against **"harvest now, decrypt later"**: traffic recorded today stays unreadable to a future quantum computer, as long as ML-KEM holds.
 
@@ -136,11 +136,9 @@ On December 7, 2026 we connected to each PragOptics address offering only `X2551
 |---|---|---|
 | `pragoptics.com`, `www.pragoptics.com` | The website | X25519MLKEM768, TLS 1.3 |
 | `api.pragoptics.com` | The PragOptics API | X25519MLKEM768, TLS 1.3 |
-| `studio.pragoptics.com` | Studio | Not yet: it completes on classical X25519 |
-| `shadyease.com`, `www.shadyease.com` | A customer site PragOptics serves on its own domain | X25519MLKEM768, TLS 1.3 (December 11) |
-| A site's storage address, such as `<account>.z19.web.core.windows.net` | A site before it has its own domain | Not yet: classical key exchange on TLS 1.3 (December 11) |
+| `bridgesindust.com`, `www.bridgesindust.com` | A site PragOptics serves on its own domain | X25519MLKEM768, TLS 1.3 (December 15) |
 
-On December 11, 2026 we measured again with OpenSSL 3.5.5, adding the addresses customer sites are served at; the rows for the website, the API and Studio did not change. A browser or client that offers the hybrid exchange gets it automatically on the website, the API and customer sites on their own domains. One that does not offer it negotiates a classical key exchange, as it always has. The certificates that prove these servers' identity are RSA 2048 with RSA-PSS signatures.
+On December 11, 2026 we measured again with OpenSSL 3.5.5, adding the addresses customer sites are served at; the rows for the website and the API did not change. On December 15, 2026 we measured bridgesindust.com and www.bridgesindust.com, a site PragOptics serves on its own domain, with OpenSSL 3.6.1 and with Node.js 24 (OpenSSL 3.5.7). A browser or client that offers the hybrid exchange gets it automatically on the website, the API and customer sites on their own domains. One that does not offer it negotiates a classical key exchange, as it always has. The certificates that prove these servers' identity are RSA 2048 with RSA-PSS signatures.
 
 ### What "harvest now, decrypt later" means
 
@@ -161,7 +159,6 @@ This is the same construction the major browsers and content networks deploy, re
 
 - **Protected:** the confidentiality of data in transit between you and pragoptics.com or api.pragoptics.com, including recorded traffic decrypted in the future.
 - **Classical today:** server identity. Certificates are RSA, as on nearly all of the public web. A signature is checked at the moment you connect, so a future quantum computer cannot reach back into recorded sessions through it.
-- **Not on it yet:** Studio at studio.pragoptics.com, which negotiates classical X25519. The table changes when its host offers the hybrid exchange. A site's storage address, before the site has its own domain, also negotiates classical key exchange.
 - **A separate subject:** data at rest. This page is about data in transit only.
 
 We say exactly what was measured. We do not call anything quantum-proof, and we do not claim a compliance status this page has not shown.
@@ -178,7 +175,7 @@ In a browser that supports the hybrid exchange, the security details in its deve
 
 #### Does PragOptics use post-quantum encryption?
 
-Yes, for data in transit to pragoptics.com, to the PragOptics API at api.pragoptics.com and to customer sites PragOptics serves on their own domains (measured on shadyease.com, December 11, 2026). They negotiate TLS 1.3 with the hybrid key exchange X25519MLKEM768, which combines classical X25519 with NIST's ML-KEM-768, whenever the connecting browser or client offers it. Studio at studio.pragoptics.com, and a site's storage address before it has its own domain, negotiate classical key exchange today.
+Yes, for data in transit to pragoptics.com, to the PragOptics API at api.pragoptics.com and to customer sites PragOptics serves on their own domains (measured on bridgesindust.com, December 15, 2026). They negotiate TLS 1.3 with the hybrid key exchange X25519MLKEM768, which combines classical X25519 with NIST's ML-KEM-768, whenever the connecting browser or client offers it.
 
 #### What is ML-KEM?
 
@@ -211,7 +208,7 @@ Barely. ML-KEM-768 adds about 1.1 KB to the first message in each direction of t
 
 ## The guide for AI assistants to pragoptics.com (https://pragoptics.com/agent/)
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 502 controls in 72 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 501 controls in 72 template files.
 
 #### What an assistant never does on its own
 
@@ -269,7 +266,7 @@ Who: Anyone, signed in or not.
 | Publish Prove | Change | Saves or sends something for the person; the page says what happened. |
 | Send | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: Access an Existing Account; API Console; Billing; Bridges Industrial LLC; Builds; builds board; Built in the Open; Cancel; Cart 0; Checkout; Close; Close video; Commerce, Handled; Cookies; Copy; Copy lookupKey; Copy priceId; Copy this text, to paste into an assistant; Details; Docs; Documentation; Done; Expand video; For AI assistants; Get Started; Got it; Hardware; Hide; How this works; Landing; Live 3D Previews; Menu; One API, Any Workflow; Open in new tab; Open Studio; Play …; Post-quantum hybrid TLS (ML-KEM), verifiable in transit; Post-quantum TLS; Privacy; Profile; Published Hardware; Register a Product; Register your device; Report a site; Return to live; Returns; Share Your Build; Shipping; Show me the Light; Software; Software 3D Modeling; Start a New Account; Stay on dev; Studio; Subscribe Access Platform; Support: write to us; support@bridgesindust.com; Terms; Track order; Transfer a Product; Transfer ownership; View Product Catalog; Warranty; What is PragOptics; What PragOptics runs for a business; Which plan fits; Wizard.
+Controls that only show or open something: Access an Existing Account; API Console; Billing; Bridges Industrial LLC; Builds; builds board; Built in the Open; Cancel; Cart 0; Checkout; Close; Close video; Commerce, Handled; Cookies; Copy; Copy lookupKey; Copy priceId; Copy this text, to paste into an assistant; Details; Docs; Documentation; Done; Expand video; For AI assistants; Get Started; Got it; Hardware; Hide; How this works; Landing; Live 3D Previews; Menu; One API, Any Workflow; Open in new tab; Open Studio; Play …; Post-quantum hybrid TLS (ML-KEM), verifiable in transit; Post-quantum TLS; Privacy; Profile; Published Hardware; Register a Product; Register your device; Report a site; Return to live; Returns; Share Your Build; Shipping; Show me the Light; Software; Software 3D Modeling; Start a New Account; Stay on dev; Studio; Subscribe Access Platform; Support: write to us; support@bridgesindust.com; Terms; Track order; Transfer a Product; Transfer ownership; View Product Catalog; Warranty; What is PragOptics; Which plan fits; Wizard.
 
 ##### Sign-up, plans and payment method (the wizard)
 

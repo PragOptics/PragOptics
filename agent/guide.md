@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 502 controls in 72 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 501 controls in 72 template files.
 
 ## What an assistant never does on its own
 
@@ -58,7 +58,7 @@ Who: Anyone, signed in or not.
 | Publish Prove | Change | Saves or sends something for the person; the page says what happened. |
 | Send | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: Access an Existing Account; API Console; Billing; Bridges Industrial LLC; Builds; builds board; Built in the Open; Cancel; Cart 0; Checkout; Close; Close video; Commerce, Handled; Cookies; Copy; Copy lookupKey; Copy priceId; Copy this text, to paste into an assistant; Details; Docs; Documentation; Done; Expand video; For AI assistants; Get Started; Got it; Hardware; Hide; How this works; Landing; Live 3D Previews; Menu; One API, Any Workflow; Open in new tab; Open Studio; Play …; Post-quantum hybrid TLS (ML-KEM), verifiable in transit; Post-quantum TLS; Privacy; Profile; Published Hardware; Register a Product; Register your device; Report a site; Return to live; Returns; Share Your Build; Shipping; Show me the Light; Software; Software 3D Modeling; Start a New Account; Stay on dev; Studio; Subscribe Access Platform; Support: write to us; support@bridgesindust.com; Terms; Track order; Transfer a Product; Transfer ownership; View Product Catalog; Warranty; What is PragOptics; What PragOptics runs for a business; Which plan fits; Wizard.
+Controls that only show or open something: Access an Existing Account; API Console; Billing; Bridges Industrial LLC; Builds; builds board; Built in the Open; Cancel; Cart 0; Checkout; Close; Close video; Commerce, Handled; Cookies; Copy; Copy lookupKey; Copy priceId; Copy this text, to paste into an assistant; Details; Docs; Documentation; Done; Expand video; For AI assistants; Get Started; Got it; Hardware; Hide; How this works; Landing; Live 3D Previews; Menu; One API, Any Workflow; Open in new tab; Open Studio; Play …; Post-quantum hybrid TLS (ML-KEM), verifiable in transit; Post-quantum TLS; Privacy; Profile; Published Hardware; Register a Product; Register your device; Report a site; Return to live; Returns; Share Your Build; Shipping; Show me the Light; Software; Software 3D Modeling; Start a New Account; Stay on dev; Studio; Subscribe Access Platform; Support: write to us; support@bridgesindust.com; Terms; Track order; Transfer a Product; Transfer ownership; View Product Catalog; Warranty; What is PragOptics; Which plan fits; Wizard.
 
 ### Sign-up, plans and payment method (the wizard)
 

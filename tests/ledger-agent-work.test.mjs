@@ -18,12 +18,12 @@ const entries = [
 const activity = { ok: true,
   sessions: [{ key: 'a1@2026-12-11T19:00:00Z', agentEmail: 'cam@example.com', startedAt: '2026-12-11T19:00:00Z', endedAt: '2026-12-11T20:00:00Z',
     minutes: 60, chargedCents: 3000, charged: true, shareCents: 1000, running: false,
-    lines: [{ at: 'A', label: 'Published a site', target: 'shadyease.com', count: 1 }, { at: 'B', label: 'Saved work in the Studio', count: 40 },
+    lines: [{ at: 'A', label: 'Published a site', target: 'bridgesindust.com', count: 1 }, { at: 'B', label: 'Saved work in the Studio', count: 40 },
       { at: 'C', label: 'Changed a page', count: 1 }] }],
-  free: [{ day: '2026-12-09', lines: [{ at: 'D', agentEmail: 'cam@example.com', label: 'Attached a domain', target: 'shadyease.com', count: 1 }] }],
-  timeline: [{ at: 'A', agentEmail: 'cam@example.com', label: 'Published a site', target: 'shadyease.com', count: 1, charged: true, shareCents: 1000 },
+  free: [{ day: '2026-12-09', lines: [{ at: 'D', agentEmail: 'cam@example.com', label: 'Attached a domain', target: 'bridgesindust.com', count: 1 }] }],
+  timeline: [{ at: 'A', agentEmail: 'cam@example.com', label: 'Published a site', target: 'bridgesindust.com', count: 1, charged: true, shareCents: 1000 },
     { at: 'B', agentEmail: 'cam@example.com', label: 'Saved work in the Studio', count: 40, charged: true, shareCents: 1000 },
-    { at: 'D', agentEmail: 'cam@example.com', label: 'Attached a domain', target: 'shadyease.com', count: 1, charged: false, shareCents: 0 }],
+    { at: 'D', agentEmail: 'cam@example.com', label: 'Attached a domain', target: 'bridgesindust.com', count: 1, charged: false, shareCents: 0 }],
   totals: { chargedCents: 3000, chargedLines: 2, freeLines: 1, lines: 3 } };
 
 test('an agent-time line carries the changes recorded in it and the cost per change', () => {
@@ -44,7 +44,7 @@ test('work with no clock running is a Free service line for its day, beside the 
 
 test('Each change lists every recorded change in order with its share of the charge, or free', () => {
   const html = ledgerHtml({ entries, activity, filter: 'changes', formatDate: fmt });
-  assert.ok(html.indexOf('Published a site · shadyease.com') < html.indexOf('Attached a domain · shadyease.com'), 'in order');
+  assert.ok(html.indexOf('Published a site · bridgesindust.com') < html.indexOf('Attached a domain · bridgesindust.com'), 'in order');
   assert.match(html, /Saved work in the Studio \(40 times\)/);
   assert.match(html, /about \$10\.00/);
   assert.match(html, />Free</);
