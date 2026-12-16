@@ -1,6 +1,6 @@
 # PragOptics
 
-> PragOptics is a platform that runs a small business's software in one place: a website built in the PragOptics Studio and served on the business's own domain over HTTPS, the domain itself, Microsoft 365 mail and licenses, forms, reviews and approvals that write to the business's own tables, its data and imports, and a real person, a Live Agent, who can be invited in to help. Free plan; paid plans from $7.50 a month (prices as of December 11, 2026). PragOptics also publishes hardware: OmniBus, a universal handheld HART communicator, and OmniSource, a pocket loop-power stick, each sold assembled or built free from the published designs. Made by Bridges Industrial LLC.
+> PragOptics is a platform that runs a small business's software in one place: a website built in the PragOptics Studio and served on the business's own domain over HTTPS, the domain itself, Microsoft 365 mail and licenses, forms, reviews and approvals that write to the business's own tables, its data and imports, and a real person, a Live Agent, who can be invited in to help. Free plan; paid plans from $7.50 a month (prices as of December 11, 2026). PragOptics also publishes hardware: OmniBus, a universal handheld HART communicator, and OmniSource, a pocket loop-power stick, each sold assembled or built free from the published designs. Made by Bridges Industrial LLC, founded by Cameron Bridges.
 
 Key facts, each checked on December 11, 2026 against the platform's code, its live price list or a measurement:
 
