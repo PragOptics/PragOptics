@@ -15,6 +15,14 @@
 // 2026-09-24): Government licenses are never listed; Education and Nonprofit ones show Microsoft's approval instead of
 // Add until the operator records Microsoft's yes, and the owner asks for it here.
 //
+// PO-0142 (2026-12-17, Cameron: "there is not cost on the cards ... it has no indications on the front end"): the
+// catalog is every Microsoft product the distributor lists, so the kinds cover its families (Power Platform, Dynamics
+// 365, Project and Visio, Windows, Azure, Servers and SQL beside the mail and Microsoft 365 ones) and a kind is offered
+// only when the catalog holds one; "(no Teams)" in a name is not a Teams license. Every row shows its lowest price a
+// month on the plan's term: the offers this environment read once the row opened, else the server's fromMonthly (its
+// price index, kept by the hourly licensing pass), else that opening the row shows it. Every row shows Details with a
+// chevron, Hide details once open. The list sorts by that price too, lowest or highest first, unpriced rows last.
+//
 //   GET  v1/environment/licensing/products/{id}/pricing   the offers (billing term, commitment, list price, rules) on
 //                                                         the plan's term (decision 38), and what it needs first
 //   POST v1/environment/licensing/qualification           the owner asks for Education or Nonprofit approval
@@ -24,30 +32,38 @@ import { explainLink } from '../components/explainer.js';
 import { LIC_URL, lc, st, cardHtml, countWord, cap, money, dayWord, loadOffers, billWord, commitWord, ruleWords, perMonth, perms, isKiosk, errHtml, noteHtml, setNote, reqLead, call, send } from './licensingShared.js';
 import { addHtml, canAdd } from './licensingOrders.js';
 import { planTermLine, notForPlanLine } from './licensingMoney.js';
-import { leadBtn } from './cards.js';
+import { leadBtn, ico } from './cards.js';
 
 const PAGE = 20;
 const KINDS = [
   ['all', 'All'], ['mail', 'Mail'], ['m365', 'Microsoft 365'], ['o365', 'Office 365'], ['copilot', 'Copilot'],
-  ['security', 'Security'], ['teams', 'Teams and calling'], ['apps', 'Apps'], ['other', 'Other']
+  ['security', 'Security'], ['teams', 'Teams and calling'], ['power', 'Power Platform'], ['dynamics', 'Dynamics 365'],
+  ['projectvisio', 'Project and Visio'], ['windows', 'Windows'], ['azure', 'Azure'], ['server', 'Servers and SQL'],
+  ['apps', 'Apps'], ['other', 'Other']
 ];
 // decision 37(6): no Government licenses are sold, so there is no filter for them
 const AUDIENCES = [['business', 'Business'], ['education', 'Education'], ['nonprofit', 'Nonprofit'], ['everyone', 'Everyone']];
-const SORTS = [['az', 'A to Z'], ['za', 'Z to A'], ['kind', 'By kind']];
+const SORTS = [['az', 'A to Z'], ['za', 'Z to A'], ['price-low', 'Price, lowest first'], ['price-high', 'Price, highest first'], ['kind', 'By kind']];
 
 /** The catalog's view state, kept across repaints. */
 function cs() { return lc.cat || (lc.cat = { q: '', kind: 'all', aud: 'business', sort: 'az', shown: PAGE, open: '' }); }
 
-/** What a license is, from its name. */
+/** What a license is, from its name; "(no Teams)" and "without Teams" say what a license leaves out, never its kind. */
 function kindOf(name) {
-  const n = String(name || '');
+  const n = String(name || '').replace(/\(?\b(?:no|without)\s+teams\b\)?/gi, ' ');
+  if (/windows server|sql server|system center|exchange server|sharepoint server|skype for business server|\bcals?\b|client access license/i.test(n)) return 'server';
   if (/exchange/i.test(n)) return 'mail';
   if (/copilot/i.test(n)) return 'copilot';
   if (/defender|entra|intune|purview|sentinel|security|compliance|information protection/i.test(n)) return 'security';
-  if (/teams|phone|calling|audio conferenc/i.test(n)) return 'teams';
+  if (/teams|phone|calling|audio conferenc|skype/i.test(n)) return 'teams';
+  if (/dynamics/i.test(n)) return 'dynamics';
+  if (/power bi|power apps|power automate|power pages|power virtual|power platform|dataverse/i.test(n)) return 'power';
+  if (/\bproject\b|visio/i.test(n)) return 'projectvisio';
+  if (/windows/i.test(n)) return 'windows';
+  if (/azure/i.test(n)) return 'azure';
   if (/microsoft 365/i.test(n)) return 'm365';
   if (/office 365/i.test(n)) return 'o365';
-  if (/visio|project|power bi|power apps|power automate|dynamics|windows|planner|viva|onedrive|sharepoint|clipchamp/i.test(n)) return 'apps';
+  if (/planner|viva|onedrive|sharepoint|clipchamp|\bforms\b|bookings|\bstream\b|\bloop\b/i.test(n)) return 'apps';
   return 'other';
 }
 /** Who a license is sold to: the server's segment (the operator's correction included), else its name. */
@@ -70,14 +86,24 @@ function shape(p) {
   };
 }
 
+/** The kinds the catalog holds (All first, and the one chosen even if none is left), in KINDS order. */
+function kindsOffered() {
+  const c = cs(), held = new Set((lc.view.catalog || []).filter(p => !isKiosk(p) && p.segment !== 'government').map(p => kindOf(p.name)));
+  return KINDS.filter(([k]) => k === 'all' || k === c.kind || held.has(k));
+}
+
 function filtered() {
   const c = cs(), q = c.q.trim().toLowerCase();
   const all = (lc.view.catalog || []).filter(p => !isKiosk(p) && p.segment !== 'government').map(shape);
   let list = all.filter(p => (c.kind === 'all' || p.kind === c.kind) && (c.aud === 'everyone' || p.aud === c.aud)
     && (!q || `${p.raw} ${p.sku || ''} ${p.description || ''}`.toLowerCase().includes(q)));
   const order = KINDS.map(k => k[0]);
+  // by price: the row's own price (lowMonthly), lowest or highest first; a row without one yet comes last either way
+  const byPrice = (a, b, dir) => { const x = lowMonthly(a), y = lowMonthly(b); return x === null && y === null ? 0 : x === null ? 1 : y === null ? -1 : dir * (x - y); };
   list.sort((a, b) => c.sort === 'za' ? b.title.localeCompare(a.title)
     : c.sort === 'kind' ? (order.indexOf(a.kind) - order.indexOf(b.kind)) || a.title.localeCompare(b.title)
+    : c.sort === 'price-low' ? byPrice(a, b, 1) || a.title.localeCompare(b.title)
+    : c.sort === 'price-high' ? byPrice(a, b, -1) || a.title.localeCompare(b.title)
     : a.title.localeCompare(b.title));
   return { all, list };
 }
@@ -92,11 +118,25 @@ function priceHtml(id) {
     return `<div class="lic-offer ${o.available ? '' : 'is-off'}"><span class="lic-price"><strong>${e(money(o.list))}</strong> <span class="adm-muted">${e(billWord(o.billingTerm))}</span></span><span class="lic-offer-terms">${e(commitWord(o))}${rule ? `; ${e(rule)}` : ''}${o.available ? '' : '; not orderable yet'}</span></div>`;
   }).join('');
 }
-function fromPrice(id) {
-  const got = lc.prices[id];
-  if (!got || !got.length) return '';
-  const low = Math.min(...got.filter(o => o.available !== false).map(perMonth));
-  return Number.isFinite(low) ? `<span class="lic-from">from ${st.D.escapeHtml(money(low))} a month</span>` : '';
+/**
+ * A license's lowest price a month on the plan's term: the offers this environment read when the row opened, else the
+ * server's fromMonthly (its price index, PO-0142); null when neither is known yet.
+ */
+function lowMonthly(p) {
+  const got = lc.prices[p.id];
+  if (Array.isArray(got) && got.length) {
+    const low = Math.min(...got.filter(o => o.available !== false).map(perMonth).filter(Number.isFinite));
+    if (Number.isFinite(low)) return low;
+  }
+  const kept = p.fromMonthly;
+  return typeof kept === 'number' && Number.isFinite(kept) && kept > 0 ? kept : null;
+}
+function fromPrice(p) {
+  const low = lowMonthly(p);
+  if (low !== null) return `<span class="lic-from">from ${st.D.escapeHtml(money(low))} a month</span>`;
+  // read and none on the plan's term: the open row says why (decision 38), the row says nothing more
+  if (lc.prices[p.id] === null) return '';
+  return '<span class="lic-from is-none">Open to see the price</span>';
 }
 /**
  * The distributor's product links, grouped by what they mean. Pax8 names each group (on dev: UpgradesTo for the
@@ -147,7 +187,8 @@ function rowHtml(p) {
     <div class="lic-item ${open ? 'is-open' : ''}">
       <button class="lic-item-head" type="button" data-lic-action="cat-open" data-product="${e(p.id)}" aria-expanded="${open}">
         <span class="lic-item-name">${e(p.title)}</span>
-        <span class="lic-item-meta">${tags.map(t => `<span class="lic-tag">${e(t)}</span>`).join('')}${fromPrice(p.id)}</span>
+        <span class="lic-item-meta">${tags.map(t => `<span class="lic-tag">${e(t)}</span>`).join('')}${fromPrice(p)}</span>
+        <span class="lic-item-cue">${open ? 'Hide details' : 'Details'}${ico('chevron', 14)}</span>
       </button>
       ${open ? `
         <div class="lic-item-body">
@@ -180,7 +221,7 @@ function catalogNote(v) {
   const p = perms(), m = v.microsoft || {};
   // money plan item 7 and decision 38: plus sales tax, and on the plan's term
   const term = planTermLine();
-  const base = `The mailbox that comes with each team seat is included in your plan and is not sold here. Everything here is a Microsoft license at Microsoft's list price per license seat${v.salesTax === false ? '' : ', plus sales tax'}, charged to the owner's card before it is ordered.${term ? ` ${term}` : ''}`;
+  const base = `The mailbox that comes with each team seat is included in your plan and is not sold here. Everything here is a Microsoft license at Microsoft's list price per license seat${v.salesTax === false ? '' : ', plus sales tax'}, charged to the owner's card before it is ordered. Each row shows its lowest price a month; open a license for every price and its rules.${term ? ` ${term}` : ''}`;
   if (!v.account) return base;
   if (p.canBuy || p.canRequest) {
     if (!m.ready) {
@@ -212,7 +253,7 @@ export function catalogHtml() {
     : `
       <div class="lic-cat-tools">
         <input class="acct-input lic-cat-q" id="licCatQ" type="search" placeholder="Search licenses" value="${e(c.q)}" autocomplete="off" aria-label="Search licenses">
-        <div class="ev-tabs lic-cat-kinds" role="tablist" aria-label="Kind of license">${KINDS.map(([k, l]) => `<button class="ev-tab ${c.kind === k ? 'is-on' : ''}" type="button" role="tab" aria-selected="${c.kind === k}" data-lic-action="cat-kind" data-kind="${k}">${e(l)}</button>`).join('')}</div>
+        <div class="ev-tabs lic-cat-kinds" role="tablist" aria-label="Kind of license">${kindsOffered().map(([k, l]) => `<button class="ev-tab ${c.kind === k ? 'is-on' : ''}" type="button" role="tab" aria-selected="${c.kind === k}" data-lic-action="cat-kind" data-kind="${k}">${e(l)}</button>`).join('')}</div>
         <div class="lic-cat-selects">
           <label><span class="lic-k">For</span><select class="acct-input" id="licCatAud">${opt(AUDIENCES, c.aud)}</select></label>
           <label><span class="lic-k">Sort</span><select class="acct-input" id="licCatSort">${opt(SORTS, c.sort)}</select></label>

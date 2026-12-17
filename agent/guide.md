@@ -277,10 +277,6 @@ Controls that only show or open something: Refresh; See plans; userPlus.
 
 Who: Members and above; viewers never see it. How it works: [docs/explain/licensing.md](https://pragoptics.com/docs/explain/licensing.md).
 
-| Control | Kind | What the press does |
-|---|---|---|
-| ).join('') fromPrice(p.id) | Change | Saves or sends something for the person; the page says what happened. |
-
 Controls that only show or open something: admin.microsoft.com; Go to your domain step; Microsoft Customer Agreement; open the site; Profile; See the plans; the Licensing tab, Mailers.
 
 ### Live Agents (bringing a real person in, and the agents' desk)

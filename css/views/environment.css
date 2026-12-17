@@ -554,13 +554,19 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .lic-list { display: grid; gap: 8px; }
 .lic-item { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .lic-item.is-open { border-color: color-mix(in srgb, var(--brand-600) 45%, var(--border)); }
-.lic-item-head { display: grid; gap: 6px; width: 100%; padding: 12px 14px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lic-item-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; width: 100%; padding: 12px 14px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .lic-item-head:hover { background: color-mix(in srgb, var(--brand-600) 5%, transparent); }
 .lic-item-head:focus-visible { outline: 2px solid var(--brand-600); outline-offset: -2px; }
-.lic-item-name { font-weight: 600; font-size: .92rem; line-height: 1.35; overflow-wrap: anywhere; }
-.lic-item-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lic-item-name { grid-column: 1; font-weight: 600; font-size: .92rem; line-height: 1.35; overflow-wrap: anywhere; }
+.lic-item-meta { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* PO-0142: the sign that a row opens, at its right across both lines; the chevron turns over once it is open */
+.lic-item-cue { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; font-weight: 600; color: var(--brand-600); white-space: nowrap; }
+.lic-item-cue .ev-ico { transition: transform .15s ease; }
+.lic-item.is-open .lic-item-cue .ev-ico { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .lic-item-cue .ev-ico { transition: none; } }
 /* .lic-tag: the one tag, .acct-tag in account.css (2026-10-05) */
 .lic-from { font-size: .8rem; font-weight: 600; color: var(--card-title, var(--ink)); }
+.lic-from.is-none { font-weight: 500; color: var(--muted); }
 .lic-item-body { padding: 0 14px 14px; display: grid; gap: 12px; }
 .lic-item-desc { margin: 0; font-size: .86rem; line-height: 1.55; color: var(--muted); }
 .lic-item-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
