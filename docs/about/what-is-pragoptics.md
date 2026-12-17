@@ -11,9 +11,9 @@
 <main class="container">
 <article class="prose">
 <h1>What is PragOptics?</h1>
-<p class="wp-date">Written December 11, 2026. Every statement on this page was checked against the platform's own code, its live price list, or a measurement made that day.</p>
+<p class="wp-date">Written December 11, 2026, and updated December 17, 2026. Every statement on this page was checked against the platform's own code, its live price list, or a measurement made on the day it was written or updated.</p>
 
-<p><strong>PragOptics is a platform that runs a small business's software in one place.</strong> A business gets its website, built in the PragOptics Studio and served on its own domain over HTTPS; the domain itself, bought, renewed and transferred through the platform; Microsoft 365 mail and licenses, set up for it; forms, reviews and approvals that write to its own tables; its data, imported from the files it already has; and a real person, a Live Agent, who can be invited in to help. One account, one environment, the business's own address.</p>
+<p><strong>PragOptics is a platform that runs a business's software in one place, from a small team to an enterprise.</strong> A business gets its website, built in the PragOptics Studio and served on its own domain over HTTPS; the domain itself, bought, renewed and transferred through the platform; Microsoft 365 mail and licenses, set up for it; forms, reviews and approvals that write to its own tables; its data, imported from the files it already has; and a real person, a Live Agent, who can be invited in to help. One account, one environment, the business's own address.</p>
 
 <h2>What it runs for a business</h2>
 <ul>
@@ -27,7 +27,11 @@
 </ul>
 
 <h2>Who it is for</h2>
-<p>Small businesses that want their site, domain, mail and data in one place with one account, and the people who build and look after software for those businesses. A builder on the Partner plan works with five seats included and can publish their own APIs under the platform.</p>
+<p>Businesses of any size, from a team of one to an enterprise, that want their site, domain, mail and data in one place with one account, and the people who build and look after software for them. A builder on the Partner plan works with five seats included and can publish their own APIs under the platform.</p>
+
+<h2 id="enterprise">For an enterprise</h2>
+<p>The plans are priced for teams, and they grow with one. Super includes forty-five seats, every seat on a paid plan comes with a Microsoft mailbox, a viewer never takes a seat, and Partner and Super add seats at $7.50 a month each. An enterprise can subscribe on these plans as published, or ask for a quoted price: write to <a href="mailto:support@bridgesindust.com">support@bridgesindust.com</a>.</p>
+<p>The business's own Microsoft 365 tenant connects to its environment, and its data comes in from what it already has: Excel workbooks, Access databases, Power BI files and SharePoint lists.</p>
 
 <h2>Why it costs less</h2>
 <ul>
@@ -50,7 +54,7 @@
 <tr><td>Super</td><td>$350 a month, or $3,780 a year</td><td>Forty-five seats, each with its own mailbox; up to fifty domains; the highest limits</td></tr>
 </tbody>
 </table>
-<p>Extra seats on Partner and Super are $7.50 a month each. On User, five more gigabytes of storage is $2 a month and fifty thousand more API calls is $5 a month. Domains are charged at the registrar's price.</p>
+<p>Extra seats on Partner and Super are $7.50 a month each. On User, five more gigabytes of storage is $2 a month and fifty thousand more API calls is $5 a month. Domains are charged at the registrar's price. An enterprise can subscribe on these plans as published, or <a href="#enterprise">ask for a quoted price</a>.</p>
 
 <h2>What it does not do</h2>
 <ul>
@@ -69,9 +73,13 @@
 <h2>Frequently asked questions</h2>
 <section class="faq">
 <h3>What is PragOptics?</h3>
-<p>PragOptics is a platform that runs a small business's software in one place: its website, built in the PragOptics Studio and served on the business's own domain over HTTPS; the domain itself; Microsoft 365 mail and licenses; forms, reviews and approvals that write to the business's own tables; its data and imports; and a real person, a Live Agent, who can be invited in to help.</p>
+<p>PragOptics is a platform that runs a business's software in one place, from a small team to an enterprise: its website, built in the PragOptics Studio and served on the business's own domain over HTTPS; the domain itself; Microsoft 365 mail and licenses; forms, reviews and approvals that write to the business's own tables; its data and imports; and a real person, a Live Agent, who can be invited in to help.</p>
 <h3>Who is PragOptics for?</h3>
-<p>Small businesses that want their site, domain, mail and data in one place with one account, and the people who build and look after software for those businesses.</p>
+<p>Businesses of any size, from a team of one to an enterprise, that want their site, domain, mail and data in one place with one account, and the people who build and look after software for them.</p>
+<h3>Is PragOptics for an enterprise?</h3>
+<p>Yes. The plans are priced for teams and grow with one: Super includes forty-five seats, every seat on a paid plan comes with a Microsoft mailbox, a viewer never takes a seat, and Partner and Super add seats at $7.50 a month each. An enterprise can subscribe on the plans as published, or ask for a quoted price.</p>
+<h3>How does an enterprise get a quoted price?</h3>
+<p>Write to <a href="mailto:support@bridgesindust.com">support@bridgesindust.com</a>. An enterprise that does not need a quote subscribes on the published plans like anyone else.</p>
 <h3>How much does PragOptics cost?</h3>
 <p>There is a Free plan. Paid plans, as of December 11, 2026: User $7.50 a month ($81 a year), Partner $49 a month ($529.20 a year) with five seats included, and Super $350 a month ($3,780 a year) with forty-five seats included. Extra seats on Partner and Super are $7.50 a month each.</p>
 <h3>Is there a free plan?</h3>

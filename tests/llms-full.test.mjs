@@ -12,7 +12,12 @@ test('the committed llms-full.txt is exactly what the pages generate today (run 
 
 test('it carries the summary, the platform page, the post-quantum page, the assistant guide and the hardware', () => {
   const t = read('llms-full.txt');
-  assert.match(t, /^# PragOptics\n\n> PragOptics is a platform that runs a small business's software in one place/);
+  // sized from a small team to an enterprise (Cameron 2026-12-17: "it scales to an enterprise and enterprises can get quoted prices")
+  assert.match(t, /^# PragOptics\n\n> PragOptics is a platform that runs a business's software in one place, from a small team to an enterprise/);
+  assert.doesNotMatch(t, /small business/i, 'no longer sized for a small business alone');
+  assert.match(t, /- For an enterprise \(checked December 17, 2026\): /);
+  assert.match(t, /### For an enterprise\n\nThe plans are priced for teams, and they grow with one\./);
+  assert.match(t, /### Is PragOptics for an enterprise\?/);
   for (const h of ['## What is PragOptics?', '## Post-quantum TLS at PragOptics', '## The guide for AI assistants to pragoptics.com', '## What OmniBus is', '## HART resources']) assert.ok(t.includes(h), h);
   assert.match(t, /\| Partner \| \$49 a month, or \$529\.20 a year \|/);
   assert.match(t, /openssl s_client -groups X25519MLKEM768 -connect api\.pragoptics\.com:443/);

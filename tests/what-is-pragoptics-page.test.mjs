@@ -47,6 +47,27 @@ test('no claim beyond what was checked, and no pill-shaped button', () => {
   assert.doesNotMatch(read('what-is-pragoptics/index.html'), /border-radius:\s*999px/);
 });
 
+// Cameron 2026-12-17: "i want fixed that this is only sized for small business. the plans for the team, maybe, but it scales to an
+// enterprise and enterprises can get quoted prices, or just follow the subscription rulings as built" (the home page left as it is)
+test('the page sizes the platform from a small team to an enterprise, with the quoted price, in its text and its structured data', () => {
+  const html = read('what-is-pragoptics/index.html'), md = read('docs/about/what-is-pragoptics.md');
+  for (const text of [html, md]) {
+    assert.doesNotMatch(text, /small business/i, 'no longer sized for a small business alone');
+    assert.match(text, /PragOptics is a platform that runs a business's software in one place, from a small team to an enterprise\./);
+    assert.match(text, /<h2 id="enterprise">For an enterprise<\/h2>/);
+    assert.match(text, /Super includes forty-five seats, every seat on a paid plan comes with a Microsoft mailbox, a viewer never takes a seat, and Partner and Super add seats at \$7\.50 a month each\./);
+    assert.match(text, /An enterprise can subscribe on these plans as published, or ask for a quoted price/);
+    assert.match(text, /Written December 11, 2026, and updated December 17, 2026\./);
+  }
+  const blocks = ldOf(html), names = blocks.find(b => b['@type'] === 'FAQPage').mainEntity.map(q => q.name);
+  for (const q of ['Is PragOptics for an enterprise?', 'How does an enterprise get a quoted price?']) assert.ok(names.includes(q), q);
+  const app = blocks.find(b => b['@type'] === 'SoftwareApplication');
+  assert.equal(app.audience && app.audience['@type'], 'BusinessAudience');
+  assert.equal(blocks.find(b => b['@type'] === 'WebPage').dateModified, '2026-12-17');
+  assert.match(html, /<title>What Is PragOptics\? Business Software in One Place, from Small Teams to Enterprise \| PragOptics<\/title>/);
+  assert.match(read('sitemap.xml'), /<loc>https:\/\/pragoptics\.com\/what-is-pragoptics\/<\/loc>\s*<lastmod>2026-12-17<\/lastmod>/);
+});
+
 test('a reader and an assistant find it: docs, sitemap, llms.txt, llms-full.txt, home, footer and noscript', () => {
   const manifest = JSON.parse(read('docs/codex.manifest.json'));
   const paths = []; const walk = items => items.forEach(i => { if (i.path) paths.push(i.path); if (i.items) walk(i.items); });
