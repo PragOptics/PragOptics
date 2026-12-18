@@ -1356,7 +1356,10 @@ function aiHtml() {
         <table class="adm-table adm-table--wrap ev-table">
           <thead><tr><th>Model</th><th>Runs</th><th class="adm-num">Per answer</th><th class="adm-num">Spent</th></tr></thead>
           <tbody>
-            ${a.lanes.map(l => { const s = (a.byLane || {})[l.lane] || {}; return `
+            ${a.lanes.map(l => { const t = (a.byLane || {})[l.lane] || {};
+              // on platform credit only the platform's runs and charges show: the own account's share of the model is kept
+              // apart by the meter (2026-12-17: 15 own Google calls had shown as runs of the platform's fast model)
+              const s = onOwn ? t : { calls: Math.max(0, (t.calls || 0) - (t.ownCalls || 0)), spendMicro: Math.max(0, (t.spendMicro || 0) - (t.ownMicro || 0)) }; return `
               <tr>
                 <td data-th="Model"><span class="lic-name">${e(cap(l.lane))}</span>${l.lane === a.defaultLane ? ' <span class="acct-tag is-primary">default</span>' : ''}<br><span class="adm-muted lic-desc">${e(l.model)}</span></td>
                 <td class="cell-tight" data-th="Runs">${e(String(s.calls || 0))}</td>
