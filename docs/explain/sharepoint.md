@@ -30,14 +30,14 @@ The owner of this environment | Their account in your tenant, so the business ca
 Your tenant's Global Administrators | The people who run your Microsoft tenant, so a forgotten password or a person who left never locks the site.
 ```
 
-The owner can add another admin to any site on the card later: Add an admin, with the person's address in your tenant.
+The owner can add another admin later: Add an admin, under the site the card shows, with the person's address in your tenant.
 
 ## When your account is not ready
 
 To own a site you need three things in your Microsoft tenant, and the card says which one is missing:
 
-- An account. If you have none, ask for your mailbox on the Licensing tab. PragOptics makes your account, and your first password waits for you alone on your My mailbox card, shown once. Microsoft asks you to choose your own password the first time you sign in.
-- Sign-in turned on. If your tenant's administrator turned it off, they turn it on again in the Microsoft 365 admin center.
+- An account. If you have none, press Ask for my mailbox on the Licensing tab, or the owner gives you your mailbox there. PragOptics makes your account, and your first password waits for you alone on your My mailbox card, shown once. Microsoft asks you to choose your own password the first time you sign in.
+- Sign-in turned on. If your tenant's administrator blocked your sign-in, they clear Block this user from signing in for you, in the Microsoft 365 admin center under Users, Active users.
 - A license that includes SharePoint, such as Microsoft 365 Business Basic, Standard or Premium. The mailbox included with a team seat is Exchange Online Kiosk, which is mail only and has no SharePoint. Licenses are bought, or asked for, on the Licensing tab, and the owner approves every purchase at its exact price.
 
 ## A site your business already has
