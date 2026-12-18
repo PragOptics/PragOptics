@@ -726,6 +726,16 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 /* the AI budget's row controls: the panel's fields, compact (they had no style and showed as the browser's own) */
 .ev-budget-in { min-width: 0; width: 100%; font-size: .84rem; }
 .ev-budget-num { max-width: 7rem; }
+/* each control keeps the room its value needs and the table scrolls sideways instead (2026-12-17, Cameron: the Model,
+   Effort and Share fields of "Where this lane's AI spend goes" could not be set): at width 100% with min-width 0 the list
+   table squeezed the Model and Effort lists to 49px, 1px of it for the text, and Share to 36px */
+.ev-budget select.ev-budget-in { width: auto; min-width: max-content; }
+.ev-budget .ev-budget-num { width: 7rem; min-width: 7rem; }
+/* only where the rows stack (a narrow card, Cards view): the List view keeps a table at every width (account.css) */
+@container (max-width: 640px) {
+  #accountView:not([data-card-view="list"]) .ev-budget select.ev-budget-in { width: 100%; min-width: 0; }
+  #accountView:not([data-card-view="list"]) .ev-budget .ev-budget-num { width: 100%; min-width: 0; }
+}
 /* the operator's Pax8 card (2026-09-23) */
 .p8-report { margin-top: 12px; }
 .p8-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
