@@ -30,7 +30,7 @@
 <p>Businesses of any size, from a team of one to an enterprise, that want their site, domain, mail and data in one place with one account, and the people who build and look after software for them. A builder on the Partner plan works with five seats included and can publish their own APIs under the platform.</p>
 
 <h2 id="enterprise">For an enterprise</h2>
-<p>The plans are priced for teams, and they grow with one. Super includes forty-five seats, every seat on a paid plan comes with a Microsoft mailbox, a viewer never takes a seat, and Partner and Super add seats at $7.50 a month each. An enterprise can subscribe on these plans as published, or ask for a quoted price: write to <a href="mailto:support@bridgesindust.com">support@bridgesindust.com</a>.</p>
+<p>The plans are priced for teams, and they grow with one. Super includes forty-five seats, every seat on a paid plan comes with a Microsoft mailbox, a viewer never takes a seat, and Partner and Super add seats at $7.50 a month each. An enterprise can subscribe on these plans as published, or ask for a quoted price: call <a href="tel:+18324250421">832-425-0421</a> or write to <a href="mailto:support@bridgesindust.com">support@bridgesindust.com</a>.</p>
 <p>The business's own Microsoft 365 tenant connects to its environment, and its data comes in from what it already has: Excel workbooks, Access databases, Power BI files and SharePoint lists.</p>
 
 <h2>Why it costs less</h2>
@@ -79,7 +79,7 @@
 <h3>Is PragOptics for an enterprise?</h3>
 <p>Yes. The plans are priced for teams and grow with one: Super includes forty-five seats, every seat on a paid plan comes with a Microsoft mailbox, a viewer never takes a seat, and Partner and Super add seats at $7.50 a month each. An enterprise can subscribe on the plans as published, or ask for a quoted price.</p>
 <h3>How does an enterprise get a quoted price?</h3>
-<p>Write to <a href="mailto:support@bridgesindust.com">support@bridgesindust.com</a>. An enterprise that does not need a quote subscribes on the published plans like anyone else.</p>
+<p>Call <a href="tel:+18324250421">832-425-0421</a> or write to <a href="mailto:support@bridgesindust.com">support@bridgesindust.com</a>. An enterprise that does not need a quote subscribes on the published plans like anyone else.</p>
 <h3>How much does PragOptics cost?</h3>
 <p>There is a Free plan. Paid plans, as of December 11, 2026: User $7.50 a month ($81 a year), Partner $49 a month ($529.20 a year) with five seats included, and Super $350 a month ($3,780 a year) with forty-five seats included. Extra seats on Partner and Super are $7.50 a month each.</p>
 <h3>Is there a free plan?</h3>

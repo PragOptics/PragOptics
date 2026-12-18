@@ -90,3 +90,18 @@ test('the home page tells a crawler what the platform is in structured data', ()
   assert.equal(app['@id'], 'https://pragoptics.com/#platform');
   assert.equal(app.offers.length, 4);
 });
+
+// Cameron 2026-12-17: "yes that is the number an enterprise should call or route to my support@ email, its already online so
+// i dont care ... if you are talking about something on pragoptics.com,. yes": the number sits beside the support address
+// wherever an enterprise is told how to ask for a quoted price (the For an enterprise section, its FAQ entry and FAQ data,
+// llms.txt), as a tel link the way the brochures carry it.
+test('an enterprise is given the number to call beside the support address, in the text, the FAQ data and llms.txt', () => {
+  const html = read('what-is-pragoptics/index.html'), md = read('docs/about/what-is-pragoptics.md');
+  for (const text of [html, md]) {
+    assert.match(text, /ask for a quoted price: call <a href="tel:\+18324250421">832-425-0421<\/a> or write to <a href="mailto:support@bridgesindust\.com">support@bridgesindust\.com<\/a>\./);
+    assert.match(text, /<p>Call <a href="tel:\+18324250421">832-425-0421<\/a> or write to <a href="mailto:support@bridgesindust\.com">support@bridgesindust\.com<\/a>\. An enterprise that does not need a quote/);
+  }
+  const faq = ldOf(html).find(b => b['@type'] === 'FAQPage').mainEntity.find(q => q.name === 'How does an enterprise get a quoted price?');
+  assert.match(faq.acceptedAnswer.text, /^Call 832-425-0421 or write to support@bridgesindust\.com\./);
+  assert.match(read('llms.txt'), /or ask for a quoted price: call 832-425-0421 or write to support@bridgesindust\.com\./);
+});
