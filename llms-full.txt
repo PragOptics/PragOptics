@@ -223,7 +223,7 @@ Barely. ML-KEM-768 adds about 1.1 KB to the first message in each direction of t
 
 ## The guide for AI assistants to pragoptics.com (https://pragoptics.com/agent/)
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 501 controls in 72 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 506 controls in 73 template files.
 
 #### What an assistant never does on its own
 
@@ -453,7 +453,7 @@ Who: The team in view; never an agent.
 
 Controls that only show or open something: Licensing, Requests for you.
 
-##### Environment and its cards (data, sites, domains, files, connections, keys, variables, bandwidth, shipping)
+##### Environment and its cards (data, sites, domains, files, connections, keys, variables, bandwidth, shipping, SharePoint)
 
 Who: Members of the team in view; some changes are the owner's or an admin's. How it works: [docs/explain/environment.md](https://pragoptics.com/docs/explain/environment.md).
 
@@ -479,8 +479,9 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Change recipient | Change | Saves or sends something for the person; the page says what happened. |
 | Place selected supplier order | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Refund? Press again to confirm. | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Make the site | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Cancel; Change store name or Name store; Check store name; Close; Collapse all; Continue; Copy; Copy tracking; en-US; Expand all; How this forecast works; its own address; Live; Load earlier labels; More storage; Not now or Close; Open; Open …; Open billing details; Open Printful store settings; Open site; Open the Studio at ? Press again to confirm. …; Open this image in a new tab; OpenStreetMap contributors; Press again to confirm. …; Print; Refresh tracking; Review selected order; Sandbox; See plans; Show the other; Use this account; Use this project; View journey; We already have a dealership or fulfillment agreement.
+Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Cancel; Change store name or Name store; Check store name; Close; Collapse all; Continue; Copy; Copy tracking; en-US; Expand all; How this forecast works; its own address; Live; Load earlier labels; More storage; Not now or Close; Not yet; Open; Open …; Open billing details; Open Printful store settings; Open site; Open the site; Open the Studio at ? Press again to confirm. …; Open this image in a new tab; OpenStreetMap contributors; Press again to confirm. …; Print; Refresh tracking; Review selected order; Sandbox; See plans; Show the other; Use this account; Use this project; View journey; We already have a dealership or fulfillment agreement.
 
 ##### AI (the environment's assistants and AI agents)
 

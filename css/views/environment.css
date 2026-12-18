@@ -165,6 +165,8 @@
 .shipment-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
 .shipment-facts dt { color: var(--muted); font-size: .72rem; margin-bottom: 5px; }
 .shipment-facts dd { margin: 0; font-size: .82rem; color: var(--ink); overflow-wrap: anywhere; }
+/* the SharePoint card's address line (PO-0141): breaks after a slash, inside a name only when the name alone is too long */
+.ev-code.sp-addr { word-break: normal; }
 .shipment-map { height: 310px; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-3); z-index: 0; }
 /* Theme only the raster backdrop. Reports, route geometry and attribution keep
    their own colors; switching themes reuses the loaded map without new tiles. */
@@ -240,6 +242,8 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
   .shipment-progress { gap: 4px; }
   .shipment-progress li { font-size: .61rem; }
   .shipment-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* a long fact (a site address, an email) takes the whole row on a phone, so it is not broken mid-word (PO-0141) */
+  .shipment-facts > .is-wide { grid-column: 1 / -1; }
   .shipment-route { gap: 12px; }
   .shipment-route strong { font-size: .8rem; }
   .shipment-map { height: 250px; }

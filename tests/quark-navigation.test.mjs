@@ -19,7 +19,7 @@ function fixture(destination){
   setTimeout:(fn,ms)=>timers.push({fn,ms}),CSS:{escape:s=>s},openCardOf:noop,
   laneChoice:()=> 'live',D:null,ev:{lane:'live',teamId:'fixture-team'},freshReg:()=>({}),newSupplierSearch:()=>({}),
   resetMail:noop,setMailContext:noop,mailContext:()=>({}),resetVariables:noop,setVariablesContext:noop,
-  resetImport:noop,setImportContext:noop,resetDocuments:noop,setDocumentsContext:noop,documentProfiles:()=>[],
+  resetImport:noop,setImportContext:noop,resetSharePoint:noop,setSharePointContext:noop,resetDocuments:noop,setDocumentsContext:noop,documentProfiles:()=>[],
   url:noop,body:noop,myRole:role,initCards:noop,closeShipmentTracking:noop,setOpen:(key,value)=>opens.push({key,value}),
   explainLink:()=>"",checkShopifySupplierMode:noop,load:async()=>{},canManageConnections:()=>true,
   confirmTestSupplierOrder:button=>reviews.push(button.dataset.id)};

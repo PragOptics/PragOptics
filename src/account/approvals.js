@@ -28,6 +28,7 @@ import { accountSelection } from '../runtime/accountContext.js';
 
 const URL_BASE = `${PRAG_API_BASE}/environment/approvals`;
 const STUDIO_URL = `${PRAG_API_BASE}/environment/project-requests`;
+const SHAREPOINT_URL = `${PRAG_API_BASE}/environment/sharepoint/requests`;
 const OPEN_TABLE_KEY = 'pragoptics_open_table';
 
 let D = null;
@@ -61,6 +62,8 @@ async function load() {
     if (!current(selection)) return;
     // Studio work (item 8) rides on the same read, so the page stays one read per team and work area
     ap.studio = d && Array.isArray(d.studio) ? d.studio : [];
+    // SharePoint requests (PO-0141) ride on it too: the owner decides them here
+    ap.sharepoint = d && Array.isArray(d.sharepoint) ? d.sharepoint : [];
     // the head's flag: the environment's rule, or any group this person may decide (a form's own approvers, 2026-11-03)
     ap.groups = groupsOf(d); ap.requests = Number(d && d.requests) || 0; ap.canDecide = !!(d && d.canDecide) || ap.groups.some(g => g.canDecide);
   } catch (ex) {
@@ -78,14 +81,17 @@ function paint() {
   const e = D.escapeHtml;
   const groups = ap.groups || [];
   const t = totals(groups);
+  // Studio work and SharePoint requests (PO-0141) count with the module rows, so the head never says nothing waits above
+  // them (before 2026-12-17 it counted module rows only)
+  const waiting = t.waiting + [...(ap.studio || []), ...(ap.sharepoint || [])].filter(r => r.status === 'PENDING').length;
   const head = `
     <section class="acct-card ev-summary ap-head">
       <div class="ev-head">
         <div class="ev-id">
-          <div class="ev-tags">${t.waiting ? `<span class="acct-tag is-pending">${e(`${t.waiting}${t.more ? '+' : ''} waiting`)}</span>` : '<span class="acct-tag is-verified">nothing waiting</span>'}${ap.canDecide ? '' : '<span class="acct-tag">read only</span>'}</div>
+          <div class="ev-tags">${waiting ? `<span class="acct-tag is-pending">${e(`${waiting}${t.more ? '+' : ''} waiting`)}</span>` : '<span class="acct-tag is-verified">nothing waiting</span>'}${ap.canDecide ? '' : '<span class="acct-tag">read only</span>'}</div>
           <h3 class="acct-card-h ev-name">What waits for your decision</h3>
           <p class="ev-owner adm-muted">${ap.selection?.workLane === 'sandbox' ? 'Sandbox work area · approvals here do not affect Live.' : 'Live work area · approved submissions can appear on your site.'}</p>
-          <p class="ev-owner adm-muted">${ap.canDecide ? 'A review or another submission that must be approved before it shows on your site. Approve shows it; Reject keeps it off. Each module says who decides it. A request to work on a project, and changes sent for review from Studio, wait here too.' : 'You can see what waits. Each module says who decides it; the owner can name you there, or give your role "Approve what shows on your site" on the Team tab.'}</p>
+          <p class="ev-owner adm-muted">${ap.canDecide ? 'A review or another submission that must be approved before it shows on your site. Approve shows it; Reject keeps it off. Each module says who decides it. A request to work on a project, changes sent for review from Studio, and a request for a SharePoint site wait here too.' : 'You can see what waits. Each module says who decides it; the owner can name you there, or give your role "Approve what shows on your site" on the Team tab.'}</p>
         </div>
         <div class="ev-actions">${stateLead({ ap: 'refresh' }, 'refresh', 'Refresh', { out: ap.loading, busyWord: 'Reading…' })}</div>
       </div>
@@ -94,8 +100,8 @@ function paint() {
   const note = ap.note ? `<p class="acct-card-note ev-note" role="status">${e(ap.note)}</p>` : '';
   const requests = ap.requests ? `<p class="acct-card-note ap-link">${e(countWord(ap.requests, 'licensing request waits', 'licensing requests wait'))} for you too: <a class="acct-inline-link" href="#account?section=licensing" data-acct-section="licensing">Licensing, Requests for you</a>.</p>` : '';
   let cards;
-  const studio = studioCard();
-  if (!groups.length) cards = studio || `<p class="acct-empty">Nothing is waiting for you. A module that holds its submissions for approval lists them here the moment one arrives. So does a request to work on a project, or changes sent for review from Studio.</p>`;
+  const studio = studioCard() + sharePointRequestsCard();
+  if (!groups.length) cards = studio || `<p class="acct-empty">Nothing is waiting for you. A module that holds its submissions for approval lists them here the moment one arrives. So does a request to work on a project, changes sent for review from Studio, or a request for a SharePoint site.</p>`;
   else cards = studio + groups.map(groupCard).join('');
   host.innerHTML = `${head}${err}${note}${requests}<div class="ev-cards">${cards}</div>`;
 }
@@ -123,12 +129,62 @@ function studioCard() {
   return card({ key: 'studio-work', icon: 'bell', title: 'Studio work', summary: e(`${countWord(list.length, 'request', 'requests')}${deciding ? `, ${deciding} for you to decide` : ''}`), open: true,
     body: `<p class="ap-group-words adm-muted">Access to a project, and changes sent for review by people who cannot save. Approved access is in place at once; approved changes are saved into the environment.</p><ul class="ap-list">${items}</ul>` });
 }
+/* SHAREPOINT (PO-0141, 2026-12-17): someone who may not make a SharePoint site, or name one the organization already
+ * has, asked on the Environment tab's SharePoint card. The owner decides here: approving makes the site, or reads the named
+ * one and lets PragOptics work in it, in the environment's own Microsoft tenant. Nothing in SharePoint is deleted. The
+ * person who asked sees their own as waiting. Backend: functions/environmentSharePoint.js, the queue's own decide. */
+function sharePointRequestsCard() {
+  const e = D.escapeHtml;
+  const list = (ap.sharepoint || []).filter(r => r.status === 'PENDING');
+  if (!list.length) return '';
+  const what = r => r.kind === 'sharepoint.named'
+    ? `${r.requestedBy.email || 'Someone'} asks that PragOptics may work in ${r.payload.address}`
+    : `${r.requestedBy.email || 'Someone'} asks for the SharePoint site “${r.payload.title}”, a ${r.payload.siteKind === 'communication' ? 'communication' : 'team'} site owned by ${r.payload.owner}`;
+  const items = list.map(r => {
+    const busy = ap.busy === `sharepoint|${r.id}`;
+    const acts = r.canDecide ? `
+      ${stateLead({ ap: 'sharepoint-approve' }, 'check', r.kind === 'sharepoint.named' ? 'Approve' : 'Approve and make it', { out: busy && ap.busyTo === 'approved', busyWord: 'Approving…' }, `data-req="${e(r.id)}"`)}
+      ${stateLead({ ap: 'sharepoint-decline' }, 'x', 'Decline', { out: busy && ap.busyTo === 'declined', busyWord: 'Declining…' }, `data-req="${e(r.id)}"`)}` : '<span class="lic-hint">Waiting for the owner. You get an email.</span>';
+    return `<li class="ap-item" data-req-row="${e(r.id)}"><div class="ap-item-head"><p class="ap-item-t">${e(what(r))}</p><p class="ap-item-meta"><span class="adm-muted">${e(D.fmtDate(r.createdAt))}</span></p></div><div class="act-row ap-acts">${acts}</div></li>`;
+  }).join('');
+  const deciding = list.filter(r => r.canDecide).length;
+  return card({ key: 'sharepoint-requests', icon: 'layers', title: 'SharePoint', summary: e(`${countWord(list.length, 'request', 'requests')}${deciding ? `, ${deciding} for you to decide` : ''}`), open: true,
+    body: `<p class="ap-group-words adm-muted">A new site in your Microsoft tenant, or a site you already have that PragOptics may work in, asked for by someone on your team. Nothing in SharePoint is deleted.</p><ul class="ap-list">${items}</ul>` });
+}
+async function decideSharePoint(id, approve) {
+  if (!id || ap.busy || ap.loading) return;
+  const selection = ap.selection;
+  if (!current(selection)) { ap.err = 'The selected environment or work area changed. Refresh before deciding.'; paint(); return; }
+  const req = (ap.sharepoint || []).find(r => r.id === id);
+  ap.busy = `sharepoint|${id}`; ap.busyTo = approve ? 'approved' : 'declined'; ap.err = ''; ap.note = ''; paint();
+  let why = '';
+  try {
+    await D.apiFetch(url(`${SHAREPOINT_URL}/${encodeURIComponent(id)}/${approve ? 'approve' : 'decline'}`, selection), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body({}, selection) });
+    if (!current(selection)) return;
+    ap.note = !approve ? 'Declined. They are told by email.'
+      : req && req.kind === 'sharepoint.named' ? 'Approved. PragOptics may now work in that site; they are told by email.'
+      : 'Approved. SharePoint is making the site; the SharePoint card on the Environment tab shows it. They are told by email.';
+  } catch (ex) {
+    if (!current(selection)) return;
+    why = ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, 'The request could not be decided.'));
+  }
+  ap.busy = ''; ap.busyTo = '';
+  await readAfterDecision(selection, why);
+}
+/** After every decision the list reads again. load() clears the page's error before it reads, so why a decision did not
+ *  go through (a row already decided, a review to combine in Studio, SharePoint to approve first) is said again after it,
+ *  in the same scope; before 2026-12-17 the read wiped it before it could be seen (module rows and Studio work alike). */
+async function readAfterDecision(selection, why) {
+  await load();
+  if (why && sameSelection(selection, ap.selection) && current(ap.selection)) { ap.err = why; paint(); }
+}
 async function decideStudio(id, approve) {
   if (!id || ap.busy || ap.loading) return;
   const selection = ap.selection;
   if (!current(selection)) { ap.err = 'The selected environment or work area changed. Refresh before deciding.'; paint(); return; }
   const req = (ap.studio || []).find(r => r.id === id);
   ap.busy = `studio|${id}`; ap.busyTo = approve ? 'approved' : 'declined'; ap.err = ''; ap.note = ''; paint();
+  let why = '';
   try {
     const d = await D.apiFetch(url(`${STUDIO_URL}/${encodeURIComponent(id)}/${approve ? 'approve' : 'decline'}`, selection), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body({}, selection) });
     if (!current(selection)) return;
@@ -138,10 +194,10 @@ async function decideStudio(id, approve) {
       : `Approved and saved as version ${r && r.result && r.result.quantity ? r.result.quantity : 'the next version'}.`;
   } catch (ex) {
     if (!current(selection)) return;
-    ap.err = ex?.sessionInvalidated ? '' : (ex?.data?.code === 'REVIEW_NEEDS_STUDIO' ? `${ex.data.error} In Studio it waits on Home under Waiting for you.` : (ex?.data?.error || D.friendlyError(ex, 'The request could not be decided.')));
+    why = ex?.sessionInvalidated ? '' : (ex?.data?.code === 'REVIEW_NEEDS_STUDIO' ? `${ex.data.error} In Studio it waits on Home under Waiting for you.` : (ex?.data?.error || D.friendlyError(ex, 'The request could not be decided.')));
   }
   ap.busy = ''; ap.busyTo = '';
-  await load();
+  await readAfterDecision(selection, why);
 }
 
 /* EACH GROUP SAYS WHAT IT IS AND WHO DECIDES IT (2026-11-03, the plan D4, D5): the module's intent word and the people
@@ -181,6 +237,7 @@ async function decide(installId, key, decision) {
   const selection = ap.selection;
   if (!current(selection)) { ap.groups = []; ap.err = 'The selected environment or work area changed. Refresh before deciding.'; paint(); return; }
   ap.busy = `${installId}|${key}`; ap.busyTo = decision; ap.err = ''; ap.note = ''; paint();
+  let why = '';
   try {
     const d = await D.apiFetch(url(`${URL_BASE}/${encodeURIComponent(installId)}/${encodeURIComponent(key)}`, selection), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body({ decision }, selection) });
     if (!current(selection)) return;
@@ -189,14 +246,14 @@ async function decide(installId, key, decision) {
   } catch (ex) {
     if (!current(selection)) return;
     const code = ex?.data?.code;
-    ap.err = ex?.sessionInvalidated ? ''
+    why = ex?.sessionInvalidated ? ''
       : code === 'ALREADY_DECIDED' ? `Already ${ex.data.state || 'decided'}${ex.data.decidedAt ? ` on ${D.fmtDate(ex.data.decidedAt)}` : ''}; the list reads again.`
       // the server's own words first: a form that names who decides says so, and the Team tab would not change that
       : code === 'SCOPE_REQUIRED' ? scopeWords(ex.data)
       : (ex?.data?.error || D.friendlyError(ex, `The row could not be ${decision}.`));
   }
   ap.busy = ''; ap.busyTo = '';
-  await load();
+  await readAfterDecision(selection, why);
 }
 
 /** Open the row on the Data card: the Environment section opens the table and the row (environment.js reads the note). */
@@ -231,5 +288,7 @@ export function bindApprovalsActions(deps) {
     if (a === 'open') return void openRow(btn.dataset.table || '', btn.dataset.key || '');
     if (a === 'studio-approve') return void decideStudio(btn.dataset.req || '', true);
     if (a === 'studio-decline') return void decideStudio(btn.dataset.req || '', false);
+    if (a === 'sharepoint-approve') return void decideSharePoint(btn.dataset.req || '', true);
+    if (a === 'sharepoint-decline') return void decideSharePoint(btn.dataset.req || '', false);
   });
 }
