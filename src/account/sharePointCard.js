@@ -11,7 +11,8 @@
  *     a site they make, and the owner's account and the tenant's Global Administrators become its admins once it is ready;
  *     an account that is missing, signed out or without SharePoint is said, with where to fix it (the Licensing tab);
  *   the owner alone: Add an admin to a site on the card (a forgotten password, a person who left);
- *   everyone else: the sites, read only, no controls; a request that goes around the card waits on the owner's Approvals.
+ *   everyone else from member up: the sites, read only, no controls; a request that goes around the card waits on the
+ *     owner's Approvals; a viewer: no card (the read is for members and above).
  * A site gone from SharePoint shows as gone, with Take it off this list (PragOptics' own record only).
  * Shown on the live lane only, and only once the lane answers (v1/environment/sharepoint); a lane without it shows nothing.
  * Its explainer: docs/explain/sharepoint.md. Painted into #evSharePoint after Shipping (environment.js) and handed that
@@ -41,15 +42,18 @@ const addressLine = () => `${hostOf()}/sites/${aliasOf(st.title) || 'YourSite'}`
 const addressHtml = () => breakable(addressLine());
 const gone = (s) => s && (s.status === 'not-found' || s.status === 'error');
 
+// the read is for members and above (functions/environmentSharePoint.js, minRole member); a viewer or guest is not sent one
+const READS = new Set(['owner', 'admin', 'agent', 'developer', 'member']);
+
 export async function loadSharePoint() {
-  if (X.lane() !== 'live') { st.hidden = true; return paintSharePoint(); }
+  if (X.lane() !== 'live' || !READS.has(String(X.myRole() || '').toLowerCase())) { st.hidden = true; return paintSharePoint(); }
   try {
     st.data = await D.apiFetch(X.url(`${ENV_URL}/sharepoint`, {}, 'live'));
     st.hidden = false;
     if (!st.title) st.title = envName();
   } catch (ex) {
-    // a lane that does not answer this yet shows nothing; any other failure is said on the card
-    st.hidden = ex?.status === 404;
+    // a lane that does not answer this yet, or a role the read refuses, shows nothing; any other failure is said on the card
+    st.hidden = ex?.status === 404 || ex?.status === 403;
     if (!st.hidden) { st.data = null; st.note = errText(ex, 'SharePoint could not be read.'); st.noteBad = true; }
   }
   paintSharePoint();
@@ -69,9 +73,13 @@ const pick = (on, icon, title, desc, action, attrs = '') => `<button class="ev-d
 const checklist = (items) => `<ul class="lic-wiz-steps" aria-label="What is ready">${items.map(([label, ok]) => `<li class="lic-wiz-step ${ok ? 'is-done' : ''}">${ok ? ico('check', 14) : '<span class="lic-wiz-dot" aria-hidden="true"></span>'}<span>${esc(label)}</span></li>`).join('')}</ul>`;
 const STEPS = ['Site made', 'Ready'];
 const progress = (at) => `<ol class="shipment-progress" aria-label="Progress">${STEPS.map((s, i) => `<li class="${i < at ? 'is-complete' : i === at ? 'is-current' : ''}" ${i === at ? 'aria-current="step"' : ''}><span>${i < at ? '✓' : i + 1}</span>${esc(s)}</li>`).join('')}</ol>`;
-const statusBlock = (icon, eyebrow, title, line, tag) => `<div class="shipment-status"><span class="shipment-status-icon">${ico(icon)}</span><div><span class="shipment-eyebrow">${esc(eyebrow)}</span><h4>${esc(title)}</h4><p>${esc(line)}</p></div><span class="shipment-status-tag">${esc(tag)}</span></div>`;
+// line: plain words, or { html } when it carries an address (made breakable with addressHtml)
+const statusBlock = (icon, eyebrow, title, line, tag) => `<div class="shipment-status"><span class="shipment-status-icon">${ico(icon)}</span><div><span class="shipment-eyebrow">${esc(eyebrow)}</span><h4>${esc(title)}</h4><p>${line && typeof line === 'object' ? line.html : esc(line)}</p></div><span class="shipment-status-tag">${esc(tag)}</span></div>`;
 const pathOf = (url) => { try { return new URL(url).pathname; } catch { return String(url || ''); } };
-const people = (list) => (list && list.length ? list.map(esc).join(', ') : 'None yet');
+// addresses and names break after a dot, a slash or an @ on a phone, never inside a word (src/ui/words.js addressHtml)
+const people = (list) => (list && list.length ? list.map(breakable).join(', ') : 'None yet');
+// a sentence that names a person's address: the sentence is escaped as words, only the address made breakable
+const saying = (words, upn) => (upn ? esc(words).split(esc(upn)).join(breakable(upn)) : esc(words));
 const card = (summary, body) => cardHtml({ key: 'sharepoint', icon: 'layers', title: 'SharePoint', summary, explain: explainLink('sharepoint', 'How SharePoint sites work'), body });
 
 export function sharePointHtml() {
@@ -106,8 +114,11 @@ export function sharePointHtml() {
   // sites on the list: the latest one, ready or gone, its facts, and what this person may do with it
   if (sites.length && !st.adding) {
     const last = sites[sites.length - 1];
-    const admins = [...(last.admins || []), ...(last.pending || []).map(p => `${p} (once ready)`)];
-    const facts = `<dl class="shipment-facts"><div class="is-wide"><dt>Address</dt><dd>${esc(pathOf(last.url))}</dd></div><div class="is-wide"><dt>Owner</dt><dd>${esc(last.owner || 'Not recorded')}</dd></div><div class="is-wide"><dt>Admins</dt><dd>${people(admins)}</dd></div><div><dt>How it got here</dt><dd>${last.made === 'platform' ? 'Made by PragOptics' : 'Named by you'}</dd></div><div><dt>Since</dt><dd>${esc(D.fmtDate(last.at) || '')}</dd></div></dl>`;
+    // the facts show a ready site or a gone one, never one being made: a ready site's waiting admins were not added yet (they
+    // are tried again, then Needs Attention has them); a gone site's never will be
+    const waits = last.status === 'ready' ? 'not added yet' : 'not added';
+    const admins = [...(last.admins || []).map(breakable), ...(last.pending || []).map(p => `${breakable(p)} (${waits})`)];
+    const facts = `<dl class="shipment-facts"><div class="is-wide"><dt>Address</dt><dd>${breakable(pathOf(last.url))}</dd></div><div class="is-wide"><dt>Owner</dt><dd>${last.owner ? breakable(last.owner) : 'Not recorded'}</dd></div><div class="is-wide"><dt>Admins</dt><dd>${admins.length ? admins.join(', ') : 'None yet'}</dd></div><div><dt>How it got here</dt><dd>${last.made === 'platform' ? 'Made by PragOptics' : 'Named by you'}</dd></div><div><dt>Since</dt><dd>${esc(D.fmtDate(last.at) || '')}</dd></div></dl>`;
     if (gone(last)) {
       const forget = can ? leadBtn('sp-forget', 'trash', st.busy === 'forget' ? 'Taking it off…' : 'Take it off this list', `data-url="${esc(last.url)}" ${st.busy ? 'disabled' : ''}`) : '';
       return card('a site is gone', `${statusBlock('alert', String(last.title || '').toUpperCase(), 'Gone from SharePoint', 'SharePoint no longer has this site. Taking it off this list touches only PragOptics: nothing is sent to SharePoint.', 'Gone')}${facts}${others}<div class="ev-key-row">${forget}${can ? leadBtn('sp-add', 'plus', 'Add a site') : ''}</div>${noteHtml}`);
@@ -129,7 +140,7 @@ export function sharePointHtml() {
   const you = d.you || {};
   if (st.mode !== 'existing' && you.ok === false) {
     const choose0 = `<div class="ev-dom-choose" role="group" aria-label="Which site">${pick(true, 'plus', 'Make a new site', 'Your own account in your Microsoft tenant owns it.', 'sp-mode', 'data-mode="new"')}${pick(false, 'link', 'Use a site we have', 'Paste the site\'s address. PragOptics reads it first.', 'sp-mode', 'data-mode="existing"')}</div>`;
-    return card('your account is not ready', `${lead}${ready}${choose0}<p class="acct-error">${esc(you.why || 'Your account in your Microsoft tenant is not ready to own a site.')}</p><div class="ev-key-row">${leadBtn('sp-licensing', 'external', 'Open Licensing', '', 'btn-primary')}${back}</div>${noteHtml}`);
+    return card('your account is not ready', `${lead}${ready}${choose0}<p class="acct-error">${saying(you.why || 'Your account in your Microsoft tenant is not ready to own a site.', you.upn)}</p><div class="ev-key-row">${leadBtn('sp-licensing', 'external', 'Open Licensing', '', 'btn-primary')}${back}</div>${noteHtml}`);
   }
   // the choice and the form (the Licensing wizard's parts)
   const choose = `<div class="ev-dom-choose" role="group" aria-label="Which site">${pick(st.mode === 'new', 'plus', 'Make a new site', 'PragOptics makes the site in your tenant; your own account owns it. About a minute.', 'sp-mode', 'data-mode="new"')}${pick(st.mode === 'existing', 'link', 'Use a site we have', 'Paste the site\'s address. PragOptics reads it first and shows you what is there before anything is added.', 'sp-mode', 'data-mode="existing"')}</div>`;
@@ -146,7 +157,7 @@ export function sharePointHtml() {
         <p class="lic-hint">Its address will be <span class="ev-code sp-addr" id="spAddrHint">${addressHtml()}</span></p>
       </div>
       <div class="ev-dom-choose" role="group" aria-label="Kind of site">${pick(st.kind === 'team', 'users', 'Team site', 'Lists and files for a team.', 'sp-kind', 'data-kind="team"')}${pick(st.kind === 'communication', 'globe', 'Communication site', 'Pages many people read.', 'sp-kind', 'data-kind="communication"')}</div>
-      <dl class="shipment-facts"><div class="is-wide"><dt>Owner</dt><dd>You, ${esc(you.upn || '')}</dd></div><div class="is-wide"><dt>Also admins, once it is ready</dt><dd>${people(d.backups)}</dd></div></dl>
+      <dl class="shipment-facts"><div class="is-wide"><dt>Owner</dt><dd>You, ${breakable(you.upn || '')}</dd></div><div class="is-wide"><dt>Also admins, once it is ready</dt><dd>${people(d.backups)}</dd></div></dl>
     </div>`;
   const off = st.busy ? 'disabled' : '';
   const go = st.mode === 'existing'
@@ -159,8 +170,8 @@ export function sharePointHtml() {
 export function previewHtml(p) {
   const kindWord = p.kind === 'communication' ? 'COMMUNICATION SITE' : 'TEAM SITE';
   return `<div class="acct-modal-mask" data-sp-modal="close"></div><div class="modal-card shipment-dialog" role="dialog" aria-modal="true" aria-labelledby="spPreviewTitle"><div class="modal-head"><h3 class="modal-title" id="spPreviewTitle">Before PragOptics makes the site</h3><button class="modal-close" type="button" aria-label="Close" data-sp-modal="close">✕</button></div><div class="modal-body shipment-body">
-    ${statusBlock('layers', `NEW SITE · ${kindWord}`, p.title, `Owned by ${p.owner}. Nothing that exists is changed or deleted.`, 'Ready')}
-    <dl class="shipment-facts"><div class="is-wide"><dt>Address</dt><dd>${esc(pathOf(p.url))}</dd></div><div><dt>Kind</dt><dd>${p.kind === 'communication' ? 'Communication site' : 'Team site'}</dd></div><div class="is-wide"><dt>Owner</dt><dd>${esc(p.owner)}</dd></div><div class="is-wide"><dt>Also admins, once it is ready</dt><dd>${people(p.admins)}</dd></div><div><dt>Made by</dt><dd>SharePoint's own site manager</dd></div></dl>
+    ${statusBlock('layers', `NEW SITE · ${kindWord}`, p.title, { html: `Owned by ${breakable(p.owner)}. Nothing that exists is changed or deleted.` }, 'Ready')}
+    <dl class="shipment-facts"><div class="is-wide"><dt>Address</dt><dd>${breakable(pathOf(p.url))}</dd></div><div><dt>Kind</dt><dd>${p.kind === 'communication' ? 'Communication site' : 'Team site'}</dd></div><div class="is-wide"><dt>Owner</dt><dd>${breakable(p.owner)}</dd></div><div class="is-wide"><dt>Also admins, once it is ready</dt><dd>${people(p.admins)}</dd></div><div><dt>Made by</dt><dd>SharePoint's own site manager</dd></div></dl>
     <p class="acct-card-note">After it is made, push your app's lists and data into it from the studio's Push to SharePoint.</p>
   </div><div class="modal-foot shipment-foot"><button type="button" class="btn" data-sp-modal="close">${ico('x')}<span>Not yet</span></button><button type="button" class="btn btn-primary" data-sp-modal="make">${ico('check')}<span>Make the site</span></button></div></div>`;
 }

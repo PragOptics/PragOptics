@@ -11,7 +11,7 @@ Make and name SharePoint sites | Makes new sites, names sites your business alre
 Connect your Microsoft tenant and set up its mail | Approves PragOptics for SharePoint in your Microsoft tenant, once.
 ```
 
-Everyone else on the team sees the sites on this card and opens them, and sees none of the controls. If a request to make or name a site ever reaches PragOptics from someone whose role does not include it, it does not happen: it waits on the owner's Approvals page, with what it is for, and the owner approves it or declines it.
+Everyone else on the team sees the sites on this card and opens them, and sees none of the controls. A viewer does not see this card. If a request to make or name a site ever reaches PragOptics from someone whose role does not include it, it does not happen: it waits on the owner's Approvals page, with what it is for, and the owner approves it or declines it.
 
 ## Approving PragOptics for SharePoint
 

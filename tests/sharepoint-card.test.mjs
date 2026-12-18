@@ -31,6 +31,17 @@ test('nothing shows on a lane that does not answer yet, or on the sandbox lane',
   assert.equal(await card({ lane: 'sandbox', answer: { check: READY, sites: [] } }), '');
 });
 
+test('a viewer sees no SharePoint card and no read is sent; a role the read refuses sees nothing, never an error (live since b5f6521: a viewer got "could not be read")', async () => {
+  let asked = 0;
+  resetSharePoint();
+  setSharePointContext({ escapeHtml: esc, fmtDate: String, friendlyError: (_e, s) => s, apiFetch: async () => { asked += 1; return { check: READY, sites: [] }; } },
+    { url: (p) => p, body: (o) => JSON.stringify(o), myRole: () => 'viewer', lane: () => 'live', view: () => ({}) });
+  await loadSharePoint();
+  assert.equal(sharePointHtml(), '');
+  assert.equal(asked, 0, 'no read for a viewer');
+  assert.equal(await card({ role: 'member', error: Object.assign(new Error('Your role does not allow that.'), { status: 403 }) }), '');
+});
+
 test('the card carries its explainer, like every card: the (i) opens docs/explain/sharepoint.md', async () => {
   const html = await card({ answer: { check: READY, sites: [], ...OWNER } });
   assert.match(html, /data-explain="sharepoint"/);
@@ -54,9 +65,9 @@ test('ready to make a site: the choice cards, the name and the address it will h
   const html = await card({ answer: { check: READY, sites: [], ...OWNER } });
   assert.match(html, /class="ev-dom-choose"[\s\S]*Make a new site[\s\S]*Use a site we have/);
   assert.match(html, /id="spTitle"[^>]*value="Bridges Industrial Scheduling"/);
-  assert.match(html, /<span class="ev-code sp-addr" id="spAddrHint">bridgesindustrial\.<wbr>sharepoint\.<wbr>com\/<wbr>sites\/<wbr>BridgesIndustrialScheduling<\/span><\/p>/, 'breaks only after a dot or a slash');
-  assert.match(html, /<dt>Owner<\/dt><dd>You, support@bridgesindust\.com<\/dd>/);
-  assert.match(html, /<dt>Also admins, once it is ready<\/dt><dd>cam@bridgesindust\.com<\/dd>/);
+  assert.match(html, /<span class="ev-code sp-addr" id="spAddrHint">bridgesindustrial\.<wbr>sharepoint\.<wbr>com\/<wbr>sites\/<wbr>Bridges<wbr>Industrial<wbr>Scheduling<\/span><\/p>/, 'breaks only after a dot or a slash, or between the words of the name');
+  assert.match(html, /<dt>Owner<\/dt><dd>You, support@<wbr>bridgesindust\.<wbr>com<\/dd>/);
+  assert.match(html, /<dt>Also admins, once it is ready<\/dt><dd>cam@<wbr>bridgesindust\.<wbr>com<\/dd>/);
   assert.doesNotMatch(html, /id="spOwner"/, 'the owner is the maker, never typed');
   assert.match(html, /data-env-action="sp-preview"[\s\S]*Show me what will be made/);
 });
@@ -82,7 +93,7 @@ test('a member without the role reads the sites and opens them, with nothing to 
 
 test('a role holder whose account is not ready is told why and where to fix it; nothing to make yet', async () => {
   const html = await card({ role: 'developer', answer: { check: READY, sites: [], ...DEVELOPER, you: { ok: false, code: 'SP_NO_LICENSE', upn: 'dev@bridgesindust.com', why: 'dev@bridgesindust.com has no license that includes SharePoint. Ask for one on the Licensing tab.' } } });
-  assert.match(html, /class="acct-error">dev@bridgesindust\.com has no license that includes SharePoint\. Ask for one on the Licensing tab\.</);
+  assert.match(html, /class="acct-error">dev@<wbr>bridgesindust\.<wbr>com has no license that includes SharePoint\. Ask for one on the Licensing tab\.</, 'the address breaks, the sentence never does (SharePoint stays whole)');
   assert.match(html, /data-env-action="sp-licensing"/);
   assert.doesNotMatch(html, /data-env-action="sp-preview"/);
 });
@@ -93,8 +104,8 @@ test('a site being made, then ready: the Shipping parts; its owner and admins; O
   assert.match(making, /class="shipment-progress"/);
   const ready = await card({ answer: { check: READY, sites: [SITE({ pending: ['support2@bridgesindust.com'] })], ...OWNER } });
   assert.match(ready, /<h4>Ready<\/h4>/);
-  assert.match(ready, /<dt>Owner<\/dt><dd>support@bridgesindust\.com<\/dd>/);
-  assert.match(ready, /<dt>Admins<\/dt><dd>cam@bridgesindust\.com, support2@bridgesindust\.com \(once ready\)<\/dd>/);
+  assert.match(ready, /<dt>Owner<\/dt><dd>support@<wbr>bridgesindust\.<wbr>com<\/dd>/);
+  assert.match(ready, /<dt>Admins<\/dt><dd>cam@<wbr>bridgesindust\.<wbr>com, support2@<wbr>bridgesindust\.<wbr>com \(not added yet\)<\/dd>/, 'a ready site\'s waiting admins were not added');
   assert.match(ready, /<div class="is-wide"><dt>Address<\/dt>[\s\S]*<div class="is-wide"><dt>Owner<\/dt>/, 'on a phone the long facts take the whole row');
   assert.match(ready, /id="spAdmin"[\s\S]*data-env-action="sp-admin"[^>]*data-url="https:\/\/bridgesindustrial\.sharepoint\.com\/sites\/Ops"/);
   const dev = await card({ role: 'developer', answer: { check: READY, sites: [SITE()], ...DEVELOPER } });
@@ -104,8 +115,9 @@ test('a site being made, then ready: the Shipping parts; its owner and admins; O
 });
 
 test('a site gone from SharePoint shows as gone; a role holder takes it off the list (asked twice); a member cannot', async () => {
-  const html = await card({ answer: { check: READY, sites: [SITE({ status: 'not-found' })], ...OWNER } });
+  const html = await card({ answer: { check: READY, sites: [SITE({ status: 'not-found', pending: ['it@bridgesindust.com'] })], ...OWNER } });
   assert.match(html, /<h4>Gone from SharePoint<\/h4>/);
+  assert.match(html, /it@<wbr>bridgesindust\.<wbr>com \(not added\)<\/dd>/, 'a gone site never gets its waiting admins');
   assert.match(html, /data-env-action="sp-forget"[^>]*data-url="https:\/\/bridgesindustrial\.sharepoint\.com\/sites\/Ops"[\s\S]*Take it off this list/);
   assert.match(html, /touches only PragOptics: nothing is sent to SharePoint/);
   const member = await card({ role: 'member', answer: { check: READY, sites: [SITE({ status: 'not-found' })], ...MEMBER } });
@@ -123,7 +135,16 @@ test('leaving a field never repaints the card (the next click would land on a re
   try {
     assert.equal(sharePointChange({ target: els.spTitle }), true);
     assert.equal(painted, 0, 'no repaint');
-    assert.equal(els.spAddrHint.innerHTML, 'bridgesindustrial.<wbr>sharepoint.<wbr>com/<wbr>sites/<wbr>FieldOps');
+    assert.equal(els.spAddrHint.innerHTML, 'bridgesindustrial.<wbr>sharepoint.<wbr>com/<wbr>sites/<wbr>Field<wbr>Ops');
   } finally { globalThis.document = keep; }
   assert.equal(sharePointAction('not-ours', {}), false);
+});
+
+test('a long address or name never breaks inside a word on a phone, and never pushes the window wider: the window before the one press (2026-12-18, measured at 375 pixels with enterprise-length names)', async () => {
+  await card({ answer: { check: READY, sites: [], ...OWNER } });
+  const { previewHtml } = await import('../src/account/sharePointCard.js');
+  const html = previewHtml({ title: 'Bridges Industrial Services Scheduling and Dispatch', url: 'https://bridgesindustrialservices.sharepoint.com/sites/BridgesIndustrialServicesSchedulingandDispatch', kind: 'team', owner: 'operations.manager@bridgesindustrialservices.com', admins: ['it.administrator@bridgesindustrialservices.com'] });
+  assert.match(html, /<p>Owned by operations\.<wbr>manager@<wbr>bridgesindustrialservices\.<wbr>com\. Nothing that exists is changed or deleted\.<\/p>/);
+  assert.match(html, /<dt>Address<\/dt><dd>\/<wbr>sites\/<wbr>Bridges<wbr>Industrial<wbr>Services<wbr>Schedulingand<wbr>Dispatch<\/dd>/);
+  assert.match(html, /<dt>Also admins, once it is ready<\/dt><dd>it\.<wbr>administrator@<wbr>bridgesindustrialservices\.<wbr>com<\/dd>/);
 });

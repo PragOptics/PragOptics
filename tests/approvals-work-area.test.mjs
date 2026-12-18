@@ -85,10 +85,10 @@ test('SharePoint requests ride on the one approvals read: the owner gets Approve
   await view;
   assert.match(host.innerHTML,/SharePoint\|2 requests, 1 for you to decide/);
   assert.match(host.innerHTML,/acct-tag is-pending">2 waiting</,"the head counts them; never nothing waiting above them");
-  assert.match(host.innerHTML,/sam@x\.test asks for the SharePoint site “Ops Board”, a team site their own account will own/);
+  assert.match(host.innerHTML,/sam@<wbr>x\.<wbr>test asks for the SharePoint site “Ops Board”, a team site their own account will own/);
   assert.match(host.innerHTML,/data-ap-action="sharepoint-approve" data-req="s1">Approve and make it</);
   // on a phone the address breaks only after a slash, never inside a name
-  assert.match(host.innerHTML,/me@x\.test asks that PragOptics may work in https:\/<wbr>\/<wbr>x\.<wbr>sharepoint\.<wbr>com\/<wbr>sites\/<wbr>Operations<\/p>[\s\S]*Waiting for the owner/);
+  assert.match(host.innerHTML,/me@<wbr>x\.<wbr>test asks that PragOptics may work in https:\/<wbr>\/<wbr>x\.<wbr>sharepoint\.<wbr>com\/<wbr>sites\/<wbr>Operations<\/p>[\s\S]*Waiting for the owner/);
   assert.doesNotMatch(host.innerHTML,/data-req="s2">Approve/,'no buttons where the person may not decide');
   // approved before the tenant approved SharePoint: refused, still waiting; the reason stays on the page after it reads again
   let decision=api.decideSharePoint('s1',true);

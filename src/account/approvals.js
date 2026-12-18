@@ -137,10 +137,10 @@ function sharePointRequestsCard() {
   const e = D.escapeHtml;
   const list = (ap.sharepoint || []).filter(r => r.status === 'PENDING');
   if (!list.length) return '';
-  // a phone breaks the address after a dot or a slash, never inside a name (the card's address line does the same)
+  // a phone breaks an address after a dot, a slash or an @, never inside a word (the card does the same; src/ui/words.js)
   const what = r => r.kind === 'sharepoint.named'
-    ? `${e(r.requestedBy.email || 'Someone')} asks that PragOptics may work in ${addressHtml(r.payload.address)}`
-    : e(`${r.requestedBy.email || 'Someone'} asks for the SharePoint site “${r.payload.title}”, a ${r.payload.siteKind === 'communication' ? 'communication' : 'team'} site their own account will own`);
+    ? `${addressHtml(r.requestedBy.email || 'Someone')} asks that PragOptics may work in ${addressHtml(r.payload.address)}`
+    : `${addressHtml(r.requestedBy.email || 'Someone')} ${e(`asks for the SharePoint site “${r.payload.title}”, a ${r.payload.siteKind === 'communication' ? 'communication' : 'team'} site their own account will own`)}`;
   const items = list.map(r => {
     const busy = ap.busy === `sharepoint|${r.id}`;
     const acts = r.canDecide ? `

@@ -26,9 +26,13 @@ export function dayWord(iso) {
   return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
 }
 
-/** An address (a web address, a host) made safe for HTML, which a phone may break after a dot or a slash and never inside a
- *  name: a narrow column otherwise splits "bridgesindustrial.sharepoint.c|om" (the Approvals page on a phone, 2026-12-18). */
-export function addressHtml(s) { return esc(s).replace(/([./])/g, '$1<wbr>'); }
+/** An address (a web address, a host, an email address, a site's name written as one word) made safe for HTML, which a
+ *  phone may break after a dot, a slash or an @, or between the words of a name written together
+ *  (Bridges|Industrial|Scheduling), and never inside a word: a narrow column otherwise splits
+ *  "bridgesindustrial.sharepoint.c|om" (the Approvals page on a phone, 2026-12-18), and one long address in a sentence
+ *  pushed the SharePoint window 91 pixels wider than a phone (measured at 375 pixels with enterprise-length names).
+ *  For addresses and names only: running text keeps its words whole ("SharePoint" never splits). */
+export function addressHtml(s) { return esc(s).replace(/([./@])/g, '$1<wbr>').replace(/([a-z])(?=[A-Z])/g, '$1<wbr>'); }
 
 /** "1 owner", "3 owners". */
 export function countWord(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
