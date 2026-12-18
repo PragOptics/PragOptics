@@ -160,3 +160,28 @@ test('the fact titles and the step labels are not faint: full text colour, semib
   assert.match(css, /\.shipment-progress \.is-complete \{ color: var\(--ink\); font-weight: 600; \}/);
   assert.match(css, /\.shipment-progress\.sp-progress \{ grid-template-columns: minmax\(0, 1fr\) 26px; \}/);
 });
+
+test('every site has its own row, the newest open with its details; pressing a row opens it; adding a site keeps the rows and opens the form below them (Cameron 2026-12-18: "WHERE IS THE SITE I ALREADY MADE")', async () => {
+  const OLD = SITE({ url: 'https://bridgesindustrial.sharepoint.com/sites/Old', title: 'Old', at: '2026-12-17' });
+  const NEW = SITE({ url: 'https://bridgesindustrial.sharepoint.com/sites/Ops', title: 'Ops', at: '2026-12-18' });
+  const html = await card({ answer: { check: READY, sites: [OLD, NEW], ...OWNER } });
+  assert.equal((html.match(/class="lic-item /g) || []).length, 2, 'one row per site');
+  assert.match(html, /<div class="lic-item ">[\s\S]*?data-env-action="sp-open" data-url="https:\/\/bridgesindustrial\.sharepoint\.com\/sites\/Old"[\s\S]*?<span class="lic-item-name">Old<\/span>[\s\S]*?Details/);
+  assert.match(html, /<div class="lic-item is-open">[\s\S]*?<span class="lic-item-name">Ops<\/span>[\s\S]*?Hide details[\s\S]*?<h4>Ready<\/h4>/, 'the newest open');
+  assert.match(html, /<span class="lic-state is-verified">Ready<\/span>/);
+  sharePointAction('sp-open', { dataset: { url: OLD.url } });
+  const after = sharePointHtml();
+  assert.match(after, /<div class="lic-item is-open">[\s\S]*?<span class="lic-item-name">Old<\/span>/, 'pressing a row opens it');
+  assert.equal((after.match(/class="lic-item is-open"/g) || []).length, 1, 'one open at a time');
+  sharePointAction('sp-add', {});
+  const adding = sharePointHtml();
+  assert.equal((adding.match(/class="lic-item /g) || []).length, 2, 'the rows stay while adding');
+  assert.match(adding, /class="lic-list"[\s\S]*id="spTitle"/, 'the form below the rows');
+});
+
+test('a site being made, and one gone from SharePoint, are rows marked by the platform\'s own state tags', async () => {
+  const making = await card({ answer: { check: READY, sites: [SITE({ status: 'provisioning' })], ...OWNER } });
+  assert.match(making, /<span class="lic-state is-pending">Being made<\/span>[\s\S]*Making the site/);
+  const gone = await card({ answer: { check: READY, sites: [SITE({ status: 'not-found' })], ...OWNER } });
+  assert.match(gone, /<span class="lic-state is-bad">Gone from SharePoint<\/span>/);
+});

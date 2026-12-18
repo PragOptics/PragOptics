@@ -30,7 +30,7 @@ The owner of this environment | Their account in your tenant, so the business ca
 Your tenant's Global Administrators | The people who run your Microsoft tenant, so a forgotten password or a person who left never locks the site.
 ```
 
-The owner can add another admin later: Add an admin, under the site the card shows, with the person's address in your tenant.
+Each site has its own row on the card: its name and whether it is ready, being made or gone. Pressing a row shows the site's address, owner and admins. The owner adds another admin there: Add an admin, with the person's address in your tenant.
 
 ## When your account is not ready
 
@@ -49,7 +49,7 @@ Open the site opens it in SharePoint, where Microsoft asks who you are. A person
 
 ## A site that is gone
 
-If a site on the card is deleted in SharePoint, the card says it is gone. Take it off this list removes it from PragOptics only: PragOptics may no longer work in it, and nothing is sent to SharePoint.
+If a site on the card is deleted in SharePoint, its row says it is gone. Take it off this list removes it from PragOptics only: PragOptics may no longer work in it, and nothing is sent to SharePoint.
 
 ## What PragOptics never does
 

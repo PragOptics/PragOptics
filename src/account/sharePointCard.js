@@ -28,7 +28,7 @@ let X = null;   // url, body, myRole, lane, view
 let st = fresh();
 let poll = null;
 let modal = null;
-function fresh() { return { data: null, hidden: true, note: '', noteBad: false, mode: 'new', kind: 'team', title: '', address: '', admin: '', adding: false, busy: '', checked: '' }; }
+function fresh() { return { data: null, hidden: true, note: '', noteBad: false, mode: 'new', kind: 'team', title: '', address: '', admin: '', adding: false, busy: '', checked: [], open: '' }; }
 
 export function setSharePointContext(deps, ctx) { D = deps; X = ctx; }
 export function resetSharePoint() { st = fresh(); stopPoll(); }
@@ -41,6 +41,10 @@ const addressLine = () => `${hostOf()}/sites/${aliasOf(st.title) || 'YourSite'}`
 // a phone breaks the address after a dot or a slash, never inside a name
 const addressHtml = () => breakable(addressLine());
 const gone = (s) => s && (s.status === 'not-found' || s.status === 'error');
+// the open row: the one pressed, else the newest; 'none' once the person closed it
+const openSite = (sites) => (st.open === 'none' ? null : sites.find(s => s.url === st.open) || sites[sites.length - 1] || null);
+// a site's state on its row, in the platform's one tag (css/views/account.css .lic-state)
+const STATE = { ready: ['is-verified', 'Ready'], provisioning: ['is-pending', 'Being made'], 'not-found': ['is-bad', 'Gone from SharePoint'], error: ['is-bad', 'Gone from SharePoint'] };
 
 // the read is for members and above (functions/environmentSharePoint.js, minRole member); a viewer or guest is not sent one
 const READS = new Set(['owner', 'admin', 'agent', 'developer', 'member']);
@@ -61,9 +65,11 @@ export async function loadSharePoint() {
   const making = sites.some(s => s.status === 'provisioning');
   if (making && !poll) poll = setInterval(() => { if (!document.getElementById('evSharePoint')) return stopPoll(); void refreshMaking(); }, 5000);
   if (!making) stopPoll();
-  // the site the card shows is read once per load, so one deleted in SharePoint shows as gone
-  const last = sites[sites.length - 1];
-  if (last && last.status === 'ready' && st.data?.check?.approved && st.checked !== last.url) { st.checked = last.url; void checkShown(last); }
+  // the open site is read once, so one deleted in SharePoint shows as gone
+  readOnce(openSite(sites));
+}
+function readOnce(s) {
+  if (s && s.status === 'ready' && st.data?.check?.approved && !st.checked.includes(s.url)) { st.checked.push(s.url); void checkShown(s); }
 }
 function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
 export function paintSharePoint() { const h = document.getElementById('evSharePoint'); if (h) h.innerHTML = sharePointHtml(); }
@@ -83,6 +89,47 @@ const people = (list) => (list && list.length ? list.map(breakable).join('<br>')
 const saying = (words, upn) => (upn ? esc(words).split(esc(upn)).join(breakable(upn)) : esc(words));
 const card = (summary, body) => cardHtml({ key: 'sharepoint', icon: 'layers', title: 'SharePoint', summary, explain: explainLink('sharepoint', 'How SharePoint sites work'), body });
 
+// ---- the sites, one row each (the Licensing card's rows): its name and state; pressed, its details (Cameron 2026-12-18:
+// "WHERE IS THE SITE I ALREADY MADE", when the card showed only the newest site, and the Add a site form hid it) --------
+function sitesHtml(sites, can, owner) {
+  const open = openSite(sites);
+  return `<div class="lic-list">${[...sites].reverse().map(s => siteRowHtml(s, !!open && open.url === s.url, can, owner)).join('')}</div>`;
+}
+function siteRowHtml(s, isOpen, can, owner) {
+  const [cls, word] = STATE[s.status] || STATE.ready;
+  return `
+    <div class="lic-item ${isOpen ? 'is-open' : ''}">
+      <button class="lic-item-head" type="button" data-env-action="sp-open" data-url="${esc(s.url)}" aria-expanded="${isOpen}">
+        <span class="lic-item-name">${esc(s.title || pathOf(s.url))}</span>
+        <span class="lic-item-meta"><span class="lic-state ${cls}">${esc(word)}</span></span>
+        <span class="lic-item-cue">${isOpen ? 'Hide details' : 'Details'}${ico('chevron', 14)}</span>
+      </button>
+      ${isOpen ? `<div class="lic-item-body">${siteBodyHtml(s, can, owner)}</div>` : ''}
+    </div>`;
+}
+// one site's details: the Shipping status block and strip, its facts, and what this person may do with it
+function siteBodyHtml(s, can, owner) {
+  const kind = s.kind === 'communication' ? 'COMMUNICATION SITE' : s.kind === 'team' ? 'TEAM SITE' : 'SITE';
+  if (s.status === 'provisioning') return `${statusBlock('refresh', kind, 'Making the site', 'SharePoint is making it now. You can leave this page; it keeps going.', 'Working')}${progress(0)}`;
+  // admins one per line; the ones still waiting are their own fact: on a ready site they were not added yet (tried again,
+  // then Needs Attention has them); a gone site's never were
+  const waiting = (s.pending || []).length ? `<div class="is-wide"><dt>${s.status === 'ready' ? 'Admins not added yet' : 'Admins never added'}</dt><dd>${people(s.pending)}</dd></div>` : '';
+  const facts = `<dl class="shipment-facts"><div class="is-wide"><dt>Address</dt><dd>${breakable(pathOf(s.url))}</dd></div><div class="is-wide"><dt>Owner</dt><dd>${s.owner ? breakable(s.owner) : 'Not recorded'}</dd></div><div class="is-wide"><dt>Admins</dt><dd>${people(s.admins)}</dd></div>${waiting}<div><dt>How it got here</dt><dd>${s.made === 'platform' ? 'Made by PragOptics' : 'Named by you'}</dd></div><div><dt>Since</dt><dd>${esc(D.fmtDate(s.at) || '')}</dd></div></dl>`;
+  if (gone(s)) {
+    const forget = can ? leadBtn('sp-forget', 'trash', st.busy === 'forget' ? 'Taking it off…' : 'Take it off this list', `data-url="${esc(s.url)}" ${st.busy ? 'disabled' : ''}`) : '';
+    return `${statusBlock('alert', kind, 'Gone from SharePoint', 'SharePoint no longer has this site. Taking it off this list touches only PragOptics: nothing is sent to SharePoint.', 'Gone')}${facts}${forget ? `<div class="ev-key-row">${forget}</div>` : ''}`;
+  }
+  const open = `<a class="btn btn-sm btn-lead btn-primary" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${ico('external')}<span>Open the site</span></a>`;
+  const addAdmin = owner ? `
+      <div class="lic-wiz-form"><div class="lic-wiz-field">
+        <label class="acct-label" for="spAdmin">Add an admin</label>
+        <input class="acct-input" id="spAdmin" type="email" value="${esc(st.admin)}" placeholder="name@yourbusiness.com" autocomplete="off">
+        <p class="lic-hint">An account in your Microsoft tenant, for a forgotten password or a person who left. They become an admin of this site.</p>
+      </div></div>
+      <div class="ev-key-row">${leadBtn('sp-admin', 'users', st.busy === 'admin' ? 'Adding…' : 'Add an admin', `data-url="${esc(s.url)}" ${st.busy ? 'disabled' : ''}`)}</div>` : '';
+  return `${statusBlock('checkCircle', kind, 'Ready', 'Push your app\'s lists and data into it from the studio\'s Push to SharePoint.', 'Ready')}${progress(2)}${facts}<div class="ev-key-row">${open}</div>${addAdmin}`;
+}
+
 export function sharePointHtml() {
   if (st.hidden && !st.note) return '';
   const noteHtml = st.note ? `<p class="${st.noteBad ? 'acct-error' : 'acct-card-note'} ev-row-note" aria-live="polite">${esc(st.note)}</p>` : '';
@@ -93,7 +140,10 @@ export function sharePointHtml() {
   const making = sites.find(s => s.status === 'provisioning');
   const lead = `<p class="acct-card-note ev-dom-lead ev-note">Your app's lists and data in your own SharePoint. PragOptics makes a site for you, or works in one you already have. It only ever adds: nothing in SharePoint is deleted.</p>`;
   const ready = checklist([['Your Microsoft tenant is connected', !!check.tenant], ['Your tenant approved PragOptics for SharePoint', !!check.approved], ['A site to work in', sites.some(s => s.status === 'ready')]]);
-  const others = sites.length > 1 ? `<p class="acct-card-note">${esc(countWord(sites.length, 'site', 'sites'))} PragOptics may work in: ${sites.map(s => esc(s.title || pathOf(s.url))).join(', ')}.</p>` : '';
+  const list = sites.length ? sitesHtml(sites, can, owner) : '';
+  const summary = esc(making ? `making ${making.title || pathOf(making.url)}` : countWord(sites.length, 'site', 'sites'));
+  // the first time, the card says what it is for; once there are sites, the rows say it
+  const intro = sites.length ? list : `${lead}${ready}`;
 
   // not connected: the one place that connects a tenant is the Licensing tab
   if (!check.tenant) {
@@ -106,33 +156,10 @@ export function sharePointHtml() {
       const approve = leadBtn('sp-approve', 'shield', st.busy === 'approve' ? 'Opening Microsoft…' : 'Approve PragOptics for SharePoint', st.busy ? 'disabled' : '', 'btn-primary');
       return card('approve it once to begin', `${lead}${ready}<p class="acct-card-note">Approve PragOptics for SharePoint once, in Microsoft's own window. Nothing else in your tenant changes. Then make a site here, or name one you already have.</p><div class="ev-key-row">${approve}</div>${noteHtml}`);
     }
-    return card('waiting on the owner', `${lead}${ready}<p class="acct-card-note">Your tenant has not approved PragOptics for SharePoint yet.</p>${others}${noteHtml}`);
+    return card('waiting on the owner', `${lead}${ready}<p class="acct-card-note">Your tenant has not approved PragOptics for SharePoint yet.</p>${list}${noteHtml}`);
   }
-  // a site being made: the Shipping status block and its strip
-  if (making && !st.adding) {
-    return card(`making ${esc(making.title || pathOf(making.url))}`, `${statusBlock('refresh', String(making.title || '').toUpperCase(), 'Making the site', 'SharePoint is making it now. You can leave this page; it keeps going.', 'Working')}${progress(0)}${noteHtml}`);
-  }
-  // sites on the list: the latest one, ready or gone, its facts, and what this person may do with it
-  if (sites.length && !st.adding) {
-    const last = sites[sites.length - 1];
-    // the facts show a ready site or a gone one, never one being made. Admins one per line; the ones still waiting are their
-    // own fact: on a ready site they were not added yet (tried again, then Needs Attention has them); a gone site's never were
-    const waiting = (last.pending || []).length ? `<div class="is-wide"><dt>${last.status === 'ready' ? 'Admins not added yet' : 'Admins never added'}</dt><dd>${people(last.pending)}</dd></div>` : '';
-    const facts = `<dl class="shipment-facts"><div class="is-wide"><dt>Address</dt><dd>${breakable(pathOf(last.url))}</dd></div><div class="is-wide"><dt>Owner</dt><dd>${last.owner ? breakable(last.owner) : 'Not recorded'}</dd></div><div class="is-wide"><dt>Admins</dt><dd>${people(last.admins)}</dd></div>${waiting}<div><dt>How it got here</dt><dd>${last.made === 'platform' ? 'Made by PragOptics' : 'Named by you'}</dd></div><div><dt>Since</dt><dd>${esc(D.fmtDate(last.at) || '')}</dd></div></dl>`;
-    if (gone(last)) {
-      const forget = can ? leadBtn('sp-forget', 'trash', st.busy === 'forget' ? 'Taking it off…' : 'Take it off this list', `data-url="${esc(last.url)}" ${st.busy ? 'disabled' : ''}`) : '';
-      return card('a site is gone', `${statusBlock('alert', String(last.title || '').toUpperCase(), 'Gone from SharePoint', 'SharePoint no longer has this site. Taking it off this list touches only PragOptics: nothing is sent to SharePoint.', 'Gone')}${facts}${others}<div class="ev-key-row">${forget}${can ? leadBtn('sp-add', 'plus', 'Add a site') : ''}</div>${noteHtml}`);
-    }
-    const open = `<a class="btn btn-sm btn-lead btn-primary" href="${esc(last.url)}" target="_blank" rel="noopener noreferrer">${ico('external')}<span>Open the site</span></a>`;
-    const addAdmin = owner ? `
-      <div class="lic-wiz-form"><div class="lic-wiz-field">
-        <label class="acct-label" for="spAdmin">Add an admin</label>
-        <input class="acct-input" id="spAdmin" type="email" value="${esc(st.admin)}" placeholder="name@yourbusiness.com" autocomplete="off">
-        <p class="lic-hint">An account in your Microsoft tenant, for a forgotten password or a person who left. They become an admin of this site.</p>
-      </div></div>
-      <div class="ev-key-row">${leadBtn('sp-admin', 'users', st.busy === 'admin' ? 'Adding…' : 'Add an admin', `data-url="${esc(last.url)}" ${st.busy ? 'disabled' : ''}`)}</div>` : '';
-    return card(esc(countWord(sites.length, 'site', 'sites')), `${statusBlock('checkCircle', String(last.title || '').toUpperCase(), 'Ready', 'Push your app\'s lists and data into it from the studio\'s Push to SharePoint.', 'Ready')}${progress(2)}${facts}${others}<div class="ev-key-row">${open}${can ? leadBtn('sp-add', 'plus', 'Add a site') : ''}</div>${addAdmin}${noteHtml}`);
-  }
+  // sites on the list: one row each, and Add a site under them
+  if (sites.length && !st.adding) return card(summary, `${list}${can ? `<div class="ev-key-row">${leadBtn('sp-add', 'plus', 'Add a site')}</div>` : ''}${noteHtml}`);
   // no site yet, for someone without the right: nothing to press
   if (!can) return card('no sites yet', `${lead}${ready}${noteHtml}`);
   const back = st.adding ? leadBtn('sp-cancel-add', 'x', 'Not now') : '';
@@ -140,7 +167,7 @@ export function sharePointHtml() {
   const you = d.you || {};
   if (st.mode !== 'existing' && you.ok === false) {
     const choose0 = `<div class="ev-dom-choose" role="group" aria-label="Which site">${pick(true, 'plus', 'Make a new site', 'Your own account in your Microsoft tenant owns it.', 'sp-mode', 'data-mode="new"')}${pick(false, 'link', 'Use a site we have', 'Paste the site\'s address. PragOptics reads it first.', 'sp-mode', 'data-mode="existing"')}</div>`;
-    return card('your account is not ready', `${lead}${ready}${choose0}<p class="acct-error">${saying(you.why || 'Your account in your Microsoft tenant is not ready to own a site.', you.upn)}</p><div class="ev-key-row">${leadBtn('sp-licensing', 'external', 'Open Licensing', '', 'btn-primary')}${back}</div>${noteHtml}`);
+    return card(sites.length ? summary : 'your account is not ready', `${intro}${choose0}<p class="acct-error">${saying(you.why || 'Your account in your Microsoft tenant is not ready to own a site.', you.upn)}</p><div class="ev-key-row">${leadBtn('sp-licensing', 'external', 'Open Licensing', '', 'btn-primary')}${back}</div>${noteHtml}`);
   }
   // the choice and the form (the Licensing wizard's parts)
   const choose = `<div class="ev-dom-choose" role="group" aria-label="Which site">${pick(st.mode === 'new', 'plus', 'Make a new site', 'PragOptics makes the site in your tenant; your own account owns it. About a minute.', 'sp-mode', 'data-mode="new"')}${pick(st.mode === 'existing', 'link', 'Use a site we have', 'Paste the site\'s address. PragOptics reads it first and shows you what is there before anything is added.', 'sp-mode', 'data-mode="existing"')}</div>`;
@@ -163,7 +190,7 @@ export function sharePointHtml() {
   const go = st.mode === 'existing'
     ? leadBtn('sp-name', 'search', st.busy === 'name' ? 'Reading the site…' : 'Read this site', off, 'btn-primary')
     : leadBtn('sp-preview', 'eye', st.busy === 'preview' ? 'Checking…' : 'Show me what will be made', off, 'btn-primary');
-  return card('your tenant is ready', `${lead}${ready}${choose}${form}<div class="ev-key-row">${go}${back}</div>${noteHtml}`);
+  return card(sites.length ? summary : 'your tenant is ready', `${intro}${choose}${form}<div class="ev-key-row">${go}${back}</div>${noteHtml}`);
 }
 
 // ---- the window before the one press (the Shipping tracking window's parts) ----------------------------------------
@@ -198,7 +225,7 @@ async function makeSite() {
   const done = modal ? busy(modal.$('[data-sp-modal="make"]'), 'Making…') : () => {};
   try {
     await post('/sites', { title: st.title, kind: st.kind });
-    closeModal(); st.adding = false; say('SharePoint is making the site.');
+    closeModal(); st.adding = false; st.open = ''; say('SharePoint is making the site.');
     await loadSharePoint();
   } catch (ex) { done(); closeModal(); say(errText(ex, 'The site could not be made.'), true); paintSharePoint(); }
 }
@@ -206,7 +233,7 @@ async function nameSite() {
   readForm(); st.busy = 'name'; say(''); paintSharePoint();
   try {
     await post('/named', { address: st.address });
-    st.busy = ''; st.adding = false; say('Read and added. PragOptics may now work in that site.');
+    st.busy = ''; st.adding = false; st.open = ''; say('Read and added. PragOptics may now work in that site.');
     await loadSharePoint(); return;
   } catch (ex) { st.busy = ''; say(errText(ex, 'That site could not be read.'), true); }
   paintSharePoint();
@@ -224,7 +251,7 @@ async function addAdmin(url) {
 }
 async function forget(url) {
   st.busy = 'forget'; say(''); paintSharePoint();
-  try { await post('/forget', { url }); st.busy = ''; say('Taken off this list. PragOptics may no longer work in that site; nothing was sent to SharePoint.'); await loadSharePoint(); return; }
+  try { await post('/forget', { url }); st.busy = ''; st.open = ''; say('Taken off this list. PragOptics may no longer work in that site; nothing was sent to SharePoint.'); await loadSharePoint(); return; }
   catch (ex) { st.busy = ''; say(errText(ex, 'The site could not be taken off the list.'), true); }
   paintSharePoint();
 }
@@ -261,6 +288,14 @@ export function sharePointAction(a, btn) {
   if (a === 'sp-name') { void nameSite(); return true; }
   if (a === 'sp-admin') { void addAdmin(btn?.dataset?.url || ''); return true; }
   if (a === 'sp-forget') { if (armed(btn, 'Take it off?')) void forget(btn?.dataset?.url || ''); return true; }
+  if (a === 'sp-open') {
+    // a row pressed opens its details and closes the other; pressed again, it closes
+    const url = btn?.dataset?.url || '', sites = st.data?.sites || [], cur = openSite(sites);
+    st.open = cur && cur.url === url ? 'none' : url;
+    paintSharePoint();
+    if (st.open === url) readOnce(sites.find(s => s.url === url));
+    return true;
+  }
   if (a === 'sp-add') { st.adding = true; say(''); paintSharePoint(); return true; }
   if (a === 'sp-cancel-add') { st.adding = false; say(''); paintSharePoint(); return true; }
   if (a === 'sp-approve') { void approve(); return true; }
