@@ -101,11 +101,14 @@ test('a role holder whose account is not ready is told why and where to fix it; 
 test('a site being made, then ready: the Shipping parts; its owner and admins; Open; the owner alone adds an admin; never a delete on these views', async () => {
   const making = await card({ answer: { check: READY, sites: [SITE({ status: 'provisioning', admins: [], pending: ['cam@bridgesindust.com'] })], ...OWNER } });
   assert.match(making, /class="shipment-status"[\s\S]*Making the site/);
-  assert.match(making, /class="shipment-progress"/);
+  assert.match(making, /class="shipment-progress sp-progress"/);
   const ready = await card({ answer: { check: READY, sites: [SITE({ pending: ['support2@bridgesindust.com'] })], ...OWNER } });
   assert.match(ready, /<h4>Ready<\/h4>/);
   assert.match(ready, /<dt>Owner<\/dt><dd>support@<wbr>bridgesindust\.<wbr>com<\/dd>/);
-  assert.match(ready, /<dt>Admins<\/dt><dd>cam@<wbr>bridgesindust\.<wbr>com, support2@<wbr>bridgesindust\.<wbr>com \(not added yet\)<\/dd>/, 'a ready site\'s waiting admins were not added');
+  // one admin per line; the ones not added are their own fact, never a run-on line (Cameron 2026-12-18: "a fucking jumbled ass sentence with no structure")
+  assert.match(ready, /<dt>Admins<\/dt><dd>cam@<wbr>bridgesindust\.<wbr>com<\/dd>/);
+  assert.match(ready, /<dt>Admins not added yet<\/dt><dd>support2@<wbr>bridgesindust\.<wbr>com<\/dd>/, 'a ready site\'s waiting admins were not added');
+  assert.match(ready, /<ol class="shipment-progress sp-progress"/, 'the two steps span the card');
   assert.match(ready, /<div class="is-wide"><dt>Address<\/dt>[\s\S]*<div class="is-wide"><dt>Owner<\/dt>/, 'on a phone the long facts take the whole row');
   assert.match(ready, /id="spAdmin"[\s\S]*data-env-action="sp-admin"[^>]*data-url="https:\/\/bridgesindustrial\.sharepoint\.com\/sites\/Ops"/);
   const dev = await card({ role: 'developer', answer: { check: READY, sites: [SITE()], ...DEVELOPER } });
@@ -117,7 +120,7 @@ test('a site being made, then ready: the Shipping parts; its owner and admins; O
 test('a site gone from SharePoint shows as gone; a role holder takes it off the list (asked twice); a member cannot', async () => {
   const html = await card({ answer: { check: READY, sites: [SITE({ status: 'not-found', pending: ['it@bridgesindust.com'] })], ...OWNER } });
   assert.match(html, /<h4>Gone from SharePoint<\/h4>/);
-  assert.match(html, /it@<wbr>bridgesindust\.<wbr>com \(not added\)<\/dd>/, 'a gone site never gets its waiting admins');
+  assert.match(html, /<dt>Admins never added<\/dt><dd>it@<wbr>bridgesindust\.<wbr>com<\/dd>/, 'a gone site never gets its waiting admins');
   assert.match(html, /data-env-action="sp-forget"[^>]*data-url="https:\/\/bridgesindustrial\.sharepoint\.com\/sites\/Ops"[\s\S]*Take it off this list/);
   assert.match(html, /touches only PragOptics: nothing is sent to SharePoint/);
   const member = await card({ role: 'member', answer: { check: READY, sites: [SITE({ status: 'not-found' })], ...MEMBER } });
@@ -147,4 +150,13 @@ test('a long address or name never breaks inside a word on a phone, and never pu
   assert.match(html, /<p>Owned by operations\.<wbr>manager@<wbr>bridgesindustrialservices\.<wbr>com\. Nothing that exists is changed or deleted\.<\/p>/);
   assert.match(html, /<dt>Address<\/dt><dd>\/<wbr>sites\/<wbr>Bridges<wbr>Industrial<wbr>Services<wbr>Schedulingand<wbr>Dispatch<\/dd>/);
   assert.match(html, /<dt>Also admins, once it is ready<\/dt><dd>it\.<wbr>administrator@<wbr>bridgesindustrialservices\.<wbr>com<\/dd>/);
+  const two = previewHtml({ title: 'Ops', url: 'https://x.sharepoint.com/sites/Ops', kind: 'team', owner: 'a@x.com', admins: ['b@x.com', 'c@x.com'] });
+  assert.match(two, /<dd>b@<wbr>x\.<wbr>com<br>c@<wbr>x\.<wbr>com<\/dd>/, 'one admin per line');
+});
+
+test('the fact titles and the step labels are not faint: full text colour, semibold, in both the SharePoint card and the Shipping window that share them (Cameron 2026-12-18: "so faint its dismissible visually"); the SharePoint card\'s two steps span its width', () => {
+  const css = readFileSync(new URL('../css/views/environment.css', import.meta.url), 'utf8');
+  assert.match(css, /\.shipment-facts dt \{ color: var\(--ink\); font-weight: 600;/);
+  assert.match(css, /\.shipment-progress \.is-complete \{ color: var\(--ink\); font-weight: 600; \}/);
+  assert.match(css, /\.shipment-progress\.sp-progress \{ grid-template-columns: minmax\(0, 1fr\) 26px; \}/);
 });

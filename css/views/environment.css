@@ -157,13 +157,21 @@
 .shipment-progress li > span { z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--border); background: var(--surface-2); border-radius: 50%; font-size: .7rem; }
 .shipment-progress li:not(:last-child)::after { content: ''; position: absolute; top: 13px; left: 26px; width: calc(100% - 16px); height: 1px; background: var(--border); }
 .shipment-progress .is-current { color: var(--ink); font-weight: 700; }
+/* a step done reads in the text colour, never faint (Cameron 2026-12-18: "the text you have chosen is faint") */
+.shipment-progress .is-complete { color: var(--ink); font-weight: 600; }
 .shipment-progress .is-current > span, .shipment-progress .is-complete > span { background: var(--brand-600); border-color: var(--brand-600); color: var(--on-brand, #fff); }
 .shipment-progress .is-complete::after { background: var(--brand-600) !important; }
+/* the SharePoint card's two steps span the card: Site made at its left edge, Ready at its right (Cameron 2026-12-18:
+   "that needs to span the available container width"); the line between them runs the whole way */
+.shipment-progress.sp-progress { grid-template-columns: minmax(0, 1fr) 26px; }
+.shipment-progress.sp-progress li { font-size: .76rem; }
+.shipment-progress.sp-progress li:last-child { align-items: flex-end; text-align: right; white-space: nowrap; }
 .shipment-route { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 16px 0; border-block: 1px solid var(--border); }
 .shipment-route strong { display: block; font-size: .9rem; font-weight: 600; margin-top: 5px; overflow-wrap: anywhere; }
 .shipment-route > span { color: var(--brand-600); font-size: 1.3rem; }
 .shipment-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
-.shipment-facts dt { color: var(--muted); font-size: .72rem; margin-bottom: 5px; }
+/* a fact's title reads in the text colour, semibold, never faint (Cameron 2026-12-18: "so faint its dismissible visually") */
+.shipment-facts dt { color: var(--ink); font-weight: 600; font-size: .74rem; margin-bottom: 5px; }
 .shipment-facts dd { margin: 0; font-size: .82rem; color: var(--ink); overflow-wrap: anywhere; }
 /* the SharePoint card's address line (PO-0141): breaks after a slash, inside a name only when the name alone is too long */
 .ev-code.sp-addr { word-break: normal; }

@@ -72,12 +72,13 @@ export function paintSharePoint() { const h = document.getElementById('evSharePo
 const pick = (on, icon, title, desc, action, attrs = '') => `<button class="ev-dom-pick ${on ? 'is-on' : ''}" type="button" data-env-action="${action}" ${attrs} aria-pressed="${on}"><span class="ev-dom-pick-ico">${ico(icon, 20)}</span><span class="ev-dom-pick-t">${esc(title)}</span><span class="ev-dom-pick-d">${esc(desc)}</span></button>`;
 const checklist = (items) => `<ul class="lic-wiz-steps" aria-label="What is ready">${items.map(([label, ok]) => `<li class="lic-wiz-step ${ok ? 'is-done' : ''}">${ok ? ico('check', 14) : '<span class="lic-wiz-dot" aria-hidden="true"></span>'}<span>${esc(label)}</span></li>`).join('')}</ul>`;
 const STEPS = ['Site made', 'Ready'];
-const progress = (at) => `<ol class="shipment-progress" aria-label="Progress">${STEPS.map((s, i) => `<li class="${i < at ? 'is-complete' : i === at ? 'is-current' : ''}" ${i === at ? 'aria-current="step"' : ''}><span>${i < at ? '✓' : i + 1}</span>${esc(s)}</li>`).join('')}</ol>`;
+const progress = (at) => `<ol class="shipment-progress sp-progress" aria-label="Progress">${STEPS.map((s, i) => `<li class="${i < at ? 'is-complete' : i === at ? 'is-current' : ''}" ${i === at ? 'aria-current="step"' : ''}><span>${i < at ? '✓' : i + 1}</span>${esc(s)}</li>`).join('')}</ol>`;
 // line: plain words, or { html } when it carries an address (made breakable with addressHtml)
 const statusBlock = (icon, eyebrow, title, line, tag) => `<div class="shipment-status"><span class="shipment-status-icon">${ico(icon)}</span><div><span class="shipment-eyebrow">${esc(eyebrow)}</span><h4>${esc(title)}</h4><p>${line && typeof line === 'object' ? line.html : esc(line)}</p></div><span class="shipment-status-tag">${esc(tag)}</span></div>`;
 const pathOf = (url) => { try { return new URL(url).pathname; } catch { return String(url || ''); } };
 // addresses and names break after a dot, a slash or an @ on a phone, never inside a word (src/ui/words.js addressHtml)
-const people = (list) => (list && list.length ? list.map(breakable).join(', ') : 'None yet');
+// one person per line, never a run-on list (Cameron 2026-12-18: "a fucking jumbled ass sentence with no structure")
+const people = (list) => (list && list.length ? list.map(breakable).join('<br>') : 'None yet');
 // a sentence that names a person's address: the sentence is escaped as words, only the address made breakable
 const saying = (words, upn) => (upn ? esc(words).split(esc(upn)).join(breakable(upn)) : esc(words));
 const card = (summary, body) => cardHtml({ key: 'sharepoint', icon: 'layers', title: 'SharePoint', summary, explain: explainLink('sharepoint', 'How SharePoint sites work'), body });
@@ -114,11 +115,10 @@ export function sharePointHtml() {
   // sites on the list: the latest one, ready or gone, its facts, and what this person may do with it
   if (sites.length && !st.adding) {
     const last = sites[sites.length - 1];
-    // the facts show a ready site or a gone one, never one being made: a ready site's waiting admins were not added yet (they
-    // are tried again, then Needs Attention has them); a gone site's never will be
-    const waits = last.status === 'ready' ? 'not added yet' : 'not added';
-    const admins = [...(last.admins || []).map(breakable), ...(last.pending || []).map(p => `${breakable(p)} (${waits})`)];
-    const facts = `<dl class="shipment-facts"><div class="is-wide"><dt>Address</dt><dd>${breakable(pathOf(last.url))}</dd></div><div class="is-wide"><dt>Owner</dt><dd>${last.owner ? breakable(last.owner) : 'Not recorded'}</dd></div><div class="is-wide"><dt>Admins</dt><dd>${admins.length ? admins.join(', ') : 'None yet'}</dd></div><div><dt>How it got here</dt><dd>${last.made === 'platform' ? 'Made by PragOptics' : 'Named by you'}</dd></div><div><dt>Since</dt><dd>${esc(D.fmtDate(last.at) || '')}</dd></div></dl>`;
+    // the facts show a ready site or a gone one, never one being made. Admins one per line; the ones still waiting are their
+    // own fact: on a ready site they were not added yet (tried again, then Needs Attention has them); a gone site's never were
+    const waiting = (last.pending || []).length ? `<div class="is-wide"><dt>${last.status === 'ready' ? 'Admins not added yet' : 'Admins never added'}</dt><dd>${people(last.pending)}</dd></div>` : '';
+    const facts = `<dl class="shipment-facts"><div class="is-wide"><dt>Address</dt><dd>${breakable(pathOf(last.url))}</dd></div><div class="is-wide"><dt>Owner</dt><dd>${last.owner ? breakable(last.owner) : 'Not recorded'}</dd></div><div class="is-wide"><dt>Admins</dt><dd>${people(last.admins)}</dd></div>${waiting}<div><dt>How it got here</dt><dd>${last.made === 'platform' ? 'Made by PragOptics' : 'Named by you'}</dd></div><div><dt>Since</dt><dd>${esc(D.fmtDate(last.at) || '')}</dd></div></dl>`;
     if (gone(last)) {
       const forget = can ? leadBtn('sp-forget', 'trash', st.busy === 'forget' ? 'Taking it off…' : 'Take it off this list', `data-url="${esc(last.url)}" ${st.busy ? 'disabled' : ''}`) : '';
       return card('a site is gone', `${statusBlock('alert', String(last.title || '').toUpperCase(), 'Gone from SharePoint', 'SharePoint no longer has this site. Taking it off this list touches only PragOptics: nothing is sent to SharePoint.', 'Gone')}${facts}${others}<div class="ev-key-row">${forget}${can ? leadBtn('sp-add', 'plus', 'Add a site') : ''}</div>${noteHtml}`);
