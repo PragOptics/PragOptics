@@ -139,6 +139,10 @@ test('leaving a field never repaints the card (the next click would land on a re
     assert.equal(sharePointChange({ target: els.spTitle }), true);
     assert.equal(painted, 0, 'no repaint');
     assert.equal(els.spAddrHint.innerHTML, 'bridgesindustrial.<wbr>sharepoint.<wbr>com/<wbr>sites/<wbr>Field<wbr>Ops');
+    // emptying the name empties it: it kept the last name, and the window would have made that site (the live check, 2026-12-18)
+    els.spTitle.value = '';
+    sharePointChange({ target: els.spTitle });
+    assert.equal(els.spAddrHint.innerHTML, 'bridgesindustrial.<wbr>sharepoint.<wbr>com/<wbr>sites/<wbr>Your<wbr>Site');
   } finally { globalThis.document = keep; }
   assert.equal(sharePointAction('not-ours', {}), false);
 });

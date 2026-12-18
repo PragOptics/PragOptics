@@ -212,8 +212,9 @@ function closeModal() { try { modal?.close(); } catch { /* already closed */ } m
 // ---- the presses -----------------------------------------------------------------------------------------------------
 function readForm() {
   const v = (id) => String(document.getElementById(id)?.value || '').trim();
-  if (st.mode === 'existing') st.address = v('spAddress'); else st.title = v('spTitle') || st.title;
-  if (document.getElementById('spAdmin')) st.admin = v('spAdmin');
+  // a field on the card is read as it is, empty too: emptying the name kept the last one, and the window would have made
+  // that site (the live check, 2026-12-18)
+  for (const [id, key] of [['spAddress', 'address'], ['spTitle', 'title'], ['spAdmin', 'admin']]) if (document.getElementById(id)) st[key] = v(id);
 }
 const post = (path, payload) => D.apiFetch(X.url(`${ENV_URL}/sharepoint${path}`, {}, 'live'), { method: 'POST', body: X.body(payload, 'live') });
 function say(text, bad = false) { st.note = text; st.noteBad = bad; }
