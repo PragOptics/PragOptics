@@ -19,8 +19,9 @@
        allows no inline script). Palette: css/tokens.css; leftovers:
        css/theme-light.css. -->
   <script src="./src/runtime/themeBoot.js"></script>
-  <!-- The start guard (2026-12-17): if the host fails to serve a file of the app, the page reloads once, then says so
-       with a Reload button instead of staying empty. A classic external script before the modules, as themeBoot.js is. -->
+  <!-- The start guard (2026-12-17): if the start, a stylesheet of the site, or a file the start needs fails to load, the
+       page reloads once, then says so with a Reload button instead of staying empty; it stands down once the start has
+       finished (startWatch.js, after bootstrap.js). A classic external script before the stylesheets and modules. -->
   <script src="./src/runtime/startGuard.js"></script>
 
   <title>PragOptics&trade;</title>
@@ -178,5 +179,6 @@
 
 
     <script type="module" src="./src/runtime/bootstrap.js"></script>
+    <script type="module" src="./src/runtime/startWatch.js"></script>
   </body>
 </html>
