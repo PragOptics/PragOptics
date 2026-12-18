@@ -22,6 +22,24 @@ test('every template file that draws a control has an area, and the guide covers
   assert.equal(facts.areas.reduce((n, a) => n + a.count, 0), facts.total, 'every control lands in one area');
 });
 
+test('a button drawn through the panel\'s helpers (leadBtn, iconBtn, stateLead, stateIcon) is a control with its name and action', () => {
+  // the cards draw most buttons through src/account/cards.js; the guide listed none of them until 2026-12-18 (the SharePoint
+  // card's Add an admin, Take it off this list and the rest were missing from the published guide)
+  const src = "`${leadBtn('sp-add', 'plus', 'Add a site')}${iconBtn({ ap: 'remove' }, 'trash', 'Remove the request', `data-req=\"${e(r.id)}\"`)}" +
+    "${stateLead({ ap: 'sharepoint-approve' }, 'check', r.kind === 'sharepoint.named' ? 'Approve' : 'Approve and make it', { out: busy, busyWord: 'Approving…' })}" +
+    "${leadBtn('sp-forget', 'trash', st.busy === 'forget' ? 'Taking it off…' : 'Take it off this list', `data-url=\"${esc(u)}\"`)}" +
+    "${stateIcon(refreshAction, 'refresh', 'Read again', { out: reading })}`" +
+    "; export function leadBtn(action, name, label) { return stateLead(action, name, label); }";
+  const found = controlsIn(src);
+  assert.deepEqual(found.map(c => [c.name, c.action, c.named]), [
+    ['Add a site', 'sp-add', true], ['Remove the request', 'remove', true], ['Approve or Approve and make it', 'sharepoint-approve', true],
+    ['Take it off this list', 'sp-forget', true], ['Read again', '', true]]);
+  assert.deepEqual(found.map(c => kindOf(c)), ['change', 'remove', 'decide', 'remove', 'look']);
+  // and the SharePoint card's own presses are in the published guide
+  const md = guideMarkdown(facts);
+  for (const name of ['Add an admin', 'Take it off this list', 'Approve PragOptics for SharePoint', 'Read this site']) assert.ok(md.includes(name), name);
+});
+
 test('every control on the site has an accessible name', () => {
   assert.deepEqual(facts.unnamed, []);
   // the scan sees a control without a name: an icon-only button, an icon-only link, an icon-only role="button"

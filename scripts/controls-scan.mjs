@@ -51,6 +51,86 @@ export function splitTemplate(s) {
   return { fixed, literals, hasExpr: inner.trim().length > 0, iconOnly };
 }
 
+/* THE PANEL'S BUTTON HELPERS (2026-12-18). leadBtn, iconBtn, stateLead and stateIcon (src/account/cards.js) draw a button
+ * from (action, icon, label, ...), so a card that draws its buttons through them has no <button> in its own text, and the
+ * guide listed none of them: the SharePoint card's Add an admin and Take it off this list, the Approvals page's Approve,
+ * and every other card's presses drawn the same way. Each call is read as the button it draws: its action from the first
+ * argument (a word, or { key: 'word' } for data-key-action), its name from the third (the words in it; a name drawn from
+ * the data is named so). The helpers' calls of each other inside cards.js (first argument: the parameter action) are not
+ * controls. */
+const HELPER = /(?<![\w$.])(leadBtn|iconBtn|stateLead|stateIcon)\(/g;
+function quoteEnd(t, j) { const q = t[j]; for (let k = j + 1; k < t.length; k++) { if (t[k] === '\\') { k++; continue; } if (t[k] === q || t[k] === '\n') return k; } return t.length; }
+function templateEnd(t, j) {
+  for (let k = j + 1; k < t.length; k++) {
+    if (t[k] === '\\') { k++; continue; }
+    if (t[k] === '`') return k;
+    if (t[k] === '$' && t[k + 1] === '{') {
+      let d = 1; k += 2;
+      while (k < t.length && d) { const c = t[k]; if (c === "'" || c === '"') k = quoteEnd(t, k); else if (c === '`') k = templateEnd(t, k); else if (c === '{') d++; else if (c === '}') d--; k++; }
+      k--;
+    }
+  }
+  return t.length;
+}
+/** The top-level arguments, as source text, of a call whose "(" ends just before i; null when the call never closes. */
+function callArgs(t, i) {
+  const args = []; let depth = 0, start = i;
+  for (let j = i; j < t.length; j++) {
+    const c = t[j];
+    if (c === "'" || c === '"') j = quoteEnd(t, j);
+    else if (c === '`') j = templateEnd(t, j);
+    else if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') { if (!depth) { args.push(t.slice(start, j).trim()); return args; } depth--; }
+    else if (c === ',' && !depth) { args.push(t.slice(start, j).trim()); start = j + 1; }
+  }
+  return null;
+}
+/** A template literal's words, each ${...} in it as a marker (\u0001) for a part drawn from the data. */
+function templateText(s) {
+  let out = '';
+  for (let k = 0; k < s.length; k++) {
+    if (s[k] === '\\') { out += s[k + 1] || ''; k++; continue; }
+    if (s[k] === '$' && s[k + 1] === '{') {
+      let d = 1; k += 2;
+      while (k < s.length && d) { const c = s[k]; if (c === "'" || c === '"') k = quoteEnd(s, k); else if (c === '`') k = templateEnd(s, k); else if (c === '{') d++; else if (c === '}') d--; k++; }
+      k--; out += '\u0001'; continue;
+    }
+    out += s[k];
+  }
+  return out;
+}
+/** The words a label expression can show: its strings and template literals, at any depth. Dropped: busy words when
+ *  there are others ("Taking it off…"), identifiers and class names ("refresh", "is-on"), status codes ("SERVE_FAILED"),
+ *  markup. A part drawn from the data reads "…" ("Withdraw the invite to …"). */
+function labelWords(expr) {
+  const found = [];
+  for (let j = 0; j < expr.length; j++) {
+    const c = expr[j];
+    if (c === "'" || c === '"') { const k = quoteEnd(expr, j); found.push(expr.slice(j + 1, k).replace(/\\(.)/g, '$1')); j = k; }
+    else if (c === '`') { const k = templateEnd(expr, j); found.push(templateText(expr.slice(j + 1, k))); j = k; }
+  }
+  const words = found.map(v => v.replace(/\s+/g, ' ').trim())
+    .filter(v => /[A-Za-z]{2}/.test(v) && !/^[a-z0-9_.:\-/]+$/.test(v) && !/^[A-Z][A-Z0-9_]{3,}$/.test(v) && !/[<>=]/.test(v));
+  const shown = words.filter(v => !/\u2026$/.test(v));
+  return [...new Set(shown.length ? shown : words)].map(v => v.replace(/\u0001/g, '\u2026').replace(/\s+/g, ' ').trim());
+}
+/** The buttons one template text draws through the helpers: { tag, name, named, action, hint, nav, at }. */
+export function helperControls(text) {
+  const out = []; let m;
+  HELPER.lastIndex = 0;
+  while ((m = HELPER.exec(text))) {
+    if (/function\s+$/.test(text.slice(Math.max(0, m.index - 12), m.index))) continue;   // a helper's own definition
+    const args = callArgs(text, m.index + m[0].length);
+    if (!args || args.length < 3 || args[0] === 'action') continue;
+    const act = /^(['"])([^'"]+)\1$/.exec(args[0]) || /^\{\s*[\w$]+\s*:\s*(['"])([^'"]+)\1\s*\}$/.exec(args[0]);
+    const action = act ? act[2] : '';
+    const words = labelWords(args[2]);
+    const name = words.join(' or ') || '(named from the data)';
+    out.push({ tag: 'button', name, named: true, action, hint: [name, action.replace(/-/g, ' ')].join(' '), nav: false, at: m.index });
+  }
+  return out;
+}
+
 /** Every control in one template text: { tag, name, named, action, hint, line }. */
 export function controlsIn(text) {
   const found = [];
@@ -78,6 +158,7 @@ export function controlsIn(text) {
     const hint = [name, literals.join(' '), action.replace(/-/g, ' '), id, literal(attr(c.attrs, 'title'))].join(' ');
     out.push({ tag: c.tag, name, named, action, hint, nav, at: c.at });
   }
+  out.push(...helperControls(text));
   out.sort((x, y) => x.at - y.at);
   return out.map(({ at, ...rest }) => ({ ...rest, line: text.slice(0, at).split('\n').length }));
 }

@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 506 controls in 73 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 805 controls in 79 template files.
 
 ## What an assistant never does on its own
 
@@ -183,17 +183,35 @@ Who: A signed-in person; the server checks their role on every press; the staff 
 |---|---|---|
 | Ask support | Change | Saves or sends something for the person; the page says what happened. |
 | Sign out | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Make this the primary address | Change | Saves or sends something for the person; the page says what happened. |
+| Remove this address (you confirm with a code) | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Set up mail | Change | Saves or sends something for the person; the page says what happened. |
+| Save name | Change | Saves or sends something for the person; the page says what happened. |
+| Remove the photo, back to the alien | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | (named from the data) | Change | Saves or sends something for the person; the page says what happened. |
+| Add this address (we email it a code) | Change | Saves or sends something for the person; the page says what happened. |
+| Add passkey | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Reset the authenticator: clears it and sets up a new one (for a new phone) | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Text a code to this number | Change | Saves or sends something for the person; the page says what happened. |
+| Save | Change | Saves or sends something for the person; the page says what happened. |
+| Change password | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Close my account | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Send a new code | Change | Saves or sends something for the person; the page says what happened. |
 | (named from the data) | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
-| Change password | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Verify again: texts a new code to this number | Change | Saves or sends something for the person; the page says what happened. |
+| Remove this number | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove this passkey (you confirm with your password) | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Finish subscribing or Subscribe | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Keep the add-on or Keep my current plan | Change | Saves or sends something for the person; the page says what happened. |
+| Remove at period end | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Update card or Add a card | Change | Saves or sends something for the person; the page says what happened. |
+| Save card | Change | Saves or sends something for the person; the page says what happened. |
 | Link order | Change | Saves or sends something for the person; the page says what happened. |
 | Sync Stripe webhooks | Change | Saves or sends something for the person; the page says what happened. |
 | Sync Stripe Connect webhook | Change | Saves or sends something for the person; the page says what happened. |
 | Sync Shippo webhooks | Change | Saves or sends something for the person; the page says what happened. |
 | Remove this alert | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Add an alert | Change | Saves or sends something for the person; the page says what happened. |
-| Save | Change | Saves or sends something for the person; the page says what happened. |
 | Finish close | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Save changes | Change | Saves or sends something for the person; the page says what happened. |
 | Suspend | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
@@ -209,9 +227,19 @@ Who: A signed-in person; the server checks their role on every press; the staff 
 | Refund | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Sync from Stripe | Change | Saves or sends something for the person; the page says what happened. |
 | Import into | Change | Saves or sends something for the person; the page says what happened. |
+| Email … | Change | Saves or sends something for the person; the page says what happened. |
+| Change your billing details | Change | Saves or sends something for the person; the page says what happened. |
+| Save billing details | Change | Saves or sends something for the person; the page says what happened. |
+| Submit for review | Change | Saves or sends something for the person; the page says what happened. |
+| Approve: list it for everyone | Decide | Decides on someone else's request. The person decides. |
+| Reject: send it back with a reason the builder reads | Decide | Decides on someone else's request. The person decides. |
+| Send review email to the configured reviewers | Change | Saves or sends something for the person; the page says what happened. |
+| Retract the review request | Change | Saves or sends something for the person; the page says what happened. |
+| Remove this build and its files | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Send it back with this reason | Decide | Decides on someone else's request. The person decides. |
 | Send report | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Available; Cancel; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy every minted code; Copy the raw inventory as plain text; Done; Download invoice as a PDF …; Dry run; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Labeled; List; Manage …; Mint codes; Open community standards; Paid; Reactivate; Read it again or Read it with the AI; Reconcile; Reopen; Report an anomaly; Run now; Search all accounts; Shipped; Snapshot row from; Switch environment; the warranty page; Unfreeze phone changes; View invoice ….
+Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Apply changes; Available; Cancel; Cancel at period end; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy; Copy every minted code; Copy the account id; Copy the account id of …; Copy the raw inventory as plain text; Count the owners; Done; Download invoice as a PDF …; Dry run; Enter the code we emailed to it; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Keep them as they are; Labeled; List; Manage …; Mint codes; Never mind; Not now; it stays on the Licensing tab; Open Billing; Open community standards; Paid; Reactivate; Read Azure spend again; Read it again or Read it with the AI; Reconcile; Redeem warranty; Refresh; Reopen; Report an anomaly; Resume; Resume redemption; Run now; Search all accounts; Shipped; Show … more; Snapshot row from; Switch environment; the warranty page; Try again; Unfreeze phone changes; View invoice …; What changed against the version on the board.
 
 ### Home (everything the environment holds, with the way in)
 
@@ -221,14 +249,23 @@ Who: A signed-in person; the server checks their role on every press. How it wor
 |---|---|---|
 | Remove for good? | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Remove | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Start a project | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: Approvals Decide; Keep; Manage environment; Open in the studio …; Open site; Show projects in …; waiting for you.
+Controls that only show or open something: Approvals Decide; Keep; Manage environment; Open in the studio; Open in the studio …; Open site; Show projects in …; Studio home; waiting for you.
 
 ### Approvals (decisions waiting on the team)
 
 Who: The team in view; never an agent.
 
-Controls that only show or open something: Licensing, Requests for you.
+| Control | Kind | What the press does |
+|---|---|---|
+| Approve and save or Approve | Decide | Decides on someone else's request. The person decides. |
+| Decline | Decide | Decides on someone else's request. The person decides. |
+| Approve or Approve and make it | Decide | Decides on someone else's request. The person decides. |
+| Approve | Decide | Decides on someone else's request. The person decides. |
+| Reject | Decide | Decides on someone else's request. The person decides. |
+
+Controls that only show or open something: Licensing, Requests for you; Open the row on the Data card; Refresh.
 
 ### Environment and its cards (data, sites, domains, files, connections, keys, variables, bandwidth, shipping, SharePoint)
 
@@ -236,29 +273,83 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 
 | Control | Kind | What the press does |
 |---|---|---|
+| Set up a sandbox | Change | Saves or sends something for the person; the page says what happened. |
+| Set it up now | Change | Saves or sends something for the person; the page says what happened. |
+| Finish setup or Set up storage | Change | Saves or sends something for the person; the page says what happened. |
+| Approve | Decide | Decides on someone else's request. The person decides. |
+| Reject | Decide | Decides on someone else's request. The person decides. |
+| Remove this row | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Save the rows | Change | Saves or sends something for the person; the page says what happened. |
+| Set the limit | Change | Saves or sends something for the person; the page says what happened. |
+| Add AI credit | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Pay | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Take it off ? Press again to confirm. … | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Take it off this domain (it stays published at its own address) | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Try again or Check | Change | Saves or sends something for the person; the page says what happened. |
+| Put it live | Change | Saves or sends something for the person; the page says what happened. |
+| Copy the transfer code | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Link | Change | Saves or sends something for the person; the page says what happened. |
+| Manage its DNS here | Change | Saves or sends something for the person; the page says what happened. |
+| Add | Change | Saves or sends something for the person; the page says what happened. |
+| Close the domain setup | Change | Saves or sends something for the person; the page says what happened. |
+| Add a domain | Change | Saves or sends something for the person; the page says what happened. |
 | I already own a domain Point a domain you have at PragOptics. Add one record to prove it is yours. | Change | Saves or sends something for the person; the page says what happened. |
 | I need a domain Search a name, see the registrar's price with no markup, and register it in your name. | Change | Saves or sends something for the person; the page says what happened. |
+| Edit the registrant | Change | Saves or sends something for the person; the page says what happened. |
+| Save and try again or Hold … and register | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Create a new account or Choose a different account | Change | Saves or sends something for the person; the page says what happened. |
 | Save store name | Change | Saves or sends something for the person; the page says what happened. |
 | Remove? The credential is deleted and anything using it stops. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Enable SharePoint publishing | Change | Saves or sends something for the person; the page says what happened. |
+| Sync products | Change | Saves or sends something for the person; the page says what happened. |
+| Remove this connection | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Copy the link | Change | Saves or sends something for the person; the page says what happened. |
+| Set up Stripe | Change | Saves or sends something for the person; the page says what happened. |
+| Connect your Twilio account | Change | Saves or sends something for the person; the page says what happened. |
+| Connect your Printful store | Change | Saves or sends something for the person; the page says what happened. |
+| Connect Microsoft 365 | Change | Saves or sends something for the person; the page says what happened. |
+| Install on GitHub | Change | Saves or sends something for the person; the page says what happened. |
+| Sign in at Google | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Connect | Change | Saves or sends something for the person; the page says what happened. |
+| Save or Set up the archive | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Archive now | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Revoke? Every call with it stops. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Revoke this key | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Make a key | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Buy this label | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Attach | Change | Saves or sends something for the person; the page says what happened. |
 | I manage this store Open the approval link, sign in to Shopify, and approve PragOptics for your store. | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
 | My supplier manages it Get a secure link to send them. They approve on their own store, and this connects the moment they do. | Decide | Decides on someone else's request. The person decides. |
 | Save the card | Change | Saves or sends something for the person; the page says what happened. |
 | Add a card for renewals | Change | Saves or sends something for the person; the page says what happened. |
+| Pause | Change | Saves or sends something for the person; the page says what happened. |
+| Resume | Change | Saves or sends something for the person; the page says what happened. |
+| Import … | Change | Saves or sends something for the person; the page says what happened. |
 | Save | Change | Saves or sends something for the person; the page says what happened. |
 | Rename | Change | Saves or sends something for the person; the page says what happened. |
-| Remove | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Save to your vault | Change | Saves or sends something for the person; the page says what happened. |
+| Edit this profile | Change | Saves or sends something for the person; the page says what happened. |
 | Remove? Its records stay in the Data card. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove this profile | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| New document profile | Change | Saves or sends something for the person; the page says what happened. |
+| Another field | Change | Saves or sends something for the person; the page says what happened. |
+| Save or Make the profile | Change | Saves or sends something for the person; the page says what happened. |
+| Remove this field | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Pay as you go | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Save the cap | Change | Saves or sends something for the person; the page says what happened. |
+| Ask for a reset | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Change recipient | Change | Saves or sends something for the person; the page says what happened. |
 | Place selected supplier order | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Refund? Press again to confirm. | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Refund this label | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Approve PragOptics for SharePoint | Decide | Decides on someone else's request. The person decides. |
+| Take it off this list | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Add a site | Change | Saves or sends something for the person; the page says what happened. |
+| Add an admin | Change | Saves or sends something for the person; the page says what happened. |
 | Make the site | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Cancel; Change store name or Name store; Check store name; Close; Collapse all; Continue; Copy; Copy tracking; en-US; Expand all; How this forecast works; its own address; Live; Load earlier labels; More storage; Not now or Close; Not yet; Open; Open …; Open billing details; Open Printful store settings; Open site; Open the site; Open the Studio at ? Press again to confirm. …; Open this image in a new tab; OpenStreetMap contributors; Press again to confirm. …; Print; Refresh tracking; Review selected order; Sandbox; See plans; Show the other; Use this account; Use this project; View journey; We already have a dealership or fulfillment agreement.
+Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Build an app from this table; Cancel; Cancel publishing approval; Change store name or Name store; Check; Check again; Check now; Check status or Test the credential; Check store name; Check tracking; Close; Collapse all; Confirm the hold or Confirm payment; Continue; Copy; Copy as JSON; Copy dealership question; Copy the key; Copy tracking; Download; Download everything in this environment as one file; en-US; Expand all; Find a supplier by brand or product; Fix the contact; Get rates; Hand DNS back; Hide the records or Show the records; How this forecast works; I did it; its own address; Keep it; Keep read-only access; Live; Load all; Load earlier labels; More storage; Name them; Next 50 rows; Not now; Not now or Close; Not yet; Open; Open …; Open billing details; Open GitHub to create a repository; Open in a new tab; Open Licensing; Open Printful store settings; Open site; Open the label PDF; Open the record in the Data card; Open the site; Open the Studio; Open the Studio at ? Press again to confirm. …; Open the Studio at this domain instead; Open the table in the Data card; Open this image in a new tab; OpenStreetMap contributors; Pick the project that pays; Press again to confirm. …; Print; Read … or Read the picked files; Read the repositories the app can reach again; Read this site; Refresh; Refresh tracking; Register another; Reload the rows; Review selected order; Review supplier order; Sandbox; Search; See plans; See what will happen; Show me what will be made; Show the other; Switch to PragOptics; Test this connection (not billed); Try again; Try another; Try Shopify setup again; Unlink: manage its records yourself again; Use in Studio; Use this account; Use this project; Use this table in a project; Verify; View journey; View rows; We already have a dealership or fulfillment agreement.
 
 ### AI (the environment's assistants and AI agents)
 
@@ -266,19 +357,57 @@ Who: Members of the team in view. How it works: [docs/explain/ai.md](https://pra
 
 | Control | Kind | What the press does |
 |---|---|---|
+| Edit this agent | Change | Saves or sends something for the person; the page says what happened. |
 | Remove? Its reports stay in the Data card. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove this agent | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| New AI Agent | Change | Saves or sends something for the person; the page says what happened. |
+| Save or Make the agent | Change | Saves or sends something for the person; the page says what happened. |
+
+Controls that only show or open something: Cancel; Keep it; Open the report in the Data card; Run now.
 
 ### Team (members, roles and invitations)
 
 Who: The team's members; the owner and admins manage it. How it works: [docs/explain/team.md](https://pragoptics.com/docs/explain/team.md).
 
-Controls that only show or open something: Refresh; See plans; userPlus.
+| Control | Kind | What the press does |
+|---|---|---|
+| Rename the team or Name the team | Change | Saves or sends something for the person; the page says what happened. |
+| Leave this team | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Save the name | Change | Saves or sends something for the person; the page says what happened. |
+| Remove from the team | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Leave the team | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Cap … under the plan | Change | Saves or sends something for the person; the page says what happened. |
+| Suspend …: they stay on the team but cannot use it until restored | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove the agent role from … or Make … an agent | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove … from the team | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Save the cap | Change | Saves or sends something for the person; the page says what happened. |
+| Invite | Change | Saves or sends something for the person; the page says what happened. |
+| Withdraw the invite to … | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Copy the link | Change | Saves or sends something for the person; the page says what happened. |
+| Real orders are on for …: turn them off or Turn on real orders for …: its orders are placed at Pax8 and billed to PragOptics | Change | Saves or sends something for the person; the page says what happened. |
+| Start licensing over for …: clears its licensing account link, agreement, tenant name and test-lane lines so the wizard starts at step one; refused while a real Pax8 subscription is live | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+
+Controls that only show or open something: Back to the plan limit; Cancel; Community standards; Keep the role or Keep them; Move to viewer; Refresh; Repair: run provisioning; Restore …; See plans; Stay; Try again; userPlus.
 
 ### Licensing and mail (Microsoft 365 licenses and mailboxes)
 
 Who: Members and above; viewers never see it. How it works: [docs/explain/licensing.md](https://pragoptics.com/docs/explain/licensing.md).
 
-Controls that only show or open something: admin.microsoft.com; Go to your domain step; Microsoft Customer Agreement; open the site; Profile; See the plans; the Licensing tab, Mailers.
+| Control | Kind | What the press does |
+|---|---|---|
+| Create licensing account | Change | Saves or sends something for the person; the page says what happened. |
+| New mailer | Change | Saves or sends something for the person; the page says what happened. |
+| Change the tenant | Change | Saves or sends something for the person; the page says what happened. |
+| Copy the password | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Sign in to your mailbox | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
+| Finish setup or Set up Microsoft 365 | Change | Saves or sends something for the person; the page says what happened. |
+| Change who … tells | Change | Saves or sends something for the person; the page says what happened. |
+| Save | Change | Saves or sends something for the person; the page says what happened. |
+| Change what … sends and who decides | Change | Saves or sends something for the person; the page says what happened. |
+| Close or Set the look of …'s mail | Change | Saves or sends something for the person; the page says what happened. |
+| Save the look | Change | Saves or sends something for the person; the page says what happened. |
+
+Controls that only show or open something: admin.microsoft.com; Back to the website's look; Change the name; Close; Close without adding; Copy …; Copy my sign-in and open Microsoft; Copy the record; Copy your address; Go to your domain step; I have kept it: hide it; Keep it as it is; Keep it waiting; Keep my look; Microsoft Customer Agreement; Not now; open the site; Preview again or Show a preview; Profile; Read again; See the plans; Show … more; the Licensing tab, Mailers.
 
 ### Live Agents (bringing a real person in, and the agents' desk)
 
@@ -286,9 +415,17 @@ Who: The account asking for help; the desk is for platform staff and rostered Li
 
 | Control | Kind | What the press does |
 |---|---|---|
+| Request agent support | Change | Saves or sends something for the person; the page says what happened. |
+| Withdraw request | Change | Saves or sends something for the person; the page says what happened. |
+| Accept this rate | Decide | Decides on someone else's request. The person decides. |
+| Set the spend cap | Change | Saves or sends something for the person; the page says what happened. |
+| Add to balance | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Start working | Change | Saves or sends something for the person; the page says what happened. |
+| Save my price | Change | Saves or sends something for the person; the page says what happened. |
 | Pay | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Remove the agent badge | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 
-Controls that only show or open something: Cancel; Continue; Show earlier cases.
+Controls that only show or open something: Cancel; Continue; Mark it done; Open this environment; Show earlier cases; Stop and log time; Take it.
 
 ### Staff desks (orders, shipping, conduct, interest, needs attention, platform lists, arrivals, review access)
 
@@ -298,10 +435,13 @@ Who: Platform staff only. How it works: [docs/explain/needs-attention.md](https:
 |---|---|---|
 | Buy label | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Refund | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Take down | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Suspend for the community standards | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Reset this month's bandwidth for …: it counts from now…; the plan and its allowance stay as they are | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Save review expiry | Change | Saves or sends something for the person; the page says what happened. |
 | Revoke review access | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 
-Controls that only show or open something: Acknowledge; Acknowledge all; Done; Open; Print; Receipt; Show the other.
+Controls that only show or open something: Acknowledge; Acknowledge all; Allow publishing again; Allow publishing again on …; Close for cause; Done; Lift the suspension; Open; Print; Receipt; Refresh; Show the other; Take every site down (live and sandbox).
 
 ## About this guide
 
