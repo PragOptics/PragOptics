@@ -4884,6 +4884,8 @@ export function bindEnvironmentActions(deps) {
   });
 
   document.addEventListener('input', (e) => {
+    // the SharePoint card's address line follows the name as it is typed, not only when the field is left (the live walk, 2026-12-18)
+    if (sharePointChange(e)) return;
     if (e.target.id === 'evPrintfulStoreName') ev.connDraft.printfulName = e.target.value;
     if (String(e.target.id || '').startsWith('evPrintfulName-')) ev.connDraft.printfulNames = { ...ev.connDraft.printfulNames, [e.target.id.slice('evPrintfulName-'.length)]: e.target.value };
   });

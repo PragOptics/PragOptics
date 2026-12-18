@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { setSharePointContext, resetSharePoint, loadSharePoint, sharePointHtml, sharePointAction, sharePointChange } from '../src/account/sharePointCard.js';
+import { setSharePointContext, resetSharePoint, loadSharePoint, sharePointHtml, sharePointAction, sharePointChange, makeSite } from '../src/account/sharePointCard.js';
 
 globalThis.document = globalThis.document || { getElementById: () => null };
 const esc = (x) => String(x ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -184,4 +184,32 @@ test('a site being made, and one gone from SharePoint, are rows marked by the pl
   assert.match(making, /<span class="lic-state is-pending">Being made<\/span>[\s\S]*Making the site/);
   const gone = await card({ answer: { check: READY, sites: [SITE({ status: 'not-found' })], ...OWNER } });
   assert.match(gone, /<span class="lic-state is-bad">Gone from SharePoint<\/span>/);
+});
+
+test('found on the live walk of 2026-12-18: the address follows the name as it is typed; a site made says when it is ready; the next form starts with no name; naming a site already on the list says so', async () => {
+  // the Environment tab hands typing to the card, not only leaving the field (the address read .../sites/YourSite while the name was typed)
+  const env = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8');
+  assert.match(env, /addEventListener\('input', \(e\) => \{\s*(\/\/[^\n]*\s*)?if \(sharePointChange\(e\)\) return;/);
+  const ctx = (apiFetch) => setSharePointContext({ escapeHtml: esc, fmtDate: String, friendlyError: (_e, s) => s, apiFetch },
+    { url: (p) => p, body: (o) => JSON.stringify(o), myRole: () => 'owner', lane: () => 'live', view: () => ({ tenant: { name: 'Bridges Industrial Scheduling' } }) });
+  // a site SharePoint made ready at once: the card said "SharePoint is making the site." under two Ready sites
+  const sites = [SITE()];
+  resetSharePoint();
+  ctx(async (_url, o) => { if (o?.method === 'POST') { sites.push(SITE({ url: 'https://bridgesindustrial.sharepoint.com/sites/WalkTest', title: 'Walk Test' })); return { ok: true, site: sites[1] }; } return { check: READY, sites: [...sites], ...OWNER }; });
+  await loadSharePoint();
+  await makeSite();
+  const after = sharePointHtml();
+  assert.match(after, /Made\. The site is ready\./);
+  assert.doesNotMatch(after, /SharePoint is making the site/);
+  // the next Add a site starts with no name (it offered the name of the site just made, which would collide)
+  sharePointAction('sp-add', {});
+  assert.match(sharePointHtml(), /id="spTitle" type="text" maxlength="120" value=""/);
+  // naming a site already on the list: it said "Read and added", though nothing was read or added
+  const listed = SITE();
+  resetSharePoint();
+  ctx(async (_url, o) => (o?.method === 'POST' ? { ok: true, site: listed } : { check: READY, sites: [listed], ...OWNER }));
+  await loadSharePoint();
+  sharePointAction('sp-name', {});
+  for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
+  assert.match(sharePointHtml(), /That site is already on this list\./);
 });

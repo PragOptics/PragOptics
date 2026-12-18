@@ -49,12 +49,17 @@ const STATE = { ready: ['is-verified', 'Ready'], provisioning: ['is-pending', 'B
 // the read is for members and above (functions/environmentSharePoint.js, minRole member); a viewer or guest is not sent one
 const READS = new Set(['owner', 'admin', 'agent', 'developer', 'member']);
 
+const MAKING = 'SharePoint is making the site.';
+
 export async function loadSharePoint() {
   if (X.lane() !== 'live' || !READS.has(String(X.myRole() || '').toLowerCase())) { st.hidden = true; return paintSharePoint(); }
   try {
     st.data = await D.apiFetch(X.url(`${ENV_URL}/sharepoint`, {}, 'live'));
     st.hidden = false;
-    if (!st.title) st.title = envName();
+    // the business's name is offered for the first site only: once there are sites, it could be one of theirs
+    if (!st.title && !(st.data?.sites || []).length) st.title = envName();
+    // a site made ready at once, or one that has finished: the card says so, never "is making" under a Ready site
+    if (st.note === MAKING && !(st.data?.sites || []).some(s => s.status === 'provisioning')) say('Made. The site is ready.');
   } catch (ex) {
     // a lane that does not answer this yet, or a role the read refuses, shows nothing; any other failure is said on the card
     st.hidden = ex?.status === 404 || ex?.status === 403;
@@ -221,19 +226,25 @@ async function previewSite() {
     modal = openModal('evSharePointPreview', previewHtml(r.preview), { focus: '[data-sp-modal="close"]', onClick: (ev) => { const a = ev.target.closest('[data-sp-modal]')?.dataset.spModal; if (a === 'close') closeModal(); if (a === 'make') void makeSite(); }, onKey: (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); closeModal(); } } });
   } catch (ex) { st.busy = ''; say(errText(ex, 'The site could not be checked.'), true); paintSharePoint(); }
 }
-async function makeSite() {
+/** The window's Make the site (exported for its test). */
+export async function makeSite() {
   const done = modal ? busy(modal.$('[data-sp-modal="make"]'), 'Making…') : () => {};
   try {
     await post('/sites', { title: st.title, kind: st.kind });
-    closeModal(); st.adding = false; st.open = ''; say('SharePoint is making the site.');
+    // the next Add a site starts with no name: the one just made would collide
+    closeModal(); st.adding = false; st.open = ''; st.title = ''; say(MAKING);
     await loadSharePoint();
   } catch (ex) { done(); closeModal(); say(errText(ex, 'The site could not be made.'), true); paintSharePoint(); }
 }
 async function nameSite() {
   readForm(); st.busy = 'name'; say(''); paintSharePoint();
   try {
-    await post('/named', { address: st.address });
-    st.busy = ''; st.adding = false; st.open = ''; say('Read and added. PragOptics may now work in that site.');
+    // a site already on the list is answered as it is, with nothing read or added: said so (the live walk, 2026-12-18)
+    const before = new Set((st.data?.sites || []).map(s => s.url));
+    const r = await post('/named', { address: st.address });
+    const already = !!r?.site && before.has(r.site.url);
+    st.busy = ''; st.adding = false; st.open = r?.site?.url || ''; st.address = '';
+    say(already ? 'That site is already on this list.' : 'Read and added. PragOptics may now work in that site.');
     await loadSharePoint(); return;
   } catch (ex) { st.busy = ''; say(errText(ex, 'That site could not be read.'), true); }
   paintSharePoint();
