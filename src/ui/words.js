@@ -26,5 +26,9 @@ export function dayWord(iso) {
   return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
 }
 
+/** An address (a web address, a host) made safe for HTML, which a phone may break after a dot or a slash and never inside a
+ *  name: a narrow column otherwise splits "bridgesindustrial.sharepoint.c|om" (the Approvals page on a phone, 2026-12-18). */
+export function addressHtml(s) { return esc(s).replace(/([./])/g, '$1<wbr>'); }
+
 /** "1 owner", "3 owners". */
 export function countWord(n, one, many) { return `${n} ${n === 1 ? one : many}`; }

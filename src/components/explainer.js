@@ -35,6 +35,7 @@ const DOCS = {
   variables:   { title: 'Environment variables' },
   domains:     { title: 'Connecting a domain' },
   licensing:   { title: 'Licenses and mailboxes' },
+  sharepoint:  { title: 'SharePoint sites' },
   'live-agents': { title: 'Live agents, not AI' },
   'agent-desk': { title: 'Being a live agent' },
   'agent-admin': { title: 'Running live agents' },

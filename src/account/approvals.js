@@ -23,7 +23,7 @@ import { PRAG_API_BASE } from '../runtime/config.js';
 import { explainLink } from '../components/explainer.js';
 import { ico, leadBtn, iconBtn, cardHtml as sharedCard, initCards, stateLead } from './cards.js';
 import { groupsOf, totals, itemLines, groupSummary, groupWords, cannotDecideWords, scopeWords } from './approvalGroups.js';
-import { countWord } from '../ui/words.js';
+import { countWord, addressHtml } from '../ui/words.js';
 import { accountSelection } from '../runtime/accountContext.js';
 
 const URL_BASE = `${PRAG_API_BASE}/environment/approvals`;
@@ -137,15 +137,16 @@ function sharePointRequestsCard() {
   const e = D.escapeHtml;
   const list = (ap.sharepoint || []).filter(r => r.status === 'PENDING');
   if (!list.length) return '';
+  // a phone breaks the address after a dot or a slash, never inside a name (the card's address line does the same)
   const what = r => r.kind === 'sharepoint.named'
-    ? `${r.requestedBy.email || 'Someone'} asks that PragOptics may work in ${r.payload.address}`
-    : `${r.requestedBy.email || 'Someone'} asks for the SharePoint site “${r.payload.title}”, a ${r.payload.siteKind === 'communication' ? 'communication' : 'team'} site owned by ${r.payload.owner}`;
+    ? `${e(r.requestedBy.email || 'Someone')} asks that PragOptics may work in ${addressHtml(r.payload.address)}`
+    : e(`${r.requestedBy.email || 'Someone'} asks for the SharePoint site “${r.payload.title}”, a ${r.payload.siteKind === 'communication' ? 'communication' : 'team'} site their own account will own`);
   const items = list.map(r => {
     const busy = ap.busy === `sharepoint|${r.id}`;
     const acts = r.canDecide ? `
       ${stateLead({ ap: 'sharepoint-approve' }, 'check', r.kind === 'sharepoint.named' ? 'Approve' : 'Approve and make it', { out: busy && ap.busyTo === 'approved', busyWord: 'Approving…' }, `data-req="${e(r.id)}"`)}
       ${stateLead({ ap: 'sharepoint-decline' }, 'x', 'Decline', { out: busy && ap.busyTo === 'declined', busyWord: 'Declining…' }, `data-req="${e(r.id)}"`)}` : '<span class="lic-hint">Waiting for the owner. You get an email.</span>';
-    return `<li class="ap-item" data-req-row="${e(r.id)}"><div class="ap-item-head"><p class="ap-item-t">${e(what(r))}</p><p class="ap-item-meta"><span class="adm-muted">${e(D.fmtDate(r.createdAt))}</span></p></div><div class="act-row ap-acts">${acts}</div></li>`;
+    return `<li class="ap-item" data-req-row="${e(r.id)}"><div class="ap-item-head"><p class="ap-item-t">${what(r)}</p><p class="ap-item-meta"><span class="adm-muted">${e(D.fmtDate(r.createdAt))}</span></p></div><div class="act-row ap-acts">${acts}</div></li>`;
   }).join('');
   const deciding = list.filter(r => r.canDecide).length;
   return card({ key: 'sharepoint-requests', icon: 'layers', title: 'SharePoint', summary: e(`${countWord(list.length, 'request', 'requests')}${deciding ? `, ${deciding} for you to decide` : ''}`), open: true,

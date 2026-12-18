@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {accountSelection} from '../src/runtime/accountContext.js';
+import {addressHtml} from '../src/ui/words.js';
 
 const source=(await readFile(new URL('../src/account/approvals.js',import.meta.url),'utf8')).replace(/^import .*;\r?$/gm,'').replace(/export (async )?function/g,'$1function');
 function harness({team='own',lane='sandbox'}={}){
@@ -9,7 +10,7 @@ function harness({team='own',lane='sandbox'}={}){
   const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
   const host={innerHTML:''},requests=[];let pending=[];
   const deps={escapeHtml:String,fmtDate:String,friendlyError:(_e,s)=>s,apiFetch:(url,options={})=>{requests.push({url,options});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
-  const bindings={PRAG_API_BASE:'https://platform.test/api/v1',accountSelection,sessionStorage:storage,document:{getElementById:()=>host},location:{hash:''},initCards(){},explainLink:()=>'',groupsOf:d=>d.groups||[],totals:()=>({waiting:0}),stateLead:()=>'',sharedCard:()=>'',countWord:n=>String(n)};
+  const bindings={PRAG_API_BASE:'https://platform.test/api/v1',accountSelection,addressHtml,sessionStorage:storage,document:{getElementById:()=>host},location:{hash:''},initCards(){},explainLink:()=>'',groupsOf:d=>d.groups||[],totals:()=>({waiting:0}),stateLead:()=>'',sharedCard:()=>'',countWord:n=>String(n)};
   const api=Function(...Object.keys(bindings),source+';return {renderApprovals,decide,load,state:()=>ap};')(...Object.values(bindings));
   return {...api,host,requests,storage,render:()=>api.renderApprovals({innerHTML:''},deps),resolve:(i,data={groups:[],canDecide:true})=>pending[i].resolve(data)};
 }
@@ -47,7 +48,7 @@ test('Studio work rides on the one approvals read: deciders get Approve and Decl
   const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
   const host={innerHTML:''},requests=[];let pending=[];
   const deps={escapeHtml:String,fmtDate:String,friendlyError:(_e,s)=>s,apiFetch:(url,options={})=>{requests.push({url,options});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
-  const bindings={PRAG_API_BASE:'https://platform.test/api/v1',accountSelection,sessionStorage:storage,document:{getElementById:()=>host},location:{hash:''},initCards(){},explainLink:()=>'',groupsOf:d=>d.groups||[],totals:()=>({waiting:0}),
+  const bindings={PRAG_API_BASE:'https://platform.test/api/v1',accountSelection,addressHtml,sessionStorage:storage,document:{getElementById:()=>host},location:{hash:''},initCards(){},explainLink:()=>'',groupsOf:d=>d.groups||[],totals:()=>({waiting:0}),
     stateLead:(a,_i,label,_s,extra='')=>`<button data-ap-action="${Object.values(a)[0]}" ${extra}>${label}</button>`,sharedCard:o=>`<section>${o.title}|${o.summary}|${o.body}</section>`,countWord:(n,a,b)=>`${n} ${n===1?a:b}`};
   const api=Function(...Object.keys(bindings),source+';return {renderApprovals,decideStudio,state:()=>ap};')(...Object.values(bindings));
   const view=api.renderApprovals({innerHTML:''},deps);
@@ -72,7 +73,7 @@ test('SharePoint requests ride on the one approvals read: the owner gets Approve
   const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
   const host={innerHTML:''},requests=[];let pending=[];
   const deps={escapeHtml:String,fmtDate:String,friendlyError:(_e,s)=>s,apiFetch:(url,options={})=>{requests.push({url,options});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
-  const bindings={PRAG_API_BASE:'https://platform.test/api/v1',accountSelection,sessionStorage:storage,document:{getElementById:()=>host},location:{hash:''},initCards(){},explainLink:()=>'',groupsOf:d=>d.groups||[],totals:()=>({waiting:0}),
+  const bindings={PRAG_API_BASE:'https://platform.test/api/v1',accountSelection,addressHtml,sessionStorage:storage,document:{getElementById:()=>host},location:{hash:''},initCards(){},explainLink:()=>'',groupsOf:d=>d.groups||[],totals:()=>({waiting:0}),
     stateLead:(a,_i,label,_s,extra='')=>`<button data-ap-action="${Object.values(a)[0]}" ${extra}>${label}</button>`,sharedCard:o=>`<section>${o.title}|${o.summary}|${o.body}</section>`,countWord:(n,a,b)=>`${n} ${n===1?a:b}`};
   const api=Function(...Object.keys(bindings),source+';return {renderApprovals,decideSharePoint,state:()=>ap};')(...Object.values(bindings));
   const waiting=[
@@ -84,9 +85,10 @@ test('SharePoint requests ride on the one approvals read: the owner gets Approve
   await view;
   assert.match(host.innerHTML,/SharePoint\|2 requests, 1 for you to decide/);
   assert.match(host.innerHTML,/acct-tag is-pending">2 waiting</,"the head counts them; never nothing waiting above them");
-  assert.match(host.innerHTML,/sam@x\.test asks for the SharePoint site “Ops Board”, a team site owned by cam@x\.test/);
+  assert.match(host.innerHTML,/sam@x\.test asks for the SharePoint site “Ops Board”, a team site their own account will own/);
   assert.match(host.innerHTML,/data-ap-action="sharepoint-approve" data-req="s1">Approve and make it</);
-  assert.match(host.innerHTML,/me@x\.test asks that PragOptics may work in https:\/\/x\.sharepoint\.com\/sites\/Operations[\s\S]*Waiting for the owner/);
+  // on a phone the address breaks only after a slash, never inside a name
+  assert.match(host.innerHTML,/me@x\.test asks that PragOptics may work in https:\/<wbr>\/<wbr>x\.<wbr>sharepoint\.<wbr>com\/<wbr>sites\/<wbr>Operations<\/p>[\s\S]*Waiting for the owner/);
   assert.doesNotMatch(host.innerHTML,/data-req="s2">Approve/,'no buttons where the person may not decide');
   // approved before the tenant approved SharePoint: refused, still waiting; the reason stays on the page after it reads again
   let decision=api.decideSharePoint('s1',true);
@@ -106,7 +108,7 @@ function liveOwner(){
   const storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
   const host={innerHTML:''},requests=[],pending=[];
   const deps={escapeHtml:String,fmtDate:String,friendlyError:(_e,s)=>s,apiFetch:(url,options={})=>{requests.push({url,options});return new Promise((resolve,reject)=>pending.push({resolve,reject}));}};
-  const bindings={PRAG_API_BASE:'https://platform.test/api/v1',accountSelection,sessionStorage:storage,document:{getElementById:()=>host},location:{hash:''},initCards(){},explainLink:()=>'',groupsOf:d=>d.groups||[],totals:()=>({waiting:0}),
+  const bindings={PRAG_API_BASE:'https://platform.test/api/v1',accountSelection,addressHtml,sessionStorage:storage,document:{getElementById:()=>host},location:{hash:''},initCards(){},explainLink:()=>'',groupsOf:d=>d.groups||[],totals:()=>({waiting:0}),
     stateLead:(a,_i,label,_s,extra='')=>`<button data-ap-action="${Object.values(a)[0]}" ${extra}>${label}</button>`,sharedCard:o=>`<section>${o.title}|${o.summary}|${o.body}</section>`,countWord:(n,a,b)=>`${n} ${n===1?a:b}`};
   const api=Function(...Object.keys(bindings),source+';return {renderApprovals,decide,decideStudio,state:()=>ap};')(...Object.values(bindings));
   return {api,host,requests,pending,render:()=>api.renderApprovals({innerHTML:''},deps)};

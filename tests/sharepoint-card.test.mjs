@@ -1,11 +1,14 @@
 // tests/sharepoint-card.test.mjs: the SharePoint card on the Environment tab (src/account/sharePointCard.js), PO-0141,
-// 2026-12-17. The mockup Cameron approved ("YEA LIKE THAT") was built from the platform's own parts; the card uses the
-// same ones: the Licensing wizard's choice cards, checklist and labelled fields, and the Shipping tracking's status block,
-// progress strip and facts. It shows nothing on a lane that does not answer, and on the sandbox lane; it never offers a
-// delete; the owner (or a role with the switch) presses, anyone else asks the owner. Run: node --test tests/
+// 2026-12-17 and 2026-12-18. Built from the platform's own parts (the Licensing wizard's choice cards, checklist and labelled
+// fields; the Shipping tracking's status block, progress strip and facts). Who sees what (Cameron 2026-12-18: "it doesn't
+// mean they should see the ability to do this anyway, if they dont have the role"): the owner and roles with "Make and name
+// SharePoint sites" get the controls; everyone else reads the sites, with nothing to press. The maker's own account owns a
+// site; the owner's account and the Global Administrators become its admins; the owner adds another admin; a site gone
+// from SharePoint can be taken off the list. Its explainer is docs/explain/sharepoint.md. Run: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setSharePointContext, resetSharePoint, loadSharePoint, sharePointHtml } from '../src/account/sharePointCard.js';
+import { readFileSync, existsSync } from 'node:fs';
+import { setSharePointContext, resetSharePoint, loadSharePoint, sharePointHtml, sharePointAction, sharePointChange } from '../src/account/sharePointCard.js';
 
 globalThis.document = globalThis.document || { getElementById: () => null };
 const esc = (x) => String(x ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -17,84 +20,110 @@ async function card({ answer, error, lane = 'live', role = 'owner' } = {}) {
   return sharePointHtml();
 }
 const READY = { tenant: true, approved: true, host: 'bridgesindustrial.sharepoint.com' };
+const OWNER = { canManage: true, canApprove: true, isOwner: true, you: { ok: true, upn: 'support@bridgesindust.com' }, backups: ['cam@bridgesindust.com'] };
+const MEMBER = { canManage: false, canApprove: false, isOwner: false, you: null, backups: [] };
+const DEVELOPER = { canManage: true, canApprove: false, isOwner: false, you: { ok: true, upn: 'dev@bridgesindust.com' }, backups: ['support@bridgesindust.com', 'cam@bridgesindust.com'] };
+const SITE = (o = {}) => ({ url: 'https://bridgesindustrial.sharepoint.com/sites/Ops', title: 'Ops', made: 'platform', status: 'ready', owner: 'support@bridgesindust.com', at: '2026-12-17', admins: ['cam@bridgesindust.com'], pending: [], ...o });
+const CONTROLS = /data-env-action="sp-(preview|name|ask|add|admin|forget|approve|mode|kind)"/;
 
 test('nothing shows on a lane that does not answer yet, or on the sandbox lane', async () => {
   assert.equal(await card({ error: Object.assign(new Error('nf'), { status: 404 }) }), '');
   assert.equal(await card({ lane: 'sandbox', answer: { check: READY, sites: [] } }), '');
 });
 
-test('no tenant yet: the checklist and the way to Licensing, where a tenant is connected', async () => {
-  const html = await card({ answer: { check: { tenant: false, approved: false, host: '' }, sites: [], canManage: true, isOwner: true } });
-  assert.match(html, /class="lic-wiz-steps"/);
-  assert.match(html, /Your Microsoft tenant is connected/);
-  assert.match(html, /data-env-action="sp-licensing"[^>]*>[\s\S]*Open Licensing/);
+test('the card carries its explainer, like every card: the (i) opens docs/explain/sharepoint.md', async () => {
+  const html = await card({ answer: { check: READY, sites: [], ...OWNER } });
+  assert.match(html, /data-explain="sharepoint"/);
+  const md = new URL('../docs/explain/sharepoint.md', import.meta.url);
+  assert.ok(existsSync(md));
+  const text = readFileSync(md, 'utf8');
+  assert.match(text, /^# SharePoint sites/);
+  assert.match(text, /## Who does what/);
+  assert.doesNotMatch(text, /—/, 'no em dashes in site copy');
 });
 
-test('ready to pick a site: the Licensing choice cards, the labelled fields, the address it will have, one primary press', async () => {
-  const html = await card({ answer: { check: READY, sites: [], canManage: true, isOwner: true, ownerHint: 'cam@bridgesindust.com' } });
+test('no tenant yet: the checklist, and the way to Licensing only for someone who can act there', async () => {
+  const owner = await card({ answer: { check: { tenant: false, approved: false, host: '' }, sites: [], ...OWNER } });
+  assert.match(owner, /class="lic-wiz-steps"/);
+  assert.match(owner, /data-env-action="sp-licensing"[^>]*>[\s\S]*Open Licensing/);
+  const member = await card({ role: 'member', answer: { check: { tenant: false, approved: false, host: '' }, sites: [], ...MEMBER } });
+  assert.doesNotMatch(member, /data-env-action="sp-licensing"/);
+});
+
+test('ready to make a site: the choice cards, the name and the address it will have, your own account as owner, the admins it will get; no owner box', async () => {
+  const html = await card({ answer: { check: READY, sites: [], ...OWNER } });
   assert.match(html, /class="ev-dom-choose"[\s\S]*Make a new site[\s\S]*Use a site we have/);
   assert.match(html, /id="spTitle"[^>]*value="Bridges Industrial Scheduling"/);
-  assert.match(html, /<span class="ev-code sp-addr" id="spAddrHint">bridgesindustrial\.sharepoint\.com\/<wbr>sites\/<wbr>BridgesIndustrialScheduling<\/span><\/p>/, "breaks only after a slash (sp-addr lifts ev-code's break-all), no full stop left alone");
-  assert.match(html, /id="spOwner"[^>]*value="cam@bridgesindust\.com"/);
+  assert.match(html, /<span class="ev-code sp-addr" id="spAddrHint">bridgesindustrial\.<wbr>sharepoint\.<wbr>com\/<wbr>sites\/<wbr>BridgesIndustrialScheduling<\/span><\/p>/, 'breaks only after a dot or a slash');
+  assert.match(html, /<dt>Owner<\/dt><dd>You, support@bridgesindust\.com<\/dd>/);
+  assert.match(html, /<dt>Also admins, once it is ready<\/dt><dd>cam@bridgesindust\.com<\/dd>/);
+  assert.doesNotMatch(html, /id="spOwner"/, 'the owner is the maker, never typed');
   assert.match(html, /data-env-action="sp-preview"[\s\S]*Show me what will be made/);
-  assert.match(html, /It only ever adds: nothing in SharePoint is deleted\./);
 });
 
-test('not approved: the owner approves in Microsoft\'s window; someone without the switch asks the owner', async () => {
-  const owner = await card({ answer: { check: { ...READY, approved: false }, sites: [], canManage: true, canApprove: true, isOwner: true } });
+test('before the tenant approves SharePoint: whoever can approve sees only that; anyone else sees nothing to press', async () => {
+  const owner = await card({ answer: { check: { ...READY, approved: false }, sites: [], ...OWNER } });
   assert.match(owner, /data-env-action="sp-approve"[\s\S]*Approve PragOptics for SharePoint/);
-  const member = await card({ role: 'member', answer: { check: { ...READY, approved: false }, sites: [], canManage: false, canApprove: false, isOwner: false } });
-  assert.doesNotMatch(member, /data-env-action="sp-approve"/);
-  assert.match(member, /data-env-action="sp-ask"[\s\S]*Ask the owner to make it/);
-  assert.match(member, /lands on the owner's Approvals page/);
+  assert.doesNotMatch(owner, /data-env-action="sp-(preview|name|ask|mode)"/);
+  for (const who of [MEMBER, DEVELOPER]) {
+    const html = await card({ role: 'member', answer: { check: { ...READY, approved: false }, sites: [], ...who } });
+    assert.doesNotMatch(html, CONTROLS, 'no controls');
+    assert.match(html, /has not approved PragOptics for SharePoint yet/);
+  }
 });
 
-test('a site being made, then ready: the Shipping status block, its strip and its facts; Open and Add; never a delete', async () => {
-  const making = await card({ answer: { check: READY, sites: [{ url: 'https://bridgesindustrial.sharepoint.com/sites/Ops', title: 'Ops', made: 'platform', status: 'provisioning', owner: 'cam@bridgesindust.com', at: '2026-12-17' }], canManage: true, isOwner: true } });
+test('a member without the role reads the sites and opens them, with nothing to press: no form, no ask, no add, no admin, no take off', async () => {
+  const none = await card({ role: 'member', answer: { check: READY, sites: [], ...MEMBER } });
+  assert.doesNotMatch(none, CONTROLS);
+  const html = await card({ role: 'member', answer: { check: READY, sites: [SITE()], ...MEMBER } });
+  assert.doesNotMatch(html, CONTROLS);
+  assert.match(html, /href="https:\/\/bridgesindustrial\.sharepoint\.com\/sites\/Ops" target="_blank" rel="noopener noreferrer"/);
+});
+
+test('a role holder whose account is not ready is told why and where to fix it; nothing to make yet', async () => {
+  const html = await card({ role: 'developer', answer: { check: READY, sites: [], ...DEVELOPER, you: { ok: false, code: 'SP_NO_LICENSE', upn: 'dev@bridgesindust.com', why: 'dev@bridgesindust.com has no license that includes SharePoint. Ask for one on the Licensing tab.' } } });
+  assert.match(html, /class="acct-error">dev@bridgesindust\.com has no license that includes SharePoint\. Ask for one on the Licensing tab\.</);
+  assert.match(html, /data-env-action="sp-licensing"/);
+  assert.doesNotMatch(html, /data-env-action="sp-preview"/);
+});
+
+test('a site being made, then ready: the Shipping parts; its owner and admins; Open; the owner alone adds an admin; never a delete on these views', async () => {
+  const making = await card({ answer: { check: READY, sites: [SITE({ status: 'provisioning', admins: [], pending: ['cam@bridgesindust.com'] })], ...OWNER } });
   assert.match(making, /class="shipment-status"[\s\S]*Making the site/);
   assert.match(making, /class="shipment-progress"/);
-  const ready = await card({ answer: { check: READY, sites: [{ url: 'https://bridgesindustrial.sharepoint.com/sites/Ops', title: 'Ops', made: 'platform', status: 'ready', owner: 'cam@bridgesindust.com', at: '2026-12-17' }], canManage: true, isOwner: true } });
+  const ready = await card({ answer: { check: READY, sites: [SITE({ pending: ['support2@bridgesindust.com'] })], ...OWNER } });
   assert.match(ready, /<h4>Ready<\/h4>/);
-  assert.match(ready, /class="shipment-facts"[\s\S]*\/sites\/Ops[\s\S]*Made by PragOptics/);
-  assert.match(ready, /<div class="is-wide"><dt>Address<\/dt>[\s\S]*<div class="is-wide"><dt>Owner<\/dt>/, "on a phone the address and the owner take the whole row");
-  assert.match(ready, /href="https:\/\/bridgesindustrial\.sharepoint\.com\/sites\/Ops" target="_blank" rel="noopener noreferrer"/);
-  assert.match(ready, /data-env-action="sp-add"/);
+  assert.match(ready, /<dt>Owner<\/dt><dd>support@bridgesindust\.com<\/dd>/);
+  assert.match(ready, /<dt>Admins<\/dt><dd>cam@bridgesindust\.com, support2@bridgesindust\.com \(once ready\)<\/dd>/);
+  assert.match(ready, /<div class="is-wide"><dt>Address<\/dt>[\s\S]*<div class="is-wide"><dt>Owner<\/dt>/, 'on a phone the long facts take the whole row');
+  assert.match(ready, /id="spAdmin"[\s\S]*data-env-action="sp-admin"[^>]*data-url="https:\/\/bridgesindustrial\.sharepoint\.com\/sites\/Ops"/);
+  const dev = await card({ role: 'developer', answer: { check: READY, sites: [SITE()], ...DEVELOPER } });
+  assert.doesNotMatch(dev, /data-env-action="sp-admin"/, 'adding an admin is the owner\'s');
+  assert.match(dev, /data-env-action="sp-add"/);
   for (const html of [making, ready]) assert.doesNotMatch(html, /delete|remove|trash/i);
 });
 
-test('before the tenant approves SharePoint, whoever can approve it is shown only that: no form, no other press', async () => {
-  const html = await card({ answer: { check: { ...READY, approved: false }, sites: [], canManage: true, canApprove: true, isOwner: true } });
-  assert.match(html, /data-env-action="sp-approve"[\s\S]*Approve PragOptics for SharePoint/);
-  assert.doesNotMatch(html, /data-env-action="sp-(preview|ask|name)"/);
-  assert.doesNotMatch(html, /class="ev-dom-choose"/);
-});
-
-test('the SharePoint switch without the approving one, before approval, asks the owner instead of a press that would fail', async () => {
-  const html = await card({ role: 'developer', answer: { check: { ...READY, approved: false }, sites: [], canManage: true, canApprove: false, isOwner: false } });
-  assert.doesNotMatch(html, /data-env-action="sp-(preview|approve)"/);
-  assert.match(html, /data-env-action="sp-ask"[\s\S]*Ask the owner to make it/);
-});
-
-test('a member who picks a site the organization already has asks the owner for it; never a form with no press', async () => {
-  await card({ role: 'member', answer: { check: READY, sites: [], canManage: false, canApprove: false, isOwner: false } });
-  const { sharePointAction } = await import('../src/account/sharePointCard.js');
-  sharePointAction('sp-mode', { dataset: { mode: 'existing' } });
-  const html = sharePointHtml();
-  assert.match(html, /id="spAddress"/);
-  assert.match(html, /data-env-action="sp-name"[\s\S]*Ask the owner to use it/);
+test('a site gone from SharePoint shows as gone; a role holder takes it off the list (asked twice); a member cannot', async () => {
+  const html = await card({ answer: { check: READY, sites: [SITE({ status: 'not-found' })], ...OWNER } });
+  assert.match(html, /<h4>Gone from SharePoint<\/h4>/);
+  assert.match(html, /data-env-action="sp-forget"[^>]*data-url="https:\/\/bridgesindustrial\.sharepoint\.com\/sites\/Ops"[\s\S]*Take it off this list/);
+  assert.match(html, /touches only PragOptics: nothing is sent to SharePoint/);
+  const member = await card({ role: 'member', answer: { check: READY, sites: [SITE({ status: 'not-found' })], ...MEMBER } });
+  assert.match(member, /Gone from SharePoint/);
+  assert.doesNotMatch(member, CONTROLS);
 });
 
 test('leaving a field never repaints the card (the next click would land on a replaced button); the address follows the name in place', async () => {
-  await card({ answer: { check: READY, sites: [], canManage: true, canApprove: true, isOwner: true } });
-  const { sharePointChange } = await import('../src/account/sharePointCard.js');
+  await card({ answer: { check: READY, sites: [], ...OWNER } });
   let painted = 0;
   const host = { set innerHTML(_v) { painted += 1; }, get innerHTML() { return ''; } };
-  const els = { evSharePoint: host, spTitle: { id: 'spTitle', value: 'Field Ops' }, spOwner: { id: 'spOwner', value: 'cam@bridgesindust.com' }, spAddrHint: { innerHTML: '' } };
+  const els = { evSharePoint: host, spTitle: { id: 'spTitle', value: 'Field Ops' }, spAddrHint: { innerHTML: '' } };
   const keep = globalThis.document;
   globalThis.document = { getElementById: (id) => els[id] || null };
   try {
     assert.equal(sharePointChange({ target: els.spTitle }), true);
     assert.equal(painted, 0, 'no repaint');
-    assert.equal(els.spAddrHint.innerHTML, 'bridgesindustrial.sharepoint.com/<wbr>sites/<wbr>FieldOps');
+    assert.equal(els.spAddrHint.innerHTML, 'bridgesindustrial.<wbr>sharepoint.<wbr>com/<wbr>sites/<wbr>FieldOps');
   } finally { globalThis.document = keep; }
+  assert.equal(sharePointAction('not-ours', {}), false);
 });
