@@ -34,11 +34,10 @@ The owner can add another admin later: Add an admin, under the site the card sho
 
 ## When your account is not ready
 
-To own a site you need three things in your Microsoft tenant, and the card says which one is missing:
+To own a site you need two things in your Microsoft tenant, and the card says which one is missing:
 
 - An account. If you have none, press Ask for my mailbox on the Licensing tab, or the owner gives you your mailbox there. PragOptics makes your account, and your first password waits for you alone on your My mailbox card, shown once. Microsoft asks you to choose your own password the first time you sign in.
 - Sign-in turned on. If your tenant's administrator blocked your sign-in, they clear Block this user from signing in for you, in the Microsoft 365 admin center under Users, Active users.
-- A license that includes SharePoint, such as Microsoft 365 Business Basic, Standard or Premium. The mailbox included with a team seat is Exchange Online Kiosk, which is mail only and has no SharePoint. Licenses are bought, or asked for, on the Licensing tab, and the owner approves every purchase at its exact price.
 
 ## A site your business already has
 

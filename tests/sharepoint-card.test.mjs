@@ -92,8 +92,8 @@ test('a member without the role reads the sites and opens them, with nothing to 
 });
 
 test('a role holder whose account is not ready is told why and where to fix it; nothing to make yet', async () => {
-  const html = await card({ role: 'developer', answer: { check: READY, sites: [], ...DEVELOPER, you: { ok: false, code: 'SP_NO_LICENSE', upn: 'dev@bridgesindust.com', why: 'dev@bridgesindust.com has no license that includes SharePoint. Ask for one on the Licensing tab.' } } });
-  assert.match(html, /class="acct-error">dev@<wbr>bridgesindust\.<wbr>com has no license that includes SharePoint\. Ask for one on the Licensing tab\.</, 'the address breaks, the sentence never does (SharePoint stays whole)');
+  const html = await card({ role: 'developer', answer: { check: READY, sites: [], ...DEVELOPER, you: { ok: false, code: 'SP_ACCOUNT_OFF', upn: 'dev@bridgesindust.com', why: 'Sign-in is turned off for dev@bridgesindust.com in Microsoft. Your tenant\'s administrator turns it on in the Microsoft 365 admin center.' } } });
+  assert.match(html, /class="acct-error">Sign-in is turned off for dev@<wbr>bridgesindust\.<wbr>com in Microsoft\. Your tenant's administrator turns it on in the Microsoft 365 admin center\.</, 'the address breaks, the sentence never does');
   assert.match(html, /data-env-action="sp-licensing"/);
   assert.doesNotMatch(html, /data-env-action="sp-preview"/);
 });
