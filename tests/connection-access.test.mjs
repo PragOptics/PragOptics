@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { connectionAccessMode, connectionOptions, connectionAccessNote } from '../src/account/connectionAccess.js';
+import { heldSupplierLink } from '../src/account/shopifySupplier.js';
 test('review controls expose only the managed Shopify flow, without credential entry', () => {
   const access = connectionAccessMode({ access: { kind: 'shopify-review', expiresAt: '2026-12-23T12:00:00Z', issuedBy: 'private-operator', reason: 'private-note' } });
   assert.deepEqual(connectionOptions([['m:stripe','Stripe'],['m:shopify','Shopify'],['m:google','Google']], [['shopify','Paste token']], access), { managed: [['m:shopify','Shopify']], credentials: [] });
@@ -23,7 +24,7 @@ function connectionLoader(response, pick = '') {
   const code=source.slice(start,source.indexOf('\nfunction paint()',start));
   let checks=0,current='review-env';
   const ev={teamId:current,lane:'live',connPick:pick,connDraft:{}};
-  const load=vm.runInNewContext(code+'; loadConnections',{ev,D:{apiFetch:async()=>response},ENV_URL:'/environment',url:x=>x,teamId:()=>current,connectionAccessMode,
+  const load=vm.runInNewContext(code+'; loadConnections',{ev,D:{apiFetch:async()=>response},ENV_URL:'/environment',url:x=>x,teamId:()=>current,connectionAccessMode,heldSupplierLink,
     checkShopifySupplierMode:()=>{checks++;},setTimeout:()=>{},paintConnections:()=>{},paintShipping:()=>{},loadShippingLabels:()=>{},paintDomains:()=>{}});
   return {load,ev,checks:()=>checks,switchTeam:()=>{current='other-env';}};
 }
@@ -34,4 +35,18 @@ test('the native initial connection load starts Shopify setup for an auto-select
 test('ordinary provider selection is preserved and stale connection reads cannot start setup in another environment',async()=>{
   const paid=connectionLoader({connections:[],providers:[{id:'stripe'}]},'m:stripe');await paid.load();assert.equal(paid.ev.connPick,'m:stripe');assert.equal(paid.checks(),0);
   const stale=connectionLoader({connections:[],access:{kind:'shopify-review',expiresAt:'2026-12-24T12:00:00Z'}});const pending=stale.load();stale.switchTeam();await pending;assert.equal(stale.checks(),0);assert.equal(stale.ev.connPick,'');
+});
+
+// 2026-12-21, Cameron on live: a removed row's link stayed on the page alone, with its Copy button. Through the page's own
+// list loader: a fresh read drops a held link whose row is not in the list, and keeps one whose row is there.
+test('a fresh read of the list drops a held link whose row is gone and keeps one whose row is there', async () => {
+  const link = 'https://api.pragoptics.com/api/v1/shopify/connect/go?state=x';
+  const gone = connectionLoader({ connections: [{ id: 'c-2' }], providers: [], limit: 20 });
+  gone.ev.shopifyLink = link; gone.ev.shopifyLinkId = 'c-1';
+  await gone.load();
+  assert.equal(gone.ev.shopifyLink, ''); assert.equal(gone.ev.shopifyLinkId, '');
+  const there = connectionLoader({ connections: [{ id: 'c-1' }], providers: [], limit: 20 });
+  there.ev.shopifyLink = link; there.ev.shopifyLinkId = 'c-1';
+  await there.load();
+  assert.equal(there.ev.shopifyLink, link); assert.equal(there.ev.shopifyLinkId, 'c-1');
 });

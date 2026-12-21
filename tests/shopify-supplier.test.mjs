@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, supplierContactFor, supplierApprovalRecipient, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, COLLECTIVE_HELP, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from '../src/account/shopifySupplier.js';
+import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierApprovalRecipient, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, COLLECTIVE_HELP, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from '../src/account/shopifySupplier.js';
 
 
 
@@ -250,4 +250,19 @@ test('a row\u2019s own lines stay inside the visible width, and the page looks t
   assert.match(page, /if \(!id \|\| !name \|\| ev\.shopifyContact\?\.id === id\) return;/);
   assert.match(page, /\} catch \{ mine\.state = 'off'; \}/);
   assert.equal(supplierContactLine({ state: 'off' }), '');
+});
+
+// 2026-12-21, Cameron, looking at his own page: "there is what appears to be a stale link in the ui right now as we speak". After the
+// row whose link box was open had been removed, its link stayed on the page by itself with a Copy button, over "Nothing
+// connected yet.": the page still held the link, and a held link with no row in the list was shown alone.
+test('a link whose connection is gone is never left on the page', async () => {
+  const link = 'https://api.pragoptics.com/api/v1/shopify/connect/go?state=x';
+  assert.deepEqual(heldSupplierLink(link, 'c-1', [{ id: 'c-2' }]), { link: '', id: '' }, 'the list was read and the row is not in it');
+  assert.deepEqual(heldSupplierLink(link, 'c-1', []), { link: '', id: '' });
+  assert.deepEqual(heldSupplierLink(link, 'c-1', [{ id: 'c-2' }, { id: 'c-1' }]), { link, id: 'c-1' }, 'a link whose row is there stays');
+  assert.deepEqual(heldSupplierLink('', '', []), { link: '', id: '' });
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').split('\r\n').join('\n');
+  assert.match(page, /ev\.connections = d\.connections \|\| \[\];\n[^\n]*\n[^\n]*\n    \(\{ link: ev\.shopifyLink, id: ev\.shopifyLinkId \} = heldSupplierLink\(ev\.shopifyLink, ev\.shopifyLinkId, ev\.connections\)\);/, 'every fresh read of the list drops a held link whose row is gone');
+  assert.match(page, /await post\(`\$\{ENV_URL\}\/connections\/remove`, \{ id \}\); ev\.connArm = ''; if \(ev\.shopifyLinkId === id\) \{ ev\.shopifyLink = ''; ev\.shopifyLinkId = ''; \}/, 'a removed row takes its shown link with it');
 });

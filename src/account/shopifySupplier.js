@@ -232,6 +232,12 @@ export function supplierContactLine(contact) {
   if (contact?.state === 'none') return 'No published email was found for this business.';
   return '';
 }
+/** The link the page is holding, after the list has been read again: kept while its row is in the list, dropped when the row
+ *  is gone. A link with no row is a dead link (2026-12-21: a removed row's link stayed on the page alone, with Copy). */
+export function heldSupplierLink(link, id, rows) {
+  const there = !!link && !!id && (Array.isArray(rows) ? rows : []).some((row) => row?.id === id);
+  return there ? { link, id } : { link: '', id: '' };
+}
 /** A start refused because a connection of that name is already waiting: that row, or null. */
 export function waitingSupplier(error) {
   const row = error?.data?.code === 'ALREADY_WAITING' ? error.data.connection : null;

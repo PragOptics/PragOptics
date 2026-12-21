@@ -44,7 +44,7 @@ import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpe
 import { cardErrorWords } from '../api/stripeWords.js';
 import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
-import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
+import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
 import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf } from './domainFamilies.js';
 import { rowShape, innerOf, whenOf, statusOf, cellText, headlineOf } from './dataColumns.js';
@@ -438,6 +438,9 @@ async function loadConnections() {
     ev.connAccess = connectionAccessMode(d);
     if (ev.connAccess && ev.connPick !== 'm:shopify') { ev.connPick = 'm:shopify'; ev.connDraft = {}; }
     ev.connections = d.connections || [];
+    // a held link whose row is not in the list just read is a dead link: dropped, never shown by itself (2026-12-21: a
+    // removed row's link stayed on the page alone, with its Copy button, over "Nothing connected yet.")
+    ({ link: ev.shopifyLink, id: ev.shopifyLinkId } = heldSupplierLink(ev.shopifyLink, ev.shopifyLinkId, ev.connections));
     ev.connProviders = d.providers || [];
     ev.printfulAvailable = Array.isArray(d.managedProviders) && d.managedProviders.includes('printful');
     ev.printfulStoreNaming = ev.printfulAvailable && d.printfulStoreNaming === true;
@@ -4823,7 +4826,7 @@ async function removeConnection(id, label, btn = null) {
   const managed = !!row && isManaged(row);
   const done = busy(btn, 'Removing…');
   // each provider's own sentence (it used to be the Stripe one for every managed row)
-  try { await post(`${ENV_URL}/connections/remove`, { id }); ev.connArm = ''; ev.connResult = managed ? `${label} removed from this environment.${removedWords(row)}` : `${label} removed.`; await loadConnections(); }
+  try { await post(`${ENV_URL}/connections/remove`, { id }); ev.connArm = ''; if (ev.shopifyLinkId === id) { ev.shopifyLink = ''; ev.shopifyLinkId = ''; } ev.connResult = managed ? `${label} removed from this environment.${removedWords(row)}` : `${label} removed.`; await loadConnections(); }
   catch (ex) { paintConnections(); D.showError('evConnError', errText(ex, 'Could not remove that connection.')); }
   finally { done(); }
 }
