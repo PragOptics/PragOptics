@@ -22,18 +22,26 @@ const LANES = {
   },
 };
 
-// Production safety net: this repo IS the live site, so the production domain
-// ALWAYS runs the live lane, even if LANE_SETTING = 'dev' gets committed and
-// deployed. The dev override only takes effect on localhost / previews.
+// Which lane an address gets by itself (2026-12-21): this repo IS the live
+// site, so every hostname runs the live lane, even with LANE_SETTING = 'dev'
+// committed and deployed. LANE_SETTING takes effect on the local development
+// server alone (https://localhost:8443, README). Until that day every
+// hostname but the two exact production names got it, so a name the site did
+// not know, such as pragoptics.com. with a period after it (the same site to
+// the internet, another site to a browser), opened the Dev sign-in on the live
+// site; Shopify's reviewer met it on 2026-12-16. Dev is reached by an
+// operator's own switch or a Studio handoff (sessionRoutingLane below), never
+// by an address. Pinned by tests/plain-address.test.mjs; plainAddress.js sends
+// the period address to the plain one before this file loads.
 const host = typeof location !== 'undefined' ? location.hostname : '';
-const isProdHost = host === 'pragoptics.com' || host === 'www.pragoptics.com';
+const isLocalHost = host === 'localhost';
 
 // Lane selection belongs to the current tab. Existing sessions migrate from
 // their verified ping; unsigned new tabs use the production default. A Studio
 // handoff selects routing here, then redemption verifies access on that lane.
 let sessionLane = null;
 try { sessionLane = sessionRoutingLane({ hash: location.hash, session: sessionStorage, legacy: localStorage }); } catch { /* default routing */ }
-export const LANE = sessionLane || (isProdHost ? 'live' : LANE_SETTING);
+export const LANE = sessionLane || (isLocalHost ? LANE_SETTING : 'live');
 
 const lane = LANES[LANE] || LANES.live;
 
