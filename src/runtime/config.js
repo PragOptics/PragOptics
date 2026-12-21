@@ -30,22 +30,28 @@ const LANES = {
 // not know, such as pragoptics.com. with a period after it (the same site to
 // the internet, another site to a browser), opened the Dev sign-in on the live
 // site; Shopify's reviewer met it on 2026-12-16. Dev is reached by an
-// operator's own switch or a Studio handoff (sessionRoutingLane below), never
-// by an address. Pinned by tests/plain-address.test.mjs; plainAddress.js sends
-// the period address to the plain one before this file loads.
+// operator's own lane switch, or by a Studio transfer that Dev itself has
+// redeemed (bootstrap.js redeemStudioHandoff), never by an address. Pinned by
+// tests/plain-address.test.mjs; plainAddress.js sends the period address to
+// the plain one before this file loads.
 const host = typeof location !== 'undefined' ? location.hostname : '';
 const isLocalHost = host === 'localhost';
 
 // Lane selection belongs to the current tab. Existing sessions migrate from
-// their verified ping; unsigned new tabs use the production default. A Studio
-// handoff selects routing here, then redemption verifies access on that lane.
+// their verified ping; unsigned new tabs use the production default. Nothing in
+// the address chooses the lane (2026-12-21): a Studio transfer link names a lane,
+// and bootstrap.js redeems the code on that lane first and moves the tab only
+// once that lane has answered for the account (redeemStudioHandoff). Until that
+// day the link's lane word chose this load's backend before anything was proven.
 let sessionLane = null;
-try { sessionLane = sessionRoutingLane({ hash: location.hash, session: sessionStorage, legacy: localStorage }); } catch { /* default routing */ }
+try { sessionLane = sessionRoutingLane({ session: sessionStorage, legacy: localStorage }); } catch { /* default routing */ }
 export const LANE = sessionLane || (isLocalHost ? LANE_SETTING : 'live');
 
 const lane = LANES[LANE] || LANES.live;
 
 export const PRAG_API_BASE = lane.apiBase;
+/** The API address of a named lane, for redeeming a transfer on the lane it names without loading this page on it. */
+export function apiBaseOf(name) { return (LANES[name] || LANES.live).apiBase; }
 export const STRIPE_PUBLISHABLE_KEY = lane.stripePk;
 
 // The Studio (2026-09-19, Cameron: the flagship; Open Studio opens the studio,

@@ -18,7 +18,7 @@ let idlePrivacyGate = null;
     import { handleBillingProfile, startPaymentStep, pollUntilResolved } from "../api/billing.js";
     import { setDnaMode } from "../components/dnaController.js";
     import { showStatusModal, hideStatusModal } from "../components/statusModal.js";
-    import { redeemStudioSession, redeemLaneSession, parseStudioHandoff, bindStudioReturnTab, clearLaneRouting, returnExpiredDevToLive, consumeSessionReturnNotice } from './studioHandoff.js';
+    import { redeemStudioSession, redeemLaneSession, parseStudioHandoff, bindStudioReturnTab, clearLaneRouting, returnExpiredDevToLive, consumeSessionReturnNotice, SESSION_LANE_KEY } from './studioHandoff.js';
     import { promptForCode } from "../auth/twoFactorFlow.js";
     import { initHeaderMenu } from '../components/header.menu.js';
     import { initWizardNavigation } from '../wizard/wizard.controller.js';
@@ -51,7 +51,7 @@ let idlePrivacyGate = null;
     import { busy } from '../account/cards.js';
     import { initJoinView, onJoinEnter } from '../team/join.js';
     import initQuark from '../assistant/quark.js';
-    import { PRAG_API_BASE, LANE, STUDIO_URL } from "./config.js";
+    import { PRAG_API_BASE, LANE, STUDIO_URL, apiBaseOf } from "./config.js";
     import { consumeLaneSigninFlag, consumeLaneVerifier, consumeLaneHandoff } from './lane.js';
 
     bindStudioReturnTab(new URL(STUDIO_URL, location.origin).origin);
@@ -840,7 +840,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       // and lands here as /#handoff=<code>&to=account?section=environment. The code is redeemed once on this lane,
       // the session stored exactly as a sign-in stores it, and the tab lands on the section asked for.
       const hm = parseStudioHandoff(location.hash);
-      if (hm) { redeemStudioHandoff(hm.code, hm.to); return; }
+      if (hm) { redeemStudioHandoff(hm.code, hm.to, hm.lane); return; }
       const m = String(location.hash || "").match(/mode=(landing|console|shop|software|checkout|warranty|builds|admin)/);
       if (m) setAppMode(m[1]);
       // Warranty-card short link: /#warranty (with optional &device=)
@@ -864,13 +864,29 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       else if (/^#software/i.test(String(location.hash || ""))) landOnSoftware();
     })();
 
-    async function redeemStudioHandoff(code, to) {
+    // A TRANSFER LINK NEVER CHOOSES THE LANE (2026-12-21). Cameron's rule: a tab reaches Dev only through the
+    // operator's lane switch. Until that day the link's own lane word chose this load's backend before anything was
+    // proven, so /#handoff=<any 32 letters>&lane=dev put a signed-out visitor's tab on Dev and, when the code did not
+    // redeem, opened the Dev sign-in on pragoptics.com. Now the page stays on its own lane, as the Studio does with
+    // its link: the code is redeemed on the lane the link names, and only a session that lane itself has answered
+    // for is stored, with the lane beside it, and the tab reloaded onto it (every module read its backend at load).
+    // A code that does not redeem changes nothing, and the page says so on the lane it was on.
+    async function redeemStudioHandoff(code, to, lane) {
       try { history.replaceState(null, "", location.pathname + location.search); } catch { /* the hash is read once */ }
       const dest = /^account(\?|$)/.test(to) ? to : "account";
+      const other = (lane === 'dev' || lane === 'live') && lane !== LANE ? lane : null;
       let failure = '';
       const finishTransition = beginHyperHelix();
       try {
-        const { tokens, ping } = await redeemStudioSession({ apiBase: PRAG_API_BASE, code });
+        const { tokens, ping } = await redeemStudioSession({ apiBase: other ? apiBaseOf(other) : PRAG_API_BASE, code, lane: other });
+        if (other) {
+          const stored = [["pragoptics_ping", JSON.stringify(ping)], ["pragoptics_tokens", JSON.stringify(tokens)], [SESSION_LANE_KEY, other]];
+          try { for (const [key, value] of stored) sessionStorage.setItem(key, value); }
+          catch (error) { for (const [key] of stored) { try { sessionStorage.removeItem(key); } catch { /* nothing was kept */ } } throw error; }
+          window.location.replace("/#" + dest);
+          window.location.reload();
+          return;
+        }
         sessionStorage.setItem("pragoptics_ping", JSON.stringify(ping));
         setToken(tokens);
         lastPing = ping;
@@ -880,13 +896,6 @@ window.applyPostLoginResolution = applyPostLoginResolution;
         window.syncLandingPlans?.();
         uncoverSession();
       } catch (error) {
-        // A transfer that does not redeem leaves no tab on Dev (2026-12-21). The transfer's own lane word chose this
-        // load's backend before anything was proven, so a link with a made-up code marked Dev put a signed-out
-        // visitor on Dev and then opened the Dev sign-in on pragoptics.com. Dev opens through the operator's lane
-        // switch alone: the tab goes back to Live, with a real reload because the lane is fixed for a page's life
-        // (the address differs only after the #, which by itself reloads nothing), and says the session ended.
-        if (LANE === 'dev' && returnExpiredDevToLive({ lane: LANE, host: location.hostname, reason: 'expired', session: sessionStorage, legacy: localStorage,
-          navigate: target => { window.location.replace(target); window.location.reload(); } })) return;
         failure = `Studio could not transfer your session. Sign in to continue on the ${LANE} platform. (${error.code || 'HANDOFF_UNAVAILABLE'})`;
       } finally {
         finishTransition();

@@ -58,9 +58,9 @@ test('every page that talks to the platform loads it first, as a classic script 
 });
 
 // config.js reads the page's location as it loads; each case loads its own copy under the address given.
-async function laneAt(hostname, n) {
+async function laneAt(hostname, n, hash = '') {
   const store = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
-  globalThis.location = { hostname, hash: '' };
+  globalThis.location = { hostname, hash };
   globalThis.sessionStorage = store();
   globalThis.localStorage = store();
   const m = await import(`../src/runtime/config.js?case=${n}`);
@@ -73,4 +73,15 @@ test('a hostname the site does not know is Live; the Dev default is for localhos
   for (const hostname of ['pragoptics.com', 'www.pragoptics.com', 'pragoptics.com.', 'www.pragoptics.com.', 'pragoptics.github.io', 'PRAGOPTICS.COM', 'localhost.', ''])
     assert.deepEqual(await laneAt(hostname, n++), LIVE, JSON.stringify(hostname));
   assert.deepEqual(await laneAt('localhost', n++), DEV, 'the local development server keeps its Dev default');
+});
+
+// A transfer link's own lane word used to choose the backend for that load (2026-12-21, the second gap of that day):
+// /#handoff=<any 32 letters>&lane=dev loaded the page on Dev before anything was proven. The address never chooses Dev,
+// whatever comes after the #; the code is redeemed on the lane it names and only a proven session moves the tab
+// (tests/lane-entry.test.mjs).
+test('nothing after the # chooses the lane: a transfer link marked Dev still loads the page on Live', async () => {
+  const LIVE = { lane: 'live', api: 'https://api.pragoptics.com/api/v1' };
+  let n = 100;
+  for (const hash of ['#handoff=' + 'A'.repeat(36) + '&lane=dev', '#handoff=' + 'a'.repeat(64) + '&to=account&lane=dev', '#lane=dev', '#account?lane=dev'])
+    assert.deepEqual(await laneAt('pragoptics.com', n++, hash), LIVE, hash);
 });

@@ -70,21 +70,14 @@ export function bindStudioReturnTab(studioOrigin) {
   });
 }
 
-export function studioHandoffLane(hash, storage) {
-  const lane = parseStudioHandoff(hash)?.lane;
-  if (lane) {
-    try { storage?.setItem(SESSION_LANE_KEY, lane); } catch { /* the fragment still selects this load */ }
-    return lane;
-  }
-  try { const stored = storage?.getItem(SESSION_LANE_KEY); return ['dev', 'live'].includes(stored) ? stored : null; }
-  catch { return null; }
-}
-
 // Routing belongs to a tab, like its session. A fresh tab must not inherit
 // another account's dev switch through localStorage. Migrate existing signed-in
 // tabs once, preferring the lane verified by their last account response.
-export function sessionRoutingLane({ hash = '', session, legacy } = {}) {
-  if (parseStudioHandoff(hash)?.lane) return studioHandoffLane(hash, session);
+// The address is not read here (2026-12-21): a transfer link's lane word used to
+// choose the lane for that load, so /#handoff=<any 32 letters>&lane=dev put a
+// signed-out visitor's tab on Dev. Dev is the lane of a tab only when this tab
+// holds a Dev session, or the marks the operator's lane switch leaves (lane.js).
+export function sessionRoutingLane({ session, legacy } = {}) {
   try {
     const token = JSON.parse(session?.getItem('pragoptics_tokens') || 'null')?.access_token;
     const raw = JSON.parse(session?.getItem('pragoptics_ping') || 'null')?.deployment?.lane;
@@ -115,14 +108,16 @@ async function verifiedAccount({ apiBase, tokens, fetcher, signal, expectedLane 
   return { tokens, ping };
 }
 
-export async function redeemStudioSession({ apiBase, code, fetcher = fetch }) {
+// lane: when the transfer is redeemed on a lane other than the page's own, the
+// account answer must come from that lane before the session is accepted.
+export async function redeemStudioSession({ apiBase, code, lane = null, fetcher = fetch }) {
   const signal = AbortSignal.timeout(20000);
   const res = await fetcher(`${apiBase}/auth/software/redeem`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }), signal
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.tokens?.access_token) throw Object.assign(new Error('Session transfer failed.'), { code: `HANDOFF_REDEEM_${res.status}` });
-  return verifiedAccount({ apiBase, tokens: data.tokens, fetcher, signal });
+  return verifiedAccount({ apiBase, tokens: data.tokens, fetcher, signal, ...(lane ? { expectedLane: lane } : {}) });
 }
 
 export async function redeemLaneSession({ apiBase, token, verifier, code, lane, fetcher = fetch }) {

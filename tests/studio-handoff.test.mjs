@@ -2,15 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const source=await readFile(new URL('../src/runtime/studioHandoff.js',import.meta.url),'utf8');
-const {studioHandoffLane,sessionRoutingLane,parseStudioHandoff,redeemStudioSession,redeemLaneSession,SESSION_LANE_KEY}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {sessionRoutingLane,parseStudioHandoff,redeemStudioSession,redeemLaneSession,SESSION_LANE_KEY}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 test('lane and destination are parsed together in either parameter order, including the selected environment',()=>{
  const code='a'.repeat(43),to='account?section=environment&team=team-a';
  for(const hash of [`#handoff=${code}&lane=dev&to=${encodeURIComponent(to)}`,`#handoff=${code}&to=${encodeURIComponent(to)}&lane=dev`])assert.deepEqual(parseStudioHandoff(hash),{code,to,lane:'dev'});
  assert.equal(parseStudioHandoff('#handoff=bad&lane=dev'),null);assert.equal(parseStudioHandoff(`#handoff=${code}&to=${encodeURIComponent('https://elsewhere.test')}`).to,'account');
 });
-test('incoming lane survives reload only in the receiving tab',()=>{
-  const data=new Map(),storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)};
-  assert.equal(studioHandoffLane('#handoff='+'a'.repeat(43)+'&lane=dev&to=account',storage),'dev');assert.equal(studioHandoffLane('#account',storage),'dev');assert.equal(data.get(SESSION_LANE_KEY),'dev');assert.equal(studioHandoffLane('#handoff=bad&lane=live',storage),'dev');assert.equal(studioHandoffLane('#handoff='+'a'.repeat(43)+'&lane=other',null),null);
+test('a transfer link never chooses the tab lane: its lane word is not read when the lane is decided, and nothing is stored from it',()=>{
+  const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
+  for(const hash of ['#handoff='+'a'.repeat(43)+'&lane=dev&to=account','#handoff='+'a'.repeat(43)+'&to=account&lane=dev','#lane=dev','#handoff='+'a'.repeat(43)+'&lane=live'])assert.equal(sessionRoutingLane({hash,session:storage,legacy:storage}),null,hash);
+  assert.equal(data.size,0);assert.equal(source.includes('studioHandoffLane'),false,'the function that let a link choose the lane is gone');
+});
+test('a transfer redeemed for a named lane is accepted only when that lane itself answers for the account',async()=>{
+  const answer=lane=>async url=>({ok:true,status:200,json:async()=>url.endsWith('/ping')?{user:{userId:'synthetic-user'},deployment:{lane}}:{tokens:{access_token:'synthetic-token'}}});
+  const out=await redeemStudioSession({apiBase:'https://dev.example.test/api/v1',code:'synthetic-code',lane:'dev',fetcher:answer('dev')});assert.equal(out.ping.deployment.lane,'dev');
+  await assert.rejects(redeemStudioSession({apiBase:'https://dev.example.test/api/v1',code:'synthetic-code',lane:'dev',fetcher:answer('blue')}),{code:'HANDOFF_LANE_MISMATCH'});
+  await assert.rejects(redeemStudioSession({apiBase:'https://dev.example.test/api/v1',code:'synthetic-code',lane:'dev',fetcher:answer(undefined)}),{code:'HANDOFF_LANE_MISMATCH'});
+  assert.equal((await redeemStudioSession({apiBase:'https://example.test/api/v1',code:'synthetic-code',lane:'live',fetcher:answer('green')})).ping.deployment.lane,'green');
 });
 test('redeem and account verification both use the selected API before accepting a session',async()=>{
   const calls=[],fetcher=async(url,opts)=>{calls.push({url,opts});return {ok:true,status:200,json:async()=>url.endsWith('/ping')?{user:{userId:'synthetic-user'}}:{tokens:{access_token:'synthetic-token'}}};};
