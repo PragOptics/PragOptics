@@ -880,6 +880,13 @@ window.applyPostLoginResolution = applyPostLoginResolution;
         window.syncLandingPlans?.();
         uncoverSession();
       } catch (error) {
+        // A transfer that does not redeem leaves no tab on Dev (2026-12-21). The transfer's own lane word chose this
+        // load's backend before anything was proven, so a link with a made-up code marked Dev put a signed-out
+        // visitor on Dev and then opened the Dev sign-in on pragoptics.com. Dev opens through the operator's lane
+        // switch alone: the tab goes back to Live, with a real reload because the lane is fixed for a page's life
+        // (the address differs only after the #, which by itself reloads nothing), and says the session ended.
+        if (LANE === 'dev' && returnExpiredDevToLive({ lane: LANE, host: location.hostname, reason: 'expired', session: sessionStorage, legacy: localStorage,
+          navigate: target => { window.location.replace(target); window.location.reload(); } })) return;
         failure = `Studio could not transfer your session. Sign in to continue on the ${LANE} platform. (${error.code || 'HANDOFF_UNAVAILABLE'})`;
       } finally {
         finishTransition();

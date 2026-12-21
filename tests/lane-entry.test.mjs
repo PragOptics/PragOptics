@@ -43,6 +43,37 @@ test('the actual expiry handler clears the old session and reloads the productio
  vm.createContext(context);vm.runInContext(source.slice(start,end),context);assert.equal(context.invalidateSession('expired'),true);
  assert.deepEqual(destinations,['/#account']);assert.equal(session.getItem('pragoptics_tokens'),null);assert.equal(sessionRoutingLane({session,legacy}),null);assert.equal(legacy.getItem('cart'),'keep');
 });
+// 2026-12-21, found while closing the period-address gap for Shopify's review: a link carrying a made-up Studio
+// transfer code marked Dev (/#handoff=<any 32 characters>&lane=dev) put a signed-out visitor's tab on Dev, and when the
+// code did not redeem the page stayed there and opened "Sign in to PragOptics - Dev" on pragoptics.com itself.
+// Cameron's rule: Dev opens only through the operator's lane switch. A transfer that does not redeem now returns the
+// tab to Live with a real reload, and no sign-in opens on Dev.
+test('a Studio transfer that does not redeem leaves no tab on Dev: the page returns to Live and reloads, and no sign-in opens on Dev',async()=>{
+ const source=readFileSync(new URL('../src/runtime/bootstrap.js',import.meta.url),'utf8'),start=source.indexOf('    async function redeemStudioHandoff('),end=source.indexOf('\n    // The session carried into the studio',start);
+ assert.ok(start>0&&end>start);
+ async function arrive({lane,host,fail=true}){
+  const session=memory({[SESSION_LANE_KEY]:lane}),legacy=memory(),events=[];
+  const context={LANE:lane,PRAG_API_BASE:'https://fixture.example/v1',sessionStorage:session,localStorage:legacy,history:{replaceState(){}},lastPing:null,
+   location:{pathname:'/',search:'',hostname:host,set hash(value){events.push('hash '+value);}},beginHyperHelix:()=>()=>{},
+   redeemStudioSession:async()=>{if(fail)throw Object.assign(new Error('refused'),{code:'HANDOFF_REDEEM_401'});return{tokens:{access_token:'fixture'},ping:{user:{userId:'fixture'},deployment:{lane}}};},
+   setToken:()=>events.push('session'),syncUserTheme(){},refreshAdminNav(){},uncoverSession(){},returnExpiredDevToLive,
+   routeToAccountOnLoad:()=>events.push('account'),showStatusModal:m=>events.push('notice '+m.message),setTimeout:fn=>fn(),
+   window:{location:{replace:target=>events.push('replace '+target),reload:()=>events.push('reload')},setConsoleAuthenticated(){},syncLandingPlans(){}}};
+  vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+  await context.redeemStudioHandoff('A'.repeat(36),'account');
+  return {events,session,legacy};
+ }
+ const refused=await arrive({lane:'dev',host:'pragoptics.com'});
+ assert.deepEqual(refused.events,['replace /#account','reload'],'back to Live with a real reload; no account route and no notice on Dev');
+ assert.equal(sessionRoutingLane({session:refused.session,legacy:refused.legacy}),null);assert.equal(consumeSessionReturnNotice(refused.session),'expired');
+ const www=await arrive({lane:'dev',host:'www.pragoptics.com'});assert.deepEqual(www.events,['replace /#account','reload']);
+ const live=await arrive({lane:'live',host:'pragoptics.com'});
+ assert.deepEqual(live.events.slice(0,2),['hash #account','account']);assert.match(live.events[2],/^notice Studio could not transfer your session\. Sign in to continue on the live platform\. \(HANDOFF_REDEEM_401\)$/);
+ const accepted=await arrive({lane:'dev',host:'pragoptics.com',fail:false});
+ assert.deepEqual(accepted.events,['session','hash #account','account'],'a transfer that redeems on Dev is the operator, and stays');
+ const local=await arrive({lane:'dev',host:'localhost'});
+ assert.deepEqual(local.events.slice(0,2),['hash #account','account'],'a developer machine keeps its own Dev');
+});
 test('Live login is unchanged, while Dev is explicit before and after sign-in',()=>{
  const nodes={platformDevBadge:{hidden:true},loginDevNotice:{hidden:true}},doc={getElementById:id=>nodes[id]};
  showDevelopmentIndicators('dev',doc);assert.equal(nodes.platformDevBadge.hidden,false);assert.equal(nodes.loginDevNotice.hidden,false);assert.match(signInTitle('login','dev'),/— Dev$/);
