@@ -642,6 +642,12 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-conn-frame .ev-subrow, .ev-conn-frame td > .ev-row-note { position: sticky; left: 12px; box-sizing: border-box; width: calc(100cqi - 26px); max-width: 100%; white-space: normal; }
 .ev-subrow > .act-row { margin: 0 0 4px; }
 .ev-subrow > a.btn { margin: 2px 0 6px; }
+/* In the list view this table stays a table at every width and scrolls sideways, so its cells keep to one line as they do
+   on a wide screen: the stacked view's wrapping broke the status tag into letters at tablet width (2026-12-21). */
+#accountView[data-card-view="list"] .ev-conn-frame .ev-table td.cell-tight,
+#accountView[data-card-view="list"] .ev-conn-frame .ev-table .acct-tag { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+#accountView[data-card-view="list"] .ev-conn-frame .ev-table td.cell-ellip,
+#accountView[data-card-view="list"] .ev-conn-frame .ev-table td:first-child:not([colspan]) { overflow-wrap: normal; word-break: normal; }
 
 /* Data card (2026-09-19): a table's rows, a row's value. */
 .ev-data-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }

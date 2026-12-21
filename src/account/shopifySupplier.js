@@ -229,7 +229,7 @@ export function supplierInviteResult(reply, sendTo) {
 export function supplierContactLine(contact) {
   if (contact?.state === 'looking') return 'Looking up this business’s published email…';
   if (contact?.state === 'found') return `Found on ${contact.source}’s contact page. Check it is the right business, then press Email it to them.`;
-  if (contact?.state === 'none') return 'No published email was found for this business. Enter the store administrator’s email, or copy the link and send it yourself.';
+  if (contact?.state === 'none') return 'No published email was found for this business.';
   return '';
 }
 /** A start refused because a connection of that name is already waiting: that row, or null. */

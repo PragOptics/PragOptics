@@ -187,7 +187,7 @@ test('the supplier\u2019s published address is found for the person and carried 
   assert.equal(supplierContactFor('', [match]), null);
   assert.equal(supplierContactLine({ state: 'looking' }), 'Looking up this business\u2019s published email\u2026');
   assert.equal(supplierContactLine({ state: 'found', source }), `Found on ${source}\u2019s contact page. Check it is the right business, then press Email it to them.`);
-  assert.match(supplierContactLine({ state: 'none' }), /^No published email was found for this business\./);
+  assert.equal(supplierContactLine({ state: 'none' }), 'No published email was found for this business.', 'the line under it already says what to do');
   assert.equal(supplierContactLine(null), '');
   // a business chosen from the search: the address already written to, else the published one
   const state = newSupplierSearch();
@@ -223,13 +223,18 @@ test('the supplier\u2019s published address is found for the person and carried 
 test('a row\u2019s own lines stay inside the visible width, and the page looks the address up and words the invitation as PragOptics\u2019', async () => {
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').split('\r\n').join('\n');
-  const css = readFileSync(new URL('../css/views/environment.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../css/views/environment.css', import.meta.url), 'utf8').split('\r\n').join('\n');
   assert.match(page, /<div class="ev-conn-frame"><div class="adm-table-scroll ev-label-scroll">\n        <table class="adm-table adm-table--wrap ev-table">/);
   assert.match(css, /\.ev-conn-frame \{ container-type: inline-size; \}/);
   assert.match(css, /\.ev-conn-frame \.ev-subrow, \.ev-conn-frame td > \.ev-row-note \{ position: sticky; left: 12px; box-sizing: border-box; width: calc\(100cqi - 26px\); max-width: 100%; white-space: normal; \}/);
   assert.match(page, /data-row="remove-confirm">\n                <td colspan="5" data-th="Remove"><div class="ev-subrow">/);
   assert.match(page, /data-row="shopify-link">\n                <td colspan="5" data-th="Supplier link"><div class="ev-subrow">/);
   assert.doesNotMatch(page, /is-risky is-armed/, 'the trash keeps its own look while the question is open');
+  // New link sits with the link it replaces, not in the row, where it pushed the trash off the right edge at 1440px
+  assert.match(page, /<div class="ev-key-row">\$\{doorBtn\('conn-shopify-link', 'refresh', 'New link'/);
+  assert.doesNotMatch(page, /to copy or send', ''\) \+ doorBtn\('conn-shopify-link'/);
+  // in the list view the table stays a table and scrolls sideways: its cells keep to one line (the status tag broke into letters at tablet width)
+  assert.match(css, /#accountView\[data-card-view="list"\] \.ev-conn-frame \.ev-table td\.cell-tight,\n#accountView\[data-card-view="list"\] \.ev-conn-frame \.ev-table \.acct-tag \{ white-space: nowrap; overflow-wrap: normal; word-break: normal; \}/);
   assert.doesNotMatch(page, /submitted to your mailer|no mailer set up for this environment/);
   assert.match(page, /ev\.connResult = supplierInviteResult\(d, sendTo\);/);
   assert.match(page, /post\(`\$\{SHOPIFY_URL\}\/start`, \{ label: state\.selected\.name, managedBy: 'supplier', \.\.\.\(sendTo \? \{ sendTo \} : \{\}\) \}\)/);
