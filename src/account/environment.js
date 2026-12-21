@@ -2448,7 +2448,8 @@ function connIdentity(c) {
  *  under the row, so no button in the row moves, and it stays until Remove or Keep it is pressed. */
 function connRemoveConfirmRow(c) {
   const e = D.escapeHtml;
-  const what = isManagedShopify(c) ? 'Its approval at Shopify ends, its stored credentials are deleted and its synced products are removed.'
+  const what = isManagedShopify(c)
+    ? (c.status === 'ACTIVE' ? 'Its approval at Shopify ends, its stored credentials are deleted and its synced products are removed.' : 'Its link stops working. Nothing was connected yet.')
     : 'Its stored credential is deleted and anything using it stops.';
   return `
               <tr class="ev-note-row" data-row="remove-confirm">

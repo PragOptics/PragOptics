@@ -167,6 +167,7 @@ test('each Shopify path is sent and shown as its own, and Remove confirms on its
   assert.match(page, /PragOptics emails them this link/);
   assert.doesNotMatch(page, /send it from your mailer|from your own mailer/);
   assert.match(page, /data-row="remove-confirm"/);
+  assert.match(page, /'Its link stops working\. Nothing was connected yet\.'/, 'a waiting row is not told an approval and products end');
   assert.doesNotMatch(page, /ev\.connArm === c\.id \? `\s*<span class="act-row">/, 'the armed state no longer replaces the row of buttons');
   assert.doesNotMatch(page, /connArmTimer = setTimeout/, 'nothing undoes the confirmation by itself');
 });
