@@ -182,10 +182,13 @@ export function supplierLinkResult(response) {
   return response?.shown === true ? 'This is this connection\u2019s current link. Nothing was changed.'
     : 'Fresh approval link created. Send this link to the supplier. The old link no longer works.';
 }
-/** The words over a shown link: the row it belongs to. */
-export function supplierLinkCaption(label) {
-  const name = String(label || '').trim();
-  return name ? `Link for ${name}` : 'Link for this connection';
+/** Which path made a Shopify row (2026-12-21, Cameron: "ONE FOR I MANAGE THIS, ONE FOR THE SUPPLIER MANAGES IT, THOSE ARE TWO
+ *  TOTALLY DIFFERNT THINGS"): self, the person's own store, or supplier. A row from before that day carries none. */
+export function shopifyManagedBy(c) { return c?.detail?.managedBy === 'self' ? 'self' : 'supplier'; }
+/** The words over a shown link: the row it belongs to, and which path made it. */
+export function supplierLinkCaption(label, managedBy = 'supplier') {
+  const name = String(label || '').trim() || 'this connection';
+  return managedBy === 'self' ? `Approval link for ${name}, your own store` : `Supplier link for ${name}`;
 }
 /** A start refused because a connection of that name is already waiting: that row, or null. */
 export function waitingSupplier(error) {

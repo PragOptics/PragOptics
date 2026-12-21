@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { supplierLinkResult, supplierLinkCaption, waitingSupplier, supplierLinkEnded, COLLECTIVE_HELP, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from '../src/account/shopifySupplier.js';
+import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, waitingSupplier, supplierLinkEnded, COLLECTIVE_HELP, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from '../src/account/shopifySupplier.js';
 
 
 
@@ -130,8 +130,12 @@ test('separate supplier approval requires the agreement step', () => {
 test('a waiting supplier connection shows its current link, says so when a fresh one was made instead, and names the row a link belongs to', () => {
   assert.equal(supplierLinkResult({ shown: true, url: 'https://api.pragoptics.com/x' }), 'This is this connection\u2019s current link. Nothing was changed.');
   assert.match(supplierLinkResult({ url: 'https://api.pragoptics.com/x' }), /^Fresh approval link created\..*The old link no longer works\.$/, 'a backend from before that day makes a fresh one, and the page says so');
-  assert.equal(supplierLinkCaption('  Cedar Hive Supply '), 'Link for Cedar Hive Supply');
-  assert.equal(supplierLinkCaption(''), 'Link for this connection');
+  assert.equal(supplierLinkCaption('  Cedar Hive Supply '), 'Supplier link for Cedar Hive Supply');
+  assert.equal(supplierLinkCaption(''), 'Supplier link for this connection');
+  assert.equal(supplierLinkCaption('Cedar Hive Supply', 'self'), 'Approval link for Cedar Hive Supply, your own store');
+  assert.equal(shopifyManagedBy({ detail: { managedBy: 'self' } }), 'self');
+  assert.equal(shopifyManagedBy({ detail: {} }), 'supplier', 'a row from before carries none and is a supplier\u2019s');
+  assert.equal(shopifyManagedBy(null), 'supplier');
   assert.deepEqual(waitingSupplier({ data: { code: 'ALREADY_WAITING', connection: { id: 'c-1', label: 'Cedar Hive Supply' } } }), { id: 'c-1', label: 'Cedar Hive Supply' });
   assert.equal(waitingSupplier({ data: { code: 'ALREADY_WAITING' } }), null);
   assert.equal(waitingSupplier({ data: { code: 'LIMIT', connection: { id: 'c-1' } } }), null);
@@ -142,10 +146,27 @@ test('a waiting supplier connection shows its current link, says so when a fresh
 test('Connected accounts offers the current link and a new link as two separate controls, and the shown link names its row', async () => {
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8');
-  assert.match(page, /doorBtn\('conn-shopify-show', 'link', 'Supplier link', 'Getting the link…', 'Show this connection’s current link, to copy or send'/);
+  assert.match(page, /doorBtn\('conn-shopify-show', 'link', shopifyManagedBy\(c\) === 'self' \? 'Approval link' : 'Supplier link', 'Getting the link…', 'Show this connection’s current link, to copy or send'/);
   assert.match(page, /doorBtn\('conn-shopify-link', 'refresh', 'New link', 'Making the link…', 'A fresh link for your supplier; the old one stops working'/);
   assert.match(page, /if \(a === 'conn-shopify-show'\) return void shopifyShowLink\(btn\.dataset\.id \|\| ''\);/);
   assert.match(page, /post\(`\$\{SHOPIFY_URL\}\/start`, \{ id, show: true \}\)/, 'the read asks for the current link and nothing else');
-  assert.match(page, /<p class="acct-card-note ev-link-for">\$\{e\(supplierLinkCaption\(c\.label\)\)\}<\/p>/, 'the link sits under its own name');
+  assert.match(page, /<p class="acct-card-note ev-link-for">\$\{e\(supplierLinkCaption\(c\.label, shopifyManagedBy\(c\)\)\)\}<\/p>/, 'the link sits under its own name and path');
   assert.match(page, /waitingSupplier\(ex\)/, 'a name that is already waiting is told, with that row and its link');
+});
+
+// 2026-12-21, Cameron: "ONE FOR I MANAGE THIS, ONE FOR THE SUPPLIER MANAGES IT, THOSE ARE TWO TOTALLY DIFFERNT THINGS" and, on
+// Remove, "THE UI CHANGES AROUND ONCE YOU CLICK THE FUCKING BUTTON": each path is sent and shown as its own, the invitation
+// is emailed by PragOptics, and Remove confirms on a line of its own under the row and stays until answered.
+test('each Shopify path is sent and shown as its own, and Remove confirms on its own line with nothing moving or undoing itself', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8');
+  assert.match(page, /post\(`\$\{SHOPIFY_URL\}\/start`, \{ \.\.\.fields, managedBy: 'self' \}\)/);
+  assert.match(page, /post\(`\$\{SHOPIFY_URL\}\/start`, \{ \.\.\.fields, managedBy: 'supplier' \}\)/);
+  assert.match(page, /isManagedShopify\(c\) \? \(shopifyManagedBy\(c\) === 'self' \? 'your store' : 'supplier'\)/);
+  assert.match(page, />waiting for your approval</);
+  assert.match(page, /PragOptics emails them this link/);
+  assert.doesNotMatch(page, /send it from your mailer|from your own mailer/);
+  assert.match(page, /data-row="remove-confirm"/);
+  assert.doesNotMatch(page, /ev\.connArm === c\.id \? `\s*<span class="act-row">/, 'the armed state no longer replaces the row of buttons');
+  assert.doesNotMatch(page, /connArmTimer = setTimeout/, 'nothing undoes the confirmation by itself');
 });
