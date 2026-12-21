@@ -4261,15 +4261,15 @@ async function shopifyConnectSupplier() {
 /** The supplier's published address, looked up for the person when a supplier link is shown (2026-12-21, Cameron: "WE NEED TO BE
  *  GETTING THE FUCKING CONTACT INFORMATION FOR THE USER, IF ITS NOT THEIR STORE"): one search of Shopify's public catalog for
  *  the row's name, once per row. The box is filled only with an address that business publishes itself, with where it was
- *  found; what the person typed meanwhile stays. */
+ *  found; what the person typed meanwhile stays. A search that could not run says nothing. */
 async function findSupplierContact(id, name) {
-  if (!id || !name || ev.shopifyMode !== 'current' || ev.shopifyContact?.id === id) return;
+  if (!id || !name || ev.shopifyContact?.id === id) return;
   const mine = ev.shopifyContact = { id, state: 'looking', email: '', source: '' };
   paintConnections();
   try {
     const found = supplierContactFor(name, supplierMatches((await post(`${SHOPIFY_URL}/discover`, { query: name })).matches));
     Object.assign(mine, found ? { state: 'found', ...found } : { state: 'none' });
-  } catch { mine.state = 'none'; }
+  } catch { mine.state = 'off'; }
   if (ev.shopifyContact !== mine) return;
   const box = document.getElementById(`evShopInvite-${id}`);
   if (box?.value) mine.typed = box.value;

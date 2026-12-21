@@ -245,4 +245,9 @@ test('a row\u2019s own lines stay inside the visible width, and the page looks t
   assert.match(page, /post\(`\$\{SHOPIFY_URL\}\/start`, \{ label: state\.selected\.name, managedBy: 'supplier', \.\.\.\(sendTo \? \{ sendTo \} : \{\}\) \}\)/);
   assert.match(page, /void findSupplierContact\(ev\.shopifyLinkId, fields\.label\);/, 'a supplier named by hand is looked up when its link is made');
   assert.match(page, /supplierContactFor\(name, supplierMatches\(/);
+  // the lookup runs whenever a supplier's link is shown, also after a reload (seen on live: it ran only right after Shopify was picked
+  // from the Connect list), and a search that could not run says nothing rather than "none was found"
+  assert.match(page, /if \(!id \|\| !name \|\| ev\.shopifyContact\?\.id === id\) return;/);
+  assert.match(page, /\} catch \{ mine\.state = 'off'; \}/);
+  assert.equal(supplierContactLine({ state: 'off' }), '');
 });
