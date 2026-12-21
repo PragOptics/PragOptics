@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, waitingSupplier, supplierLinkEnded, COLLECTIVE_HELP, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from '../src/account/shopifySupplier.js';
+import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, supplierContactFor, supplierApprovalRecipient, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, COLLECTIVE_HELP, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from '../src/account/shopifySupplier.js';
 
 
 
@@ -167,7 +167,72 @@ test('each Shopify path is sent and shown as its own, and Remove confirms on its
   assert.match(page, /PragOptics emails them this link/);
   assert.doesNotMatch(page, /send it from your mailer|from your own mailer/);
   assert.match(page, /data-row="remove-confirm"/);
+  assert.match(page, /class="btn btn-sm is-danger" type="button" data-env-action="conn-remove" data-confirm="1"/, 'only the line\u2019s own Remove removes, and it wears the site\u2019s danger look');
+  assert.match(page, /if \(btn\?\.dataset\.confirm !== '1'\) \{/, 'the trash only asks; pressed again it takes the question away');
+  assert.doesNotMatch(page, /connArmTimer/);
   assert.match(page, /'Its link stops working\. Nothing was connected yet\.'/, 'a waiting row is not told an approval and products end');
   assert.doesNotMatch(page, /ev\.connArm === c\.id \? `\s*<span class="act-row">/, 'the armed state no longer replaces the row of buttons');
   assert.doesNotMatch(page, /connArmTimer = setTimeout/, 'nothing undoes the confirmation by itself');
+});
+
+// 2026-12-21, Cameron: "WE NEED TO BE GETTING THE FUCKING CONTACT INFORMATION FOR THE USER, IF ITS NOT THEIR STORE". The search
+// already read a store's own published address; it went only into the dealership question and never reached the invitation.
+test('the supplier\u2019s published address is found for the person and carried into the invitation', () => {
+  const [match] = supplierMatches([evidence]);
+  const source = new URL(match.storeUrl).hostname.replace(/^www\./, '');
+  // a business named by hand: the Shopify seller of that same name, its own published address, and where it was found
+  assert.deepEqual(supplierContactFor(` ${match.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')} `, [match]), { email: match.contactEmail, source });
+  assert.equal(supplierContactFor('Another Apiary', [match]), null, 'a different business is never offered');
+  assert.equal(supplierContactFor(match.name, [{ ...match, contactEmail: '' }]), null, 'no published address: none is guessed');
+  assert.equal(supplierContactFor('', [match]), null);
+  assert.equal(supplierContactLine({ state: 'looking' }), 'Looking up this business\u2019s published email\u2026');
+  assert.equal(supplierContactLine({ state: 'found', source }), `Found on ${source}\u2019s contact page. Check it is the right business, then press Email it to them.`);
+  assert.match(supplierContactLine({ state: 'none' }), /^No published email was found for this business\./);
+  assert.equal(supplierContactLine(null), '');
+  // a business chosen from the search: the address already written to, else the published one
+  const state = newSupplierSearch();
+  state.selected = match;
+  assert.equal(supplierApprovalRecipient(state), match.contactEmail);
+  state.attempt = { recipient: 'dealer-desk@example.com', disposition: 'submitted' };
+  assert.equal(supplierApprovalRecipient(state), 'dealer-desk@example.com');
+  state.attempt.disposition = 'review';
+  assert.equal(supplierApprovalRecipient(state), match.contactEmail, 'an address only reviewed, never written to, is not used');
+  // the agreement step shows the address, the person's to change or clear, and one press makes the link and emails it
+  state.attempt = null; state.approval = true;
+  let html = render(state);
+  assert.ok(html.includes(`id="evSupplierApprovalEmail" class="acct-input" type="email" autocomplete="off" maxlength="254" placeholder="supplier@email.com"  value="${match.contactEmail}"`), html);
+  assert.match(html, /Create link and email it/);
+  assert.match(html, /the address this business publishes on its contact page/);
+  state.approvalDraft = '';
+  assert.ok(render(state).includes('value=""'), 'a cleared box stays cleared');
+  state.approvalDraft = null; state.selected = { ...match, contactEmail: '' };
+  html = render(state);
+  assert.match(html, /Create approval link/);
+  assert.match(html, /No published email was found for this business\./);
+  assert.match(html, /supplier signs in to Shopify, reviews access, and approves in their own store/);
+  // what the page says afterwards: the backend's own sentence, never the environment's mailer
+  assert.equal(supplierInviteResult({ emailed: true, emailNote: 'PragOptics emailed the link to a@b.example.' }, 'a@b.example'), 'PragOptics emailed the link to a@b.example. Waiting for the supplier to approve in Shopify.');
+  assert.equal(supplierInviteResult({ emailed: true }, 'a@b.example'), 'PragOptics emailed the link to a@b.example. Waiting for the supplier to approve in Shopify.');
+  assert.equal(supplierInviteResult({ emailed: false, emailNote: 'The email is unavailable right now, so the link was not sent. Copy it and send it yourself.' }, 'a@b.example'), 'The email is unavailable right now, so the link was not sent. Copy it and send it yourself.');
+  assert.equal(supplierInviteResult({ emailed: false }, 'a@b.example'), 'The link was not emailed. Copy it and send it yourself.');
+  assert.match(supplierInviteResult({}, ''), /^Supplier approval link created and ready to share\./);
+});
+
+// 2026-12-21, Cameron: "ANYTHING YOU ADDED VISUALLY, BETTER BE PERFECT CSS". At a 1050px window the list scrolls sideways and
+// a row's own lines (the Remove question, the link and its Copy button) ran off the right edge.
+test('a row\u2019s own lines stay inside the visible width, and the page looks the address up and words the invitation as PragOptics\u2019', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').split('\r\n').join('\n');
+  const css = readFileSync(new URL('../css/views/environment.css', import.meta.url), 'utf8');
+  assert.match(page, /<div class="ev-conn-frame"><div class="adm-table-scroll ev-label-scroll">\n        <table class="adm-table adm-table--wrap ev-table">/);
+  assert.match(css, /\.ev-conn-frame \{ container-type: inline-size; \}/);
+  assert.match(css, /\.ev-conn-frame \.ev-subrow, \.ev-conn-frame td > \.ev-row-note \{ position: sticky; left: 12px; box-sizing: border-box; width: calc\(100cqi - 26px\); max-width: 100%; white-space: normal; \}/);
+  assert.match(page, /data-row="remove-confirm">\n                <td colspan="5" data-th="Remove"><div class="ev-subrow">/);
+  assert.match(page, /data-row="shopify-link">\n                <td colspan="5" data-th="Supplier link"><div class="ev-subrow">/);
+  assert.doesNotMatch(page, /is-risky is-armed/, 'the trash keeps its own look while the question is open');
+  assert.doesNotMatch(page, /submitted to your mailer|no mailer set up for this environment/);
+  assert.match(page, /ev\.connResult = supplierInviteResult\(d, sendTo\);/);
+  assert.match(page, /post\(`\$\{SHOPIFY_URL\}\/start`, \{ label: state\.selected\.name, managedBy: 'supplier', \.\.\.\(sendTo \? \{ sendTo \} : \{\}\) \}\)/);
+  assert.match(page, /void findSupplierContact\(ev\.shopifyLinkId, fields\.label\);/, 'a supplier named by hand is looked up when its link is made');
+  assert.match(page, /supplierContactFor\(name, supplierMatches\(/);
 });

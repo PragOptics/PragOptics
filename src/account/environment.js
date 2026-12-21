@@ -44,7 +44,7 @@ import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpe
 import { cardErrorWords } from '../api/stripeWords.js';
 import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
-import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
+import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
 import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf } from './domainFamilies.js';
 import { rowShape, innerOf, whenOf, statusOf, cellText, headlineOf } from './dataColumns.js';
@@ -2453,8 +2453,8 @@ function connRemoveConfirmRow(c) {
     : 'Its stored credential is deleted and anything using it stops.';
   return `
               <tr class="ev-note-row" data-row="remove-confirm">
-                <td colspan="5" data-th="Remove"><p class="acct-card-note ev-row-note">Remove <b>${e(c.label)}</b>? ${e(what)}</p>
-                  <span class="act-row"><button class="btn btn-sm is-risky" type="button" data-env-action="conn-remove" data-id="${e(c.id)}" data-label="${e(c.label)}">${ico('trash')}<span>Remove</span></button><button class="btn btn-sm" type="button" data-env-action="conn-remove-cancel">Keep it</button></span></td>
+                <td colspan="5" data-th="Remove"><div class="ev-subrow"><p class="acct-card-note ev-row-note">Remove <b>${e(c.label)}</b>? ${e(what)}</p>
+                  <span class="act-row"><button class="btn btn-sm is-danger" type="button" data-env-action="conn-remove" data-confirm="1" data-id="${e(c.id)}" data-label="${e(c.label)}">${ico('trash')}<span>Remove</span></button><button class="btn btn-sm" type="button" data-env-action="conn-remove-cancel">Keep it</button></span></div></td>
               </tr>`;
 }
 function connStatusTag(c) {
@@ -2735,13 +2735,16 @@ function connectionsHtml() {
   const list = rows == null ? (ev.connNote ? '' : '<p class="acct-loading">Loading connected accounts…</p>')
     : !rows.length ? `<p class="acct-empty">${manage ? 'Nothing connected yet.' : 'Nothing connected yet. The owner or an admin connects accounts.'}</p>`
     : `
-      <div class="adm-table-scroll ev-label-scroll">
+      <div class="ev-conn-frame"><div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap ev-table">
           <thead><tr><th>Account</th><th>Identity</th><th>Status</th><th>Checked</th><th></th></tr></thead>
           <tbody>
             ${rows.map(c => {
               const p = providerOf(c.provider);
               const testing = ev.connTesting === c.id;
+              // the supplier's published address, found for the person when the row's link is shown (findSupplierContact)
+              const contact = ev.shopifyContact?.id === c.id ? ev.shopifyContact : null;
+              const contactLine = supplierContactLine(contact);
               const kind = isManagedShopify(c) ? (shopifyManagedBy(c) === 'self' ? 'your store' : 'supplier') : isManaged(c) ? 'via PragOptics' : `key ••••${e(c.hint || '')}`;
               const refreshAction = isManagedPrintful(c) ? 'conn-printful-refresh' : isManagedGithub(c) ? 'conn-github-app-refresh' : isManagedStripe(c) ? 'conn-stripe-refresh' : isManagedTwilio(c) ? 'conn-twilio-refresh' : isManagedShippo(c) ? 'conn-shippo-refresh' : isManagedShopify(c) ? 'conn-shopify-refresh' : isManagedMicrosoft(c) ? 'conn-microsoft-refresh' : 'conn-test';
               // a provider's page opened from this row: its button turns and says so; the other rows' (and this row's
@@ -2777,24 +2780,25 @@ function connectionsHtml() {
                   ${stateIcon(refreshAction, 'check', isManaged(c) ? 'Check status' : 'Test the credential', { out: !!testing, busyWord: 'Checking…', waiting: confirming ? MS_CONFIRM_WAIT : ev.connTesting && !testing ? 'Wait for the check being made' : '' }, `data-id="${e(c.id)}"`)}
                   ${isManagedPrintful(c) && ev.printfulStoreNaming ? `<button class="btn btn-sm" type="button" data-env-action="conn-printful-name" data-id="${e(c.id)}" ${ev.connBusy ? 'disabled' : ''}>${c.detail?.requestedStoreName ? 'Change store name' : 'Name store'}</button>` : ''}
                   ${confirming ? stateIcon('conn-remove', 'trash', 'Remove this connection', { waiting: MS_CONFIRM_WAIT }, `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')
-                    : iconBtn('conn-remove', 'trash', 'Remove this connection', `data-id="${e(c.id)}" data-label="${e(c.label)}"`, ev.connArm === c.id ? 'is-risky is-armed' : 'is-risky')}</span>` : ''}</td>
+                    : iconBtn('conn-remove', 'trash', 'Remove this connection', `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')}</span>` : ''}</td>
               </tr>${manage && ev.connArm === c.id ? connRemoveConfirmRow(c) : ''}${shippoAccountChoice(c, manage)}${printfulNameStepHtml(c)}${isManagedShippo(c) && c.status !== 'ACTIVE' && c.lastError && !(ev.rowNote && ev.rowNote.id === c.id) ? `
               <tr class="ev-note-row" data-row="note"><td colspan="5" data-th="Problem"><p class="acct-error ev-row-note">${e(c.lastError)}</p></td></tr>` : ''}${ev.rowNote && ev.rowNote.id === c.id ? `
               <tr class="ev-note-row" data-row="note">
                 <td colspan="5" data-th="${ev.rowNote.error ? 'Problem' : 'Result'}"><p class="${ev.rowNote.error ? 'acct-error' : 'acct-card-note'} ev-row-note" aria-live="polite">${e(ev.rowNote.text)}</p></td>
               </tr>` : ''}${isManagedShopify(c) && ev.shopifyLink && ev.shopifyLinkId === c.id ? `
               <tr class="ev-link-row" data-row="shopify-link">
-                <td colspan="5" data-th="Supplier link">
+                <td colspan="5" data-th="Supplier link"><div class="ev-subrow">
                   <p class="acct-card-note ev-link-for">${e(supplierLinkCaption(c.label, shopifyManagedBy(c)))}</p>
                   <div class="ev-link-box"><code class="ev-code">${e(ev.shopifyLink)}</code>${iconBtn('domain-copy', 'copy', 'Copy the link', `data-text="${e(ev.shopifyLink)}"`)}</div>
                   ${shopifyManagedBy(c) === 'self' ? `<p class="acct-card-note ev-note">Open this link in this browser, sign in to Shopify, and approve it for your store. The row says connected once you do.</p>
-                  <a class="btn btn-sm btn-primary" href="${e(ev.shopifyLink)}">Open the approval</a>` : `<div class="ev-key-row ev-invite-row"><input class="acct-input" type="email" inputmode="email" autocomplete="off" placeholder="supplier@email.com" aria-label="The Shopify store administrator’s designated email address" id="evShopInvite-${e(c.id)}">${doorBtn('conn-shopify-email', 'send', 'Email it to them', 'Sending…', 'PragOptics emails this link to your supplier', `data-id="${e(c.id)}" data-shop="${e(c.detail?.shop || '')}"`)}</div>
+                  <a class="btn btn-sm btn-primary" href="${e(ev.shopifyLink)}">Open the approval</a>` : `<div class="ev-key-row ev-invite-row"><input class="acct-input" type="email" inputmode="email" autocomplete="off" placeholder="supplier@email.com" aria-label="The Shopify store administrator’s designated email address" value="${e(contact?.typed || contact?.email || '')}" id="evShopInvite-${e(c.id)}">${doorBtn('conn-shopify-email', 'send', 'Email it to them', 'Sending…', 'PragOptics emails this link to your supplier', `data-id="${e(c.id)}" data-shop="${e(c.detail?.shop || '')}"`)}</div>${contactLine ? `
+                  <p class="acct-card-note ev-note" role="status">${e(contactLine)}</p>` : ''}
                   <p class="acct-card-note ev-note">Enter the store administrator’s email and PragOptics emails them this link, or copy it and send it yourself. Once they approve in Shopify, the row says connected.</p>`}
-                </td>
+                </div></td>
               </tr>` : ''}`; }).join('')}
           </tbody>
         </table>
-      </div>`;
+      </div></div>`;
 
   const pick = ev.connAccess ? 'm:shopify' : String(ev.connPick || '');
   const picked = providerOf(pick);
@@ -4121,18 +4125,27 @@ async function submitSupplierInquiry(checkOnly) {
 async function createSupplierApproval() {
   const state = ev.supplierSearch;
   if (state.busy || !state.selected || !state.approval || ev.connBusy || ev.connConfirming || !canManageConnections()) return;
+  // the address in the box (the published one, found for the person; theirs to change or clear): one press makes the link
+  // and has PragOptics email it
+  const typed = String(document.getElementById('evSupplierApprovalEmail')?.value ?? '').trim();
+  const sendTo = supplierEmail(typed);
+  state.approvalDraft = typed;
+  if (typed && !sendTo) { state.error = 'Enter one email address for the supplier, or clear the box to only create the link.'; paintConnections(); return; }
   state.busy = 'create-approval'; state.error = ''; paintConnections();
   try {
-    const reply = await post(`${SHOPIFY_URL}/start`, { label: state.selected.name });
+    const reply = await post(`${SHOPIFY_URL}/start`, { label: state.selected.name, managedBy: 'supplier', ...(sendTo ? { sendTo } : {}) });
     if (state !== ev.supplierSearch) return;
     if (!reply.url) throw new Error('Shopify approval link was not returned.');
     ev.shopifyLink = reply.url;
     ev.shopifyLinkId = String(reply.connection?.id || '');
-    ev.connResult = 'Supplier approval link created and ready to share. The supplier still needs to approve in Shopify.';
+    ev.shopifyContact = { id: ev.shopifyLinkId, state: sendTo ? 'sent' : 'none', email: sendTo, source: '' };
+    ev.connResult = supplierInviteResult(reply, sendTo);
     ev.supplierSearch = newSupplierSearch();
     ev.shopifyStep = '';
     await loadConnections();
   } catch (ex) {
+    const waiting = waitingSupplier(ex);
+    if (waiting) { ev.supplierSearch = newSupplierSearch(); ev.shopifyStep = ''; void shopifyShowLink(waiting.id, `A connection named ${waiting.label} is already waiting for approval.`); return; }
     state.error = errText(ex, 'Could not create an approval link right now. Try again in a moment.');
   } finally {
     state.busy = '';
@@ -4236,12 +4249,30 @@ async function shopifyConnectSupplier() {
     ev.shopifyLabel = ''; ev.shopifyStep = ''; ev.connBusy = false;
     ev.connResult = 'Supplier approval link created and ready to share. The supplier still needs to approve in Shopify.';
     await loadConnections();
+    void findSupplierContact(ev.shopifyLinkId, fields.label);
   } catch (ex) {
     ev.connBusy = false; paintConnections();
     const waiting = waitingSupplier(ex);
     if (waiting) { ev.shopifyLabel = ''; ev.shopifyStep = ''; return void shopifyShowLink(waiting.id, `A connection named ${waiting.label} is already waiting for approval.`); }
     D.showError('evConnError', errText(ex, 'Could not create the supplier link right now.'));
   }
+}
+/** The supplier's published address, looked up for the person when a supplier link is shown (2026-12-21, Cameron: "WE NEED TO BE
+ *  GETTING THE FUCKING CONTACT INFORMATION FOR THE USER, IF ITS NOT THEIR STORE"): one search of Shopify's public catalog for
+ *  the row's name, once per row. The box is filled only with an address that business publishes itself, with where it was
+ *  found; what the person typed meanwhile stays. */
+async function findSupplierContact(id, name) {
+  if (!id || !name || ev.shopifyMode !== 'current' || ev.shopifyContact?.id === id) return;
+  const mine = ev.shopifyContact = { id, state: 'looking', email: '', source: '' };
+  paintConnections();
+  try {
+    const found = supplierContactFor(name, supplierMatches((await post(`${SHOPIFY_URL}/discover`, { query: name })).matches));
+    Object.assign(mine, found ? { state: 'found', ...found } : { state: 'none' });
+  } catch { mine.state = 'none'; }
+  if (ev.shopifyContact !== mine) return;
+  const box = document.getElementById(`evShopInvite-${id}`);
+  if (box?.value) mine.typed = box.value;
+  paintConnections();
 }
 /** A waiting supplier row's "Supplier link" (2026-12-21): its current link, read again and left as it is. A backend from
  *  before that day answers with a fresh link instead, and the result line says which of the two happened. */
@@ -4255,6 +4286,8 @@ async function shopifyShowLink(id, lead = '') {
     ev.connResult = (lead ? lead + ' ' : '') + supplierLinkResult(d);
     ev.connBusy = false; ev.connRow = ''; ev.connAct = '';
     await loadConnections();
+    const shown = (ev.connections || []).find(c => c.id === ev.shopifyLinkId);
+    if (shown && shown.status !== 'ACTIVE' && shopifyManagedBy(shown) !== 'self') void findSupplierContact(shown.id, shown.label);
   } catch (ex) {
     ev.connBusy = false; ev.connRow = ''; ev.connAct = ''; paintConnections();
     D.showError('evConnError', supplierLinkEnded(ex) ? 'This link has ended. Press New link to make another for your supplier.' : errText(ex, 'Could not read the link right now.'));
@@ -4329,9 +4362,8 @@ async function shopifyEmailInvite(id, shopFromRow) {
   try {
     const d = await post(`${SHOPIFY_URL}/start`, { id, ...(shop ? { shop } : {}), sendTo });
     ev.shopifyLink = d.url; ev.shopifyLinkId = String(d.connection?.id || id || '');
-    ev.connResult = d.emailed
-      ? `The approval email was submitted to your mailer for ${sendTo}. Waiting for the supplier to approve in Shopify.`
-      : `The link was not emailed (${d.emailNote || 'no mailer set up for this environment'}). Copy it and send it yourself, or set up a mailer on the Licensing tab.`;
+    ev.connResult = supplierInviteResult(d, sendTo);
+    ev.shopifyContact = { id: ev.shopifyLinkId, state: 'sent', email: sendTo, source: '' };
     ev.connBusy = false; ev.connRow = '';
     await loadConnections();
   } catch (ex) {
@@ -4775,23 +4807,22 @@ async function handleProviderReturn() {
   }
 }
 
-let connArmTimer = null;
 async function removeConnection(id, label, btn = null) {
   if (!id || ev.connConfirming === id) return;   // its sign-in is being finished: the button waits, saying so
-  // First click arms the row (no native dialog: embedded browsers swallow
-  // those and the click looked dead). The confirmation line under the row, or the trash pressed again, removes.
-  if (ev.connArm !== id) {
-    ev.connArm = id; ev.connResult = ''; paintConnections();   // it waits for Remove or Keep it (2026-12-21: it undid itself after 6 seconds)
+  // The trash only asks (no native dialog: embedded browsers swallow those and the click looked dead). The question is a
+  // line of its own under the row, and only that line's Remove removes; the trash pressed again takes the question away,
+  // so a double press never removes (2026-12-21).
+  if (btn?.dataset.confirm !== '1') {
+    ev.connArm = ev.connArm === id ? '' : id; ev.connResult = ''; paintConnections();
     return;
   }
-  clearTimeout(connArmTimer); ev.connArm = '';
   if (btn?.disabled) return;
   D.showError('evConnError', '');
   const row = (ev.connections || []).find(c => c.id === id);
   const managed = !!row && isManaged(row);
   const done = busy(btn, 'Removing…');
   // each provider's own sentence (it used to be the Stripe one for every managed row)
-  try { await post(`${ENV_URL}/connections/remove`, { id }); ev.connResult = managed ? `${label} removed from this environment.${removedWords(row)}` : `${label} removed.`; await loadConnections(); }
+  try { await post(`${ENV_URL}/connections/remove`, { id }); ev.connArm = ''; ev.connResult = managed ? `${label} removed from this environment.${removedWords(row)}` : `${label} removed.`; await loadConnections(); }
   catch (ex) { paintConnections(); D.showError('evConnError', errText(ex, 'Could not remove that connection.')); }
   finally { done(); }
 }
@@ -5031,7 +5062,7 @@ export function bindEnvironmentActions(deps) {
     if (a === 'archive-repos-refresh') { fetchArchiveRepos(document.getElementById('evArcConn')?.value || '', true); return; }
     if (a === 'conn-test') return void testConnection(btn.dataset.id || '');
     if (a === 'conn-remove') return void removeConnection(btn.dataset.id || '', btn.dataset.label || 'this connection', btn);
-    if (a === 'conn-remove-cancel') { clearTimeout(connArmTimer); ev.connArm = ''; paintConnections(); return; }
+    if (a === 'conn-remove-cancel') { ev.connArm = ''; paintConnections(); return; }
     // the row a provider's page was opened from says so while the answer is out (connectionsHtml)
     if (/^conn-(stripe|twilio|shippo|shopify|microsoft)-(start|continue|link|approve)$/.test(a) && !ev.connBusy) { ev.connRow = btn.dataset.id || ''; ev.connAct = a; }
     if (a === 'conn-stripe-start') return void startStripeConnect('');

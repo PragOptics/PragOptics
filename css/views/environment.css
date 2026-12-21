@@ -634,6 +634,14 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-note-row td .acct-error { margin: 6px 0 8px; }
 .ev-link-row .ev-link-box { margin-top: 0; }
 .ev-link-row .ev-note { margin: 8px 0 4px; }
+/* A row's own line (its result, its link, the Remove question) stays inside what is visible when the list scrolls sideways
+   (2026-12-21: at a 1050px window the link, its Copy button and the Remove question ran off the right edge). The frame is
+   the measure: the line is as wide as the frame and pinned to its left edge. A browser without container units keeps the
+   line as wide as the table, as before. */
+.ev-conn-frame { container-type: inline-size; }
+.ev-conn-frame .ev-subrow, .ev-conn-frame td > .ev-row-note { position: sticky; left: 12px; box-sizing: border-box; width: calc(100cqi - 26px); max-width: 100%; white-space: normal; }
+.ev-subrow > .act-row { margin: 0 0 4px; }
+.ev-subrow > a.btn { margin: 2px 0 6px; }
 
 /* Data card (2026-09-19): a table's rows, a row's value. */
 .ev-data-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }

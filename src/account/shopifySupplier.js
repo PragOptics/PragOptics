@@ -105,7 +105,7 @@ export function shopifyOnboardingUrl(mode, response) {
 }
 
 export function newSupplierSearch() {
-  return { query: '', matches: null, selected: null, busy: '', note: '', error: '', attempt: null, recipientDraft: null, approval: false };
+  return { query: '', matches: null, selected: null, busy: '', note: '', error: '', attempt: null, recipientDraft: null, approval: false, approvalDraft: null };
 }
 
 export function shopifyDiscoveryHtml(state, { e, stateLead, copy, waiting }) {
@@ -135,9 +135,17 @@ export function shopifyDiscoveryHtml(state, { e, stateLead, copy, waiting }) {
       <button class="ev-back" type="button" data-env-action="conn-shopify-edit-inquiry" ${disabled}>Change recipient</button>`
       : attempt.disposition === 'submitted' ? ''
       : button('check-inquiry', 'check', 'Check inquiry status', 'Checking inquiry…');
+    // the address the link goes to, found for the person (2026-12-21): theirs to change or clear before the one press
+    const to = supplierApprovalRecipient(state);
     const approval = state.approval ? `
-      ${note('Create a link for the Shopify store administrator. You can copy it or enter their designated email after the link is ready. The supplier signs in to Shopify, reviews access, and approves in their own store.')}
-      ${button('create-approval', 'send', 'Create approval link', 'Creating approval link…')}`
+      <label for="evSupplierApprovalEmail">Email the approval link to</label>
+      <div class="ev-key-row">
+        <input id="evSupplierApprovalEmail" class="acct-input" type="email" autocomplete="off" maxlength="254" placeholder="supplier@email.com" ${disabled} value="${e(state.approvalDraft ?? to)}">
+        ${button('create-approval', 'send', to ? 'Create link and email it' : 'Create approval link', to ? 'Creating and emailing…' : 'Creating approval link…')}
+      </div>
+      ${note(to ? `PragOptics emails the link to this address, ${to === result.contactEmail ? 'the address this business publishes on its contact page' : 'the address you wrote to'}. Change it if someone else approves for the store, or clear it to only create the link.`
+        : 'No published email was found for this business. Enter the store administrator’s email and PragOptics emails them the link, or leave it empty and copy the link from the row.')}
+      ${note('The supplier signs in to Shopify, reviews access, and approves in their own store.')}`
       : `<button class="ev-back" type="button" data-env-action="conn-shopify-agreed" ${disabled}>We already have a dealership or fulfillment agreement</button>`;
     return `<div class="ev-supplier-details">
       <p class="acct-card-note ev-note"><b>${e(result.name)}</b> · ${link(result.productUrl, result.productTitle)} · ${link(result.storeUrl, 'Seller website')}</p>
@@ -189,6 +197,40 @@ export function shopifyManagedBy(c) { return c?.detail?.managedBy === 'self' ? '
 export function supplierLinkCaption(label, managedBy = 'supplier') {
   const name = String(label || '').trim() || 'this connection';
   return managedBy === 'self' ? `Approval link for ${name}, your own store` : `Supplier link for ${name}`;
+}
+/** The published address of a business the person named by hand (2026-12-21, Cameron: "WE NEED TO BE GETTING THE FUCKING CONTACT
+ *  INFORMATION FOR THE USER, IF ITS NOT THEIR STORE"): among the Shopify sellers found for that name, the one whose own
+ *  name is the same (letters and digits compared) and whose contact page publishes an email. Null when there is none: an
+ *  address is never guessed. */
+export function supplierContactFor(name, matches) {
+  const plain = (value) => String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const wanted = plain(name);
+  if (!wanted) return null;
+  const hit = (Array.isArray(matches) ? matches : []).find((m) => m?.contactEmail && plain(m.name) === wanted);
+  if (!hit) return null;
+  let source = '';
+  try { source = new URL(hit.storeUrl).hostname.replace(/^www\./, ''); } catch { return null; }
+  return { email: hit.contactEmail, source };
+}
+/** The address an approval link goes to for a business chosen from the search: the one the person already wrote to
+ *  (a dealership inquiry that was sent), else the one the business publishes. */
+export function supplierApprovalRecipient(state) {
+  const written = state?.attempt?.disposition === 'submitted' ? supplierEmail(state.attempt.recipient) : '';
+  return written || supplierEmail(state?.selected?.contactEmail) || '';
+}
+/** What the page says after an invitation was made: the backend's own sentence about the email when one was asked for. */
+export function supplierInviteResult(reply, sendTo) {
+  if (!sendTo) return 'Supplier approval link created and ready to share. The supplier still needs to approve in Shopify.';
+  return reply?.emailed === true
+    ? `${reply.emailNote || `PragOptics emailed the link to ${sendTo}.`} Waiting for the supplier to approve in Shopify.`
+    : reply?.emailNote || 'The link was not emailed. Copy it and send it yourself.';
+}
+/** The line under a supplier link's email box: where its address was found, or that none was. */
+export function supplierContactLine(contact) {
+  if (contact?.state === 'looking') return 'Looking up this business’s published email…';
+  if (contact?.state === 'found') return `Found on ${contact.source}’s contact page. Check it is the right business, then press Email it to them.`;
+  if (contact?.state === 'none') return 'No published email was found for this business. Enter the store administrator’s email, or copy the link and send it yourself.';
+  return '';
 }
 /** A start refused because a connection of that name is already waiting: that row, or null. */
 export function waitingSupplier(error) {
