@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COLLECTIVE_HELP, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from '../src/account/shopifySupplier.js';
+import { supplierLinkResult, supplierLinkCaption, waitingSupplier, supplierLinkEnded, COLLECTIVE_HELP, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from '../src/account/shopifySupplier.js';
 
 
 
@@ -121,4 +121,31 @@ test('separate supplier approval requires the agreement step', () => {
   state.approval = true;
   assert.match(render(state), /conn-shopify-create-approval/);
   assert.match(render(state), /supplier signs in to Shopify, reviews access, and approves in their own store/);
+});
+
+// The Shopify connection walk on live, 2026-12-21 (PO-0145, PO-0146). A link once made could only be seen again by
+// pressing Supplier link, which made a fresh one and stopped the old; and with two waiting rows of one name and one
+// link on the page nothing said which row the link belonged to. Cameron: "THE FACT THAT YOU CANT SEE THE ORIGNAL LINK
+// IS A FUCKING PROBLEM" and "I HAVE TWO SHOPIFY CONNECTED ACCOUNTS, AND A VISIBLE LINK, NO FUCKING CLUE WHAT IS WHAT".
+test('a waiting supplier connection shows its current link, says so when a fresh one was made instead, and names the row a link belongs to', () => {
+  assert.equal(supplierLinkResult({ shown: true, url: 'https://api.pragoptics.com/x' }), 'This is this connection\u2019s current link. Nothing was changed.');
+  assert.match(supplierLinkResult({ url: 'https://api.pragoptics.com/x' }), /^Fresh approval link created\..*The old link no longer works\.$/, 'a backend from before that day makes a fresh one, and the page says so');
+  assert.equal(supplierLinkCaption('  Cedar Hive Supply '), 'Link for Cedar Hive Supply');
+  assert.equal(supplierLinkCaption(''), 'Link for this connection');
+  assert.deepEqual(waitingSupplier({ data: { code: 'ALREADY_WAITING', connection: { id: 'c-1', label: 'Cedar Hive Supply' } } }), { id: 'c-1', label: 'Cedar Hive Supply' });
+  assert.equal(waitingSupplier({ data: { code: 'ALREADY_WAITING' } }), null);
+  assert.equal(waitingSupplier({ data: { code: 'LIMIT', connection: { id: 'c-1' } } }), null);
+  assert.equal(waitingSupplier(null), null);
+  assert.equal(supplierLinkEnded({ data: { code: 'INVITE_LAPSED' } }), true);
+  assert.equal(supplierLinkEnded({ data: { code: 'NOT_FOUND' } }), false);
+});
+test('Connected accounts offers the current link and a new link as two separate controls, and the shown link names its row', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8');
+  assert.match(page, /doorBtn\('conn-shopify-show', 'link', 'Supplier link', 'Getting the link…', 'Show this connection’s current link, to copy or send'/);
+  assert.match(page, /doorBtn\('conn-shopify-link', 'refresh', 'New link', 'Making the link…', 'A fresh link for your supplier; the old one stops working'/);
+  assert.match(page, /if \(a === 'conn-shopify-show'\) return void shopifyShowLink\(btn\.dataset\.id \|\| ''\);/);
+  assert.match(page, /post\(`\$\{SHOPIFY_URL\}\/start`, \{ id, show: true \}\)/, 'the read asks for the current link and nothing else');
+  assert.match(page, /<p class="acct-card-note ev-link-for">\$\{e\(supplierLinkCaption\(c\.label\)\)\}<\/p>/, 'the link sits under its own name');
+  assert.match(page, /waitingSupplier\(ex\)/, 'a name that is already waiting is told, with that row and its link');
 });

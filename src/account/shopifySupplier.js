@@ -172,3 +172,25 @@ export function shopifyDiscoveryHtml(state, { e, stateLead, copy, waiting }) {
 // Old cached imports remain inert; interpretation is server-side.
 export const shopifyIntent = () => '';
 export const supplierSearchPhrase = () => '';
+
+// A waiting supplier connection's link (2026-12-21, PO-0145 and PO-0146). On live that day a link once made could only
+// be seen again by making a fresh one, which stopped the old, and with two waiting rows of one name nothing said which
+// row a shown link belonged to.
+/** What the page says after asking for a waiting connection's link. `shown` is the backend saying it read the current
+ *  link and changed nothing; a backend from before that day makes a fresh link instead, and the page says that. */
+export function supplierLinkResult(response) {
+  return response?.shown === true ? 'This is this connection\u2019s current link. Nothing was changed.'
+    : 'Fresh approval link created. Send this link to the supplier. The old link no longer works.';
+}
+/** The words over a shown link: the row it belongs to. */
+export function supplierLinkCaption(label) {
+  const name = String(label || '').trim();
+  return name ? `Link for ${name}` : 'Link for this connection';
+}
+/** A start refused because a connection of that name is already waiting: that row, or null. */
+export function waitingSupplier(error) {
+  const row = error?.data?.code === 'ALREADY_WAITING' ? error.data.connection : null;
+  return row?.id ? { id: String(row.id), label: String(row.label || '') } : null;
+}
+/** The link asked for has run out its 30 days. */
+export function supplierLinkEnded(error) { return error?.data?.code === 'INVITE_LAPSED'; }

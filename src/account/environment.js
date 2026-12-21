@@ -44,7 +44,7 @@ import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpe
 import { cardErrorWords } from '../api/stripeWords.js';
 import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
-import { newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
+import { supplierLinkResult, supplierLinkCaption, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
 import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf } from './domainFamilies.js';
 import { rowShape, innerOf, whenOf, statusOf, cellText, headlineOf } from './dataColumns.js';
@@ -2757,7 +2757,7 @@ function connectionsHtml() {
                     ? doorBtn('conn-microsoft-approve', 'external', 'Approve for my organization', 'Opening with Microsoft…', "Microsoft's approval page: your organization's Microsoft administrator signs in there and approves PragOptics once", '', 'btn-primary')
                       + doorBtn('conn-microsoft-start', 'external', 'Sign in at Microsoft', 'Opening with Microsoft…', 'Once your administrator has approved PragOptics, sign in and connect', '')
                     : doorBtn('conn-microsoft-start', 'external', c.status === 'REJECTED' || c.detail?.declined || c.detail?.failed || msAwaiting(c) ? 'Connect again' : msApproved(c) ? 'Connect' : 'Sign in at Microsoft', 'Opening with Microsoft…', "Microsoft's sign-in page, for a work or school account in your organization", '', 'btn-primary')) : ''}
-                  ${isManagedShopify(c) && c.status !== 'ACTIVE' ? doorBtn('conn-shopify-link', 'send', 'Supplier link', 'Making the link…', 'A fresh link for your supplier; the old one stops working', `data-shop="${e(c.detail?.shop || '')}"`) : ''}
+                  ${isManagedShopify(c) && c.status !== 'ACTIVE' ? doorBtn('conn-shopify-show', 'link', 'Supplier link', 'Getting the link…', 'Show this connection’s current link, to copy or send', '') + doorBtn('conn-shopify-link', 'refresh', 'New link', 'Making the link…', 'A fresh link for your supplier; the old one stops working', `data-shop="${e(c.detail?.shop || '')}"`) : ''}
                   ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-sync', 'refresh', 'Sync products', { out: ev.connSyncing === c.id, busyWord: 'Syncing…' }, `data-id="${e(c.id)}" data-tip="Copy the store's products into this environment's data, table supplier_products"`) : ''}
                   ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-testorder', 'send', 'Review supplier order', { out: ev.connBusy && ev.connRow === c.id, busyWord: 'Reviewing…' }, `data-id="${e(c.id)}" data-tip="Place a real Shopify order. Your supplier can fulfill and bill it."`) : ''}
                   ${stateIcon(refreshAction, 'check', isManaged(c) ? 'Check status' : 'Test the credential', { out: !!testing, busyWord: 'Checking…', waiting: confirming ? MS_CONFIRM_WAIT : ev.connTesting && !testing ? 'Wait for the check being made' : '' }, `data-id="${e(c.id)}"`)}
@@ -2771,6 +2771,7 @@ function connectionsHtml() {
               </tr>` : ''}${isManagedShopify(c) && ev.shopifyLink && ev.shopifyLinkId === c.id ? `
               <tr class="ev-link-row" data-row="shopify-link">
                 <td colspan="5" data-th="Supplier link">
+                  <p class="acct-card-note ev-link-for">${e(supplierLinkCaption(c.label))}</p>
                   <div class="ev-link-box"><code class="ev-code">${e(ev.shopifyLink)}</code>${iconBtn('domain-copy', 'copy', 'Copy the link', `data-text="${e(ev.shopifyLink)}"`)}</div>
                   <div class="ev-key-row ev-invite-row"><input class="acct-input" type="email" inputmode="email" autocomplete="off" placeholder="supplier@email.com" aria-label="The Shopify store administrator’s designated email address" id="evShopInvite-${e(c.id)}">${doorBtn('conn-shopify-email', 'send', 'Email it to them', 'Sending…', 'We email this link to your supplier from your own mailer', `data-id="${e(c.id)}" data-shop="${e(c.detail?.shop || '')}"`)}</div>
                   <p class="acct-card-note ev-note">Send the link to the store’s Shopify administrator, or enter their email to send it from your mailer. Once they approve in Shopify, the row says connected.</p>
@@ -4202,6 +4203,8 @@ async function shopifyConnectSelf() {
     return;
   } catch (ex) {
     ev.connBusy = false; paintConnections();
+    const waiting = waitingSupplier(ex);
+    if (waiting) { ev.shopifyLabel = ''; ev.shopifyStep = ''; return void shopifyShowLink(waiting.id, `A connection named ${waiting.label} is already waiting for approval. Open its link to approve it yourself.`); }
     D.showError('evConnError', errText(ex, 'Could not open the Shopify approval right now.'));
   }
 }
@@ -4220,7 +4223,26 @@ async function shopifyConnectSupplier() {
     await loadConnections();
   } catch (ex) {
     ev.connBusy = false; paintConnections();
+    const waiting = waitingSupplier(ex);
+    if (waiting) { ev.shopifyLabel = ''; ev.shopifyStep = ''; return void shopifyShowLink(waiting.id, `A connection named ${waiting.label} is already waiting for approval.`); }
     D.showError('evConnError', errText(ex, 'Could not create the supplier link right now.'));
+  }
+}
+/** A waiting supplier row's "Supplier link" (2026-12-21): its current link, read again and left as it is. A backend from
+ *  before that day answers with a fresh link instead, and the result line says which of the two happened. */
+async function shopifyShowLink(id, lead = '') {
+  if (ev.connBusy || !id) return;
+  D.showError('evConnError', '');
+  ev.connRow = id; ev.connAct = 'conn-shopify-show'; ev.connBusy = true; ev.connResult = ''; paintConnections();
+  try {
+    const d = await post(`${SHOPIFY_URL}/start`, { id, show: true });
+    ev.shopifyLink = d.url; ev.shopifyLinkId = String(d.connection?.id || id || '');
+    ev.connResult = (lead ? lead + ' ' : '') + supplierLinkResult(d);
+    ev.connBusy = false; ev.connRow = ''; ev.connAct = '';
+    await loadConnections();
+  } catch (ex) {
+    ev.connBusy = false; ev.connRow = ''; ev.connAct = ''; paintConnections();
+    D.showError('evConnError', supplierLinkEnded(ex) ? 'This link has ended. Press New link to make another for your supplier.' : errText(ex, 'Could not read the link right now.'));
   }
 }
 /** A pending supplier row's "New link": mint a fresh link for that store; the old one stops working. */
@@ -5037,6 +5059,7 @@ export function bindEnvironmentActions(deps) {
     if (a === 'conn-shopify-back') return void shopifyBack();
     if (a === 'conn-shopify-self') return void shopifyConnectSelf();
     if (a === 'conn-shopify-supplier') return void shopifyConnectSupplier();
+    if (a === 'conn-shopify-show') return void shopifyShowLink(btn.dataset.id || '');
     if (a === 'conn-shopify-link') return void shopifyRelink(btn.dataset.id || '', btn.dataset.shop || '');
     if (a === 'conn-shopify-email') return void shopifyEmailInvite(btn.dataset.id || '', btn.dataset.shop || '');
     if (a === 'conn-shopify-testorder') return void confirmTestSupplierOrder(btn);
