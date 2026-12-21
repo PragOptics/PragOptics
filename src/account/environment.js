@@ -2433,7 +2433,7 @@ function connIdentity(c) {
   if (c.provider === 'stripe') return e([d.accountId, d.mode, isManagedStripe(c) ? (d.accountName || d.businessName) : ''].filter(Boolean).join(' · '));
   if (isManagedTwilio(c)) return e([d.friendlyName, d.accountSid, d.type ? `${String(d.type).toLowerCase()} account` : ''].filter(Boolean).join(' · ') || 'not yet authorized');
   if (isManagedShippo(c)) return e(shippoConnectionWords(c).identity);
-  if (isManagedShopify(c)) return e(c.status === 'ACTIVE' ? [d.name, d.domain || d.shop, d.productCount !== undefined ? `${d.productCount} products` : ''].filter(Boolean).join(' · ') : [d.shop, 'waiting for the supplier'].filter(Boolean).join(' · '));
+  if (isManagedShopify(c)) return e(c.status === 'ACTIVE' ? [d.name, d.domain || d.shop, d.productCount !== undefined ? `${d.productCount} products` : ''].filter(Boolean).join(' · ') : [d.shop, shopifyManagedBy(c) === 'self' ? 'waiting for your approval' : 'waiting for the supplier'].filter(Boolean).join(' · '));
   if (c.provider === 'shippo') return e(d.mode ? `${d.mode} token` : '');
   if (isManagedGoogle(c)) return e([d.email, d.projectId ? `project ${d.projectId}` : (d.email ? 'no paying project picked yet' : 'not yet signed in')].filter(Boolean).join(' · '));
   if (isManagedGithub(c)) return e(c.status === 'ACTIVE' ? [d.login ? `@${d.login}` : '', d.accountType === 'Organization' ? 'organization' : '', d.repositorySelection === 'all' ? 'every repository' : d.repositorySelection === 'selected' ? 'the repositories picked' : ''].filter(Boolean).join(' · ') : (d.uninstalled ? 'the app was removed at GitHub' : d.declined ? 'not installed' : 'not installed yet'));
@@ -2620,7 +2620,7 @@ function removedWords(c) {
   if (isManagedStripe(c)) return ' The Stripe account is still yours at dashboard.stripe.com.';
   if (isManagedTwilio(c)) return ' The Twilio account itself is still yours.';
   if (isManagedShippo(c)) return ' The Shippo account itself is still yours.';
-  if (isManagedShopify(c)) return " The supplier's store is still theirs.";
+  if (isManagedShopify(c)) return shopifyManagedBy(c) === 'self' ? ' The store itself is still yours.' : " The supplier's store is still theirs.";
   if (isManagedMicrosoft(c)) return ' PragOptics no longer reads from your Microsoft 365. The approval stays in your Microsoft organization until one of its administrators removes it there.';
   return '';
 }
@@ -4379,7 +4379,7 @@ async function refreshShopifyConnect(id, quiet = false) {
   try {
     const d = await post(`${ENV_URL}/connections/shopify/refresh`, { id });
     rowNote(id, d.connection?.message || 'Shopify answered for the store.');
-  } catch (ex) { if (!quiet) rowNote(id, errText(ex, 'Could not check that supplier.'), true); }
+  } catch (ex) { if (!quiet) rowNote(id, errText(ex, 'Could not check that connection.'), true); }
   ev.connTesting = '';
   await loadConnections();
 }
@@ -4727,7 +4727,7 @@ const PROVIDER_RETURN = {
     refresh: (id) => refreshTwilioConnect(id, true)
   },
   shopify: {
-    words: () => 'Back from Shopify. Checking the supplier…',
+    words: () => 'Back from Shopify. Checking the connection…',
     refresh: (id) => refreshShopifyConnect(id, true)
   },
   shippo: {

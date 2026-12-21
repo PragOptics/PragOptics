@@ -164,6 +164,11 @@ test('each Shopify path is sent and shown as its own, and Remove confirms on its
   assert.match(page, /post\(`\$\{SHOPIFY_URL\}\/start`, \{ \.\.\.fields, managedBy: 'supplier' \}\)/);
   assert.match(page, /isManagedShopify\(c\) \? \(shopifyManagedBy\(c\) === 'self' \? 'your store' : 'supplier'\)/);
   assert.match(page, />waiting for your approval</);
+  // an own-store row never borrows the supplier's words: its identity, the line after coming back from Shopify, its removal
+  assert.match(page, /\[d\.shop, shopifyManagedBy\(c\) === 'self' \? 'waiting for your approval' : 'waiting for the supplier'\]/);
+  assert.match(page, /words: \(\) => 'Back from Shopify\. Checking the connection…'/);
+  assert.match(page, /shopifyManagedBy\(c\) === 'self' \? ' The store itself is still yours\.' : " The supplier's store is still theirs\."/);
+  assert.doesNotMatch(page, /Could not check that supplier/);
   assert.match(page, /PragOptics emails them this link/);
   assert.doesNotMatch(page, /send it from your mailer|from your own mailer/);
   assert.match(page, /data-row="remove-confirm"/);
