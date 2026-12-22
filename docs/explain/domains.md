@@ -68,13 +68,21 @@ Going live costs nothing. Its visitors count against your plan's monthly bandwid
 
 ## Let PragOptics run it, step by step
 
-Type the domain and press **Manage its DNS here**. The platform looks the domain up, copies every record it can find (its own lookups, the DNS host's scan, a zone file you paste, names you add with **Add**), and shows you the copy as plain rows: Website, Email, Verification, Other. Nothing has changed for the domain at this point.
+Type the domain and press **Manage its DNS here**. The platform looks the domain up, copies every record it can find (its own lookups, the DNS host's scan, a zone file you paste, names you add with **Add**), and shows you the copy as rows: Website, Email, Verification, Other. Nothing has changed for the domain at this point. Each row can be changed or removed and **Add a record** adds one, so the copy is right before anything is switched.
 
-When you press **Switch to PragOptics**, the platform points the domain at its own DNS. For a name registered through PragOptics at Spaceship, or held in a Spaceship account you connected, it does that itself. Otherwise it shows you the lines to paste where your registrar says nameservers, and you press **I did it**. The card reads Checking until the internet answers from PragOptics, usually minutes, sometimes up to a day, and everything keeps working while you wait; **Check now** looks again. Then it reads DNS managed here, and email, your website and your software's address are set from the card from then on. The domain itself stays where you bought it; nothing is transferred and nothing is charged.
+When you press **Switch to PragOptics**, the platform points the domain at the DNS it runs. For a name registered through PragOptics at Spaceship, attached from PragOptics's Spaceship account, or held in a Spaceship account you connected, it sets the nameservers itself. Otherwise it shows you the lines to paste where your registrar says nameservers, and you press **I did it**. The card reads Checking until the internet answers from the new nameservers: usually minutes, sometimes a day, and up to two days for a name whose records are kept in Spaceship's DNS. Everything keeps working while you wait; **Check now** looks again. Then it reads DNS managed here, and email, your website and your software's address are set from the card from then on. The domain itself stays where you bought it; nothing is transferred and nothing is charged.
 
-A domain bought through Microsoft 365 cannot be moved this way: Microsoft does not allow its nameservers to change. The card says so, and the platform keeps giving you the records to add there.
+A domain bought through Microsoft 365 and still registered there cannot be moved this way: Microsoft does not allow its nameservers to change. The card says so, and the platform keeps giving you the records to add there. Once such a domain is registered somewhere else, at Spaceship through PragOptics for example, it moves like any other: its records are copied while it still answers from Microsoft 365, and the switch sets its new nameservers.
 
-Press **Hand DNS back** any time. The platform refuses while the domain still answers from it, so nothing breaks: set the old nameservers again first (the card shows them), wait for the change, then hand it back. The copy at the platform's DNS host is removed.
+Press **Hand DNS back** to undo a move. The platform refuses while the domain still answers from it, so nothing breaks: the old nameservers go back first. For a name held at Spaceship through PragOptics, **Switch back** sets the nameservers it had before, after asking once. For any other name, set the old nameservers again where you bought it (the card shows them). Wait for the change, then hand the DNS back. The copy at the platform's DNS host is removed.
+
+## Changing a domain's records
+
+When a domain's records are kept by the platform (after a move, for a domain registered here, or for one attached with its DNS at Spaceship), the card lists them with **Show the records**. **Add a record** opens a form: the kind (A, AAAA, CNAME, MX, TXT, SRV, CAA or NS), the name, the value, and how long resolvers may keep it. The pencil on a row changes that record and the trash removes it.
+
+The platform checks a record before it is written and says in words what is wrong and in which field: an A record without an IPv4 address, a CNAME on a name that carries other records, a record that is already there. After each change it reads the record back from the DNS host and says so if the host did not take it.
+
+A record your email, your website or a verification depends on is changed or removed only on a second press, after the card says what it carries. The record that proves the domain is yours cannot be changed here; it shows a lock. A domain whose records are in your own registrar account (a linked registrar) is changed there.
 
 ## Linking your registrar
 
@@ -100,6 +108,8 @@ Thirty days before each term ends, the renewal is billed to your account at the 
 
 A domain already held in PragOptics's Spaceship account, for example one transferred there for you, is added to your environment by the Live Agent you requested, or by PragOptics staff, with the **Attach** box on this card. Customers do not see that box. Attaching turns Spaceship's own auto-renew off, so the domain renews only through PragOptics after you pay, billed a month ahead. Its DNS stays exactly as it is until something is put live on it or the Studio is opened there. An attached domain counts against the plan's domains like any other: when they are all in use, the Attach box is not shown, and the platform refuses an attach.
 
+The same agent, or PragOptics staff, takes an attached domain off the environment again with **Detach**. The domain stays in PragOptics's Spaceship account, untouched; only its place on this card ends. Detach is refused while the domain's DNS move is under way (hand its DNS back first) and while it is the verified domain the environment's licensing and mail depend on.
+
 ## Transferring a domain away
 
 A domain held at Spaceship is yours to take to any registrar. On the card, the owner, or the Live Agent they requested, presses the lock icon (Transfer this domain), then **Unlock and show the transfer code?** to confirm. The platform unlocks the domain at Spaceship and shows its transfer code once, with a button to copy it, and the date the code expires when Spaceship gives one. Give the code to the registrar you are transferring to: it starts the transfer, and Spaceship has up to five days to release the domain. The code is not stored or emailed; press **Transfer** again to see it again.
@@ -109,3 +119,9 @@ A domain held at Spaceship has no Remove button: it is never deleted from here. 
 ## What it costs
 
 Adding a domain you own costs nothing extra. Each plan holds a set number: one on Free, five on User, twenty on Partner, fifty on Super. Registering a new domain through PragOptics passes the registrar's price through with no markup, and the domain is yours.
+
+## The platform owner's Domains page
+
+The platform owner has a Domains page among the staff desks. It lists every environment's domains from the platform's own records: who writes each name's records, where a move stands and, for a name held at Spaceship, what Spaceship last said about its registration (when it expires, Spaceship's own auto-renew, the transfer lock, the registrant's verification, a suspension). Spaceship is read once a night and when **Check at Spaceship** is pressed; anything wrong is also raised on Needs attention.
+
+The names the platform itself answers at, pragoptics.com among them, cannot be added to an environment's Domains card, so they are run from this page. **Copy its records** copies what the internet answers for the name, and a DNS records file pasted from where the name lives now, into Spaceship's DNS; nothing is switched by a copy. **Show the records** lists them, with the same Add, change and remove as on the card. **Switch to Spaceship's nameservers** is refused until the copy holds every record the internet answers today, and names what is missing; it asks once, keeps the nameservers the name had, then sets Spaceship's own. **Switch back** sets the earlier ones again. The platform cannot read or set Spaceship's DNSSEC setting, so the page says to look at it at Spaceship before a switch. Each step is kept under What was done.

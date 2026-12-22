@@ -123,7 +123,10 @@ const KIND_LABEL = {
   // not buy, a refund did not go through, or Shippo stopped accepting the connection; the title and environment name it
   'shipping': 'Shipping',
   // an environment's archive push to GitHub failed (auth/archiveAttention.js), on the nightly sweep or an Archive now
-  'archive': 'Archive'
+  'archive': 'Archive',
+  // what the registrar itself says about a name the platform holds, read each night (2026-12-22, backend auth/registrarFacts.js):
+  // an open verification, a suspension, Spaceship's own auto-renew on, the platform's own name unlocked or near its expiry
+  'domain-registrar': 'Domain at the registrar'
 };
 // The icon beside each action's word, and the word it shows while its request is out.
 const ACTION_ICON = { attach: 'link', refused: 'xCircle', check: 'search', ack: 'check', retry: 'refresh', done: 'checkCircle', approve: 'external', connect: 'external', takedown: 'stop', suspend: 'pause', close: 'power', 'mailbox-yes': 'check', 'mailbox-no': 'x', charge: 'card', paid: 'checkCircle', reorder: 'send', refund: 'undo', approved: 'checkCircle', denied: 'xCircle' };

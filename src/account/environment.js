@@ -41,6 +41,7 @@ import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
+import { recordsHtml, readForm, readFormValues, recordOf, formValues } from './dnsRecordsView.js';   // a domain's records, one at a time (2026-12-22)
 import { cardErrorWords } from '../api/stripeWords.js';
 import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
@@ -1736,6 +1737,12 @@ function domainHtml(d, { live = null } = {}) {
   const dnsm = d.dns?.managed || (d.registrar ? 'platform' : 'self');
   const linked = dnsm === 'connection';
   const platformWrites = dnsm !== 'self';
+  // Records the platform writes with no move under way: a name held at Spaceship that already answers from Spaceship, a name
+  // bought through Azure. They are shown and changed like a moved name's (2026-12-22; such a name had no records view).
+  const ownRecords = !d.hosted && dnsm === 'platform' && ['spaceship', 'azure'].includes(String(d.dns?.provider || ''));
+  const recsShown = !!(ev.dnsRecs || {})[d.host];
+  // A name the platform holds at Spaceship and has switched: only the platform's account can set its nameservers back.
+  const heldSwitched = !!d.hosted && d.hosted.at === 'spaceship' && ['SWITCHING', 'MANAGED', 'MOVED'].includes(String(d.hosted.phase || '').toUpperCase());
   const conn = linked ? (ev.connections || []).find(c => c.id === d.dns.connectionId) : null;
   const prov = providerLabel(d.dns?.provider || d.registrar?.provider || '');
   const via = linked ? (conn ? `your ${e(prov)} account ${e(conn.label)}` : 'a registrar account that has since been removed') : '';
@@ -1803,6 +1810,10 @@ function domainHtml(d, { live = null } = {}) {
       ${atSpaceship && dnsm === 'self' && !d.hosted ? `<p class="acct-card-note ev-dom-note">This name still answers from ${e(r.nameServers && r.nameServers.length ? r.nameServers.join(', ') : 'its old DNS host')}. Manage its DNS here to copy its records into Spaceship and then switch; nothing changes until you switch.</p>` : ''}
       ${moveOutHtml}`;
   }
+  // its records sit with the name's own lines, under a worded control (an icon alone at the foot of the row read as nothing)
+  if (ownRecords && manage) body += `
+      <div class="ev-dom-actions act-row">${leadBtn('domain-dns-records', recsShown ? 'eye' : 'list', recsShown ? 'Hide the records' : 'Show the records', `data-host="${e(d.host)}"`)}</div>
+      ${hostedRecordsHtml(d.host)}`;
   // A linked name says so, and a link whose account is gone says that.
   if (linked) {
     body += conn
@@ -1834,9 +1845,13 @@ function domainHtml(d, { live = null } = {}) {
           : iconBtn('domain-studio', 'link', 'Open the Studio at this domain instead', `data-host="${e(d.host)}"`)) : ''}
         ${d.registrar && d.registrar.provider === 'spaceship' && dnsm === 'self' && !d.hosted ? stateLead('domain-dns-start', 'globe', 'Manage its DNS here', { out: ev.dnsBusy === d.host && ev.dnsAct === 'start', busyWord: 'Copying its records…' }, `data-host="${e(d.host)}" data-tip="Copy this domain’s records into Spaceship, then switch"`, 'btn-primary') : ''}
         ${transferAction}
-        ${d.hosted ? (ev.dnsBusy === d.host
+        ${heldSwitched ? (ev.dnsBusy === d.host
+          ? stateIcon('domain-dns-switch-back', 'undo', 'Switch back', { out: ev.dnsAct === 'switch-back', busyWord: 'Switching back…', waiting: ev.dnsAct === 'switch-back' ? '' : 'Wait for the DNS change being made' }, `data-host="${e(d.host)}"`)
+          : twoStep('dns-switch-back', 'undo', `Switch back to the nameservers it had${(d.hosted.originalNameServers || []).length ? `: ${d.hosted.originalNameServers.join(', ')}` : ''}`, 'Switch back?'))
+        : d.hosted ? (ev.dnsBusy === d.host
           ? stateIcon('domain-dns-cancel', 'undo', 'Hand DNS back', { out: ev.dnsAct === 'cancel', busyWord: 'Handing DNS back…', waiting: ev.dnsAct === 'cancel' ? '' : 'Wait for the DNS change being made' }, `data-host="${e(d.host)}"`)
           : twoStep('dns-cancel', 'undo', 'Hand DNS back to where it was', 'Hand DNS back?')) : ''}
+        ${d.registrar?.attached && myRole() === 'agent' ? twoStep('detach', 'logOut', 'Detach: take this domain off this environment. It stays in the registrar account, untouched.', 'Detach it?') : ''}
         ${linked ? iconBtn('domain-unlink', 'link', 'Unlink: manage its records yourself again', `data-host="${e(d.host)}"`) : ''}
         ${d.registrar
           // A domain held at Spaceship is never deleted from here (2026-12-11): Transfer, or renewal off, is the way out.
@@ -1964,19 +1979,13 @@ function hostedTag(h) {
 }
 /** The records the platform holds for a domain, as plain rows. */
 function hostedRecordsHtml(host) {
-  const e = D.escapeHtml;
   const r = (ev.dnsRecs || {})[host];
   if (!r) return '';
-  const label = { website: 'Website', email: 'Email', verification: 'Verification', other: 'Other' };
-  const rows = (r.records || []).map(x => `<tr><td data-th="Row">${e(label[x.kind] || 'Other')}</td><td data-th="Name"><code>${e(x.name)}</code></td><td data-th="Type"><code>${e(x.type)}</code></td><td class="cell-ellip" data-th="Value" title="${e(x.content || '')}"><code>${e(x.type === 'MX' ? `${x.priority ?? ''} ${x.content}` : x.content || '')}</code></td></tr>`).join('');
-  return `
-    <div class="adm-table-scroll ev-dom-recs">
-      <table class="adm-table adm-table--wrap">
-        <thead><tr><th>Row</th><th>Name</th><th>Type</th><th>Value</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="4">No records yet.</td></tr>'}</tbody>
-      </table>
-    </div>`;
+  // drawn by the panel's one records table (dnsRecordsView.js): each record with Change and Remove, and Add a record
+  return recordsHtml({ host, data: r, st: recState(host), A: (a) => `domain-rec-${a}` });
 }
+/** What this page holds for one name's records: the form that is open, a question waiting, the request that is out, the last words. */
+function recState(host) { ev.recSt = ev.recSt || {}; return (ev.recSt[host] = ev.recSt[host] || { form: null, ask: null, busy: '', busyI: -1, error: '', field: '', note: '' }); }
 /** What a row the DNS door touched says, by phase. */
 function hostedBodyHtml(d) {
   const e = D.escapeHtml;
@@ -3683,7 +3692,8 @@ async function startDnsDoor(btn) {
   try {
     const r = await post(`${ENV_URL}/domains/dns/start`, { host });
     if (rowHost) ev.dnsBusy = ''; else ev.dnsDoor = { busy: false, note: r.note || '' };
-    ev.dnsRecs = ev.dnsRecs || {}; ev.dnsRecs[r.domain?.host || host] = { records: r.records || [], counts: r.counts || {} };
+    // the copy as the records table reads it: each record with its label and what it carries
+    try { await loadRecs(r.domain?.host || host); } catch { ev.dnsRecs = ev.dnsRecs || {}; ev.dnsRecs[r.domain?.host || host] = { records: r.records || [], counts: r.counts || {} }; }
     await loadDomains();
   } catch (ex) {
     if (rowHost) ev.dnsBusy = ''; else ev.dnsDoor = { busy: false, note: '' };
@@ -3698,7 +3708,7 @@ async function dnsRecords(host, btn = null) {
   if (ev.dnsRecs[host]) { delete ev.dnsRecs[host]; paintDomains(); return; }
   if (btn?.disabled) return;
   const done = busy(btn, 'Reading the records…');
-  try { const r = await post(`${ENV_URL}/domains/dns/records`, { host }); ev.dnsRecs[host] = { records: r.records || [], counts: r.counts || {} }; paintDomains(); }
+  try { await loadRecs(host); paintDomains(); }
   catch (ex) { D.showError('evDomainError', errText(ex, 'Could not read the records.')); }
   finally { done(); }
 }
@@ -3710,7 +3720,7 @@ async function dnsAdd(host) {
   ev.dnsBusy = host; ev.dnsAct = 'add'; paintDomains();
   try {
     const r = await post(`${ENV_URL}/domains/dns/add`, { host, zoneFile, names });
-    ev.dnsRecs = ev.dnsRecs || {}; ev.dnsRecs[host] = { records: r.records || [], counts: r.counts || {} };
+    try { await loadRecs(host); } catch { ev.dnsRecs = ev.dnsRecs || {}; ev.dnsRecs[host] = { records: r.records || [], counts: r.counts || {} }; }
     setDnsNote(host, `Added ${(r.found?.file || 0) + (r.found?.lookups || 0)} record${(r.found?.file || 0) + (r.found?.lookups || 0) === 1 ? '' : 's'}. ${r.found?.total || 0} in all.`);
   } catch (ex) { D.showError('evDomainError', errText(ex, 'Could not add those records.')); }
   ev.dnsBusy = ''; await loadDomains();
@@ -3743,6 +3753,98 @@ async function dnsCancel(host) {
     else D.showError('evDomainError', errText(ex, 'Could not hand the domain back.'));
   }
   ev.dnsBusy = ''; await loadDomains();
+}
+
+/** Switch back (2026-12-22): a name the platform holds at Spaceship goes back on the nameservers it had; only the platform's account can set them. */
+async function dnsSwitchBack(host) {
+  D.showError('evDomainError', '');
+  if (ev.domArm !== `dns-switch-back:${host}`) return armDomain(`dns-switch-back:${host}`);
+  disarmDomain();
+  ev.dnsBusy = host; ev.dnsAct = 'switch-back'; paintDomains();
+  // the press before this one asked; the backend asks the same question of a request that does not say it was asked
+  try { const r = await post(`${ENV_URL}/domains/dns/switch-back`, { host, confirm: true }); setDnsNote(host, r.note || ''); }
+  catch (ex) { D.showError('evDomainError', errText(ex, 'Could not switch the nameservers back.')); }
+  ev.dnsBusy = ''; await loadDomains();
+}
+/** Detach (2026-12-22): the Live Agent takes an attached name off this environment; the name stays in the registrar account. */
+async function detachDomain(host, btn = null) {
+  if (ev.domArm !== `detach:${host}`) return armDomain(`detach:${host}`);
+  disarmDomain();
+  if (btn?.disabled) return;
+  D.showError('evDomainError', '');
+  const done = busy(btn, 'Detaching…');
+  try {
+    await post(`${ENV_URL}/domains/remove`, { host, detach: true });
+    if (ev.dnsRecs) delete ev.dnsRecs[host];
+    ev.domainNote = `${host} was taken off this environment. It stays in the registrar account as it is.`;
+    await loadDomains();
+  } catch (ex) { paintDomains(); D.showError('evDomainError', errText(ex, 'Could not detach that domain.')); }
+  finally { done(); }
+}
+
+/* ---------- a domain's records, one at a time (2026-12-22): dnsRecordsView.js draws, the backend judges ---------- */
+async function loadRecs(host) {
+  const r = await post(`${ENV_URL}/domains/dns/records`, { host });
+  ev.dnsRecs = ev.dnsRecs || {}; ev.dnsRecs[host] = r;
+  return r;
+}
+/** What is said before a record something depends on is changed or removed: the backend's own sentence. */
+function recAskWords(row, verb, live) {
+  return `This record carries ${row.carries}. ${verb === 'remove' ? 'Removing' : 'Changing'} it can take that down${live === false ? ' once this copy answers for the domain' : ''}.`;
+}
+async function recAction(name, btn) {
+  const host = btn?.dataset?.host || '';
+  const data = (ev.dnsRecs || {})[host];
+  if (!host || !data || btn?.disabled) return;
+  const st = recState(host);
+  const i = btn.dataset.i === undefined ? -1 : Number(btn.dataset.i);
+  const row = i >= 0 ? (data.records || [])[i] : null;
+  const clear = () => { st.error = ''; st.field = ''; st.note = ''; };
+  if (name === 'add') { clear(); st.ask = null; st.form = { mode: 'add', v: formValues(null, data.limits) }; return paintDomains(); }
+  if (name === 'change') { if (!row) return; clear(); st.ask = null; st.form = { mode: 'change', i, v: formValues(row, data.limits) }; return paintDomains(); }
+  if (name === 'form-close') { clear(); st.form = null; return paintDomains(); }
+  if (name === 'ask-close') { st.ask = null; return paintDomains(); }
+  if (name === 'remove') {
+    if (!row) return;
+    clear(); st.form = null;
+    st.ask = { verb: 'remove', i, was: recordOf(row), words: row.carries ? recAskWords(row, 'remove', data.live) : `Remove ${row.type} ${row.label === '@' ? host : row.label}?` };
+    return paintDomains();
+  }
+  // The request: what the form holds (Add, Save), or what the question was about (the second press).
+  let path = '', payload = null, verb = '';
+  if (name === 'add-save') {
+    const rec = readForm(document, host); if (!rec) return;
+    st.form.v = readFormValues(document, host) || st.form.v;
+    path = 'add'; verb = 'add'; payload = { host, record: rec };
+  } else if (name === 'change-save') {
+    const rec = readForm(document, host); if (!rec || !row) return;
+    st.form.v = readFormValues(document, host) || st.form.v;
+    if (row.carries) { clear(); st.ask = { verb: 'change', i, was: recordOf(row), record: rec, words: recAskWords(row, 'change', data.live) }; return paintDomains(); }
+    path = 'change'; verb = 'change'; payload = { host, was: recordOf(row), record: rec };
+  } else if (name === 'change-confirm' && st.ask) {
+    path = 'change'; verb = 'change'; payload = { host, was: st.ask.was, record: st.ask.record, confirm: true };
+  } else if (name === 'remove-confirm' && st.ask) {
+    path = 'remove'; verb = 'remove'; payload = { host, record: st.ask.was, confirm: true };
+  } else return;
+  clear(); st.busy = verb; st.busyI = i; paintDomains();
+  try {
+    const r = await post(`${ENV_URL}/domains/dns/record/${path}`, payload);
+    ev.dnsRecs[host] = r; st.form = null; st.ask = null; st.note = r.note || '';
+  } catch (ex) {
+    const code = ex?.data?.code || '';
+    if (code === 'CONFIRM_NEEDED' && verb !== 'add') {
+      // the list on screen did not say this record carries something: the backend's own question, asked once
+      st.ask = { verb, i, was: payload.was || payload.record, record: payload.record, words: ex.data.error };
+    } else {
+      st.error = errText(ex, 'That record could not be saved.'); st.field = ex?.data?.field || '';
+      if (st.ask && verb === 'change') st.ask = null;          // back to the form, with what was typed
+      if (verb === 'remove') st.ask = null;
+      if (code === 'RECORD_GONE') { st.form = null; st.ask = null; try { await loadRecs(host); } catch { /* the words above stand */ } }
+    }
+  }
+  st.busy = ''; st.busyI = -1;
+  // a moved name's row carries its record count: read the card again when the count may have changed
+  if (ev.dnsRecs[host]?.hosted) await loadDomains(); else paintDomains();
 }
 
 async function unlinkDomain(host, btn = null) {
@@ -5076,6 +5178,9 @@ export function bindEnvironmentActions(deps) {
     if (a === 'domain-dns-switch') return void dnsSwitch(btn.dataset.host || '');
     if (a === 'domain-dns-check') return void dnsCheck(btn.dataset.host || '');
     if (a === 'domain-dns-cancel') return void dnsCancel(btn.dataset.host || '');
+    if (a === 'domain-dns-switch-back') return void dnsSwitchBack(btn.dataset.host || '');
+    if (a === 'domain-detach') return void detachDomain(btn.dataset.host || '', btn);
+    if (a.startsWith('domain-rec-')) return void recAction(a.slice('domain-rec-'.length), btn);
     if (a === 'domain-arm-cancel') { disarmDomain(); paintDomains(); return; }
     if (a === 'domain-reg-check') return void regCheck();
     if (a === 'domain-reg-continue') { ev.reg.step = 'contact'; ev.reg.error = ''; paintDomains(); document.getElementById('evRegFirst')?.focus(); return; }

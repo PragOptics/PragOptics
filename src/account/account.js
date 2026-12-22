@@ -32,6 +32,7 @@ import { renderBuildsQueue, renderMyBuilds } from './buildsDesk.js';
 import { renderInterestBlock, interestCount } from './interestDesk.js';
 import { renderArrivalsBlock } from './arrivalsBlock.js';   // Not yet acknowledged: every arrival he has not acted on, one block on the Overview (2026-11-15; the count lives in the block, no tile repeats it)   // Launch interest: the shop's Notify me sign-ups, on the Catalog desk and the Overview (2026-11-15)
 import { renderNeedsAttention } from './needsAttentionDesk.js';
+import { renderDomainsDesk } from './domainsDesk.js';   // the platform owner's Domains desk (2026-12-22)
 import { adminAiDeskHtml } from './adminAiDesk.js';
 import { adminOrdersHtml } from './adminOrders.js';           // the shop orders ledger, grouped by what each order needs next (2026-12-07)
 import { listView, rememberListView } from './recordList.js';
@@ -373,6 +374,7 @@ const ICONS = {
   reports:      '<path d="M12 2c-4.4 0-8 3.4-8 7.8 0 5.4 4.6 12.2 8 12.2s8-6.8 8-12.2C20 5.4 16.4 2 12 2z"/><path d="M6.8 10.2c2-.6 3.9.6 4.4 2.6-2 .6-3.9-.6-4.4-2.6z"/><path d="M17.2 10.2c-2-.6-3.9.6-4.4 2.6 2 .6 3.9-.6 4.4-2.6z"/>',
   team:         '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   tenants:      '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/><path d="M9 10h.01"/><path d="M15 10h.01"/>',
+  domains:      '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
   environment:  '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/>',
   licensing:    '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/>',
   ai:           '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
@@ -402,6 +404,7 @@ const INTERNAL_SECTIONS = [
   { id: 'attention',  label: 'Needs attention' },
   { id: 'users',      label: 'Users' },
   { id: 'tenants',    label: 'Tenants' },
+  { id: 'domains',    label: 'Domains' },    // the platform owner's only (2026-12-22): every environment's domains, and the platform's own names
   { id: 'agentdesk',  label: 'Live Agent desk' },
   { id: 'buildsqueue', label: 'Builds queue' },
   { id: 'notify',     label: 'Notifications' },
@@ -426,7 +429,7 @@ const TEAM_IDS = new Set(['team', 'environment', 'ai', 'licensing', 'liveagents'
 // owner (the tab keys off owning the env in view, liveAgentsHidden, not off holding the flag).
 function isRoster() { try { const u = cachedPing()?.user; return u?.isOwner === true || u?.isAgent === true; } catch { return false; } }
 function customerSections() { return ACCOUNT_SECTIONS.filter(s => (TEAM_ON || !TEAM_IDS.has(s.id))); }
-function internalSections() { return INTERNAL_SECTIONS.filter(s => TEAM_ON || !TEAM_IDS.has(s.id)); }
+function internalSections() { return INTERNAL_SECTIONS.filter(s => TEAM_ON || !TEAM_IDS.has(s.id)).filter(s => s.id !== 'domains' || isOwner()); }
 /** The Agents desk a non-admin agent still sees, without the rest of the operator panel. */
 function rosterSections() { return internalSections().filter(s => s.id === 'agentdesk'); }
 
@@ -4827,6 +4830,7 @@ function showSection(id) {
   // and nobody lands on Team while it is off for this lane.
   if (cachedPing() && !isAdmin() && INTERNAL_SECTIONS.some(s => s.id === id) && !(id === 'agentdesk' && isRoster())) id = 'profile';
   if (id === 'liveagents' && liveAgentsHidden()) id = 'profile';   // the customer tab is for whoever OWNS the env in view, agent or not
+  if (id === 'domains' && cachedPing() && !isOwner()) id = isAdmin() ? 'overview' : 'profile';   // the Domains desk is the platform owner's; the backend refuses anyone else
   if (!TEAM_ON && TEAM_IDS.has(id)) id = 'profile';
   // below member on the team in view there is no Licensing (a stale link, the address bar)
   if (id === 'licensing' && TEAM_ON && licensingBlocked()) id = 'profile';
@@ -4878,6 +4882,7 @@ function paintSection(id, main) {
   if (id === 'overview')     return void renderOverview(main);
   if (id === 'users')        return void renderUsers(main);
   if (id === 'tenants')      return void renderTenants(main, teamDeps());
+  if (id === 'domains')      return void renderDomainsDesk(main, teamDeps());
   if (id === 'buildsqueue')  return void renderBuildsQueue(main, teamDeps());
   if (id === 'attention')    return void renderNeedsAttention(main, teamDeps());
   if (id === 'notify')       return void renderNotify(main);

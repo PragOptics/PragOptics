@@ -223,7 +223,7 @@ Barely. ML-KEM-768 adds about 1.1 KB to the first message in each direction of t
 
 ## The guide for AI assistants to pragoptics.com (https://pragoptics.com/agent/)
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 807 controls in 79 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 828 controls in 81 template files.
 
 #### What an assistant never does on its own
 
@@ -266,7 +266,7 @@ The account panel opens from the account button in the site's header once the pe
 | Shop purchases | The signed-in person |
 | My Builds | The signed-in person |
 
-Platform staff also see these internal sections: Overview, Needs attention, Users, Tenants, Live Agent desk, Builds queue, Notifications, Anomalies, Support, PragOptics shop orders, Payments, Warranty, Inventory, Catalog, AI desk. A rostered Live Agent sees the Live Agent desk; an agent working inside a customer's environment sees that customer's Environment, Team and Licensing through the agent portal, with an Exit back to their own account.
+Platform staff also see these internal sections: Overview, Needs attention, Users, Tenants, Domains, Live Agent desk, Builds queue, Notifications, Anomalies, Support, PragOptics shop orders, Payments, Warranty, Inventory, Catalog, AI desk. A rostered Live Agent sees the Live Agent desk; an agent working inside a customer's environment sees that customer's Environment, Team and Licensing through the agent portal, with an Exit back to their own account.
 
 #### Every control, by area
 
@@ -513,8 +513,10 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Put it live | Change | Saves or sends something for the person; the page says what happened. |
 | Copy the transfer code | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Manage its DNS here | Change | Saves or sends something for the person; the page says what happened. |
+| Switch back | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Link | Change | Saves or sends something for the person; the page says what happened. |
 | Add | Change | Saves or sends something for the person; the page says what happened. |
+| Switch to PragOptics | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Close the domain setup | Change | Saves or sends something for the person; the page says what happened. |
 | Add a domain | Change | Saves or sends something for the person; the page says what happened. |
 | I already own a domain Point a domain you have at PragOptics. Add one record to prove it is yours. | Change | Saves or sends something for the person; the page says what happened. |
@@ -570,8 +572,25 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Approve PragOptics for SharePoint | Decide | Decides on someone else's request. The person decides. |
 | Add a site | Change | Saves or sends something for the person; the page says what happened. |
 | Make the site | Change | Saves or sends something for the person; the page says what happened. |
+| Save or Add | Change | Saves or sends something for the person; the page says what happened. |
+| Remove it or Save the change | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove this record | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Add a record | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Build an app from this table; Cancel; Cancel publishing approval; Change store name or Name store; Check; Check again; Check now; Check status or Test the credential; Check store name; Check tracking; Close; Collapse all; Confirm the hold or Confirm payment; Continue; Copy; Copy as JSON; Copy dealership question; Copy the key; Copy tracking; Download; Download everything in this environment as one file; en-US; Expand all; Find a supplier by brand or product; Fix the contact; Get rates; Hand DNS back; Hide details or Details; Hide the records or Show the records; How this forecast works; I did it; its own address; Keep it; Keep read-only access; Live; Load all; Load earlier labels; More storage; Name them; Next 50 rows; Not now; Not now or Close; Not yet; Open; Open …; Open billing details; Open GitHub to create a repository; Open in a new tab; Open Licensing; Open Printful store settings; Open site; Open the approval; Open the label PDF; Open the record in the Data card; Open the site; Open the Studio; Open the Studio at ? Press again to confirm. …; Open the Studio at this domain instead; Open the table in the Data card; Open this image in a new tab; OpenStreetMap contributors; Pick the project that pays; Press again to confirm. …; Print; Read … or Read the picked files; Read the repositories the app can reach again; Read this site; Refresh; Refresh tracking; Register another; Reload the rows; Review selected order; Review supplier order; Sandbox; Search; See plans; See what will happen; Show me what will be made; Show the other; Switch to PragOptics; Test this connection (not billed); Try again; Try another; Try Shopify setup again; Unlink: manage its records yourself again; Use in Studio; Use this account; Use this project; Use this table in a project; Verify; View journey; View rows; We already have a dealership or fulfillment agreement.
+Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Bandwidth details; Build an app from this table; Cancel; Cancel publishing approval; Change store name or Name store; Change this record; Check; Check again; Check now; Check status or Test the credential; Check store name; Check tracking; Close; Collapse all; Confirm the hold or Confirm payment; Continue; Copy; Copy as JSON; Copy dealership question; Copy the key; Copy tracking; Download; Download everything in this environment as one file; en-US; Expand all; Find a supplier by brand or product; Fix the contact; Get rates; Hand DNS back; Hide details or Details; Hide the records or Show the records; How this forecast works; I did it; its own address; Keep it; Keep read-only access; Live; Load all; Load earlier labels; More storage; Name them; Next 50 rows; Not now; Not now or Close; Not yet; Open; Open …; Open billing details; Open GitHub to create a repository; Open in a new tab; Open Licensing; Open Printful store settings; Open site; Open the approval; Open the label PDF; Open the record in the Data card; Open the site; Open the Studio; Open the Studio at ? Press again to confirm. …; Open the Studio at this domain instead; Open the table in the Data card; Open this image in a new tab; OpenStreetMap contributors; Pick the project that pays; Press again to confirm. …; Print; Read … or Read the picked files; Read the repositories the app can reach again; Read this site; Refresh; Refresh tracking; Register another; Reload the rows; Review selected order; Review supplier order; Sandbox; Search; See plans; See what will happen; Show me what will be made; Show the other; Test this connection (not billed); Try again; Try another; Try Shopify setup again; Unlink: manage its records yourself again; Use in Studio; Use this account; Use this project; Use this table in a project; Verify; View journey; View rows; We already have a dealership or fulfillment agreement.
+
+##### Domains, the platform owner's page (every environment's domains, and the platform's own names: their registration, their records, their nameservers)
+
+Who: The platform owner only. How it works: [docs/explain/domains.md](https://pragoptics.com/docs/explain/domains.md).
+
+| Control | Kind | What the press does |
+|---|---|---|
+| Copy into Spaceship’s DNS | Change | Saves or sends something for the person; the page says what happened. |
+| Switch back or Switch | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Switch to Spaceship’s nameservers | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Switch back | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+
+Controls that only show or open something: Cancel; Check at Spaceship; Copy its records; Hide the records or Show the records; Keep it; Load more; Refresh.
 
 ##### AI (the environment's assistants and AI agents)
 

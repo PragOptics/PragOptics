@@ -1035,3 +1035,63 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-var-migrate { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card-tint, rgba(127,127,127,.08)); }
 .ev-var-rename, .ev-var-del { margin-top: 0; }
 @media (max-width: 560px) { .ev-var-row { padding: 10px; } .ev-var-controls .btn { flex: 1 1 auto; } }
+
+/* A DOMAIN'S RECORDS, ONE AT A TIME (2026-12-22, src/account/dnsRecordsView.js): the table's actions, the form, and the
+   question asked once before a record something depends on is changed or removed. Every field a kind can need is in the
+   form; the rules at the end show the ones for the kind chosen, so no script runs on the choice. */
+/* The records table is the panel's table (css/views/admin.css, "A TABLE SCROLLS SIDEWAYS"): a record is one line, the
+   table takes the width its names and values need, its frame scrolls sideways and the row's buttons stay pinned in
+   view. A value is whole up to the table's value cap (a long key is cut past it; it is whole in its tip and in the
+   form). The first version of this table, written the same morning, fixed its column widths, cut every value and hid
+   the Row column at middle widths; Cameron's words that day (PO-0168) removed all of that. */
+.ev-rec-table td.ev-rec-c-value { max-width: var(--value-cap); overflow: hidden; text-overflow: ellipsis; }
+.ev-rec-table tr.is-editing > td { background: color-mix(in srgb, var(--brand-purp) 9%, transparent); }
+.ev-rec-lock { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; color: var(--muted); }
+.ev-rec-form, .ev-rec-ask { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--surface-3); }
+.ev-rec-ask { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.ev-rec-ask p { margin: 0; font-size: .92rem; line-height: 1.5; max-width: 76ch; }
+.ev-rec-form-h { margin: 0 0 10px; font-weight: 700; font-size: .92rem; }
+.ev-rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 12px; align-items: end; }
+.ev-rec-f { display: grid; gap: 4px; min-width: 0; font-size: .8rem; color: var(--muted); }
+.ev-rec-f .acct-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.ev-rec-f-name, .ev-rec-f-content, .ev-rec-f-target { grid-column: span 2; }
+.ev-rec-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ev-rec-name .acct-input { flex: 1 1 110px; min-width: 90px; }
+.ev-rec-suffix { flex: 0 1 auto; max-width: 62%; color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-rec-hint { margin: 10px 0 0; }
+.ev-rec-hint > span { display: none; }
+.ev-rec-done { color: var(--text); }
+@media (max-width: 520px) { .ev-rec-f-name, .ev-rec-f-content, .ev-rec-f-target { grid-column: auto; } }
+.ev-rec-f-priority, .ev-rec-f-weight, .ev-rec-f-port, .ev-rec-f-target, .ev-rec-f-flag, .ev-rec-f-tag { display: none; }
+.ev-rec-form:has(select[name="type"] option[value="MX"]:checked) .ev-rec-f-priority,
+.ev-rec-form:has(select[name="type"] option[value="SRV"]:checked) :is(.ev-rec-f-priority, .ev-rec-f-weight, .ev-rec-f-port, .ev-rec-f-target),
+.ev-rec-form:has(select[name="type"] option[value="CAA"]:checked) :is(.ev-rec-f-flag, .ev-rec-f-tag) { display: grid; }
+.ev-rec-form:has(select[name="type"] option[value="SRV"]:checked) .ev-rec-f-content { display: none; }
+.ev-rec-form:has(select[name="type"] option[value="A"]:checked) .ev-rec-hint > [data-kind="A"],
+.ev-rec-form:has(select[name="type"] option[value="AAAA"]:checked) .ev-rec-hint > [data-kind="AAAA"],
+.ev-rec-form:has(select[name="type"] option[value="CNAME"]:checked) .ev-rec-hint > [data-kind="CNAME"],
+.ev-rec-form:has(select[name="type"] option[value="MX"]:checked) .ev-rec-hint > [data-kind="MX"],
+.ev-rec-form:has(select[name="type"] option[value="TXT"]:checked) .ev-rec-hint > [data-kind="TXT"],
+.ev-rec-form:has(select[name="type"] option[value="SRV"]:checked) .ev-rec-hint > [data-kind="SRV"],
+.ev-rec-form:has(select[name="type"] option[value="CAA"]:checked) .ev-rec-hint > [data-kind="CAA"],
+.ev-rec-form:has(select[name="type"] option[value="NS"]:checked) .ev-rec-hint > [data-kind="NS"] { display: inline; }
+
+/* THE PLATFORM OWNER'S DOMAINS DESK (2026-12-22, src/account/domainsDesk.js): the platform's own names, each with its facts,
+   its steps and its records, above the list of every environment's domains (the panel's one list, recordList.js). */
+.dd-h { margin: 24px 0 6px; font-size: 1rem; }
+.dd-zone { margin-top: 12px; }
+.dd-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 18px; margin: 12px 0 0; }
+.dd-facts > div { min-width: 0; }
+.dd-facts dt { font-size: .64rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.dd-facts dd { margin: 3px 0 0; font-size: .92rem; overflow-wrap: anywhere; }
+.dd-read { margin: 12px 0 0; }
+.dd-wrong { margin-top: 8px; }
+.dd-wrong-cell { color: var(--danger-text); }
+.dd-done { margin-top: 10px; color: var(--text); }
+.dd-missing { margin: 6px 0 0; padding-left: 18px; font-size: .86rem; display: grid; gap: 4px; }
+.dd-missing code { font-size: .8rem; word-break: break-all; }
+.dd-copy .acct-card-note { margin-bottom: 4px; }
+.dd-history { margin-top: 12px; }
+.dd-history ul { margin: 8px 0 0; padding-left: 18px; font-size: .86rem; display: grid; gap: 6px; }
+.dd-history-note { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.dd-more { justify-content: center; }

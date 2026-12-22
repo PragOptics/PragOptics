@@ -177,8 +177,10 @@ export function kindOf(c) {
   if (SIGNIN.test(s)) return 'signin';
   if (/\b(approve|reject|decline|decide|admit|let in|accept|consent|grant)\b/.test(s)) return 'decide';
   if (/\b(pay|pay now|pay as you go|payment method|subscribe|checkout|check out|buy|purchase|top ?up|add funds|charge|refund|renew|order now|upgrade|downgrade|change plan|add seats?|license|invoice|preorder|deposit|donate)\b|\bplace\b[\w ]*\border\b/.test(s)) return 'money';
+  // where a domain answers from, and whose it is here: a nameserver switch, its way back, and taking a domain off an environment
+  if (/\bswitch\b[\w ’']*\b(nameservers?|dns|pragoptics)\b|\bswitch back\b|\bhand dns back\b|\bdetach\b/.test(s)) return 'remove';
   if (/\b(delete|remove|close account|close the account|finish close|cancel plan|cancel subscription|end|revoke|unbind|disconnect|transfer|reset|purge|archive|suspend|leave|discard|take down|take it off|unserve|release|terminate|wipe)\b/.test(s)) return 'remove';
-  if (/\b(save|set|add|create|new|rename|edit|update|connect|publish|send|invite|upload|import|attach|serve|provision|make|turn on|turn off|enable|disable|request|submit|register|start|join|sync|link|notify me)\b/.test(s)) return 'change';
+  if (/\b(save|set|add|create|new|rename|edit|update|connect|publish|send|invite|upload|import|attach|serve|provision|make|turn on|turn off|enable|disable|request|submit|register|start|join|sync|link|notify me|copy into)\b/.test(s)) return 'change';
   return 'look';
 }
 
