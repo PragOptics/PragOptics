@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierApprovalRecipient, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, COLLECTIVE_HELP, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from '../src/account/shopifySupplier.js';
 
 
@@ -265,4 +267,37 @@ test('a link whose connection is gone is never left on the page', async () => {
   const page = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').split('\r\n').join('\n');
   assert.match(page, /ev\.connections = d\.connections \|\| \[\];\n[^\n]*\n[^\n]*\n    \(\{ link: ev\.shopifyLink, id: ev\.shopifyLinkId \} = heldSupplierLink\(ev\.shopifyLink, ev\.shopifyLinkId, ev\.connections\)\);/, 'every fresh read of the list drops a held link whose row is gone');
   assert.match(page, /await post\(`\$\{ENV_URL\}\/connections\/remove`, \{ id \}\); ev\.connArm = ''; if \(ev\.shopifyLinkId === id\) \{ ev\.shopifyLink = ''; ev\.shopifyLinkId = ''; \}/, 'a removed row takes its shown link with it');
+});
+
+// 2026-12-21 evening, on live: after the own-store approval returned from Shopify, the line above the list stayed on
+// "Back from Shopify. Checking the connection…" although the row under it already read connected. Through the page's
+// own return handler: the row carries the answer, so the progress line leaves; a check that failed is said, not left waiting.
+function shopifyReturnPage(refresh) {
+  const source = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const from = source.indexOf('const PROVIDER_RETURN = {'), to = source.indexOf('\nasync function removeConnection(', from);
+  assert.ok(from > 0 && to > from, 'the return handler is where the test reads it');
+  const ev = { connections: [{ id: 'row-1' }], connResult: '', rowNote: null };
+  const lines = [];
+  const nothing = async () => {};
+  const context = { ev, window: {}, readProviderReturn: () => ({ provider: 'shopify', id: 'row-1', outcome: 'connected', ticket: '' }),
+    paintConnections: () => { lines.push(ev.connResult); }, refreshShopifyConnect: id => refresh(ev, id),
+    refreshPrintfulConnect: nothing, refreshTwilioConnect: nothing, refreshShippoConnect: nothing, refreshStripeConnect: nothing, refreshMicrosoftConnect: nothing,
+    shippoReturnWords: () => '', shippoCanBuy: () => false, confirmMicrosoftConnect: nothing, googleReturn: nothing, githubAppReturn: nothing, msApproving: () => false };
+  const handle = vm.runInNewContext(source.slice(from, to) + '; handleProviderReturn', context);
+  return { handle, ev, lines };
+}
+test('back from Shopify, the checking line leaves once the row carries the answer', async () => {
+  const page = shopifyReturnPage(async (ev, id) => { ev.rowNote = { id, text: 'pragoptics-test-supplier is connected as your own store.' }; });
+  await page.handle();
+  assert.equal(page.lines[0], 'Back from Shopify. Checking the connection…', 'the line says it is checking while it checks');
+  assert.equal(page.ev.connResult, '', 'and is gone when the row has the answer');
+  assert.equal(page.lines.at(-1), '', 'the list was painted again without it');
+});
+test('back from Shopify, a check that could not be made is said, and a newer line is left alone', async () => {
+  const failed = shopifyReturnPage(async () => {});
+  await failed.handle();
+  assert.equal(failed.ev.connResult, 'Back from Shopify. The connection could not be checked just now. Press Check status on its row.');
+  const newer = shopifyReturnPage(async (ev) => { ev.connResult = 'Something the person did since.'; });
+  await newer.handle();
+  assert.equal(newer.ev.connResult, 'Something the person did since.');
 });

@@ -4832,6 +4832,13 @@ async function handleProviderReturn() {
     ev.connResult = '';
     paintConnections();
   }
+  // Back from Shopify (2026-12-21, seen on live): the line stayed on "Checking the connection" above a row that already read
+  // connected. The row carries the answer, so the progress line leaves; when the check could not be made, the line says so
+  // instead of waiting for ever. A line something newer put there is left alone.
+  if (r.provider === 'shopify' && ev.connResult === progress) {
+    ev.connResult = ev.rowNote && ev.rowNote.id === r.id ? '' : 'Back from Shopify. The connection could not be checked just now. Press Check status on its row.';
+    paintConnections();
+  }
 }
 
 async function removeConnection(id, label, btn = null) {
