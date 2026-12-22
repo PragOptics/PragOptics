@@ -656,7 +656,7 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
    link, its Remove question, a result) is the foot of that row's card. The selectors carry the table's two classes so
    they outrank the list view's table rules in css/views/account.css. */
 #accountView .ev-conn-frame.is-stacked .adm-table-scroll { overflow: visible; border: 0; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap { display: block; min-width: 0; width: 100%; }
+#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap { display: block; min-width: 0; width: 100%; margin-top: 8px; }
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap thead:not([hidden]) { display: none; }
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tbody:not([hidden]) { display: block; }
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: start; box-sizing: border-box; width: 100%; margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-3); }
@@ -668,14 +668,17 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td[data-th="Checked"]::before { content: "Checked "; display: inline; margin: 0; font: inherit; letter-spacing: normal; text-transform: none; color: inherit; }
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td.ev-actions-cell { grid-column: 1 / -1; grid-row: 4; padding-top: 4px; }
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td.ev-actions-cell:empty { display: none; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap .act-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap .act-row { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px; }
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap .act-row .btn + .btn { margin: 0; }
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap .acct-tag { white-space: nowrap; }
 /* the foot of a card: a row's own line joins the card above it, under one dividing line */
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr:has(+ tr.ev-note-row),
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr:has(+ tr.ev-link-row) { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 #accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr.ev-note-row:not([hidden]),
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr.ev-link-row:not([hidden]) { display: block; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr.ev-link-row:not([hidden]) { display: block; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; background: color-mix(in srgb, var(--brand-600) 4%, var(--surface-3)); }
+/* the tint a row line wears in the table belongs to the whole foot here, not to a box inside it */
+#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr.ev-note-row td:not([hidden]),
+#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr.ev-link-row td:not([hidden]) { background: transparent; }
 /* the line pinned inside the scrolling table is an ordinary block in a card */
 #accountView .ev-conn-frame.is-stacked .ev-subrow, #accountView .ev-conn-frame.is-stacked td > .ev-row-note { position: static; width: auto; max-width: 100%; }
 
