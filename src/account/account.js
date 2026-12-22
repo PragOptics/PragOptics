@@ -3631,26 +3631,26 @@ function ntAudienceChecks(attrName, key, selected, list = ntAudiences(), disable
 function ntRowHtml(ev) {
   const r = ntState.routes[ev.key] || { roles: ['admin'], userIds: [], email: true, sms: false };
   if (ev.ownerManaged && ev.ownerRequired) return `<tr data-nt-row="${escapeHtml(ev.key)}">
-    <td><strong>${escapeHtml(ev.label)}</strong><div class="adm-muted nt-detail">${escapeHtml(ev.detail)}</div></td>
+    <td><strong>${escapeHtml(ev.label)}</strong><div class="adm-muted nt-detail" title="${escapeHtml(ev.detail)}">${escapeHtml(ev.detail)}</div></td>
     <td><strong>Platform owner · always included</strong><div class="adm-muted">Additional team roles${isOwner() && ev.canManage !== false ? '' : ' · managed by a platform owner'}:</div>
       ${ntAudienceChecks('data-nt-role', ev.key, r.roles || [], ntAudiences().filter(a => a !== 'platform-owner'), !isOwner() || ev.canManage === false)}
       ${(r.userIds || []).length ? `<div class="adm-muted">Named teammates: ${r.userIds.map(id => escapeHtml(ntMember(id)?.email || id)).join(', ')}</div>` : ''}
       <div class="adm-muted">Receives email only. Operator access is granted separately.</div></td>
     <td>Email · required</td>
-    <td class="cell-tight">${isOwner() && ev.canManage !== false ? `<button class="btn btn-sm btn-ico" type="button" data-nt-test="${escapeHtml(ev.key)}" aria-label="Send a labelled internal routing test">${ico('send')}</button>` : 'Owner-managed'}</td>
+    <td class="cell-tight ev-actions-cell">${isOwner() && ev.canManage !== false ? `<button class="btn btn-sm btn-ico" type="button" data-nt-test="${escapeHtml(ev.key)}" aria-label="Send a labelled internal routing test">${ico('send')}</button>` : 'Owner-managed'}</td>
   </tr>`;
   if (ev.ownerOnly) return `<tr data-nt-row="${escapeHtml(ev.key)}">
-    <td><strong>${escapeHtml(ev.label)}</strong><div class="adm-muted nt-detail">${escapeHtml(ev.detail)}</div></td>
+    <td><strong>${escapeHtml(ev.label)}</strong><div class="adm-muted nt-detail" title="${escapeHtml(ev.detail)}">${escapeHtml(ev.detail)}</div></td>
     <td><strong>Platform owner</strong><div class="adm-muted">Verified owner flag and current primary email. Fixed security routing.</div></td>
     <td>Email · required</td>
-    <td class="cell-tight">${isOwner() ? `<button class="btn btn-sm btn-ico" type="button" data-nt-test="${escapeHtml(ev.key)}" aria-label="Send a labelled internal owner-routing test">${ico('send')}</button>` : 'Owner-managed'}</td>
+    <td class="cell-tight ev-actions-cell">${isOwner() ? `<button class="btn btn-sm btn-ico" type="button" data-nt-test="${escapeHtml(ev.key)}" aria-label="Send a labelled internal owner-routing test">${ico('send')}</button>` : 'Owner-managed'}</td>
   </tr>`;
   const smsTitle = ntState.smsConfigured ? 'Also text the recipients whose mobile number is verified' : 'Text messages are not switched on for this platform';
   return `
     <tr data-nt-row="${escapeHtml(ev.key)}">
       <td>
         <strong>${escapeHtml(ev.label)}</strong>
-        <div class="adm-muted nt-detail">${escapeHtml(ev.detail)}</div>
+        <div class="adm-muted nt-detail" title="${escapeHtml(ev.detail)}">${escapeHtml(ev.detail)}</div>
         <div class="adm-muted nt-group">${escapeHtml(ev.group)}${ev.configured ? '' : ' · default'}</div>
       </td>
       <td>${ntAudienceChecks('data-nt-role', ev.key, r.roles || [])}</td>
@@ -3659,7 +3659,7 @@ function ntRowHtml(ev) {
         <label class="um-check ${ntState.smsConfigured ? '' : 'is-locked'}" title="${smsTitle}">
           <input type="checkbox" data-nt-ch="${escapeHtml(ev.key)}|sms" ${r.sms ? 'checked' : ''} ${ntState.smsConfigured ? '' : 'disabled'}> Text</label>
       </td>
-      <td class="cell-tight">
+      <td class="cell-tight ev-actions-cell">
         <button class="btn btn-sm btn-ico" type="button" data-nt-test="${escapeHtml(ev.key)}" data-tip="Sends a test through the SAVED routing for this event" aria-label="Send a test through the saved routing">${ico('send')}</button>
       </td>
     </tr>`;
@@ -3691,7 +3691,7 @@ function ntBodyHtml() {
       <h3 class="adm-card-h">Who hears about what ${explainLink('notify-routing', 'How this works')}</h3>
       <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap nt-table">
-          <thead><tr><th>Event</th><th>Roles</th><th>Channels</th><th></th></tr></thead>
+          <thead><tr><th>Event</th><th>Roles</th><th>Channels</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>${ntState.events.map(ntRowHtml).join('')}</tbody>
         </table>
       </div>
@@ -3910,7 +3910,7 @@ function rpDiagHtml(c) {
   ].filter(([, v]) => v);
   const errs = Array.isArray(c.errors) ? c.errors : [];
   return `
-    <table class="rp-diag">${rows.map(([k, v]) => `<tr><td class="adm-muted">${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}</table>
+    <div class="adm-table-scroll rp-diag-frame"><table class="rp-diag">${rows.map(([k, v]) => `<tr><td class="adm-muted">${escapeHtml(k)}</td><td>${escapeHtml(v)}</td></tr>`).join('')}</table></div>
     ${errs.length ? `<div class="adm-muted" style="margin-top:6px">Recent console errors</div><pre class="adm-pre">${escapeHtml(errs.join('\n'))}</pre>` : '<div class="adm-muted" style="margin-top:6px">No console errors were captured on that page.</div>'}
   `;
 }
@@ -4040,7 +4040,7 @@ function rpCloseReport(btn) {
 /* ---------- internal orders: the fulfillment desk ---------- */
 
 // The ledger's rows, stages and actions are adminOrders.js (the panel's shared list); the money rules below are its inputs.
-// the ledger answers to its own width (listControls.js fitLists): this is how it is redrawn as cards or as the table
+// the ledger's own controls (listControls.js): this is how it is redrawn after a press on its filter or its view
 watchList('admin-orders', () => paintAdminOrders());
 function paintAdminOrders() {
   const host = document.getElementById('admOrdersBody');

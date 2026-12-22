@@ -51,7 +51,7 @@ function rowHtml(b, { operator = false, reviewEmail = false } = {}) {
       <td class="cell-tight"><span class="acct-tag${status === 'published' ? ' is-verified' : status === 'pending' ? ' is-pending' : status === 'rejected' ? ' is-bad' : ''}">${e(statusLabel(b))}</span>${b.revision ? ` <span class="adm-muted">rev ${e(String(b.revision))}</span>` : ''}
         ${status === 'rejected' && b.reason ? `<div class="adm-muted ev-wrap">${e(b.reason)}</div>` : ''}${Number(b.installs) ? `<div class="adm-muted">installed ${e(String(b.installs))} time${b.installs === 1 ? '' : 's'}</div>` : ''}</td>
       <td class="adm-muted cell-tight">${e(D.fmtDate(b.publishedAt || b.updatedAt || b.createdAt))}</td>
-      <td class="cell-tight tm-actions"><span class="act-row">
+      <td class="cell-tight tm-actions ev-actions-cell"><span class="act-row">
         ${(() => { const at = `data-id="${e(buildIdOf(b))}" data-name="${e(b.name)}"`; return [
           !operator && ((status === 'draft' && b.ready) || status === 'rejected') ? leadBtn({ build: 'submit' }, 'upload', 'Submit for review', at, 'btn-primary') : '',
           status === 'pending' ? iconBtn({ build: 'diff' }, 'eye', 'What changed against the version on the board', at) : '',
@@ -87,7 +87,7 @@ function tableHtml(rows, { operator = false, reviewEmail = false } = {}) {
     <section class="ev-label-group" aria-label="${e(g.heading)}"><h5>${e(g.heading)} <span>${g.rows.length}</span></h5>
       <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap">
-          <thead><tr><th>Build</th><th>Builder</th><th>Status</th><th>When</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>Build</th><th>Builder</th><th>Status</th><th>When</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>${g.rows.map(b => rowHtml(b, { operator, reviewEmail })).join('')}</tbody>
         </table>
       </div>

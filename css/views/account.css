@@ -377,15 +377,13 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 #accountView[data-card-view="list"] .ev-card-toggle { grid-column: 5; grid-row: 1; padding: 7px; width: 32px; height: 32px; justify-content: center; }
 #accountView[data-card-view="list"] .ev-card.is-open { background: color-mix(in srgb, var(--brand-600) 3%, var(--surface-2)); }
 #accountView[data-card-view="list"] .ev-card-body { padding: 14px 16px 18px; }
-#accountView[data-card-view="list"] .adm-table-scroll { overflow-x: auto; }
-#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) { display: table; min-width: max(100%, 32rem); width: 100%; border-collapse: collapse; }
-#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) thead:not([hidden]) { display: table-header-group; }
-#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) tbody:not([hidden]) { display: table-row-group; }
-#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) tr:not([hidden]) { display: table-row; border: 0; background: transparent; padding: 0; margin: 0; }
+/* the tables written by hand, in the List view: a little more room in a row and a full rule under it. (Until
+   2026-12-22 these rules also undid the stacked blocks a narrow panel made of every such table; no table is stacked
+   now, at any width, in either view: css/views/admin.css, "A TABLE SCROLLS SIDEWAYS".) */
 #accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) td:not([hidden]),
-#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) th:not([hidden]) { display: table-cell; width: auto; max-width: none; border-radius: 0; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) td[data-th]::before { display: none; }
-#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) .act-row { display: inline-flex; flex-wrap: nowrap; }
+#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) th:not([hidden]) { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+/* a row's buttons keep one line in every table (a table's rows drawn as cards by the person's own choice wrap them) */
+#accountView .adm-table:not(.adm-table--cards) .act-row { display: inline-flex; flex-wrap: nowrap; }
 @media (max-width: 650px) {
   #accountView[data-card-view="list"] .ev-card-head { grid-template-columns: 26px minmax(0, 1fr) auto 32px; }
   #accountView[data-card-view="list"] .ev-card-title { grid-column: 2; }
@@ -420,11 +418,10 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 .ev-card-ico.is-danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .tm-invite-card, .tm-activity-card { border: 0; padding: 0; background: transparent; }
 
-/* The builds board's first column is prose (a name, a sentence, a line of facts): it wraps at word boundaries and takes
-   the room the short columns leave, so the table fits its frame instead of keeping the sentence on one line. Measured
-   2026-12-07 at a 1066px window: the table was 205px wider than its frame, with the buttons scrolled out of reach. */
-#accountView .bd-list .adm-table--wrap tbody td.cell-ellip:first-child { white-space: normal; max-width: none; width: 100%; min-width: 10rem; overflow: visible; text-overflow: clip; }
-#accountView .bd-list .adm-table--wrap thead th:first-child { min-width: 10rem; }
+/* The builds board's first column (a name, a sentence, a line of facts) is three lines, each whole on one line up to the
+   table's cap (2026-12-22). From 2026-12-07 it wrapped so that the table fitted its frame; now the table keeps its
+   width, the frame scrolls and the buttons stay pinned in view. */
+#accountView .bd-list .adm-table tbody td.cell-ellip:first-child > * { max-width: var(--cell-cap); overflow: hidden; text-overflow: ellipsis; }
 
 /* The build chain's diff under a row of the Builds desk (2026-09-21). */
 .bd-diff-row td.bd-diff-cell { padding: 0 0 12px; }
@@ -492,13 +489,7 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 .bw-msg { margin: 10px 0 0; color: var(--ink); }
 .bw-msg[hidden] { display: none; }
 .bw-hist td .acct-tag { margin-left: 4px; vertical-align: middle; }
-/* stacked at phone width, a month is its name over two columns of figures, not six lines (the qualifier outranks the
-   stacking rules in environment.css, which load after this file) */
-@container (max-width: 640px) {
-  .account .adm-table--wrap.bw-hist tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; }
-  .account .adm-table--wrap.bw-hist td:first-child { grid-column: 1 / -1; font-weight: 700; }
-  .account .adm-table--wrap.bw-hist td:first-child::before { display: none; }
-}
+/* (2026-12-22) the closed months are a table at every width and scroll sideways; the phone rule that stacked them is gone */
 
 /* the one-time mail offer on Profile (2026-09-23) */
 .acct-offer { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; border-color: color-mix(in srgb, var(--brand-600) 32%, transparent); background: color-mix(in srgb, var(--brand-600) 8%, transparent); }

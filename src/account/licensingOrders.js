@@ -255,7 +255,7 @@ function rowHtml(l, p, e) {
       <td data-th="Price">${price}</td>
       <td data-th="Status">${status}</td>
       <td data-th="Given to">${holdersCell(l, p, e)}</td>
-      <td class="lic-acts-cell" data-th="">${acts}</td>
+      <td class="lic-acts-cell ev-actions-cell" data-th="">${acts}</td>
     </tr>`;
 }
 
@@ -268,7 +268,7 @@ export function licensesHtml() {
   const past = bought.filter(l => l.status === 'CANCELED' || l.status === 'FAILED');
   const seats = rows.reduce((n, l) => n + (Number(l.quantity) || 0), 0);
   const summary = rows.length ? `${countWord(seats, 'license seat', 'license seats')} across ${countWord(rows.length, 'license', 'licenses')}` : 'none yet';
-  const head = '<thead><tr><th>License</th><th>License seats</th><th>Price</th><th>Status</th><th>Given to</th><th></th></tr></thead>';
+  const head = '<thead><tr><th>License</th><th>License seats</th><th>Price</th><th>Status</th><th>Given to</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>';
   const table = !rows.length ? `<p class="acct-empty">No licenses bought yet.${canAdd() ? ' Add one from the Licenses list below.' : ''}</p>` : `
       <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap ev-table lic-table">${head}<tbody>${rows.map(l => rowHtml(l, p, e)).join('')}</tbody></table>

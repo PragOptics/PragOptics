@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { steady, tooWide } from '../src/account/steadyView.js';
+import { steady } from '../src/account/steadyView.js';
 
 // 2026-12-21 evening, on live (PO-0163): the Environment page's Projects section arrived late and opened above everything
-// else; the rows under it moved about 330px and a press aimed at one of them missed. And the Connected accounts table at
-// a 1440px window showed the name or the buttons, never both (PO-0161).
+// else; the rows under it moved about 330px and a press aimed at one of them missed. (The same evening the Connected
+// accounts table was made to draw itself as cards when it was wider than its frame, PO-0161; Cameron's words of
+// 2026-12-22 replaced that: the table scrolls sideways, tests/table-scroll.test.mjs.)
 function page({ hostBottom, belowTop, grow, bar = 92 }) {
   let top = belowTop; const moves = [];
   const below = { isConnected: true, getBoundingClientRect: () => ({ top }) };
@@ -39,32 +40,22 @@ test('nothing is moved when nothing moved or when nothing follows, and the paint
   assert.equal(steady(null, () => { wrote = 'again'; }, last), 0);
   assert.equal(wrote, 'again');
 });
-test('a table wider than its frame is told from one that fits, and a folded one is not measured', () => {
-  assert.equal(tooWide({ clientWidth: 474, scrollWidth: 840 }), true);
-  assert.equal(tooWide({ clientWidth: 964, scrollWidth: 964 }), false);
-  assert.equal(tooWide({ clientWidth: 964, scrollWidth: 965 }), false, 'a rounding pixel is not an overflow');
-  assert.equal(tooWide({ clientWidth: 0, scrollWidth: 0 }), false);
-  assert.equal(tooWide(null), false);
-});
-
 const source = fs.readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const slice = (from, to) => { const a = source.indexOf(from); assert.ok(a >= 0, 'found ' + from); const b = source.indexOf(to, a); assert.ok(b > a, 'found ' + to); return source.slice(a, b); };
 
-// Through the page's own painter: the table is measured after each paint and its frame is marked when it cannot fit.
-test('Connected accounts marks its frame when the table cannot fit, and unmarks it when it can', () => {
-  const classes = new Set(['ev-conn-frame']);
+// Through the page's own painter: the table is painted and nothing measures it or marks its frame, however wide it is.
+test('Connected accounts is painted as its table and nothing marks its frame, however wide the table is', () => {
+  const classes = new Set(['adm-table-scroll']);
   const scroll = { clientWidth: 474, scrollWidth: 840 };
   const frame = { isConnected: true, clientWidth: 474, querySelector: sel => sel === '.adm-table-scroll' ? scroll : null,
-    classList: { remove: c => classes.delete(c), toggle: (c, on) => { on ? classes.add(c) : classes.delete(c); } } };
+    classList: { add: c => classes.add(c), remove: c => classes.delete(c), toggle: (c, on) => { on ? classes.add(c) : classes.delete(c); } } };
   const host = { innerHTML: '', nextElementSibling: null };
-  const document = { getElementById: id => id === 'evConnections' ? host : null, querySelector: sel => sel === '#evConnections .ev-conn-frame' ? frame : null };
-  const context = { document, tooWide, steady, connectionsHtml: () => '<table>', ResizeObserver: undefined };
+  const document = { getElementById: id => id === 'evConnections' ? host : null, querySelector: sel => /#evConnections/.test(sel) ? frame : null };
+  const context = { document, steady, connectionsHtml: () => '<table>', ResizeObserver: function () { throw new Error('nothing watches the frame'); } };
   const paint = vm.runInNewContext(slice('function paintConnections()', '\nfunction paintArchive()') + '; paintConnections', context);
   paint();
   assert.equal(host.innerHTML, '<table>');
-  assert.equal(classes.has('is-stacked'), true, 'too wide: drawn as cards');
-  scroll.scrollWidth = 474; paint();
-  assert.equal(classes.has('is-stacked'), false, 'it fits: a table again');
+  assert.deepEqual([...classes], ['adm-table-scroll'], 'wider than its frame: still its table, it scrolls sideways');
 });
 
 // Through the page's own loader: the Projects card holds its place from the first moment, before its list is read.

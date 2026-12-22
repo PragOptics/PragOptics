@@ -21,7 +21,7 @@ import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { cardErrorWords } from '../api/stripeWords.js';
 import { activeCasesHtml, openCasesHtml, rosterHtml, casesSummary, caseGroups, HISTORY_STEP, ledgerHtml, ledgerSummary, LEDGER_LIST } from './agentCases.js';
-import { listView, rememberListView, measureAgain } from './recordList.js';
+import { listView, rememberListView } from './recordList.js';
 import { listHost, watchList } from './listControls.js';
 
 let D = null;
@@ -115,7 +115,7 @@ async function resolveRoster(agents) {
 
 /* ---------- paint ---------- */
 
-// the three lists answer to their own width (listControls.js fitLists): this is how one is redrawn the other way
+// the three lists' own controls (listControls.js): this is how one is redrawn after a press on its filter or its view
 for (const list of ['agent-active', 'agent-requests', 'agent-roster']) watchList(list, () => paint());
 function paint() {
   const host = document.getElementById('laBody');
@@ -438,7 +438,6 @@ function listControl(action, value) {
   if (action === 'history-more') la.historyShown += HISTORY_STEP;
   else if (action === 'case-filter') {
     la.caseFilter = ['history', 'all'].includes(value) ? value : 'active';
-    measureAgain('agent-active');   // History has other columns than Active: its table may fit where the other did not
     if (la.caseFilter !== 'active' && la.closed === null) void loadClosed();
   } else rememberListView(`agent-${action.replace(/-view$/, '')}`, value);
   paint();

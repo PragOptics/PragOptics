@@ -59,11 +59,15 @@ test('the List or Cards choice is remembered per list and stays usable without s
   globalThis.localStorage = { getItem() { throw new Error('Unavailable'); }, setItem() { throw new Error('Unavailable'); } };
   assert.equal(listView('agent-cases'), 'list'); rememberListView('agent-cases', 'cards');
 });
-test('on a screen too narrow for a table a list opens as Cards until the person chooses; their choice of List is kept there too', () => {
+// Until 2026-12-22 a phone-width window opened every list as Cards. Cameron that day: "you are not making it a scrollable
+// table". A list is its table at every width, scrolling sideways, until the person presses Cards.
+test('on a narrow screen a list opens as its table too; Cards is only the person\'s own choice', () => {
   const store = new Map();
   globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   globalThis.matchMedia = query => ({ matches: /max-width: 640px/.test(query) });
   try {
+    assert.equal(listView('agent-active'), 'list'); assert.equal(labelView(), 'list');
+    rememberListView('agent-active', 'cards'); rememberLabelView('cards');
     assert.equal(listView('agent-active'), 'cards'); assert.equal(labelView(), 'cards');
     rememberListView('agent-active', 'list'); rememberLabelView('list');
     assert.equal(listView('agent-active'), 'list'); assert.equal(labelView(), 'list');

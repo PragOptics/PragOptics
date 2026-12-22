@@ -44,7 +44,7 @@ import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpe
 import { cardErrorWords } from '../api/stripeWords.js';
 import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
-import { steady, tooWide } from './steadyView.js';
+import { steady } from './steadyView.js';
 import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
 import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf } from './domainFamilies.js';
@@ -483,7 +483,6 @@ function paint() {
     ${summaryHtml(ev.view)}
     ${ready ? `<div class="ev-cards">${laneReady(ev.view.tenant) ? `<div id="evStudioProjects"><p class="acct-card-note" role="status">Loading projects…</p></div>` : ''}${cards}</div>` : ''}
   `;
-  fitConnections();
 }
 
 /* ---------- lanes ---------- */
@@ -589,24 +588,11 @@ function paintDomains() {
   }
 }
 function paintKeys() { const h = document.getElementById('evKeys'); if (h) h.innerHTML = keysHtml(); }
-function paintConnections() { const h = document.getElementById('evConnections'); if (h) { h.innerHTML = connectionsHtml(); fitConnections(); } }
-/* The Connected accounts table is drawn as cards when it cannot fit its frame (2026-12-21, PO-0161, PO-0163): at a 1440px
- * window a connected Shopify row showed its name or its buttons, never both, and at a pane's width the name wrapped one
- * word to a line. Measured as a table after each paint and when the frame's width changes (a pane dragged, the section
- * unfolded); the frame's class is the whole answer, the styles are in css/views/environment.css. */
-let connFitWatch = null, connFitWidth = -1;
-function fitConnections() {
-  const frame = document.querySelector('#evConnections .ev-conn-frame');
-  const scroll = frame ? frame.querySelector('.adm-table-scroll') : null;
-  if (!frame || !scroll) return;
-  frame.classList.remove('is-stacked');
-  frame.classList.toggle('is-stacked', tooWide(scroll));
-  if (typeof ResizeObserver !== 'function') return;
-  if (connFitWatch) connFitWatch.disconnect();
-  connFitWidth = frame.clientWidth;
-  connFitWatch = new ResizeObserver(() => { if (frame.isConnected && frame.clientWidth !== connFitWidth) fitConnections(); });
-  connFitWatch.observe(frame);
-}
+/* The Connected accounts table is a table at every width (Cameron, 2026-12-22: "you are not making it a scrollable
+ * table"). From 2026-12-21 evening it was measured after each paint and drawn as cards when it was wider than its frame
+ * (PO-0161, PO-0163; fitConnections). That measuring is gone: the table keeps its columns and scrolls sideways with its
+ * actions pinned in view (css/views/admin.css, "A TABLE SCROLLS SIDEWAYS"). */
+function paintConnections() { const h = document.getElementById('evConnections'); if (h) h.innerHTML = connectionsHtml(); }
 function paintArchive() { const h = document.getElementById('evArchive'); if (h) h.innerHTML = archiveHtml(); }
 /* THE ARCHIVE (2026-11-10, Cameron: "external archiving ... integral to the platform"; "data is data ... it should be able to
  * come into pragoptics, and out of. simple"): ONE read of GET v1/environment/archive: the settings, the last run, the GitHub
@@ -1295,7 +1281,7 @@ function budgetHtml(manage) {
       ${own ? '' : `<td class="adm-num" data-th="Share">${num(r, 'share_cents', r.shareCents, 0)}<span class="adm-muted"> ¢</span></td>`}
       <td class="adm-num cell-tight" data-th="Buys">${e(String(r.projectedAnswers))}${r.limitedBy === 'share' ? ' <span class="acct-tag" title="The share at this model’s price, under the answer cap">by share</span>' : ''}</td>
       <td class="adm-num cell-tight" data-th="This month">${e(String(r.answers))}${own ? '' : ` · ${e(dollars(r.spentCents))}`}</td>
-    </tr>`).join('') : `<tr><td colspan="${own ? 6 : 7}" class="acct-empty">No assistant is installed on this lane yet. Install one from the Studio and its row appears here.</td></tr>`;
+    </tr>`).join('') : `<tr><td colspan="${own ? 6 : 7}"><p class="acct-empty adm-rowline">No assistant is installed on this lane yet. Install one from the Studio and its row appears here.</p></td></tr>`;
   const studio = b.studio ? `<tr class="ev-budget-studio"><td data-th="Assistant"><span class="lic-name">The Studio</span><br><span class="adm-muted lic-desc">your own building, the rest of the credit</span></td><td data-th="Model" class="adm-muted">any</td><td data-th="Effort" class="adm-muted">picked per call</td><td class="adm-num" data-th="Answers a month">&nbsp;</td><td class="adm-num" data-th="Share">${e(String(Math.round(b.studio.remainderCents)))}<span class="adm-muted"> ¢</span></td><td class="adm-num cell-tight" data-th="Buys">&nbsp;</td><td class="adm-num cell-tight" data-th="This month">${e(dollars(b.studio.spentCents))}</td></tr>` : '';
   return `
     <h4 class="acct-card-sub">Where this lane's AI spend goes</h4>
@@ -2763,9 +2749,9 @@ function connectionsHtml() {
   const list = rows == null ? (ev.connNote ? '' : '<p class="acct-loading">Loading connected accounts…</p>')
     : !rows.length ? `<p class="acct-empty">${manage ? 'Nothing connected yet.' : 'Nothing connected yet. The owner or an admin connects accounts.'}</p>`
     : `
-      <div class="ev-conn-frame"><div class="adm-table-scroll ev-label-scroll">
-        <table class="adm-table adm-table--wrap ev-table">
-          <thead><tr><th>Account</th><th>Identity</th><th>Status</th><th>Checked</th><th></th></tr></thead>
+      <div class="adm-table-scroll ev-label-scroll">
+        <table class="adm-table adm-table--wrap ev-table adm-table--acts-wide">
+          <thead><tr><th>Account</th><th>Identity</th><th>Status</th><th>Checked</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
             ${rows.map(c => {
               const p = providerOf(c.provider);
@@ -2783,10 +2769,13 @@ function connectionsHtml() {
                 return stateLead(action, icon, label, { out: !!mine, busyWord: word, waiting: ev.connConfirming ? MS_CONFIRM_WAIT : ev.connBusy && !mine ? 'Wait for the account being opened' : '' }, `data-id="${e(c.id)}" ${extra} data-tip="${e(mine ? word : tip)}"`, cls);
               };
               const confirming = ev.connConfirming === c.id;
+              // what the account still needs is a sentence (a Microsoft approval is a paragraph): it is the row's own line,
+              // as wide as the frame and pinned in view, not a second line squeezed into the Identity column (2026-12-22)
+              const needs = stripeNeedsHtml(c);
               return `
               <tr class="${c.status === 'REJECTED' ? 'ev-muted-row' : ''}" data-row="${e(c.provider)}">
                 <td class="cell-ellip" data-th="Account"><span class="ev-conn-name" title="${e(c.label)}"><span class="acct-tag is-primary">${e(PROVIDER_ICON[c.provider] || c.provider)}</span> ${e(c.label)}</span><span class="ev-conn-kind adm-muted">${e(p?.label || PROVIDER_NAMES[c.provider] || cap(c.provider))} · ${kind}</span></td>
-                <td class="cell-ellip adm-muted" data-th="Identity">${connIdentity(c)}${stripeNeedsHtml(c)}</td>
+                <td class="cell-ellip adm-muted" data-th="Identity">${connIdentity(c)}</td>
                 <td class="cell-tight" data-th="Status">${connStatusTag(c)}</td>
                 <td class="cell-tight adm-muted" data-th="Checked">${c.verifiedAt ? e(D.fmtDate(c.verifiedAt)) : 'never'}</td>
                 <td class="cell-tight ev-actions-cell">${manage && c.status !== 'CLOSED' ? `<span class="act-row">
@@ -2809,7 +2798,8 @@ function connectionsHtml() {
                   ${isManagedPrintful(c) && ev.printfulStoreNaming ? `<button class="btn btn-sm" type="button" data-env-action="conn-printful-name" data-id="${e(c.id)}" ${ev.connBusy ? 'disabled' : ''}>${c.detail?.requestedStoreName ? 'Change store name' : 'Name store'}</button>` : ''}
                   ${confirming ? stateIcon('conn-remove', 'trash', 'Remove this connection', { waiting: MS_CONFIRM_WAIT }, `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')
                     : iconBtn('conn-remove', 'trash', 'Remove this connection', `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')}</span>` : ''}</td>
-              </tr>${manage && ev.connArm === c.id ? connRemoveConfirmRow(c) : ''}${shippoAccountChoice(c, manage)}${printfulNameStepHtml(c)}${isManagedShippo(c) && c.status !== 'ACTIVE' && c.lastError && !(ev.rowNote && ev.rowNote.id === c.id) ? `
+              </tr>${needs ? `
+              <tr class="ev-note-row" data-row="needs"><td colspan="5" data-th="What it needs"><div class="ev-subrow">${needs}</div></td></tr>` : ''}${manage && ev.connArm === c.id ? connRemoveConfirmRow(c) : ''}${shippoAccountChoice(c, manage)}${printfulNameStepHtml(c)}${isManagedShippo(c) && c.status !== 'ACTIVE' && c.lastError && !(ev.rowNote && ev.rowNote.id === c.id) ? `
               <tr class="ev-note-row" data-row="note"><td colspan="5" data-th="Problem"><p class="acct-error ev-row-note">${e(c.lastError)}</p></td></tr>` : ''}${ev.rowNote && ev.rowNote.id === c.id ? `
               <tr class="ev-note-row" data-row="note">
                 <td colspan="5" data-th="${ev.rowNote.error ? 'Problem' : 'Result'}"><p class="${ev.rowNote.error ? 'acct-error' : 'acct-card-note'} ev-row-note" aria-live="polite">${e(ev.rowNote.text)}</p></td>
@@ -2827,7 +2817,7 @@ function connectionsHtml() {
               </tr>` : ''}`; }).join('')}
           </tbody>
         </table>
-      </div></div>`;
+      </div>`;
 
   const pick = ev.connAccess ? 'm:shopify' : String(ev.connPick || '');
   const picked = providerOf(pick);
@@ -3014,7 +3004,7 @@ function keysHtml() {
     : `
       <div class="adm-table-scroll ev-label-scroll">
         <table class="adm-table adm-table--wrap ev-table">
-          <thead><tr><th>Label</th><th>Key</th><th>Scopes</th><th>Made by</th><th>Last used</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Label</th><th>Key</th><th>Scopes</th><th>Made by</th><th>Last used</th><th>Status</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
             ${rows.map(k => {
               const mine = k.createdBy && k.createdBy === me.userId;
@@ -3166,8 +3156,8 @@ function shippingHtml() {
 
   return cardHtml({ key: 'shipping', icon: 'send', title: 'Shipping', summary, explain: explainLink('connections', 'How connections work'), body: chooser + body });
 }
-// the label list answers to its own width (listControls.js fitLists): this is how it is redrawn as cards or as the table.
-// The card draws from its own state, so the view is read again first (the stored choice and the width, labelView).
+// the label list's own controls (listControls.js): this is how it is redrawn after a press on its filter or its view.
+// The card draws from its own state, so the view is read again first (the stored choice, labelView).
 watchList(LABEL_LIST, () => { if (ev.ship) ev.ship.labelView = labelView(); paintShipping(); });
 function paintShipping() { const h = document.getElementById('evShipping'); if (h) h.innerHTML = shippingHtml(); }
 function shipNote(text, err = false) { const s = shipState(); s.note = text || ''; s.noteErr = !!err; }

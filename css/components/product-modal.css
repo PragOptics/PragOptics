@@ -292,10 +292,15 @@
 
 /* Print-profile tables — rendered from print-profiles.json */
 .pm-profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+/* each table sits in its own frame: a row is one line, the table keeps the width its values need and the frame scrolls
+   sideways when that is wider than its column (2026-12-22, every table of the site) */
+.pm-profile-frame {
+  min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--card-border); border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 2%, transparent);
+}
 .pm-profile-table {
   width: 100%; border-collapse: collapse; font-size: .82rem;
-  border: 1px solid var(--card-border); border-radius: 12px;
-  overflow: hidden; background: color-mix(in srgb, var(--ink) 2%, transparent);
 }
 .pm-profile-table caption {
   caption-side: top; text-align: left; padding: 9px 12px; font-weight: 800; font-size: .85rem;
@@ -304,7 +309,7 @@
 }
 .pm-profile-table th, .pm-profile-table td { padding: 7px 12px; text-align: left; vertical-align: top; }
 .pm-profile-table th { color: var(--muted); font-weight: 600; white-space: nowrap; width: 46%; }
-.pm-profile-table td { color: var(--ink); }
+.pm-profile-table td { color: var(--ink); white-space: nowrap; }
 .pm-profile-table tr + tr th, .pm-profile-table tr + tr td { border-top: 1px solid color-mix(in srgb, var(--ink) 6%, transparent); }
 .pm-profile-table .pm-pt-sec th {
   padding-top: 10px; width: auto;

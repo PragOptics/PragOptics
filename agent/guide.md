@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 806 controls in 79 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 807 controls in 79 template files.
 
 ## What an assistant never does on its own
 
@@ -289,8 +289,8 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Try again or Check | Change | Saves or sends something for the person; the page says what happened. |
 | Put it live | Change | Saves or sends something for the person; the page says what happened. |
 | Copy the transfer code | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
-| Link | Change | Saves or sends something for the person; the page says what happened. |
 | Manage its DNS here | Change | Saves or sends something for the person; the page says what happened. |
+| Link | Change | Saves or sends something for the person; the page says what happened. |
 | Add | Change | Saves or sends something for the person; the page says what happened. |
 | Close the domain setup | Change | Saves or sends something for the person; the page says what happened. |
 | Add a domain | Change | Saves or sends something for the person; the page says what happened. |

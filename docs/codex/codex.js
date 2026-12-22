@@ -51,6 +51,12 @@ const md = markdownit({
   }
 }).use(anchor, { slugify, tabIndex: false, permalink: false });
 
+/* A TABLE SCROLLS SIDEWAYS IN ITS OWN FRAME (2026-12-22, Cameron: every table of the site is a scrollable table, never
+   one squeezed into its page). A Markdown table is written inside a frame; BASE_CSS below gives the table the width its
+   columns need and lets the frame scroll. A table a document writes as raw HTML carries the frame itself. */
+md.renderer.rules.table_open = () => '<div class="table-scroll"><table>\n';
+md.renderer.rules.table_close = () => '</table></div>\n';
+
 /* Default dark "markdown preview" stylesheet for documents that bring no theme of
    their own (the legal/info docs). A document's own <style> overrides these inside
    its isolated frame, so richly-styled docs (e.g. the OmniBus brochure) render as
@@ -83,7 +89,11 @@ pre{background:var(--pre-bg);border:1px solid var(--pre-line);color:var(--pre-in
 pre code{background:none;padding:0;font-size:.86em;}
 table{border-collapse:collapse;width:100%;margin:1em 0;}
 .markdown-body table{table-layout:auto;}
-@media (max-width:600px){ .markdown-body table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;} }
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:1em 0;}
+.table-scroll>table{width:max-content;min-width:100%;margin:0;}
+.table-scroll th{white-space:nowrap;}
+.table-scroll td{max-width:60rem;}
+@media print{ .table-scroll{overflow:visible;} .table-scroll>table{width:100%;min-width:0;} .table-scroll td{max-width:none;} }
 th,td{border:1px solid var(--line);padding:7px 12px;text-align:left;}
 th{background:var(--th-bg);font-weight:700;}
 tbody tr:nth-child(2n) td{background:var(--zebra);}

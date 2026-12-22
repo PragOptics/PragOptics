@@ -26,8 +26,3 @@ export function steady(host, write, { win = globalThis.window, doc = globalThis.
   if (win && typeof win.scrollBy === 'function') win.scrollBy({ top: moved, left: 0, behavior: 'instant' });
   return moved;
 }
-
-/** True when what a frame holds is wider than the frame shows. A folded frame (no width yet) is not measured. */
-export function tooWide(frame) {
-  return !!frame && frame.clientWidth > 0 && frame.scrollWidth > frame.clientWidth + 1;
-}

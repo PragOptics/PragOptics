@@ -72,7 +72,7 @@ export function createAdminShipping({ apiFetch, fmtDate = v => v, friendlyError 
   let host = null, run = 0;
   const ACTIONS = new Set(['ship-label-filter', 'ship-label-view', 'ship-track', 'pq-filter', 'pq-view']);
 
-  // both lists answer to their own width (listControls.js fitLists): this is how one is redrawn the other way
+  // both lists' own controls (listControls.js): this is how one is redrawn after a press on its filter or its view
   watchList('admin-labels', () => paint()); watchList('admin-print-queue', () => paint());
   function paint() {
     if (!host || host.isConnected === false) return;

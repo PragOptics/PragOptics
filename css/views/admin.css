@@ -205,18 +205,35 @@
   font-weight: 600;
 }
 
-/* Wide tables scroll in their own container; the page never moves sideways. */
+/* A TABLE SCROLLS SIDEWAYS; IT IS NEVER CRAMMED INTO ITS FRAME (Cameron, 2026-12-22: "every single row there with wrapped
+   text. this is a problem across all tables in the front end ... its all in the breakpoints you have, because you are
+   not making it a scrollable table. you are trying to ... cram evertying into a space it will never fit"). He had said
+   it on December 7 (break points) and on December 17 (the AI budget's fields squeezed to 49px). One rule for every
+   table of the panel, the shared list and the tables written by hand alike:
+     - a row is one line: no cell wraps (a cell may hold a value and a quieter line under it, each on its own line);
+     - the table takes the width its columns need, and its frame scrolls sideways when that is wider than the frame;
+     - the actions column stays in view while the other columns scroll under it;
+     - nothing swaps a table for cards or stacked blocks, hides a column or squeezes one, at any width: Cards is drawn
+       only when the person presses Cards;
+     - a sentence in a cell is cut only past a generous width (--cell-cap), and a single value that can be long (an
+       address) only past a wider one (--value-cap), each with the whole text in its tip.
+   A line across the table (an empty note, a row's own result or question) is a sentence, not a row of columns: it
+   wraps, and it is drawn as wide as the frame and pinned in view (.adm-rowline) so it reads whole however far the
+   table is scrolled. The frame is a size container (tframe) for that line, and so that on a frame too narrow to share
+   the actions column scrolls with the rest instead of covering it. tests/table-scroll.test.mjs holds these rules. */
 .adm-table-scroll {
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 9px;
+  container: tframe / inline-size;
 }
 
 .adm-table {
+  --cell-cap: 26rem;
+  --value-cap: 40rem;
   width: 100%;
   border-collapse: collapse;
   font-size: .84rem;
-  min-width: 34rem;
 }
 .adm-table thead th {
   text-align: left;
@@ -251,20 +268,51 @@ th.adm-num { text-align: right; }
    (Element-qualified: the table's own td color rule outranks a lone class.) */
 .adm-money-pos, .adm-table td.adm-money-pos, .adm-table td .adm-money-pos { color: var(--ok-text); }
 .adm-money-neg, .adm-table td.adm-money-neg, .adm-table td .adm-money-neg { color: var(--danger); }
-/* Column content policy for tables that must fit their container at desktop
-   width. Prose cells wrap at WORD BOUNDARIES only (never mid-token); short
-   data (dates, money, pills) never wraps; long single tokens (emails,
-   tracking and invoice numbers) ellipsize with the full value on the title.
-   The scroll wrapper stays as the small-screen fallback only. */
-.adm-table--wrap tbody td { white-space: normal; overflow-wrap: normal; word-break: normal; }
-.adm-table td.cell-tight, .adm-table--wrap tbody td.cell-tight { white-space: nowrap; }
-.adm-table td.cell-ellip, .adm-table--wrap tbody td.cell-ellip {
-  max-width: 220px;
-  white-space: nowrap;
+/* What a cell holds (the rule above): every cell is one line. The classes adm-table--wrap and cell-tight are still in
+   the markup from when cells wrapped; neither changes anything now. A value that can be long (an address, a sentence)
+   carries cell-ellip (a name, an address: whole up to --value-cap) or, on the one line of a cell that is a sentence,
+   cell-cap (whole up to --cell-cap); past that it is cut, with the whole text in its tip. */
+.adm-table td.cell-ellip, .adm-table .cell-cap {
+  max-width: var(--value-cap);
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.adm-table .cell-cap { max-width: var(--cell-cap); }
+.adm-table .cell-cap { display: block; }
 .adm-table td.cell-ellip code { white-space: nowrap; }
+/* a code (an id, a key, a record's value) is one line in a table: the panel's code chip breaks anywhere to fit a card,
+   and in a table that let the column shrink until an account id stood three letters to a line (seen 2026-12-22) */
+.adm-table:not(.adm-table--cards) .ev-code { white-space: nowrap; word-break: normal; overflow-wrap: normal; max-width: none; }
+/* a line across the table is a sentence: it wraps */
+.adm-table tbody td[colspan] { white-space: normal; }
+/* a row's own line (its result, its link, a question, an opened row's detail): as wide as the frame and pinned in view,
+   so it reads whole however far the table is scrolled sideways. A browser without container units keeps it as wide
+   as the table. */
+.adm-table .adm-rowline,
+.adm-table tbody td[colspan] > :is(div, p, form, section, ul, ol, label, details) { position: sticky; left: 12px; box-sizing: border-box; width: calc(100cqi - 26px); max-width: 100%; white-space: normal; }
+/* THE ACTIONS STAY IN VIEW when the table scrolls sideways (his list standard of 2026-12-07, first on the Shippo label
+   list, now every table). A table that fits keeps the column's see-through fill, so it looks like the rest of the
+   table; a table that really scrolls gets a solid column, so the text passing under it never shows through the
+   buttons ("TRACKING" read through "ACTIONS", 2026-12-07). The scroller says it can scroll through a scroll timeline,
+   which exists only while there is overflow; a browser without one keeps the frosted fill. */
+#accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { position: sticky; right: 0; z-index: 1; background: linear-gradient(var(--surface-2), var(--surface-2)), var(--ev-pin-base, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: -7px 0 9px -9px var(--ink); }
+@keyframes admTableScrolls { from, to { --ev-pin-base: var(--bg-deep); } }
+@supports (animation-timeline: scroll()) {
+  .adm-table-scroll { animation: admTableScrolls linear both; animation-timeline: scroll(self inline); }
+}
+/* on a narrow screen a table always scrolls: the column is solid either way */
+@media (max-width: 760px) { #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { background: var(--bg-deep); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* a frame too narrow to share (a phone, a half-width card): the actions scroll with the other columns */
+@container tframe (max-width: 36rem) {
+  #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { position: static; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+}
+/* a table whose rows carry several worded buttons (Connected accounts: Sync products, Review supplier order, Sign in at
+   Microsoft): pinned, they covered 71% of a 628px frame and hid every column but the first (measured 2026-12-22). Its
+   actions are pinned only in a frame wide enough to leave the other columns their room; below that they scroll with
+   the table. */
+@container tframe (max-width: 76rem) {
+  #accountView .adm-table--acts-wide th.ev-actions-head, #accountView .adm-table--acts-wide td.ev-actions-cell { position: static; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+}
 .adm-table code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: .9rem;
@@ -721,7 +769,10 @@ select.adm-select option, select.adm-input option {
 
 /* ---- Notifications desk ---- */
 .nt-table td { vertical-align: top; }
-.nt-detail { font-size: .78rem; line-height: 1.4; max-width: 26rem; margin-top: 2px; }
+/* what an event is: one line under its name, whole up to the table's cap and cut past it (its whole text is its tip).
+   It had a 26rem box and no cut, so in a table whose cells are one line it ran out of its cell (2026-12-22). */
+.nt-detail { font-size: .78rem; line-height: 1.4; max-width: var(--cell-cap, 26rem); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
+.nt-table .nt-auds { display: flex; flex-wrap: nowrap; gap: 4px 12px; }
 .nt-group { font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; margin-top: 4px; }
 .nt-auds { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .nt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
@@ -746,8 +797,11 @@ select.adm-select option, select.adm-input option {
 .rp-details-text { white-space: pre-wrap; }
 .rp-details { margin-top: 8px; }
 .rp-details summary { cursor: pointer; color: var(--muted); font-size: .84rem; }
-.rp-diag { margin: 8px 0 0; font-size: .8rem; color: var(--ink); border-collapse: collapse; }
-.rp-diag td { padding: 2px 12px 2px 0; vertical-align: top; }
+/* a report's page details: a small table of its own, each fact on one line; its frame scrolls sideways for a long
+   one (a browser's name is 120 characters) instead of the name column being squeezed (2026-12-22) */
+.rp-diag-frame { border: 0; border-radius: 0; margin: 8px 0 0; }
+.rp-diag { font-size: .8rem; color: var(--ink); border-collapse: collapse; }
+.rp-diag td { padding: 2px 12px 2px 0; vertical-align: top; white-space: nowrap; }
 .rp-note { margin-top: 10px; }
 .rp-ai { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
 .rp-ai-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 6px; }
@@ -783,9 +837,8 @@ select.adm-select option, select.adm-input option {
 .nt-role-add { align-items: center; }
 .nt-role-add .nt-add { margin: 0; }
 
-/* Orders desk: the range toolbar, the money strip, and a table that fits its
-   column (money cells tight, text cells flexible and ellipsized; the scroll
-   engages only when the viewport is genuinely narrower than the columns). */
+/* Orders desk: the range toolbar, the money strip, and the ledger (its columns are further down, at "the shop orders
+   ledger"; like every table it keeps the width its columns need and scrolls sideways in its frame). */
 .od-range { align-items: center; margin-left: auto; }
 .od-range-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted); font-weight: 600; }
 .od-date { padding: 6px 8px; font-size: .82rem; color-scheme: inherit; }
@@ -802,17 +855,11 @@ select.adm-select option, select.adm-input option {
 .adm-table.adm-table--orders { width: 100%; font-size: .8rem; }
 .adm-table.adm-table--orders thead th { padding-left: 7px; padding-right: 7px; white-space: nowrap; }
 .adm-table.adm-table--orders tbody td { padding: 8px 7px; white-space: nowrap; vertical-align: middle; }
-.adm-table.adm-table--orders tbody td.od-ellip { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .adm-table.adm-table--orders .adm-order-actions { gap: 4px; }
 .adm-table.adm-table--orders .adm-order-actions .adm-copy { padding-left: 7px; padding-right: 7px; }
 .adm-table.adm-table--orders td:nth-child(5) { color: inherit; }
-/* Below 1180px of column the two cost columns fold into the Net tooltip and
-   the CSV; above it every number has its own column. The scroll box is the
-   phone's fallback, never the desktop's. */
-@container (max-width: 1179px) {
-  .adm-table.adm-table--orders .od-cost { display: none; }
-  .adm-table.adm-table--orders tbody td.od-ellip { max-width: 120px; }
-}
+/* (2026-12-22) Every number keeps its own column at every width: the rule that hid the Fee and Label columns in a
+   panel under 1180px, and cut the customer to 120px, is gone. The ledger keeps its width and its frame scrolls. */
 
 .adm-diag { margin: 8px 0 0; padding-left: 18px; }
 .adm-diag li { margin: 4px 0; line-height: 1.5; }
@@ -955,19 +1002,23 @@ select.adm-select option, select.adm-input option {
 .adm-ship-card .ev-label-controls { margin-top: 12px; }
 
 /* the shop orders ledger (adminOrders.js, 2026-12-07): one table per stage, so its columns are fixed and line up from
-   stage to stage; the customer and the items share what the figures leave */
-/* ten columns since 2026-12-07 (the items under the customer, the tracking under the status): Date, Customer, Goods,
-   Ship, Tax, Total, Fee, Label, Net, Status, then the actions; the customer takes what the figures leave */
-#accountView .adm-orders-list .ev-label-table { table-layout: fixed; min-width: 52rem; }
+   stage to stage. Ten columns (the items under the customer, the tracking under the status): Date, Customer, Goods,
+   Ship, Tax, Total, Fee, Label, Net, Status, then the actions.
+   2026-12-22: the ledger is as wide as its columns need (78rem: the figures' and the status's own widths, 61rem,
+   and 17rem for the customer) and its frame scrolls sideways. Until then its minimum was 52rem while the fixed columns alone added up
+   to 57.8rem, so in any frame under about 1000px the customer and the items were left 34px (measured that morning). */
+#accountView .adm-orders-list .ev-label-table { table-layout: fixed; min-width: 78rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(1) { width: 3.7rem; }
-#accountView .adm-orders-list .ev-label-table th:nth-child(3) { width: 4.9rem; }
+#accountView .adm-orders-list .ev-label-table th:nth-child(3) { width: 5.4rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(4), #accountView .adm-orders-list .ev-label-table th:nth-child(5) { width: 4.5rem; }
-#accountView .adm-orders-list .ev-label-table th:nth-child(6), #accountView .adm-orders-list .ev-label-table th:nth-child(9) { width: 5.4rem; }
+#accountView .adm-orders-list .ev-label-table th:nth-child(6), #accountView .adm-orders-list .ev-label-table th:nth-child(9) { width: 5.8rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(7), #accountView .adm-orders-list .ev-label-table th:nth-child(8) { width: 4.4rem; }
-#accountView .adm-orders-list .ev-label-table th:nth-child(10) { width: 7.4rem; }
+#accountView .adm-orders-list .ev-label-table th:nth-child(10) { width: 9.3rem; }
 #accountView .adm-orders-list .ev-label-table th.ev-actions-head { width: 13.2rem; }
+/* a fixed column cuts what is longer than it: only the customer's address can be (its whole text is in the tip and on the card) */
 #accountView .adm-orders-list .ev-label-table td { overflow: hidden; text-overflow: ellipsis; }
 #accountView .adm-orders-list .ev-label-table td.ev-actions-cell { overflow: visible; }
+#accountView .adm-orders-list .ev-label-table .ev-label-sub { max-width: 100%; }
 /* both buttons sit on one line, and so does a button armed for its second press with Keep it beside it ("Buy label?",
    worded as the panel's other confirms are, so the pair is no wider than the two buttons it replaces); the row's other
    action steps aside while it is armed (the shared list's rule, environment.css) */

@@ -57,6 +57,14 @@ th{ background:linear-gradient(180deg,rgba(31,224,255,0.16),rgba(191,125,255,0.0
 td{ padding:9px 12px; border-bottom:1px solid rgba(255,255,255,0.06); }
 tr:last-child td{ border-bottom:0; }
 tbody tr:nth-child(even) td{ background:rgba(255,255,255,0.022); }
+/* a table keeps the width its columns need and scrolls sideways inside its frame, at every screen width; it is never
+   squeezed into the page (2026-12-22, every table of the site). A cell is one line; only a cell longer than 60rem
+   wraps, at that width, because a document cuts nothing off. On paper the table takes the page's width. */
+.table-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin:1.3em 0; }
+.table-scroll>table{ width:max-content; min-width:100%; margin:0; }
+.table-scroll th{ white-space:nowrap; }
+.table-scroll td{ max-width:60rem; }
+@media print{ .table-scroll{ overflow:visible; } .table-scroll>table{ width:100%; min-width:0; } .table-scroll td{ max-width:none; } }
 sub,.fine{ color:var(--muted); font-size:.78rem; }
 
 .hero{ position:relative; margin:0 0 1.3em; padding:34px 32px; border-radius:20px;
@@ -114,7 +122,6 @@ sub,.fine{ color:var(--muted); font-size:.78rem; }
 .flow-card.c5{ border-top-color:var(--green); }
 .flow-arrow{ align-self:center; color:var(--cyan); font-size:1.2rem; font-weight:800; opacity:.85; transform:rotate(90deg); margin:1px 0; }
 @media (max-width:640px){
-  table{ display:block; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   .hero h1{ font-size:2.2rem; }
   .hero{ padding:24px 22px; }
   body{ padding:18px 16px 40px; }

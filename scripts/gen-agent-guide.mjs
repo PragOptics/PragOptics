@@ -110,12 +110,12 @@ export function guideHtml(f) {
   const body = [];
   let table = null, list = null;
   const inline = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>').replace(/(https:\/\/[a-z0-9.\/_-]+[a-z0-9\/])/g, (m, u, i, s2) => (s2[i - 1] === '"' || s2[i - 1] === '>' ? m : '<a href="' + u + '">' + u + '</a>'));
-  const flush = () => { if (table) { body.push(table.join('\n') + '\n</tbody></table>'); table = null; } if (list) { body.push(list.join('\n') + '\n</ul>'); list = null; } };
+  const flush = () => { if (table) { body.push(table.join('\n') + '\n</tbody></table></div>'); table = null; } if (list) { body.push(list.join('\n') + '\n</ul>'); list = null; } };
   for (const line of md.split('\n')) {
     if (/^\|---/.test(line)) continue;
     if (line.startsWith('| ')) {
       const cells = line.slice(2, -2).split(/ \| (?![^|]*\\)/).map(c => c.replace(/\\\|/g, '|'));
-      if (!table) { table = ['<table><thead><tr>' + cells.map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>']; continue; }
+      if (!table) { table = ['<div class="table-scroll"><table><thead><tr>' + cells.map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>']; continue; }
       table.push('<tr>' + cells.map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>'); continue;
     }
     if (line.startsWith('- ')) { if (!list) { flush(); list = ['<ul>']; } list.push('<li>' + inline(line.slice(2)) + '</li>'); continue; }

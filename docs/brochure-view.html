@@ -11,6 +11,12 @@
     html, body { margin: 0; background: #05070d; color: #e6edf7;
       font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     .bv-status { padding: 48px 24px; text-align: center; color: #9fb3c8; font-size: .95rem; }
+    /* a table scrolls sideways in its own frame and is never squeezed into the window (2026-12-22); a brochure's own
+       style says the same and may restyle it */
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 1.3em 0; }
+    .table-scroll > table { width: max-content; min-width: 100%; margin: 0; }
+    .table-scroll th { white-space: nowrap; }
+    .table-scroll td { max-width: 60rem; }
   </style>
 </head>
 <body>
@@ -24,6 +30,9 @@
       var root = document.getElementById("brochureRoot");
       if (!window.markdownit) { root.innerHTML = '<div class="bv-status">Renderer failed to load.</div>'; return; }
       var md = window.markdownit({ html: true, linkify: true, typographer: true });
+      // every Markdown table is written inside its own scrolling frame (2026-12-22, as on the documents page)
+      md.renderer.rules.table_open = function () { return '<div class="table-scroll"><table>\n'; };
+      md.renderer.rules.table_close = function () { return '</table></div>\n'; };
       var doc = new URLSearchParams(location.search).get("doc") || "OmniBus-Brochure.md";
       // Only allow safe relative .md paths under /docs (the base href); no traversal.
       if (!/^[\w./-]+\.md$/.test(doc) || doc.indexOf("..") !== -1) doc = "OmniBus-Brochure.md";

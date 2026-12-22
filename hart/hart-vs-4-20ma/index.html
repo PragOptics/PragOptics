@@ -75,7 +75,7 @@
 <p>The takeaway: in point-to-point, the analog 4-20 mA reading stays live and HART adds to it. In multidrop, the analog current is fixed out of the way and HART carries everything.</p>
 
 <h2>HART vs 4-20 mA: comparison table</h2>
-<table>
+<div class="table-scroll"><table>
 <thead>
 <tr><th>Aspect</th><th>4-20 mA</th><th>HART</th></tr>
 </thead>
@@ -89,7 +89,7 @@
 <tr><td>Standard</td><td>Analog current-loop convention</td><td>Open FieldComm Group standard (Bell 202 FSK)</td></tr>
 <tr><td>Relationship</td><td>The foundation layer</td><td>Rides on top of the 4-20 mA loop</td></tr>
 </tbody>
-</table>
+</table></div>
 
 <h2>They coexist on the same two wires</h2>
 <p>The most important point about HART vs 4-20 mA is that you do not pick one. On a standard point-to-point loop, both run together on the same pair of wires: the analog 4-20 mA current drives control, and HART digital data is available on demand for configuration, multivariable data, and diagnostics. That backward compatibility is the reason HART became the most widely installed smart-instrument protocol: a plant can keep its existing 4-20 mA wiring and gain digital intelligence on top.</p>

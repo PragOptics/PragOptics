@@ -299,7 +299,7 @@ async function hydrateProfiles(root) {
   host.innerHTML = profiles.map(pr => {
     const s = pr.settings || {};
     return `
-    <table class="pm-profile-table">
+    <div class="pm-profile-frame"><table class="pm-profile-table">
       <caption>${escapeHtml((pr.parts || []).join(' + '))} · ${escapeHtml(pr.material || '')}</caption>
       <tbody>
         ${row('Orientation', pr.orientation)}
@@ -310,7 +310,7 @@ async function hydrateProfiles(root) {
         ${stage('Bottom layers', s.bottom, true)}
         ${stage('Normal layers', s.normal, false)}
       </tbody>
-    </table>
+    </table></div>
   `;
   }).join('');
 }

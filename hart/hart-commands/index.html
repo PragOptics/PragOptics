@@ -82,7 +82,7 @@
 
 <h2>A short HART command list</h2>
 <p>A few of the most recognized HART commands, by number, name, and class. This is a reference sample, not the full HART command list, which runs to hundreds of entries across the three classes.</p>
-<table>
+<div class="table-scroll"><table>
 <thead>
 <tr><th>Number</th><th>Name</th><th>Class</th></tr>
 </thead>
@@ -97,7 +97,7 @@
 <tr><td>48</td><td>Read additional device status</td><td>Common-Practice</td></tr>
 <tr><td>Vendor</td><td>Echo curve, sensor matching, drive gain, etc.</td><td>Device-Specific</td></tr>
 </tbody>
-</table>
+</table></div>
 
 <h2>Why this tiering lets a universal communicator work</h2>
 <p>The three-class structure is exactly what allows one tool to work any HART instrument without per-vendor software, because the Universal and Common-Practice tiers are guaranteed to behave the same everywhere. A communicator can connect, send command 0 to learn the device's identity, read its measurement with command 1 or 3, read its labels with command 13, and then offer ranging, trimming, and loop testing through Common-Practice commands, all without knowing the manufacturer in advance.</p>

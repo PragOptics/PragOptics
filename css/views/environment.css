@@ -81,23 +81,11 @@
 .ev-label-group h5 { margin: 0 0 10px; color: var(--ink); font-size: .86rem; }
 .ev-label-group h5 span { margin-left: 7px; color: var(--muted); font-weight: 400; }
 #accountView .ev-label-scroll { overflow-x: auto; border: 1px solid var(--border); }
-/* a table keeps room for its columns (40rem), but never more than the card it sits in: a list in a half-width card
-   (the Warranty desk's inventory) ran 8px past its frame and showed a scrollbar for nothing (2026-12-07) */
-#accountView .ev-label-table { min-width: min(40rem, 100%); width: 100%; table-layout: auto; }
+/* the list's table is the panel's table (css/views/admin.css, "A TABLE SCROLLS SIDEWAYS"): one line a row, the width
+   its columns need, its frame scrolling sideways, the actions pinned in view by the rule there */
+#accountView .ev-label-table { width: 100%; table-layout: auto; }
 #accountView .ev-label-table th, #accountView .ev-label-table td, #accountView .ev-labels .acct-tag { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 #accountView .ev-label-table .ev-label-number { font-variant-numeric: tabular-nums; }
-/* the actions stay in view when the table scrolls sideways. A table that fits keeps the column's see-through fill, so
-   it looks like the rest of the table. A table that really scrolls (its scroller has somewhere to go) gets a solid
-   column, so the text and headings passing under it never show through the buttons (2026-12-07: "TRACKING" read
-   through "ACTIONS"; the frosting alone does not paint on a table cell here). The scroller says it can scroll through
-   a scroll timeline, which exists only while there is overflow; a browser without one keeps the frosted fill, and on a
-   narrow screen, where a table always scrolls, the column is solid either way. */
-#accountView .ev-label-table th.ev-actions-head, #accountView .ev-label-table td.ev-actions-cell { position: sticky; right: 0; z-index: 1; background: linear-gradient(var(--surface-2), var(--surface-2)), var(--ev-pin-base, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: -7px 0 9px -9px var(--ink); }
-@keyframes evListScrolls { from, to { --ev-pin-base: var(--bg-deep); } }
-@supports (animation-timeline: scroll()) {
-  #accountView .ev-label-scroll { animation: evListScrolls linear both; animation-timeline: scroll(self inline); }
-}
-@media (max-width: 760px) { #accountView .ev-label-table th.ev-actions-head, #accountView .ev-label-table td.ev-actions-cell { background: var(--bg-deep); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 #accountView .ev-labels .act-row { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 #accountView .ev-labels .act-row .btn + .btn { margin: 0; }
 /* A BUTTON ARMED FOR ITS SECOND PRESS STANDS WITH ITS KEEP IT, ALONE (Cameron, 2026-12-07: "the confirm is overlapping the
@@ -125,16 +113,17 @@
    the width the others leave and clips with its full text in the tooltip */
 .ev-label-main { font-weight: 600; color: var(--card-title, var(--ink)); }
 .ev-label-sub { display: block; margin-top: 3px; font-size: .72rem; font-weight: 400; color: var(--muted); }
-#accountView .ev-label-table .ev-label-sub { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
-/* a column whose second line is a sentence (what a case has logged, what was billed): that line may take two lines of its own, so the column is narrower and nothing of it hides under the pinned actions at a 1400px window (2026-12-07) */
-#accountView .ev-label-table td.ev-label-wrap .ev-label-sub { white-space: normal; min-width: 8.5rem; max-width: 10.5rem; }
-#accountView .ev-label-table td.ev-label-fill .ev-label-sub { max-width: none; }
-#accountView .ev-label-table th.ev-label-fill { min-width: 9rem; }
-#accountView .ev-label-table td.ev-label-fill { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* a value that can be long (an address): it never widens the table past its screen; it clips, with the whole value in its tooltip */
-#accountView .ev-label-table td.ev-label-clip { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
-/* a sentence inside a tight cell (why a build was sent back) wraps inside a readable measure instead of widening its table */
-#accountView .ev-labels .ev-wrap { white-space: normal; max-width: 22rem; overflow-wrap: anywhere; }
+/* in the table every line is one line (2026-12-22): the quieter line, the long text column (ev-label-fill), a value
+   that can be long (ev-label-clip, an address) and a sentence (ev-wrap, why a build was sent back) each show whole up
+   to the table's cap and are cut only past it, with the whole text in the tip and on the card. The columns that used to
+   be squeezed so the table fitted its frame (a 13rem second line, an 11rem address, a long text given what was left)
+   keep their own width now and the frame scrolls. ev-label-wrap is still in the markup and changes nothing. */
+#accountView .ev-label-table .ev-label-sub { max-width: var(--cell-cap); overflow: hidden; text-overflow: ellipsis; }
+#accountView .ev-label-table td.ev-label-fill { max-width: var(--cell-cap); overflow: hidden; text-overflow: ellipsis; }
+#accountView .ev-label-table td.ev-label-clip { max-width: var(--value-cap); overflow: hidden; text-overflow: ellipsis; }
+#accountView .ev-label-table .ev-wrap { display: block; max-width: var(--cell-cap); overflow: hidden; text-overflow: ellipsis; }
+/* on a card the sentence wraps inside the card */
+#accountView .ev-label-cards .ev-wrap { white-space: normal; overflow-wrap: anywhere; }
 .ev-label-cards > .ev-label-card .ev-label-card-head { flex-wrap: wrap; }
 .ev-label-cards > .ev-label-card .ev-label-card-head strong .ev-label-main { font-size: .86rem; }
 
@@ -308,7 +297,6 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 
 @media (max-width: 640px) {
   .ev-key-row .acct-input { flex-basis: 100%; }
-  .ev-actions-cell .btn + .btn { margin-left: 0; margin-top: 4px; }
   .ev-conn-fields { grid-template-columns: 1fr; }
 }
 
@@ -340,7 +328,8 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 .ev-dom-ns li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ev-dom-ns code { font-size: .95rem; }
 .ev-dom-recs { margin-top: 10px; }
-.ev-dom-recs code { font-size: .8rem; word-break: break-all; }
+.ev-dom-recs code { font-size: .8rem; }
+.ev-dom-recs .adm-table td.cell-ellip { max-width: var(--value-cap); }
 .ev-dom-more { margin-top: 10px; }
 .ev-dom-more summary { cursor: pointer; font-size: .9rem; color: var(--muted); }
 .ev-dom-zonefile, .ev-dom-names { width: 100%; margin-top: 8px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .82rem; }
@@ -367,7 +356,9 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 .ev-renew { margin-top: 8px; }
 /* The second door on the Connected accounts card: a Stripe account the platform opens for the customer. */
 .ev-conn-managed { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.ev-conn-needs { margin-top: 4px; font-size: .86em; white-space: normal; color: inherit; max-width: 44ch; }
+/* what a connected account still needs: the row's own line under it (a sentence, sometimes a paragraph), as wide as the frame */
+.ev-conn-needs { margin: 0; padding: 6px 0 8px; font-size: .86em; white-space: normal; color: var(--muted); max-width: 80ch; }
+.ev-conn-needs p { margin: 6px 0 0; }
 .ev-conn-managed .ev-key-row { margin-top: 6px; }
 
 /* ---- 2026-09-17: one line per card until opened, icon buttons, tabs ---- */
@@ -440,7 +431,7 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 }
 
 /* the connections table: the name on one line, provider and kind under it */
-.ev-conn-name { display: block; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.ev-conn-name { display: block; font-weight: 600; color: var(--ink); }
 .ev-conn-kind { display: block; font-size: .78rem; }
 .ev-link-box { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 8px 10px; border-radius: var(--radius-ctl); border: 1px solid var(--border); background: var(--surface-3); }
 .ev-link-box .ev-code { flex: 1 1 auto; font-size: .8rem; }
@@ -499,27 +490,8 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
   .ev-summary.lic-head .ev-actions { width: auto; position: absolute; top: 12px; right: 12px; }
   /* a card title takes the room left beside its (i) and its chevron, so the chevron never drops to a line of its own (2026-11-02, phone check; the Environment cards too, 2026-11-03) */
   [data-card^="licensing:"] > .ev-card-head .ev-card-title, [data-card^="environment:"] > .ev-card-head .ev-card-title { flex: 1 1 0; min-width: 0; max-width: none; }
-  /* tables become stacked rows: each cell labeled by its column */
-  .account .adm-table--wrap thead { display: none; }
-  .account .adm-table--wrap, .account .adm-table--wrap tbody, .account .adm-table--wrap tr, .account .adm-table--wrap td { display: block; width: 100%; box-sizing: border-box; }
-  .account .adm-table--wrap tr { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 8px 0; background: var(--surface-3); }
-  .account .adm-table--wrap td { border: 0; padding: 4px 0; white-space: normal; overflow: visible; text-overflow: clip; text-align: left; }
-  .account .adm-table--wrap td[data-th]::before { content: attr(data-th); display: block; font-size: .64rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
-  .account .adm-table--wrap td:empty { display: none; }
-  /* only a table whose rows stack gives up its scroll; every other wide table keeps scrolling inside its own frame */
-  .account .adm-table-scroll:has(> .adm-table--wrap) { overflow: visible; border: 0; }
-  /* the action cell as a row of buttons with room between them: the selector carries td so it outranks the block rule above
-     (2026-09-29: on the Tenants desk the three icons touched, because that rule won and the buttons ran together inline) */
-  .account .ev-actions-cell, .account .adm-table--wrap td.tm-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding-top: 8px; }
-  .account .ev-actions-cell .btn + .btn, .account .adm-table--wrap td.tm-actions .btn + .btn { margin: 0; }
-  .ev-conn-name, .ev-conn-kind { white-space: normal; }
-}
-@container (max-width: 640px) {
-  .account .adm-table--wrap td.cell-ellip, .account .adm-table--wrap td.cell-tight { max-width: none; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
-}
-@container (max-width: 640px) {
-  /* the table itself must not keep its desktop minimum once its rows stack */
-  .account .adm-table--wrap, .account .adm-table--wrap tr, .account .adm-table--wrap td { min-width: 0; max-width: 100%; }
+  /* a table stays a table at this width too and scrolls sideways inside its frame (css/views/admin.css, "A TABLE
+     SCROLLS SIDEWAYS", 2026-12-22): the rule that turned every table here into stacked blocks is gone */
 }
 
 /* Licensing (2026-09-18): the account's facts, the price on a catalog row. */
@@ -534,7 +506,7 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 /* the add box under the catalog, the seat controls on a row, past licenses folded away (2026-09-22) */
 .lic-add { margin: 14px 0 6px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--brand-600) 5%, transparent); }
 .lic-add .acct-card-h { margin: 0; }
-.lic-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lic-acts { display: inline-flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
 .lic-qty { width: 72px; flex: none; padding: 6px 8px; }
 .lic-past { margin-top: 12px; }
 .lic-past summary { cursor: pointer; font-size: .84rem; color: var(--muted); }
@@ -606,18 +578,20 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 }
 .lic-bill-item.is-orphan { background: color-mix(in srgb, #d0342c 8%, transparent); }
 
-/* the licenses held, wide: each column keeps room for its words (a state is a sentence), nothing forced to one line */
-@container (min-width: 641px) {
-  .lic-table td[data-th="License"] { min-width: 7.5rem; }
-  .lic-table td.lic-seats-cell { min-width: 5.5rem; max-width: 11rem; }
-  .lic-table td[data-th="Status"] { min-width: 8.5rem; }
-  .lic-table td[data-th="Given to"] { min-width: 8.5rem; }
-}
-/* the licenses held, on a phone: the license-seat box and its buttons on one line, an armed question wrapping under */
-@container (max-width: 640px) {
-  .lic-acts { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
-  .lic-acts .lic-qty { width: 88px; }
-}
+/* the licenses held (2026-12-22): a cell is a stack of lines (the license seats and what is pending, the price and its
+   term, a state and the charge read for it), each line whole on one line; the columns take the width those lines need
+   and the frame scrolls sideways. The widths that squeezed them, and the phone rule that wrapped the buttons, are gone. */
+.lic-table .lic-state { white-space: nowrap; overflow-wrap: normal; }
+/* a mailbox and its button, a person and the Take back button, the Give list and its button: each on one line, at the
+   width its words need (the Give list could shrink to nothing: its field took what the column left, and the column
+   was squeezed) */
+.lic-table .lic-seat-mail, .lic-table .lic-holder { flex-wrap: nowrap; max-width: none; min-width: max-content; }
+/* who holds a license: the list keeps the width of its longest line (its one column could shrink to nothing, and the
+   names then ran out of the cell, over the pinned buttons and past the table's edge: seen 2026-12-22) */
+.lic-table .lic-holders { grid-template-columns: max-content; min-width: max-content; }
+.lic-table .lic-give { width: auto; max-width: none; }
+.lic-table .lic-give .acct-input { flex: 0 0 auto; width: auto; min-width: max-content; }
+.lic-table .lic-sku { overflow-wrap: normal; }
 @media (max-width: 640px) {
   .lic-cat-selects { grid-template-columns: 1fr 1fr; }
   .lic-add .ev-reg-form { grid-template-columns: 1fr 1fr; }
@@ -634,53 +608,18 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-note-row td .acct-error { margin: 6px 0 8px; }
 .ev-link-row .ev-link-box { margin-top: 0; }
 .ev-link-row .ev-note { margin: 8px 0 4px; }
-/* A row's own line (its result, its link, the Remove question) stays inside what is visible when the list scrolls sideways
+/* A row's own line (its result, its link, the Remove question) stays inside what is visible when the table scrolls sideways
    (2026-12-21: at a 1050px window the link, its Copy button and the Remove question ran off the right edge). The frame is
-   the measure: the line is as wide as the frame and pinned to its left edge. A browser without container units keeps the
-   line as wide as the table, as before. */
-.ev-conn-frame { container-type: inline-size; }
-.ev-conn-frame .ev-subrow, .ev-conn-frame td > .ev-row-note { position: sticky; left: 12px; box-sizing: border-box; width: calc(100cqi - 26px); max-width: 100%; white-space: normal; }
+   the measure: the line is as wide as the frame and pinned to its left edge. Since 2026-12-22 that is the panel's rule
+   for every table (css/views/admin.css, .adm-rowline, the frame being the container tframe); these two selectors
+   are the lines written before it had a name. */
+.adm-table .ev-subrow, .adm-table td > .ev-row-note { position: sticky; left: 12px; box-sizing: border-box; width: calc(100cqi - 26px); max-width: 100%; white-space: normal; }
 .ev-subrow > .act-row { margin: 0 0 4px; }
 .ev-subrow > a.btn { margin: 2px 0 6px; }
-/* In the list view this table stays a table at every width and scrolls sideways, so its cells keep to one line as they do
-   on a wide screen: the stacked view's wrapping broke the status tag into letters at tablet width (2026-12-21). */
-#accountView[data-card-view="list"] .ev-conn-frame .ev-table td.cell-tight,
-#accountView[data-card-view="list"] .ev-conn-frame .ev-table .acct-tag { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
-#accountView[data-card-view="list"] .ev-conn-frame .ev-table td.cell-ellip,
-#accountView[data-card-view="list"] .ev-conn-frame .ev-table td:first-child:not([colspan]) { overflow-wrap: normal; word-break: normal; }
-/* When the table cannot fit its frame it is drawn as cards (2026-12-21 evening, PO-0161, PO-0163). The page measures the
-   table after each paint and when the frame's width changes (fitConnections in src/account/environment.js) and marks
-   the frame. Until then a 1440px window showed a connected Shopify row's name or its buttons, never both, and at a
-   pane's width the name wrapped one word to a line. A connection is a card: its name and status on the first line, what
-   it is connected to and when it was checked under them, then its buttons, wrapping. A line that belongs to a row (its
-   link, its Remove question, a result) is the foot of that row's card. The selectors carry the table's two classes so
-   they outrank the list view's table rules in css/views/account.css. */
-#accountView .ev-conn-frame.is-stacked .adm-table-scroll { overflow: visible; border: 0; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap { display: block; min-width: 0; width: 100%; margin-top: 8px; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap thead:not([hidden]) { display: none; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tbody:not([hidden]) { display: block; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: start; box-sizing: border-box; width: 100%; margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-3); }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td:not([hidden]) { display: block; box-sizing: border-box; width: auto; min-width: 0; max-width: none; padding: 0; border: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; word-break: normal; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td[data-th="Account"] { grid-column: 1; grid-row: 1; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td[data-th="Status"] { grid-column: 2; grid-row: 1; justify-self: end; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td[data-th="Identity"] { grid-column: 1 / -1; grid-row: 2; overflow-wrap: anywhere; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td[data-th="Checked"] { grid-column: 1 / -1; grid-row: 3; font-size: .82rem; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td[data-th="Checked"]::before { content: "Checked "; display: inline; margin: 0; font: inherit; letter-spacing: normal; text-transform: none; color: inherit; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td.ev-actions-cell { grid-column: 1 / -1; grid-row: 4; padding-top: 4px; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap td.ev-actions-cell:empty { display: none; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap .act-row { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 8px; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap .act-row .btn + .btn { margin: 0; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap .acct-tag { white-space: nowrap; }
-/* the foot of a card: a row's own line joins the card above it, under one dividing line */
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr:has(+ tr.ev-note-row),
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr:has(+ tr.ev-link-row) { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr.ev-note-row:not([hidden]),
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr.ev-link-row:not([hidden]) { display: block; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; background: color-mix(in srgb, var(--brand-600) 4%, var(--surface-3)); }
-/* the tint a row line wears in the table belongs to the whole foot here, not to a box inside it */
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr.ev-note-row td:not([hidden]),
-#accountView .ev-conn-frame.is-stacked .ev-table.adm-table--wrap tr.ev-link-row td:not([hidden]) { background: transparent; }
-/* the line pinned inside the scrolling table is an ordinary block in a card */
-#accountView .ev-conn-frame.is-stacked .ev-subrow, #accountView .ev-conn-frame.is-stacked td > .ev-row-note { position: static; width: auto; max-width: 100%; }
+/* THE CONNECTED ACCOUNTS TABLE IS A TABLE AT EVERY WIDTH (Cameron, 2026-12-22). From 2026-12-21 evening to this date the
+   page measured it and drew it as cards whenever it was wider than its frame (PO-0161, PO-0163; fitConnections and the
+   rules that stacked its rows). That was Claude's reading of his list standard and it was wrong: the table keeps its columns,
+   each cell on one line, and scrolls sideways with its actions pinned in view. */
 
 /* Data card (2026-09-19): a table's rows, a row's value. */
 .ev-data-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -778,10 +717,7 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 /* the environment's rows of actions hold their icons on one line (2026-09-23 polish) */
 .ev-actions-cell .act-row { flex-wrap: nowrap; justify-content: flex-end; }
 .ev-dom-actions.act-row { display: flex; }
-/* on a phone a row with two worded doors (a Microsoft 365 row waiting on an approval) wraps them instead of running off the card */
-@container (max-width: 640px) {
-  .account .ev-actions-cell .act-row { flex-wrap: wrap; justify-content: flex-start; max-width: 100%; }
-}
+/* (2026-12-22) the phone rule that wrapped a row's buttons is gone: the buttons keep one line and the table scrolls */
 /* the AI budget's row controls: the panel's fields, compact (they had no style and showed as the browser's own) */
 .ev-budget-in { min-width: 0; width: 100%; font-size: .84rem; }
 .ev-budget-num { max-width: 7rem; }
@@ -790,11 +726,6 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
    table squeezed the Model and Effort lists to 49px, 1px of it for the text, and Share to 36px */
 .ev-budget select.ev-budget-in { width: auto; min-width: max-content; }
 .ev-budget .ev-budget-num { width: 7rem; min-width: 7rem; }
-/* only where the rows stack (a narrow card, Cards view): the List view keeps a table at every width (account.css) */
-@container (max-width: 640px) {
-  #accountView:not([data-card-view="list"]) .ev-budget select.ev-budget-in { width: 100%; min-width: 0; }
-  #accountView:not([data-card-view="list"]) .ev-budget .ev-budget-num { width: 100%; min-width: 0; }
-}
 /* the operator's Pax8 card (2026-09-23) */
 .p8-report { margin-top: 12px; }
 .p8-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
@@ -937,8 +868,9 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-row-detail { padding-top: 4px; }
 .ev-row-meta { margin: 0 0 6px; font-size: .84rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ev-row-meta code { font-size: .78rem; }
-/* under a decided row's status tag: "decided Nov 3, 2026 by a@b" (2026-11-03); wraps in the table, one line in the cards */
-.ev-decided { font-size: .76rem; line-height: 1.3; margin-top: 3px; max-width: 16rem; white-space: normal; overflow-wrap: anywhere; }
+/* under a decided row's status tag: "decided Nov 3, 2026 by a@b" (2026-11-03); one line in the table (2026-12-22), wrapping only on a card */
+.ev-decided { font-size: .76rem; line-height: 1.3; margin-top: 3px; }
+.adm-table--cards .ev-decided { white-space: normal; overflow-wrap: anywhere; }
 .ev-row-rest { margin: 12px 0 2px; }
 .ev-value-card.is-rest { opacity: .8; font-size: .92em; }
 /* Remove a row (2026-11-08): the typed-DELETE confirm beside Copy as JSON, and the hint on a locked form-fed table. */
@@ -960,7 +892,8 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-view { margin-left: auto; display: inline-flex; gap: 4px; }
 .ev-view .btn.is-on { background: color-mix(in srgb, var(--brand-600) 14%, transparent); border-color: var(--brand-600); color: var(--card-title); }
 .ev-table-grid th { white-space: nowrap; }
-.ev-table-grid td.cell-ellip { max-width: 260px; }
+/* a field is whole up to the table's cap (2026-12-22; it was cut at 260px, which cut an ordinary company name or address) */
+.ev-table-grid td.cell-ellip { max-width: var(--cell-cap); }
 .account .adm-table--cards thead { display: none; }
 .account .adm-table--cards, .account .adm-table--cards tbody, .account .adm-table--cards tr, .account .adm-table--cards td { display: block; width: 100%; box-sizing: border-box; min-width: 0; max-width: 100%; }
 .account .adm-table--cards tr { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 8px 0; background: var(--surface-3); }

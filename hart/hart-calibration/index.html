@@ -70,20 +70,20 @@
 <h3>D/A trim (loop-current / output trim)</h3>
 <p>The D/A trim, also called the output trim or loop-current trim, corrects the relationship between the device's internal digital value and the actual 4 to 20 mA it puts on the loop. The device commands itself to output exactly 4 mA, you measure the real current with a reference meter, and you tell the device the true value so it can correct its digital-to-analog converter. You repeat at 20 mA. After a correct D/A trim, the milliamps on the wire match the milliamps the device intends to send.</p>
 
-<table>
+<div class="table-scroll"><table>
 <thead><tr><th>Trim</th><th>Corrects</th><th>Reference you apply</th><th>What you measure</th></tr></thead>
 <tbody>
 <tr><td>Sensor trim</td><td>Input to digital PV</td><td>Known process input (pressure, temperature, etc.)</td><td>Reported PV vs applied input</td></tr>
 <tr><td>D/A (output) trim</td><td>Digital PV to 4 to 20 mA</td><td>Internal fixed-output command (4 mA, 20 mA)</td><td>Real loop current vs commanded current</td></tr>
 <tr><td>Re-range (LRV/URV)</td><td>Endpoint scaling only</td><td>Nothing (not a calibration)</td><td>Nothing</td></tr>
 </tbody>
-</table>
+</table></div>
 
 <h2>Tolerance and NAMUR NE43 fault levels</h2>
 <p>Tolerance is the maximum error you will accept before a point is declared out and a trim is required, usually stated as a percentage of span (for example, plus or minus 0.25% or plus or minus 0.50%). The tolerance must be defined <em>before</em> the calibration, not chosen after seeing the numbers, and it should be tighter than the loop's required accuracy with margin to spare.</p>
 <p>Separate from your accuracy tolerance, the 4 to 20 mA loop also carries a fault-signaling convention defined by <strong>NAMUR NE43</strong>. NE43 reserves the current ranges just outside the measurement band so the control system can tell a real low reading from a failed transmitter. The measurement signal lives between 3.8 and 20.5 mA; anything beyond those limits is interpreted as a fault.</p>
 
-<table>
+<div class="table-scroll"><table>
 <thead><tr><th>Current</th><th>Meaning under NE43</th></tr></thead>
 <tbody>
 <tr><td>3.6 mA (down to about 3.5 mA)</td><td>Downscale fault (failure signaled low)</td></tr>
@@ -93,7 +93,7 @@
 <tr><td>20.5 mA</td><td>Upper saturation limit (highest valid measurement)</td></tr>
 <tr><td>21.0 mA (and above)</td><td>Upscale fault (failure signaled high)</td></tr>
 </tbody>
-</table>
+</table></div>
 
 <p>Why this matters during calibration: a healthy, in-tolerance transmitter should drive its output across the 3.8 to 20.5 mA usable band cleanly, and its fault current should land in the reserved zones when commanded. If a device cannot reach its saturation limits, or its fault current is wrong, that is a finding worth recording even when the four mid-band points pass.</p>
 

@@ -1,17 +1,17 @@
 import { esc } from '../ui/words.js';
 import { iconBtn, ico } from './cards.js';
 import { trackingWords } from './shippingTracking.js';
-import { recordListHtml, viewFor, noteViewPressed } from './recordList.js';
+import { recordListHtml, viewFor } from './recordList.js';
 
 const VIEW_KEY = 'pragoptics_shipping_labels_view_v1';
-/** The Environment section's label list, by name, for the panel's width fitting; the platform's desk draws the same list as 'admin-labels'. */
+/** The Environment section's label list, by name; the platform's desk draws the same list as 'admin-labels'. */
 export const LABEL_LIST = 'ship-labels';
 export function labelView() {
   let stored = null;
   try { stored = localStorage.getItem(VIEW_KEY); } catch { /* no storage: the default */ }
-  return viewFor(LABEL_LIST, stored);   // the stored choice, and the list's own width (recordList.js)
+  return viewFor(stored);   // the stored choice: the table until the person presses Cards (recordList.js)
 }
-export function rememberLabelView(view) { if (!['list', 'cards'].includes(view)) return; noteViewPressed(LABEL_LIST, view); try { localStorage.setItem(VIEW_KEY, view); } catch {} }
+export function rememberLabelView(view) { if (!['list', 'cards'].includes(view)) return; try { localStorage.setItem(VIEW_KEY, view); } catch {} }
 export function labelGroups(labels = [], tracking = {}) {
   const active = [], history = [];
   for (const label of labels) {

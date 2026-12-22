@@ -477,7 +477,7 @@ function membersHtml(v) {
         <td class="cell-tight" data-th="Role">${roleCell}</td>
         <td class="cell-tight" data-th="Status">${statusTag(m.status)}${m.seat ? '' : ' <span class="adm-muted">no seat</span>'}</td>
         <td class="cell-tight" data-th="Allowance"><span class="tm-allow">${e(allowanceText(m))}</span></td>
-        <td class="cell-tight tm-actions" data-th="">${act ? `<span class="act-row">
+        <td class="cell-tight tm-actions ev-actions-cell" data-th="">${act ? `<span class="act-row">
           ${m.role !== 'owner' ? iconBtn({ team: 'allow-edit' }, 'sliders', `Cap ${m.email} under the plan`, `data-user="${e(m.userId)}"`) : ''}
           ${suspended
             ? (m.suspendedByOwner && me.role !== 'owner'
@@ -513,7 +513,7 @@ function membersHtml(v) {
         <section class="ev-label-group" aria-label="${e(g.heading)}"><h5>${e(g.heading)} <span>${g.rows.length}</span></h5>
           <div class="adm-table-scroll ev-label-scroll">
             <table class="adm-table adm-table--wrap tm-table">
-              <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Allowance</th><th><span class="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Allowance</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>
               <tbody>${g.rows.map(rowHtml).join('')}</tbody>
             </table>
           </div>

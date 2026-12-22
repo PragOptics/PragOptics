@@ -27,7 +27,6 @@
 <style>
   /* this page's own pieces on the hub's tokens: the plan table and its date, a button with a subtle corner */
   .wp-date{ color:var(--muted); font-size:.88rem; margin-top:-.2em; }
-  .wp-plans td:nth-child(2), .wp-plans th:nth-child(2){ white-space:nowrap; }
   .wp-note{ margin:1.4em 0; padding:14px 16px; border-radius:var(--radius-sm); background:var(--panel); border:1px solid var(--hairline); }
   .wp-note p{ margin:.35em 0; }
   .cta-box .cta{ border-radius:10px; }
@@ -97,7 +96,7 @@
 
 <h2 id="plans">Plans</h2>
 <p class="wp-date">Prices from the live price list on December 11, 2026, in US dollars, before any sales tax.</p>
-<table class="wp-plans">
+<div class="table-scroll"><table class="wp-plans">
 <thead><tr><th>Plan</th><th>Price</th><th>Included</th></tr></thead>
 <tbody>
 <tr><td>Free</td><td>$0</td><td>One seat, one published site, one domain of your own</td></tr>
@@ -105,7 +104,7 @@
 <tr><td>Partner</td><td>$49 a month, or $529.20 a year</td><td>Five seats, each with its own mailbox; up to twenty domains</td></tr>
 <tr><td>Super</td><td>$350 a month, or $3,780 a year</td><td>Forty-five seats, each with its own mailbox; up to fifty domains; the highest limits</td></tr>
 </tbody>
-</table>
+</table></div>
 <p>Extra seats on Partner and Super are $7.50 a month each. On User, five more gigabytes of storage is $2 a month and fifty thousand more API calls is $5 a month. Domains are charged at the registrar's price. An enterprise can subscribe on these plans as published, or <a href="#enterprise">ask for a quoted price</a>.</p>
 
 <h2>What it does not do</h2>

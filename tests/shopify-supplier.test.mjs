@@ -231,17 +231,23 @@ test('a row\u2019s own lines stay inside the visible width, and the page looks t
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').split('\r\n').join('\n');
   const css = readFileSync(new URL('../css/views/environment.css', import.meta.url), 'utf8').split('\r\n').join('\n');
-  assert.match(page, /<div class="ev-conn-frame"><div class="adm-table-scroll ev-label-scroll">\n        <table class="adm-table adm-table--wrap ev-table">/);
-  assert.match(css, /\.ev-conn-frame \{ container-type: inline-size; \}/);
-  assert.match(css, /\.ev-conn-frame \.ev-subrow, \.ev-conn-frame td > \.ev-row-note \{ position: sticky; left: 12px; box-sizing: border-box; width: calc\(100cqi - 26px\); max-width: 100%; white-space: normal; \}/);
+  // the table's own frame scrolls sideways and is the measure for a row's line (the panel's rule for every table since
+  // 2026-12-22, css/views/admin.css; from 2026-12-21 this table had a frame of its own that also drew it as cards)
+  assert.match(page, /<div class="adm-table-scroll ev-label-scroll">\n        <table class="adm-table adm-table--wrap ev-table adm-table--acts-wide">\n          <thead><tr><th>Account<\/th>/);
+  assert.doesNotMatch(page, /ev-conn-frame/);
+  assert.match(readFileSync(new URL('../css/views/admin.css', import.meta.url), 'utf8'), /\.adm-table-scroll \{[^}]*container: tframe \/ inline-size;/);
+  assert.match(css, /\.adm-table \.ev-subrow, \.adm-table td > \.ev-row-note \{ position: sticky; left: 12px; box-sizing: border-box; width: calc\(100cqi - 26px\); max-width: 100%; white-space: normal; \}/);
+  // what an account still needs is the row's own line, not a second line squeezed into the Identity column
+  assert.match(page, /<td class="cell-ellip adm-muted" data-th="Identity">\$\{connIdentity\(c\)\}<\/td>/);
+  assert.match(page, /data-row="needs"><td colspan="5" data-th="What it needs"><div class="ev-subrow">\$\{needs\}<\/div>/);
   assert.match(page, /data-row="remove-confirm">\n                <td colspan="5" data-th="Remove"><div class="ev-subrow">/);
   assert.match(page, /data-row="shopify-link">\n                <td colspan="5" data-th="Supplier link"><div class="ev-subrow">/);
   assert.doesNotMatch(page, /is-risky is-armed/, 'the trash keeps its own look while the question is open');
   // New link sits with the link it replaces, not in the row, where it pushed the trash off the right edge at 1440px
   assert.match(page, /<div class="ev-key-row">\$\{doorBtn\('conn-shopify-link', 'refresh', 'New link'/);
   assert.doesNotMatch(page, /to copy or send', ''\) \+ doorBtn\('conn-shopify-link'/);
-  // in the list view the table stays a table and scrolls sideways: its cells keep to one line (the status tag broke into letters at tablet width)
-  assert.match(css, /#accountView\[data-card-view="list"\] \.ev-conn-frame \.ev-table td\.cell-tight,\n#accountView\[data-card-view="list"\] \.ev-conn-frame \.ev-table \.acct-tag \{ white-space: nowrap; overflow-wrap: normal; word-break: normal; \}/);
+  // the table stays a table in both views and scrolls sideways: every cell keeps to one line (tests/table-scroll.test.mjs)
+  assert.doesNotMatch(css, /is-stacked/);
   assert.doesNotMatch(page, /submitted to your mailer|no mailer set up for this environment/);
   assert.match(page, /ev\.connResult = supplierInviteResult\(d, sendTo\);/);
   assert.match(page, /post\(`\$\{SHOPIFY_URL\}\/start`, \{ label: state\.selected\.name, managedBy: 'supplier', \.\.\.\(sendTo \? \{ sendTo \} : \{\}\) \}\)/);

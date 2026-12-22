@@ -126,18 +126,31 @@
   border-radius:6px;
 }
 
-/* Tables inside Markdown */
-.md-view table{
-  width:100%;
-  border-collapse:collapse;
+/* Tables inside Markdown: a table keeps the width its columns need and scrolls sideways inside its own frame; it is
+   never squeezed into the window (Cameron, 2026-12-22, every table of the site). A cell is one line; only a cell
+   longer than 60rem (about 130 characters, a paragraph of an agreement) wraps, at that width: a document cuts
+   nothing off. */
+.md-view .md-table-scroll{
+  overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
   margin:10px 0;
+}
+
+.md-view table{
+  width:max-content;
+  min-width:100%;
+  border-collapse:collapse;
+  margin:0;
 }
 
 .md-view th,
 .md-view td{
   padding:8px;
   border:1px solid var(--border);
+  max-width:60rem;
 }
+
+.md-view th{ white-space:nowrap; }
 
 .md-view thead th{
   background:var(--glass);

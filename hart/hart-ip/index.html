@@ -46,7 +46,7 @@
 <h2>How HART-IP differs from classic FSK HART on the loop</h2>
 <p><strong>Classic HART rides as a small FSK signal on top of a 4-20 mA analog loop, while HART-IP carries the same commands as network packets over TCP/IP.</strong> Classic HART is a physical-layer technique: a Frequency Shift Keying (FSK) tone is superimposed on the existing current loop, so the analog primary variable and the digital HART conversation share the same two wires. You reach the device by physically connecting a HART modem across the loop.</p>
 <p>The differences that matter in the field:</p>
-<table>
+<div class="table-scroll"><table>
 <thead>
 <tr><th>Aspect</th><th>Classic FSK HART (on the loop)</th><th>HART-IP (over the network)</th></tr>
 </thead>
@@ -57,7 +57,7 @@
 <tr><td>How you connect</td><td>Clip a HART modem onto the leads</td><td>Open a TCP session to the endpoint</td></tr>
 <tr><td>Command set</td><td>Standard HART commands</td><td>The same standard HART commands</td></tr>
 </tbody>
-</table>
+</table></div>
 <p>The takeaway: HART-IP does not replace or change HART itself. It changes only the transport. The diagnostics, configuration, and calibration commands are the same in both worlds, which is why a well-built communicator can treat the loop and the network as two ports into one instrument model. For a refresher on the loop-side basics, see <a href="/hart/what-is-hart/">What is HART?</a></p>
 
 <h2>The two HART-IP topologies: direct instrument vs gateway host</h2>

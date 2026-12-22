@@ -85,7 +85,9 @@ export function mdToHtml(md) {
   );
 
   // restore preserved tables
-  md = md.replace(new RegExp(TABLE_PLACEHOLDER, "g"), () => tables.shift());
+  // a table goes back inside its own frame, which scrolls sideways: the table keeps the width its columns need and is
+  // never squeezed into the window (2026-12-22; css/components/modals.css)
+  md = md.replace(new RegExp(TABLE_PLACEHOLDER, "g"), () => `<div class="md-table-scroll">${tables.shift()}</div>`);
 
   return md;
 }

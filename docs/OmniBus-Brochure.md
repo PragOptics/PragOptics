@@ -66,6 +66,14 @@ th{ background:linear-gradient(180deg,rgba(31,224,255,0.16),rgba(191,125,255,0.0
 td{ padding:9px 12px; border-bottom:1px solid rgba(255,255,255,0.06); }
 tr:last-child td{ border-bottom:0; }
 tbody tr:nth-child(even) td{ background:rgba(255,255,255,0.022); }
+/* a table keeps the width its columns need and scrolls sideways inside its frame, at every screen width; it is never
+   squeezed into the page (2026-12-22, every table of the site). A cell is one line; only a cell longer than 60rem
+   wraps, at that width, because a document cuts nothing off. On paper the table takes the page's width. */
+.table-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin:1.3em 0; }
+.table-scroll>table{ width:max-content; min-width:100%; margin:0; }
+.table-scroll th{ white-space:nowrap; }
+.table-scroll td{ max-width:60rem; }
+@media print{ .table-scroll{ overflow:visible; } .table-scroll>table{ width:100%; min-width:0; } .table-scroll td{ max-width:none; } }
 sub,.fine{ color:var(--muted); font-size:.78rem; }
 
 .hero{ position:relative; margin:0 0 1.3em; padding:34px 32px; border-radius:20px;
@@ -108,17 +116,15 @@ sub,.fine{ color:var(--muted); font-size:.78rem; }
 .flow-arrow{ align-self:center; color:var(--cyan); font-size:1.2rem; font-weight:800; opacity:.85; transform:rotate(90deg); margin:1px 0; }
 @media (max-width:480px){ .flow-branch{ flex-direction:column; } }
 @media (max-width:640px){
-  table{ display:block; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   .hero h1{ font-size:2.2rem; }
   .hero{ padding:24px 22px; }
   body{ padding:18px 16px 40px; }
-  /* calibration report: scale to fit the phone, do not scroll */
+  /* calibration report on a phone: its facts stack; its two tables keep their columns and scroll sideways in their
+     frames (until 2026-12-22 they were squeezed to the phone's width with their words broken) */
   .report{ padding:16px 14px; font-size:.82rem; }
   .report .r-head{ flex-direction:column; align-items:flex-start; gap:8px; }
   .report .r-meta{ text-align:left; }
   .report .r-grid{ grid-template-columns:1fr; }
-  .report table{ display:table; width:100%; table-layout:fixed; font-size:.68rem; }
-  .report th, .report td{ padding:5px 5px; word-break:break-word; }
 }
 
 .contact{ text-align:center; color:var(--muted); font-size:.92rem; margin:.4em 0 0; }
@@ -158,6 +164,9 @@ sub,.fine{ color:var(--muted); font-size:.78rem; }
 .report table{ border:1px solid #dde3ee; border-radius:8px; width:100%; margin:.3em 0 .8em; font-size:.79rem; }
 .report th{ background:#eef2f8; color:#26334a; padding:7px 9px; border-bottom:1px solid #dde3ee; font-weight:700; text-align:left; }
 .report td{ color:#27313f; padding:6px 9px; border-bottom:1px solid #eef1f7; }
+.report th, .report td{ white-space:nowrap; }
+.report .table-scroll{ margin:.3em 0 .8em; }
+.report .table-scroll>table{ width:100%; margin:0; }
 .report tbody tr:nth-child(even) td{ background:#fafbfe; }
 .report tbody tr.out td{ background:#fdecec !important; color:#c0271f; font-weight:600; }
 .report tbody tr.corr td{ background:#eaf8f0 !important; }
@@ -429,10 +438,10 @@ This is the kind of document OmniBus produces from a stored As-Found / As-Left r
 <div class="g-head"><div><b>X-Axis:</b> Input (% of span) &nbsp; <b>Y-Axis:</b> Output (mA)<br>Input Range 0–100 psi &nbsp;|&nbsp; Output Range 4–20 mA &nbsp;|&nbsp; Tolerance ±0.50%</div><div class="g-legend"><span><span class="sw" style="background:#a200ff"></span>As-Found</span><span><span class="sw" style="background:#1ca490"></span>As-Left</span><span><span class="sw" style="border:2px dashed #00aa55"></span>Tolerance Band</span></div></div>
 <figure><svg viewBox="0 0 480 212" width="100%" style="max-width:560px;display:block;margin:0 auto" font-family="Arial,Helvetica,sans-serif"><rect x="64" y="24" width="384" height="152" fill="#ffffff" stroke="#dde3ee"/><line x1="160" y1="24" x2="160" y2="176" stroke="#eef1f5"/><line x1="256" y1="24" x2="256" y2="176" stroke="#eef1f5"/><line x1="352" y1="24" x2="352" y2="176" stroke="#eef1f5"/><line x1="64" y1="135" x2="448" y2="135" stroke="#eef1f5"/><line x1="64" y1="100" x2="448" y2="100" stroke="#eef1f5"/><line x1="64" y1="65" x2="448" y2="65" stroke="#eef1f5"/><polygon points="64,165 448,25 448,35 64,175" fill="#e6f6ec"/><line x1="64" y1="165" x2="448" y2="25" stroke="#00aa55" stroke-width="1.4" stroke-dasharray="7 5"/><line x1="64" y1="175" x2="448" y2="35" stroke="#00aa55" stroke-width="1.4" stroke-dasharray="7 5"/><line x1="64" y1="170" x2="448" y2="30" stroke="#c2cad9" stroke-dasharray="3 3"/><polyline fill="none" stroke="#a200ff" stroke-width="1.6" points="64,169.8 160,134.6 256,98.9 352,63.8 448,29.5"/><circle cx="64" cy="169.8" r="3.3" fill="#a200ff"/><circle cx="160" cy="134.6" r="3.3" fill="#a200ff"/><circle cx="256" cy="98.9" r="3.3" fill="#a200ff"/><circle cx="352" cy="63.8" r="3.3" fill="#a200ff"/><circle cx="448" cy="29.5" r="3.3" fill="#a200ff"/><polyline fill="none" stroke="#1ca490" stroke-width="1.6" points="64,170 160,134.9 256,100 352,64.8 448,30"/><circle cx="64" cy="170" r="3.3" fill="#1ca490"/><circle cx="160" cy="134.9" r="3.3" fill="#1ca490"/><circle cx="256" cy="100" r="3.3" fill="#1ca490"/><circle cx="352" cy="64.8" r="3.3" fill="#1ca490"/><circle cx="448" cy="30" r="3.3" fill="#1ca490"/><text x="58" y="173" text-anchor="end" font-size="9" fill="#5b616a">4.00</text><text x="58" y="138" text-anchor="end" font-size="9" fill="#5b616a">8.00</text><text x="58" y="103" text-anchor="end" font-size="9" fill="#5b616a">12.00</text><text x="58" y="68" text-anchor="end" font-size="9" fill="#5b616a">16.00</text><text x="58" y="33" text-anchor="end" font-size="9" fill="#5b616a">20.00</text><text x="64" y="189" text-anchor="middle" font-size="9" fill="#5b616a">0%</text><text x="160" y="189" text-anchor="middle" font-size="9" fill="#5b616a">25%</text><text x="256" y="189" text-anchor="middle" font-size="9" fill="#5b616a">50%</text><text x="352" y="189" text-anchor="middle" font-size="9" fill="#5b616a">75%</text><text x="448" y="189" text-anchor="middle" font-size="9" fill="#5b616a">100%</text><text x="256" y="206" text-anchor="middle" font-size="9.5" fill="#5b616a">Input (% of span)</text></svg><figcaption>Output (mA) vs input (% of span). As-Found in purple, As-Left in teal, against the dashed ±0.50% tolerance band. Per-point pass/fail is shown by the row shading in the tables below.</figcaption></figure>
 <h5>As-Found</h5>
-<table><thead><tr><th>Point</th><th>Exp In</th><th>Act In</th><th>Exp Out</th><th>Act Out</th><th>Error %</th></tr></thead><tbody><tr><td>0%</td><td>0</td><td>0.0</td><td>4.00</td><td>4.02</td><td>+0.13</td></tr><tr><td>25%</td><td>25</td><td>25.0</td><td>8.00</td><td>8.05</td><td>+0.31</td></tr><tr class="out"><td>50%</td><td>50</td><td>50.0</td><td>12.00</td><td>12.13</td><td>+0.81</td></tr><tr class="out"><td>75%</td><td>75</td><td>75.0</td><td>16.00</td><td>16.14</td><td>+0.88</td></tr><tr><td>100%</td><td>100</td><td>100.0</td><td>20.00</td><td>20.06</td><td>+0.38</td></tr></tbody></table>
+<div class="table-scroll"><table><thead><tr><th>Point</th><th>Exp In</th><th>Act In</th><th>Exp Out</th><th>Act Out</th><th>Error %</th></tr></thead><tbody><tr><td>0%</td><td>0</td><td>0.0</td><td>4.00</td><td>4.02</td><td>+0.13</td></tr><tr><td>25%</td><td>25</td><td>25.0</td><td>8.00</td><td>8.05</td><td>+0.31</td></tr><tr class="out"><td>50%</td><td>50</td><td>50.0</td><td>12.00</td><td>12.13</td><td>+0.81</td></tr><tr class="out"><td>75%</td><td>75</td><td>75.0</td><td>16.00</td><td>16.14</td><td>+0.88</td></tr><tr><td>100%</td><td>100</td><td>100.0</td><td>20.00</td><td>20.06</td><td>+0.38</td></tr></tbody></table></div>
 <div class="tnote">Row shading: red = out of tolerance (≥ tol).</div>
 <h5>As-Left</h5>
-<table><thead><tr><th>Point</th><th>Exp In</th><th>Act In</th><th>Exp Out</th><th>Act Out</th><th>Error %</th></tr></thead><tbody><tr><td>0%</td><td>0</td><td>0.0</td><td>4.00</td><td>4.00</td><td>0.00</td></tr><tr><td>25%</td><td>25</td><td>25.0</td><td>8.00</td><td>8.01</td><td>+0.06</td></tr><tr class="corr"><td>50%</td><td>50</td><td>50.0</td><td>12.00</td><td>12.00</td><td>0.00</td></tr><tr class="corr"><td>75%</td><td>75</td><td>75.0</td><td>16.00</td><td>16.02</td><td>+0.13</td></tr><tr><td>100%</td><td>100</td><td>100.0</td><td>20.00</td><td>20.00</td><td>0.00</td></tr></tbody></table>
+<div class="table-scroll"><table><thead><tr><th>Point</th><th>Exp In</th><th>Act In</th><th>Exp Out</th><th>Act Out</th><th>Error %</th></tr></thead><tbody><tr><td>0%</td><td>0</td><td>0.0</td><td>4.00</td><td>4.00</td><td>0.00</td></tr><tr><td>25%</td><td>25</td><td>25.0</td><td>8.00</td><td>8.01</td><td>+0.06</td></tr><tr class="corr"><td>50%</td><td>50</td><td>50.0</td><td>12.00</td><td>12.00</td><td>0.00</td></tr><tr class="corr"><td>75%</td><td>75</td><td>75.0</td><td>16.00</td><td>16.02</td><td>+0.13</td></tr><tr><td>100%</td><td>100</td><td>100.0</td><td>20.00</td><td>20.00</td><td>0.00</td></tr></tbody></table></div>
 <div class="tnote">Row shading: red = out of tolerance (≥ tol); green = corrected from As-Found (AF fail, AL pass).</div>
 </div>
 
