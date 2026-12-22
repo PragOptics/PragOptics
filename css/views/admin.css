@@ -296,6 +296,9 @@ th.adm-num { text-align: right; }
    buttons ("TRACKING" read through "ACTIONS", 2026-12-07). The scroller says it can scroll through a scroll timeline,
    which exists only while there is overflow; a browser without one keeps the frosted fill. */
 #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { position: sticky; right: 0; z-index: 1; background: linear-gradient(var(--surface-2), var(--surface-2)), var(--ev-pin-base, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: -7px 0 9px -9px var(--ink); }
+/* a heading is drawn at 85% (the rule for every heading above); pinned, that let the headings passing under it show
+   through ("LABEL" and "NET" read faintly through ACTIONS on the orders ledger, seen 2026-12-22): the pinned one is solid */
+#accountView .adm-table th.ev-actions-head { opacity: 1; }
 @keyframes admTableScrolls { from, to { --ev-pin-base: var(--bg-deep); } }
 @supports (animation-timeline: scroll()) {
   .adm-table-scroll { animation: admTableScrolls linear both; animation-timeline: scroll(self inline); }

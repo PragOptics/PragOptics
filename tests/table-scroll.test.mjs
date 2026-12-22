@@ -55,6 +55,8 @@ test('no rule turns a table into stacked blocks or cards by width, hides a colum
 test('the actions column stays in view in every table of the panel, and scrolls with the rest only in a narrow frame', () => {
   const pin = RULES.find(r => /#accountView \.adm-table th\.ev-actions-head/.test(r.selector) && /#accountView \.adm-table td\.ev-actions-cell/.test(r.selector) && says(r, 'position', 'sticky'));
   assert.ok(pin && says(pin, 'right', '0'), 'pinned to the right edge of the frame');
+  // the pinned heading is solid: a heading's 85% let the headings scrolling under it show through
+  assert.ok(RULES.some(r => r.selector === '#accountView .adm-table th.ev-actions-head' && says(r, 'opacity', '1')), 'the pinned heading is not see-through');
   const admin = noComments(read('css/views/admin.css'));
   assert.match(admin, /@container tframe \(max-width: 36rem\)\s*\{\s*#accountView \.adm-table th\.ev-actions-head, #accountView \.adm-table td\.ev-actions-cell \{ position: static;/);
   // a table whose rows carry several worded buttons keeps them pinned only in a frame wide enough to leave the other columns room
