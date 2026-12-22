@@ -105,11 +105,18 @@ export function switchedNow(z) {
 function factsHtml(z) {
   const f = z.facts;
   const fact = (label, value) => `<div><dt>${esc(label)}</dt><dd>${value}</dd></div>`;
-  const from = z.answersFromSpaceship === true ? esc('Spaceship’s nameservers') : z.answersFromSpaceship === false ? esc((z.nameServers || []).join(', ') || 'other nameservers') : muted('Not read');
+  // THE AUTHORITIES (2026-12-22): the nameservers are the registry's own record, or Spaceship's own answer as last kept
+  // when the registry was not read; DNSSEC is the registry's record. Never what a public resolver remembers: on the day
+  // pragoptics.com was switched this card went on showing the old nameservers from a resolver's copy.
+  const ns = (z.nameServers || []).filter(Boolean);
+  const whose = z.nameServersFrom === 'registry' ? 'As the registry has them' : z.nameServersFrom === 'registrar' ? 'As Spaceship last answered; the registry was not read' : '';
+  const from = ns.length
+    ? `${esc(ns.join(', '))}${whose ? `<span class="dd-sub">${esc(whose)}${z.nameServersFrom === 'registry' && z.nameServersChangedAt ? `, last changed ${when(z.nameServersChangedAt)}` : ''}</span>` : ''}`
+    : z.answersFromSpaceship === true ? esc('Spaceship’s own') : muted('Not read');
   const sec = z.dnssec === true ? 'On' : z.dnssec === false ? 'Off' : null;
   const rows = [
-    fact('Answers from', from),
-    fact('DNSSEC', sec ? esc(sec) : muted('Not read')),
+    fact('Nameservers', from),
+    fact('DNSSEC', sec ? esc(sec) : muted(z.nameServersFrom === 'registrar' ? 'Not read: the registry did not answer' : 'Not read')),
     fact('Records kept in', esc(z.where || 'Spaceship’s DNS'))
   ];
   if (f && !f.missing) {
@@ -138,9 +145,8 @@ function zoneHtml(z) {
   const w = (k) => (s.busy && !out(k) ? waiting : '');
   const shown = !!dd.recs[name];
   const onSpaceship = z.answersFromSpaceship === true;
-  // the platform switched it and has not switched it back since: the public answer follows over the next two days, so the
-  // buttons go by what the platform did, not by which nameservers answer this minute (seen in the local run 2026-12-22:
-  // after Switch back both buttons stood side by side)
+  // the platform switched it and has not switched it back since: the buttons go by what the platform did as well as by
+  // where the name is now, so Switch and Switch back never stand side by side (seen in the local run 2026-12-22)
   const switched = switchedNow(z);
   const canBack = switched && (z.previousNameServers || []).length >= 2;
   const attrs = `data-zone="${esc(name)}"`;
@@ -160,7 +166,7 @@ function zoneHtml(z) {
   const missing = (s.missing || []).length ? `<ul class="dd-missing">${s.missing.map(m => `<li><code>${esc(m.type)}</code> <code>${esc(m.name)}</code> <code>${esc(m.content || '')}</code>${m.error ? ` ${esc(m.error)}` : ''}</li>`).join('')}</ul>` : '';
   return `
     <article class="adm-card dd-zone" data-dd-zone="${esc(name)}">
-      <h3 class="adm-card-h">${esc(name)} ${onSpaceship ? tag('On Spaceship’s nameservers') : switched ? tag('Switched, the internet is picking it up', 'is-warn') : z.answersFromSpaceship === false ? tag('Not switched', 'is-warn') : ''}</h3>
+      <h3 class="adm-card-h">${esc(name)} ${onSpaceship ? tag('On Spaceship’s nameservers') : z.answersFromSpaceship === false ? tag('Not switched', 'is-warn') : ''}</h3>
       ${factsHtml(z)}
       <div class="ev-dom-actions act-row">
         ${stateLead(A('facts'), 'refresh', 'Check at Spaceship', { out: out('facts'), busyWord: 'Reading…', waiting: w('facts') }, attrs)}

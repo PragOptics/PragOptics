@@ -105,6 +105,23 @@ test('the list’s filters: all, held at Spaceship, moving, and the ones that ne
   assert.deepEqual(desk.listGroups(domains, 'look').rows.map(d => d.host), ['loe-life.com', 'gone-madeup.com', 'moved-madeup.com']);
   assert.equal(desk.needsLook(domains[0]), false);
 });
+test('the platform’s own name shows its nameservers and DNSSEC as the registry has them and says whose word it is; nothing of resolvers', () => {
+  // 2026-12-22, seen on live: after pragoptics.com was switched the card went on showing the old nameservers under
+  // "Answers from" with the tag "Switched, the internet is picking it up", read from a public resolver's remembered copy.
+  const src = read('src/account/domainsDesk.js');
+  assert.match(src, /fact\('Nameservers', from\)/);
+  assert.match(src, /z\.nameServersFrom === 'registry' \? 'As the registry has them'/);
+  assert.match(src, /'As Spaceship last answered; the registry was not read'/);
+  assert.doesNotMatch(src, /fact\('Answers from'|picking it up/);
+  // the quieter line under the value has its own style, and the value stays whole
+  assert.match(read('css/views/environment.css'), /\.dd-facts \.dd-sub \{[^}]*display: block/);
+  // the explanation page and the mail card say the same
+  const doc = read('docs/explain/domains.md');
+  assert.match(doc, /as the registry itself has them, the moment they change/);
+  assert.doesNotMatch(doc, /two days after a switch|look at it at Spaceship before a switch/);
+  assert.match(read('src/account/notifyWords.js'), /if the registry shows it off, Needs attention says so/);
+});
+
 test('Switch back is offered only while the platform’s own switch stands', () => {
   // seen in the local run, 2026-12-22: after Switch back, "Switch to Spaceship's nameservers" and "Switch back" stood side by side
   assert.equal(desk.switchedNow({}), false);

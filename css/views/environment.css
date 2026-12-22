@@ -1085,6 +1085,8 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .dd-facts dt { font-size: .64rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .dd-facts dd { margin: 3px 0 0; font-size: .92rem; overflow-wrap: anywhere; }
 .dd-read { margin: 12px 0 0; }
+/* the quieter line under a fact's value: which authority said it (the registry's record, or Spaceship's own answer) */
+.dd-facts .dd-sub { display: block; margin-top: 2px; font-size: 0.86em; color: var(--muted); white-space: normal; }
 .dd-wrong { margin-top: 8px; }
 .dd-wrong-cell { color: var(--danger-text); }
 .dd-done { margin-top: 10px; color: var(--text); }

@@ -103,7 +103,7 @@ export function notifyCell(t, e) {
 export function mailTenantsCardHtml(d, { statCard, e }) {
   const list = Array.isArray(d && d.tenants) ? d.tenants : [];
   const old = (d && d.old) || {};
-  const head = '<h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-note">The Microsoft tenants the platform owns that send email. Notify sends Free accounts\' notices to their owners, each from the owner\'s own mailbox; Platform mail sends the platform\'s own email. Each sends only once the platform has verified its SPF, DKIM and DMARC, and stops at 90% of Microsoft\'s limit for its age over any 24 hours. DNSSEC on pragoptics.com holds no mail: Needs attention says from when it can be turned on, and closes that by itself once it is on. Needs attention also says when to create the next.</p>';
+  const head = '<h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-note">The Microsoft tenants the platform owns that send email. Notify sends Free accounts\' notices to their owners, each from the owner\'s own mailbox; Platform mail sends the platform\'s own email. Each sends only once the platform has verified its SPF, DKIM and DMARC, and stops at 90% of Microsoft\'s limit for its age over any 24 hours. DNSSEC on pragoptics.com holds no mail: if the registry shows it off, Needs attention says so, and closes that by itself once it is on. Needs attention also says when to create the next.</p>';
   const was = e(old.address || 'no-reply@pragoptics.com');
   const oldLine = old.retiredAt
     ? `<p class="adm-note">${was} was retired on ${e(dayWords(old.retiredAt))}; the platform never sends from it.</p>`
