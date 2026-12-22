@@ -1814,6 +1814,7 @@ function domainHtml(d, { live = null } = {}) {
       ${owner ? `
       <label class="ev-agree ev-renew"><input type="checkbox" data-env-toggle="domain-renew" data-host="${e(d.host)}" ${r.autoRenew ? 'checked' : ''} /> <span>Renew automatically each year</span></label>` : ''}
       ${owner && r.autoRenew && ev.planRenews === false ? renewCardHtml(d.host, r) : ''}
+      ${atSpaceship && dnsm === 'self' && !d.hosted ? `<p class="acct-card-note ev-dom-note">This name still answers from ${e(r.nameServers && r.nameServers.length ? r.nameServers.join(', ') : 'its old DNS host')}. Manage its DNS here to copy its records into Spaceship and then switch; nothing changes until you switch.</p>` : ''}
       ${moveOutHtml}`;
   }
   // A linked name says so, and a link whose account is gone says that.
@@ -1845,6 +1846,7 @@ function domainHtml(d, { live = null } = {}) {
         ${verified && hosted && use === 'none' ? (armed('studio')
           ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-studio" data-host="${e(d.host)}" aria-label="Open the Studio at ${e(d.host)}? Press again to confirm." data-tip="Press again to confirm">${ico('link')}<span>Open the Studio at ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
           : iconBtn('domain-studio', 'link', 'Open the Studio at this domain instead', `data-host="${e(d.host)}"`)) : ''}
+        ${d.registrar && d.registrar.provider === 'spaceship' && dnsm === 'self' && !d.hosted ? stateLead('domain-dns-start', 'globe', 'Manage its DNS here', { out: ev.dnsBusy === d.host && ev.dnsAct === 'start', busyWord: 'Copying its records…' }, `data-host="${e(d.host)}" data-tip="Copy this domain’s records into Spaceship, then switch"`, 'btn-primary') : ''}
         ${transferAction}
         ${d.hosted ? (ev.dnsBusy === d.host
           ? stateIcon('domain-dns-cancel', 'undo', 'Hand DNS back', { out: ev.dnsAct === 'cancel', busyWord: 'Handing DNS back…', waiting: ev.dnsAct === 'cancel' ? '' : 'Wait for the DNS change being made' }, `data-host="${e(d.host)}"`)
@@ -2004,8 +2006,8 @@ function hostedBodyHtml(d) {
   const recordsBtn = iconBtn('domain-dns-records', shown ? 'eye' : 'list', shown ? 'Hide the records' : 'Show the records', `data-host="${e(d.host)}"`, shown ? 'is-on' : '');
   const more = phase === 'REVIEW' || phase === 'SWITCHING' ? `
       <details class="ev-dom-more"><summary>Add records we did not find</summary>
-        <p class="acct-card-note ev-dom-note">Paste a zone file exported from where the domain lives today, or type names we should look up, one per line (for example <code>intranet</code>).</p>
-        <textarea class="acct-input ev-dom-zonefile" id="evDnsFile-${e(d.host)}" rows="4" placeholder="Zone file (optional)"></textarea>
+        <p class="acct-card-note ev-dom-note">Paste a zone file exported from where the domain lives today (from Microsoft 365, the DNS records file it gives you), or type names we should look up, one per line (for example <code>intranet</code>).</p>
+        <textarea class="acct-input ev-dom-zonefile" id="evDnsFile-${e(d.host)}" rows="4" placeholder="Zone file, or Microsoft 365’s DNS records file (optional)"></textarea>
         <textarea class="acct-input ev-dom-names" id="evDnsNames-${e(d.host)}" rows="2" placeholder="Names, one per line (optional)"></textarea>
         <div class="ev-dom-actions">${stateLead('domain-dns-add', 'plus', 'Add', { out: act === 'add', busyWord: 'Adding…', waiting: busy && act !== 'add' ? waitWord : '' }, `data-host="${e(d.host)}"`)}</div>
       </details>` : '';
@@ -3682,16 +3684,20 @@ async function linkDomain(btn) {
 
 async function startDnsDoor(btn) {
   D.showError('evDomainError', '');
-  const host = (document.getElementById('evDnsHost')?.value || '').trim();
+  // a row's own button (a name held at Spaceship that still answers from its old host) carries its host; the door's box is typed
+  const rowHost = String(btn?.dataset?.host || '').trim();
+  const host = rowHost || (document.getElementById('evDnsHost')?.value || '').trim();
   if (!host) { D.showError('evDomainError', 'Enter the domain, e.g. example.com.'); return; }
-  ev.dnsDoor = { busy: true, note: '' }; paintDomains();
+  if (rowHost) { ev.dnsBusy = rowHost; ev.dnsAct = 'start'; } else ev.dnsDoor = { busy: true, note: '' };
+  paintDomains();
   try {
     const r = await post(`${ENV_URL}/domains/dns/start`, { host });
-    ev.dnsDoor = { busy: false, note: r.note || '' };
+    if (rowHost) ev.dnsBusy = ''; else ev.dnsDoor = { busy: false, note: r.note || '' };
     ev.dnsRecs = ev.dnsRecs || {}; ev.dnsRecs[r.domain?.host || host] = { records: r.records || [], counts: r.counts || {} };
     await loadDomains();
   } catch (ex) {
-    ev.dnsDoor = { busy: false, note: '' }; paintDomains();
+    if (rowHost) ev.dnsBusy = ''; else ev.dnsDoor = { busy: false, note: '' };
+    paintDomains();
     D.showError('evDomainError', ex?.data?.code === 'DNS_MICROSOFT_365' ? ex.data.error : errText(ex, 'Could not look that domain up.'));
     const input = document.getElementById('evDnsHost'); if (input) input.value = host;
   }
@@ -3710,7 +3716,7 @@ async function dnsAdd(host) {
   D.showError('evDomainError', '');
   const zoneFile = document.getElementById(`evDnsFile-${host}`)?.value || '';
   const names = (document.getElementById(`evDnsNames-${host}`)?.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  if (!zoneFile.trim() && !names.length) { D.showError('evDomainError', 'Paste a zone file or type a name first.'); return; }
+  if (!zoneFile.trim() && !names.length) { D.showError('evDomainError', 'Paste a zone file or a DNS records file, or type a name first.'); return; }
   ev.dnsBusy = host; ev.dnsAct = 'add'; paintDomains();
   try {
     const r = await post(`${ENV_URL}/domains/dns/add`, { host, zoneFile, names });
