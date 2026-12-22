@@ -101,3 +101,14 @@ test('Projects starts open at sign-in on Home and Environment; the folds inside 
  assert.match(card.body,/data-home-action="toggle-ws"[^>]*aria-expanded="false"/,'the fold inside Projects is closed until the person opens it');
  assert.doesNotMatch(card.body,/class="hm-parts"/);
 });
+// 2026-12-21 evening (PO-0163): on the Environment page this card arrived late as a single short line and then opened,
+// pushing every row under it down about 330px. The page now asks for the card at once, with a line where its list will be.
+test('while the list is being read the card holds its place with a loading line, and only where the page asks for it',()=>{
+ const f=fixture({projects:null,complete:false});
+ assert.doesNotMatch(f.projectsCard().body,/Loading projects/,'the Home page is as it was');
+ f.hm.loading=true;
+ assert.match(f.projectsCard().body,/<p class="acct-empty" role="status">Loading projects…<\/p>/);
+ f.hm.errs.projects='Read failed';assert.doesNotMatch(f.projectsCard().body,/Loading projects/);
+ const g=fixture({projects:[]});g.hm.loading=true;
+ assert.doesNotMatch(g.projectsCard().body,/Loading projects/);assert.match(g.projectsCard().body,/Your saved projects will appear here\./);
+});

@@ -273,7 +273,7 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
     <div class="acct-actions-row act-row">${model.environment && model.createAllowed !== false ? leadBtn({ home: 'start-project' }, 'plus', 'Start a project', '', 'btn-primary') : ''}${leadBtn({ home: 'open-studio' }, 'external', 'Studio home')}</div>
     ${pulse}
     ${model.errs.projects ? `<p class="acct-error">${e(model.errs.projects)}</p>` : ''}
-    ${model.projects === null ? '' : (list.length ? `${tree}` : '<p class="acct-empty">Your saved projects will appear here.</p>')}
+    ${model.projects === null ? (model.loading && !model.errs.projects ? '<p class="acct-empty" role="status">Loading projects…</p>' : '') : (list.length ? `${tree}` : '<p class="acct-empty">Your saved projects will appear here.</p>')}
     ${model.projects && !model.projectsComplete ? '<p class="acct-card-note">Showing the available projects. This is not the full inventory.</p>' : ''}`;
   const summary = model.projects ? `${model.projectsComplete ? '' : 'Showing '}${count(list.filter(isSite).length, 'website', 'websites')}${parts.length ? ` · ${count(parts.length, 'other project', 'other projects')}` : ''}` : (model.errs.projects ? 'couldn’t load' : '');
   // Projects is what a person signs in to work on: the section starts open in both views (2026-12-07). The folds

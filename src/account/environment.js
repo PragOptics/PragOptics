@@ -44,6 +44,7 @@ import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpe
 import { cardErrorWords } from '../api/stripeWords.js';
 import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
+import { steady, tooWide } from './steadyView.js';
 import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
 import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf } from './domainFamilies.js';
@@ -342,8 +343,9 @@ async function loadStudioProjects(requestedTeam = ev.teamId) {
   const current = () => host.isConnected && sessionVersion() === version && ev.view?.tenant?.environmentId === environmentId &&
     ev.teamId === team && teamId() === team && (!team || team === environmentId) && ev.lane === lane && laneChoice() === lane;
   const model = { environment: environmentId, createAllowed: canWrite(), projects: null, projectsComplete: false, sites: null, domains: null, errs: {}, openWs: new Set(), sandbox: lane === 'sandbox' };
+  // A repaint of this card never moves what the person is looking at further down the page (2026-12-21, PO-0163).
   function paintProjects() {
-    if (current()) host.innerHTML = projectsCard(model, D, options => sharedCard({ ...options, key: 'environment:projects' }));
+    if (current()) steady(host, () => { host.innerHTML = projectsCard(model, D, options => sharedCard({ ...options, key: 'environment:projects' })); });
   }
   ev.refreshProjectPublication = (sites, domains) => {
     if (!current()) return;
@@ -368,6 +370,9 @@ async function loadStudioProjects(requestedTeam = ev.teamId) {
       else { model.errs.projects = 'Open this older project from Studio home.'; paintProjects(); }
     }
   };
+  // The card is on the page at once, in the frame it keeps, with a line where its list will be. It used to arrive as one
+  // short line and then open, and every row under it moved about 330px (2026-12-21, PO-0163).
+  model.loading = true; paintProjects();
   const sandboxSites = lane === 'sandbox' ? D.apiFetch(url(ENV_URL+'/publish')).then(d => d.sites || [], () => null) : null;
   try {
     const [result, layout] = await Promise.all([
@@ -478,6 +483,7 @@ function paint() {
     ${summaryHtml(ev.view)}
     ${ready ? `<div class="ev-cards">${laneReady(ev.view.tenant) ? `<div id="evStudioProjects"><p class="acct-card-note" role="status">Loading projects…</p></div>` : ''}${cards}</div>` : ''}
   `;
+  fitConnections();
 }
 
 /* ---------- lanes ---------- */
@@ -583,7 +589,24 @@ function paintDomains() {
   }
 }
 function paintKeys() { const h = document.getElementById('evKeys'); if (h) h.innerHTML = keysHtml(); }
-function paintConnections() { const h = document.getElementById('evConnections'); if (h) h.innerHTML = connectionsHtml(); }
+function paintConnections() { const h = document.getElementById('evConnections'); if (h) { h.innerHTML = connectionsHtml(); fitConnections(); } }
+/* The Connected accounts table is drawn as cards when it cannot fit its frame (2026-12-21, PO-0161, PO-0163): at a 1440px
+ * window a connected Shopify row showed its name or its buttons, never both, and at a pane's width the name wrapped one
+ * word to a line. Measured as a table after each paint and when the frame's width changes (a pane dragged, the section
+ * unfolded); the frame's class is the whole answer, the styles are in css/views/environment.css. */
+let connFitWatch = null, connFitWidth = -1;
+function fitConnections() {
+  const frame = document.querySelector('#evConnections .ev-conn-frame');
+  const scroll = frame ? frame.querySelector('.adm-table-scroll') : null;
+  if (!frame || !scroll) return;
+  frame.classList.remove('is-stacked');
+  frame.classList.toggle('is-stacked', tooWide(scroll));
+  if (typeof ResizeObserver !== 'function') return;
+  if (connFitWatch) connFitWatch.disconnect();
+  connFitWidth = frame.clientWidth;
+  connFitWatch = new ResizeObserver(() => { if (frame.isConnected && frame.clientWidth !== connFitWidth) fitConnections(); });
+  connFitWatch.observe(frame);
+}
 function paintArchive() { const h = document.getElementById('evArchive'); if (h) h.innerHTML = archiveHtml(); }
 /* THE ARCHIVE (2026-11-10, Cameron: "external archiving ... integral to the platform"; "data is data ... it should be able to
  * come into pragoptics, and out of. simple"): ONE read of GET v1/environment/archive: the settings, the last run, the GitHub
