@@ -65,6 +65,8 @@ function fresh() {
     team: null, teamErr: '', scopes: null, sites: null, sitesErr: '',
     // notices from PragOptics (PO-0121: Notify, and the carry-over after subscribing): GET v1/environment/notices, the owner only, on live; null = not shown
     notices: null,
+    // who carries this account's email (GET v1/environment/mailers `carrier`): 'notify' or 'carry' is the free mailer (freeMailer)
+    carrier: '',
     edit: '', editMailer: '', busy: '', err: {}, note: '', noteBad: false, theme: {},
     // the installs whose approvers a Save changed since the tab last read who decides: their line reads the card's own reading
     stale: new Set()
@@ -90,6 +92,12 @@ function mailerOf(address) { return (mc.mailers || []).find(m => m.address === S
 function ownerEmail() { return String(X?.view?.()?.tenant?.ownerEmail || '').toLowerCase(); }
 /** Where mailers are made: the Mailers card on the Licensing tab (licensingExchange.js, New mailer; account.js CARD_IDS licensing.mailers). */
 const MAIL_CARD_LINK = '<a class="acct-inline-link" href="#account?section=licensing&card=mailers" data-acct-section="licensing" data-acct-card="mailers">the Licensing tab, Mailers</a>';
+/**
+ * PragOptics' free mailer carries this account (Cameron, 2026-12-23: "he has a free mailer"): a Free account, or one that
+ * subscribed whose own mailer has not sent its test. The server's own word, told to everyone who reads this card. It emails the
+ * owner and nobody else, and never the person who sent something in (backend auth/environmentMailers.js resolve).
+ */
+function freeMailer() { return mc.carrier === 'notify' || mc.carrier === 'carry'; }
 /** Whether the team was read, so people could be shown and picked; false means the stored people are kept untouched by a save. */
 function teamKnown() { return Array.isArray(mc.team); }
 
@@ -116,11 +124,13 @@ export async function loadMail() {
     mc.mailers = (Array.isArray(ms.value.mailers) ? ms.value.mailers : []).map(mailerRecord).filter(Boolean);
     mc.dflt = String(ms.value.default || '').toLowerCase();
     mc.sendProvenAt = ms.value.sendProvenAt || null;
+    mc.carrier = String(ms.value.carrier || '');
     // no mailer yet answers an empty list (the route never asks whether a tenant is connected): the card says where one is
     // made and that the forms keep every message meanwhile, the same words as a refusal before a tenant
-    mc.mailersNote = mc.mailers.length ? '' : 'No mailer yet. Make one on'; mc.mailersLink = !mc.mailers.length; mc.mailersUnknown = false;
+    const has = mc.mailers.length > 0 || freeMailer();
+    mc.mailersNote = has ? '' : 'No mailer yet. Make one on'; mc.mailersLink = !has; mc.mailersUnknown = false;
   } else {
-    mc.mailers = []; mc.dflt = ''; mc.mailersLink = false; mc.mailersUnknown = false;
+    mc.mailers = []; mc.dflt = ''; mc.carrier = ''; mc.mailersLink = false; mc.mailersUnknown = false;
     const c = code(ms.reason), s = ms.reason?.status;
     if (c === 'LIVE_LANE_ONLY') mc.mailersNote = 'Mailers belong to the live lane. A form on this lane sends from none.';
     else if (c === 'TENANT_NOT_CONNECTED' || s === 404 || s === 409) { mc.mailersNote = 'No mailer yet. Make one on'; mc.mailersLink = true; }
@@ -159,7 +169,7 @@ export function mailHtml() {
   const e = D.escapeHtml;
   const forms = mc.forms, mailers = mc.mailers;
   const summary = forms == null && mailers == null ? 'loading'
-    : [forms ? countWord(forms.length, 'form', 'forms') : '', mailers && mailers.length ? countWord(mailers.length, 'mailer', 'mailers') : (mailers ? 'no mailer' : '')].filter(Boolean).join(' · ');
+    : [forms ? countWord(forms.length, 'form', 'forms') : '', mailers && mailers.length ? countWord(mailers.length, 'mailer', 'mailers') : (!mailers || mc.mailersUnknown ? '' : freeMailer() ? 'free mailer' : 'no mailer')].filter(Boolean).join(' · ');
   const note = mc.note ? `<p class="acct-card-note ev-note ${mc.noteBad ? 'is-bad' : ''}" role="status">${e(mc.note)}</p>` : '';
   const body = forms == null && mailers == null
     ? '<p class="acct-loading">Reading your mail settings…</p>'
@@ -173,6 +183,8 @@ function mailersHtml() {
   const e = D.escapeHtml;
   const list = mc.mailers || [];
   const head = '<h4 class="acct-card-sub ev-mail-sub">Your mailers</h4>';
+  const free = freeMailer() ? freeMailerHtml() : '';
+  if (!list.length && free) return `${head}<div class="ev-mail-list">${free}</div>`;
   if (!list.length) {
     const line = mc.mailersLink ? `${e(mc.mailersNote)} ${MAIL_CARD_LINK}.` : e(mc.mailersNote || 'No mailer yet.');
     return `${head}<p class="lic-hint">${line}${mc.mailersLink ? ' Your forms still store every message; nothing is sent until a mailer exists.' : ''}</p>`;
@@ -187,7 +199,17 @@ function mailersHtml() {
         ${mc.editMailer === m.address ? mailerEditHtml(m) : ''}
       </div>`;
   }).join('');
-  return `${head}<p class="lic-hint">What each mailer tells and confirms by default. A form that names its own people or roles keeps them; the rest follow their mailer.${mc.sendProvenAt ? ` A test went out ${e(D.fmtDate(mc.sendProvenAt))}.` : ''}</p><div class="ev-mail-list">${rows}</div>`;
+  return `${head}<p class="lic-hint">What each mailer tells and confirms by default. A form that names its own people or roles keeps them; the rest follow their mailer.${mc.sendProvenAt ? ` A test went out ${e(D.fmtDate(mc.sendProvenAt))}.` : ''}</p><div class="ev-mail-list">${free}${rows}</div>`;
+}
+
+/** The free mailer among the account's mailers: what it does. There is nothing to set on it. */
+function freeMailerHtml() {
+  const carry = mc.carrier === 'carry';
+  return `
+      <div class="ev-mail-item" data-row="mailer:free">
+        <div class="ev-mail-head"><span class="ev-mail-name">Free mailer</span>${carry ? '' : '<span class="acct-tag is-verified">default</span>'}</div>
+        <p class="ev-mail-line">Emails the owner, and nobody else, when something comes in or waits for a decision. The sender gets no copy.${carry ? ' It carries your email until your own mailer has sent its test.' : ''}</p>
+      </div>`;
 }
 
 /** The people of the team as checkboxes (owner first), the five roles as checkboxes with how many hold each today. Without the team (unreadable, or a role that cannot list it) no box paints and the words say the people already named stay as they are: a save then leaves them untouched (teamKnown). */
@@ -308,7 +330,7 @@ function formNow(f, settings) {
   const from = resolvedMailer(after, mc.mailers || [], mc.dflt);
   const m = mailerOf(from);
   return {
-    told: toldNote(toldBy(after, m, mc.team), { unknown: mc.mailersUnknown, sends: mc.mailersUnknown || !!from }),
+    told: toldNote(toldBy(after, m, mc.team), { unknown: mc.mailersUnknown, sends: mc.mailersUnknown || !!from, free: freeMailer() }),
     confirm: asMailerWords(m),
     decide: decideNote(decidersBy(after, !decidersChanged(f, after)), after.approversFrom, { ruleRoles: approveRoles(mc.scopes) })
   };
@@ -338,12 +360,14 @@ function formsHtml() {
   const mailers = mc.mailers || [];
   // the mailers unread (a viewer's 403, a failed read): a form with nothing of its own follows a mailer this card cannot see, so the words say that, never "the owner"
   const unknown = mc.mailersUnknown;
+  const free = freeMailer();
   const rows = forms.map(f => {
-    const from = resolvedMailer(f, mailers, mc.dflt);
+    const from = free ? '' : resolvedMailer(f, mailers, mc.dflt);
     const m = mailerOf(from);
-    const told = toldBy(f, m, mc.team);
-    const confirms = confirmsOf(f, m);
-    const tags = formTags(f, { from, confirms: confirms.value, dflt: mc.dflt, unknown }).map(t => `<span class="acct-tag ${t.cls}">${e(t.word)}</span>`).join('');
+    // the free mailer: the owner alone, and no copy to the sender, whatever the form's own list and switch say
+    const told = free ? { source: 'owner', people: [], roles: [] } : toldBy(f, m, mc.team);
+    const confirms = free ? { value: false, source: 'free' } : confirmsOf(f, m);
+    const tags = formTags(f, { from, confirms: confirms.value, dflt: mc.dflt, unknown, free }).map(t => `<span class="acct-tag ${t.cls}">${e(t.word)}</span>`).join('');
     const tableLink = `<a class="acct-inline-link" href="#account?section=environment&card=data" data-acct-section="environment" data-acct-card="data" data-open-table="${e(f.table)}">${e(f.table)}</a>`;
     const toldWords = tellsWords(told, { unknown });
     const confirmWords = unknown && confirms.source !== 'form' ? 'confirms to the sender as its mailer does' : `${confirms.value ? 'confirms to the sender' : 'does not confirm to the sender'}${confirms.source === 'mailer' ? ' (as the mailer)' : ''}`;
@@ -367,7 +391,8 @@ function formEditHtml(f, m, from) {
   const picked = f.mailer && mailers.some(x => x.address === f.mailer) ? f.mailer : '';
   const fromCtl = mailers.length
     ? `<select class="acct-input" data-mail-from aria-label="Send ${e(f.name)} from"><option value="" ${picked ? '' : 'selected'}>${e(`The environment's mailer${mc.dflt ? ` (${mc.dflt})` : ''}`)}</option>${mailers.map(x => `<option value="${e(x.address)}" ${x.address === picked ? 'selected' : ''}>${e(x.address)}</option>`).join('')}</select>`
-    : `<p class="lic-hint">No mailer yet, so nothing is sent; the messages are kept in ${e(f.table)}.</p>`;
+    : freeMailer() ? `<p class="lic-hint">The free mailer. Every message is kept in ${e(f.table)} too.</p>`
+      : `<p class="lic-hint">No mailer yet, so nothing is sent; the messages are kept in ${e(f.table)}.</p>`;
   // the notes say what a Save would do with the boxes as ticked (painted from what is stored; editorNow keeps them in step)
   const now = formNow(f, {});
   const confirmSel = `<select class="acct-input" data-mail-confirm-sel aria-label="Confirm to the sender">

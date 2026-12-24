@@ -133,7 +133,9 @@ export function tellsWords(told, { unknown = false } = {}) {
  * lane, the "no mailer" tag): nothing is sent, so the note says that first, then who it tells once it has one; with nothing
  * of its own that is whoever its mailer tells (D2), never "the owner" as if someone heard now (the review of 2026-11-03).
  */
-export function toldNote(told, { unknown = false, sends = true } = {}) {
+export function toldNote(told, { unknown = false, sends = true, free = false } = {}) {
+  // the free mailer (2026-12-23) tells the owner alone, whatever is picked; the picks are for a mailer of the account's own
+  if (free) { const own = told && ((told.people || []).length || (told.roles || []).length); return `The free mailer tells the owner and nobody else${own ? `; a mailer of your own ${tellsWords(told)}` : ''}.`; }
   if (!sends) return `Nothing is sent without a mailer; once it has one, it ${tellsWords(told, { unknown: true })}.`;
   return asSentence(tellsWords(told, { unknown }));
 }
@@ -228,12 +230,13 @@ export function namedDecidersWords(emails, ownerEmail = '') {
  * [{ word, cls }], cls one of the card's tag states ('' | is-verified | is-pending | is-primary | is-bad).
  * `from` is the address as the server resolves it; it reads "(the default)" whenever that is the default and the form's
  * own pick is not it (nothing picked, or a mailer the environment no longer holds). `unknown`: the mailers could not be
- * read (a viewer), so the tag names the mailer without saying which.
+ * read (a viewer), so the tag names the mailer without saying which. `free`: PragOptics' free mailer carries the account.
  */
-export function formTags(form, { from = '', confirms = true, dflt = '', unknown = false } = {}) {
+export function formTags(form, { from = '', confirms = true, dflt = '', unknown = false, free = false } = {}) {
   const out = [];
   const own = low(form && form.mailer);
-  if (unknown) out.push({ word: own ? `from ${own}` : 'from its mailer', cls: '' });
+  if (free) out.push({ word: 'free mailer', cls: '' });
+  else if (unknown) out.push({ word: own ? `from ${own}` : 'from its mailer', cls: '' });
   else if (from) out.push({ word: `from ${from}${dflt && from === dflt && own !== from ? ' (the default)' : ''}`, cls: '' });
   else out.push({ word: 'no mailer', cls: 'is-bad' });
   out.push(confirms ? { word: 'confirms', cls: 'is-verified' } : { word: 'no confirmation', cls: '' });
