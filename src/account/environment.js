@@ -4964,6 +4964,7 @@ async function removeConnection(id, label, btn = null) {
  * on file, no subscription needed (POST v1/billing/card-on-file saves it; the renewal then bills it). With no billing
  * details yet, the press opens the Billing details card first. Every value from the answer is escaped. */
 function renewCardHtml(host, r) {
+  const e = D.escapeHtml;
   const h = e(host);
   const ends = r.expiresAt ? e(D.fmtDate(r.expiresAt)) : 'the end of its term';
   if (!ev.billingProfile) {

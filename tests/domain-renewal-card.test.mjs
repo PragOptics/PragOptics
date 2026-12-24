@@ -13,7 +13,9 @@ function renewCardHtml(ev) {
   const start = source.indexOf('function renewCardHtml(host, r) {');
   assert.ok(start > 0, 'renewCardHtml is in the Domains card');
   const code = source.slice(start, source.indexOf('\nconst renewCards', start));
-  return vm.runInNewContext(code + '; renewCardHtml', { ev, e: esc, D: { fmtDate: () => 'November 5, 2026' } });
+  // only what the file itself gives the function: until 2026-12-23 this test handed it an `e` the file does not have, and a
+  // Free owner's whole Environment page answered "e is not defined" on the live site from December 11
+  return vm.runInNewContext(code + '; renewCardHtml', { ev, D: { escapeHtml: esc, fmtDate: () => 'November 5, 2026' } });
 }
 
 test('a name nothing can bill says so, with Add a card for renewals once billing details exist', () => {
