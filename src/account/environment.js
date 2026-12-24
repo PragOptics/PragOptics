@@ -49,7 +49,7 @@ import { openSupplierOrderReview } from './supplierOrderModal.js';
 import { steady } from './steadyView.js';
 import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
-import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf } from './domainFamilies.js';
+import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf, nameDay } from './domainFamilies.js';
 import { rowShape, innerOf, whenOf, statusOf, cellText, headlineOf } from './dataColumns.js';
 import { mailShort, mailLines } from './rowMail.js';
 // THE MAIL CARD (2026-11-03): who sends, from which mailer, who is told, who decides, the look of the mail; its own module,
@@ -1807,7 +1807,7 @@ function domainHtml(d, { live = null } = {}) {
     // the Transfer icon sits with the row's other actions, not on a line of its own (2026-12-11)
     transferAction = !atSpaceship || !(owner || myRole() === 'agent') || moved ? '' : twoStep('moveout', 'lock', 'Transfer this domain to another registrar', 'Unlock and show the transfer code?');
     body += `
-      <p class="ev-serve-what">${atSpaceship ? 'Registered at Spaceship through PragOptics' : 'Registered through PragOptics'}${r.expiresAt ? ` · ${renews ? 'renews' : 'ends'} ${e(D.fmtDate(r.expiresAt))}` : ''}${renews && Number.isInteger(r.renewalCents) ? ` · ${e(money(r.renewalCents))} a year` : ''}${!owner && unpaidFor ? ' · auto-renew is off until its owner adds a billing profile and a card' : ''}</p>
+      <p class="ev-serve-what">${atSpaceship ? 'Registered at Spaceship through PragOptics' : 'Registered through PragOptics'}${r.expiresAt ? ` · ${renews ? 'renews' : 'ends'} ${e(nameDay(r.expiresAt))}` : ''}${renews && Number.isInteger(r.renewalCents) ? ` · ${e(money(r.renewalCents))} a year` : ''}${!owner && unpaidFor ? ' · auto-renew is off until its owner adds a billing profile and a card' : ''}</p>
       ${owner ? `
       <label class="ev-agree ev-renew"><input type="checkbox" data-env-toggle="domain-renew" data-host="${e(d.host)}" ${r.autoRenew ? 'checked' : ''} /> <span>Renew automatically each year${unpaidFor ? ', once a card is on file' : ''}</span></label>` : ''}
       ${owner && unpaidFor ? renewCardHtml(d.host, r) : ''}
@@ -4974,7 +4974,7 @@ async function removeConnection(id, label, btn = null) {
 function renewCardHtml(host, r) {
   const e = D.escapeHtml;
   const h = e(host);
-  const ends = r.expiresAt ? e(D.fmtDate(r.expiresAt)) : 'the end of its term';
+  const ends = r.expiresAt ? e(nameDay(r.expiresAt)) : 'the end of its term';
   const editing = ev.renewFor === host;   // the details form: none given yet, or an address that could not be placed for sales tax
   if (editing || !ev.billingProfile) {
     const lead = `<p class="acct-card-note ev-dom-note">Auto-renew is off for ${h} until you add a billing profile, so it ends ${ends}. Give your billing details here, then your card. No subscription is needed, and nothing is charged today.</p>`;

@@ -25,6 +25,7 @@ import { PRAG_API_BASE } from '../runtime/config.js';
 import { esc } from '../ui/words.js';
 import { iconBtn, leadBtn, stateLead, stateIcon } from './cards.js';
 import { recordListHtml, listFilter } from './recordList.js';
+import { nameDay } from './domainFamilies.js';
 import { listHost } from './listControls.js';
 import { recordsHtml, readForm, readFormValues, recordOf, formValues } from './dnsRecordsView.js';
 
@@ -121,7 +122,7 @@ function factsHtml(z) {
   ];
   if (f && !f.missing) {
     rows.push(
-      fact('Expires', f.expiresAt ? when(f.expiresAt) : muted('Not said')),
+      fact('Expires', f.expiresAt ? esc(nameDay(f.expiresAt)) : muted('Not said')),
       fact('Spaceship’s auto-renew', esc(f.autoRenew ? 'On' : 'Off')),
       fact('Transfer lock', esc(f.locked ? 'On' : 'Off')),
       fact('Registrant', esc(f.verification === 'success' ? 'Verified' : f.verification ? `Not verified (${f.verification})` : 'Not said')),
@@ -199,7 +200,7 @@ function listHtml() {
     const r = d.registrar;
     if (!r) return muted('At the customer’s own registrar');
     const where = r.provider === 'spaceship' ? 'Spaceship' : r.provider === 'azure' ? 'Azure' : r.provider;
-    return `${esc(`Held at ${where}`)}${d.attached ? ` ${tag('attached')}` : ''}${sub(r.expiresAt ? `${r.autoRenew ? 'Renews' : 'Ends'} ${D.fmtDate ? D.fmtDate(r.expiresAt) : r.expiresAt}` : '')}`;
+    return `${esc(`Held at ${where}`)}${d.attached ? ` ${tag('attached')}` : ''}${sub(r.expiresAt ? `${r.autoRenew ? 'Renews' : 'Ends'} ${nameDay(r.expiresAt)}` : '')}`;
   };
   const said = (d) => {
     const r = d.registrar;

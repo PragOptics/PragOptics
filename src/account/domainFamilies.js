@@ -119,6 +119,15 @@ export function plainDomainError(raw, host) {
   return "Going live didn’t finish.";
 }
 
+/**
+ * The day a name's registration ends, as its registry counts it (UTC): the day the renewal email names. In the viewer's own time a name
+ * that ends just after midnight UTC read a day early anywhere west of Greenwich (seen on live, 2026-12-24).
+ */
+export function nameDay(iso) {
+  const at = Date.parse(iso || "");
+  return Number.isNaN(at) ? String(iso || "") : new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 /** What a domain row is used for (2026-12-11, Cameron: "the Studio creates websites, and anything else"): something the
  *  environment published, OR the Studio itself at that name, one at a time. "studio" once Connect has run (pending,
  *  connected or failed); "website" once something published is going live, live or failed; "none" for a fresh name. */

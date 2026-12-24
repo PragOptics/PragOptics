@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { billingDetailsHtml, checkDetails, detailsFieldsHtml, keepBillingDetails } from '../src/account/billingDetails.js';
+import * as families from '../src/account/domainFamilies.js';
 
 const source = fs.readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -16,12 +17,31 @@ function renewCardHtml(ev) {
   const code = source.slice(start, source.indexOf('\nconst renewCards', start));
   // only what the file itself gives the function: until 2026-12-23 this test handed it an `e` the file does not have, and a
   // Free owner's whole Environment page answered "e is not defined" on the live site from December 11
-  return vm.runInNewContext(code + '; renewCardHtml', { ev, D: { escapeHtml: esc, fmtDate: () => 'November 5, 2026' }, detailsFieldsHtml });
+  return vm.runInNewContext(code + '; renewCardHtml', { ev, D: { escapeHtml: esc }, detailsFieldsHtml, nameDay: families.nameDay });
 }
+
+test('the day a name ends is the registry\'s own day, the one the renewal email names, wherever the page is read', () => {
+  // SEEN ON LIVE (2026-12-24): the email says January 25, 2028 and the card it opens said Jan 24, 2028, in Central time
+  const was = process.env.TZ;
+  try {
+    for (const zone of ['America/Chicago', 'Pacific/Auckland', 'UTC']) {
+      process.env.TZ = zone;
+      assert.equal(families.nameDay('2028-01-25T00:12:44.000Z'), new Date(Date.UTC(2028, 0, 25, 12)).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }), zone);
+      assert.match(families.nameDay('2028-01-25T23:59:59.000Z'), /25/, zone);
+    }
+  } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+  assert.equal(families.nameDay(''), ''); assert.equal(families.nameDay(null), ''); assert.equal(families.nameDay('soon'), 'soon', 'what cannot be read as a date is shown as it is');
+  // every place a name's end is written: the owner's card, twice, and the platform's Domains page, twice
+  assert.match(source, /\$\{renews \? 'renews' : 'ends'\} \$\{e\(nameDay\(r\.expiresAt\)\)\}/);
+  assert.match(source, /const ends = r\.expiresAt \? e\(nameDay\(r\.expiresAt\)\) : 'the end of its term';/);
+  const desk = fs.readFileSync(new URL('../src/account/domainsDesk.js', import.meta.url), 'utf8');
+  assert.match(desk, /fact\('Expires', f\.expiresAt \? esc\(nameDay\(f\.expiresAt\)\)/); assert.match(desk, /'Renews' : 'Ends'\} \$\{nameDay\(r\.expiresAt\)\}/);
+  for (const [name, text] of [['environment.js', source], ['domainsDesk.js', desk]]) assert.doesNotMatch(text, /(?:fmtDate|when)\([a-z]\.expiresAt\)/, name);
+});
 
 test('a name nothing can bill says so, with Add a card for renewals once billing details exist', () => {
   const html = renewCardHtml({ billingProfile: true })('bridgesindust.com', { expiresAt: '2026-11-05T00:00:00Z' });
-  assert.match(html, /No card is on file to renew bridgesindust\.com, so it ends November 5, 2026\./);
+  assert.match(html, /No card is on file to renew bridgesindust\.com, so it ends Nov 5, 2026\./);
   assert.match(html, /no subscription is needed/);
   assert.match(html, /data-env-action="domain-card" data-host="bridgesindust\.com">Add a card for renewals</);
   assert.match(html, /data-env-action="domain-card-save" data-host="bridgesindust\.com">Save the card</);
@@ -33,7 +53,7 @@ test('a name nothing can bill says so, with Add a card for renewals once billing
 test('without billing details the owner gives them right here, then the card: no link to the page that only offers Subscribe', () => {
   const at = { expiresAt: '2026-11-05T00:00:00Z' };
   const html = renewCardHtml({ billingProfile: false })('bridgesindust.com', at);
-  assert.match(html, /Auto-renew is off for bridgesindust\.com until you add a billing profile, so it ends November 5, 2026\./);
+  assert.match(html, /Auto-renew is off for bridgesindust\.com until you add a billing profile, so it ends Nov 5, 2026\./);
   assert.match(html, /No subscription is needed, and nothing is charged today\./);
   assert.match(html, /data-env-action="domain-details" data-host="bridgesindust\.com">Add your billing details</);
   assert.doesNotMatch(html, /section=subscription|domain-card/);
