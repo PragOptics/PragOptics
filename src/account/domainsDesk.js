@@ -25,7 +25,7 @@ import { PRAG_API_BASE } from '../runtime/config.js';
 import { esc } from '../ui/words.js';
 import { iconBtn, leadBtn, stateLead, stateIcon } from './cards.js';
 import { recordListHtml, listFilter } from './recordList.js';
-import { nameDay } from './domainFamilies.js';
+import { nameDay, renewalStanding } from './domainFamilies.js';
 import { listHost } from './listControls.js';
 import { recordsHtml, readForm, readFormValues, recordOf, formValues } from './dnsRecordsView.js';
 
@@ -77,14 +77,25 @@ export function concernWords(facts) {
   if (c.includes('suspended')) out.push(`Suspended at Spaceship${(facts.suspensions || []).length ? ` (${facts.suspensions.join(', ')})` : ''}`);
   if (c.includes('lifecycle')) out.push(`Spaceship lists it as ${facts.lifecycle}`);
   if (c.includes('verification')) out.push('Registrant not verified');
-  if (c.includes('autorenew')) out.push('Spaceship’s own auto-renew is on');
   if (c.includes('lock')) out.push('Transfer lock is off');
   if (c.includes('expiry')) out.push('Expires soon with auto-renew off');
   return out;
 }
-/** A list row needs a look: the registrar said something is wrong, its proof record is gone, or its move has an error. */
+/** Whether a held name renews or ends, and why (2026-12-24): the registrar's own switch as the platform last had it, whatever its owner ticked; a paid year renews either way. Plain text. */
+export function renewalNote(r) {
+  if (!r?.expiresAt) return '';
+  const said = r.renewal, on = renewalStanding(r).paid || (typeof said?.autoRenew === 'boolean' ? said.autoRenew : r.autoRenew === true);
+  return `${on ? 'Renews' : 'Ends'} ${nameDay(r.expiresAt)}${said?.whyWords && !said.error ? `: ${said.whyWords}` : ''}`;
+}
+/** A change to auto-renew the registrar did not take: how it still is, how it should be, and what the registrar answered. */
+export function switchWords(renewal) {
+  const said = String(renewal?.error || '').replace(/\.$/, ''), on = renewal?.autoRenew;
+  if (!said) return '';
+  return `${typeof on === 'boolean' ? `Auto-renew is still ${on ? 'on' : 'off'} and should be ${on ? 'off' : 'on'}` : 'Auto-renew was not set'}: ${said}`;
+}
+/** A list row needs a look: the registrar said something is wrong or did not take a change to its auto-renew, its proof record is gone, or its move has an error. */
 export function needsLook(d) {
-  return concernWords(d.registrar?.facts).length > 0 || d.status === 'FAILED' || !!d.hosted?.lastError || String(d.hosted?.phase || '') === 'MOVED';
+  return concernWords(d.registrar?.facts).length > 0 || !!d.registrar?.renewal?.error || d.status === 'FAILED' || !!d.hosted?.lastError || String(d.hosted?.phase || '') === 'MOVED';
 }
 export function listGroups(domains, filter) {
   const all = domains || [];
@@ -200,14 +211,14 @@ function listHtml() {
     const r = d.registrar;
     if (!r) return muted('At the customer’s own registrar');
     const where = r.provider === 'spaceship' ? 'Spaceship' : r.provider === 'azure' ? 'Azure' : r.provider;
-    return `${esc(`Held at ${where}`)}${d.attached ? ` ${tag('attached')}` : ''}${sub(r.expiresAt ? `${r.autoRenew ? 'Renews' : 'Ends'} ${nameDay(r.expiresAt)}` : '')}`;
+    return `${esc(`Held at ${where}`)}${d.attached ? ` ${tag('attached')}` : ''}${sub(renewalNote(r))}`;
   };
   const said = (d) => {
     const r = d.registrar;
     if (!r || r.provider !== 'spaceship') return muted('—');
     const note = dd.rowNote[`${d.environmentId}|${d.host}`];
     if (!r.facts) return `${muted('Not read yet')}${note ? sub(note) : ''}`;
-    const wrong = concernWords(r.facts);
+    const wrong = [...concernWords(r.facts), switchWords(r.renewal)].filter(Boolean);
     return `${wrong.length ? `<span class="dd-wrong-cell">${esc(wrong.join('. '))}</span>` : esc('Nothing wrong')}${sub(`Read ${r.factsAt ? (D.fmtDate ? D.fmtDate(r.factsAt) : r.factsAt) : ''}`)}${note ? sub(note) : ''}`;
   };
   const uses = (d) => [d.binding === 'BOUND' ? 'The Studio' : '', d.serve === 'SERVING' ? 'A website' : '', d.mail ? 'Mail' : ''].filter(Boolean).join(', ');

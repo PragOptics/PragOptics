@@ -49,7 +49,7 @@ import { openSupplierOrderReview } from './supplierOrderModal.js';
 import { steady } from './steadyView.js';
 import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
-import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf, nameDay } from './domainFamilies.js';
+import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf, nameDay, renewalStanding, renewalWords } from './domainFamilies.js';
 import { rowShape, innerOf, whenOf, statusOf, cellText, headlineOf } from './dataColumns.js';
 import { mailShort, mailLines } from './rowMail.js';
 // THE MAIL CARD (2026-11-03): who sends, from which mailer, who is told, who decides, the look of the mail; its own module,
@@ -1742,7 +1742,7 @@ function domainHtml(d, { live = null } = {}) {
   const platformWrites = dnsm !== 'self';
   // Records the platform writes with no move under way: a name held at Spaceship that already answers from Spaceship, a name
   // bought through Azure. They are shown and changed like a moved name's (2026-12-22; such a name had no records view).
-  const ownRecords = !d.hosted && dnsm === 'platform' && ['spaceship', 'azure'].includes(String(d.dns?.provider || ''));
+  const ownRecords = !d.hosted && !d.registrar?.facts?.missing && dnsm === 'platform' && ['spaceship', 'azure'].includes(String(d.dns?.provider || ''));
   const recsShown = !!(ev.dnsRecs || {})[d.host];
   // A name the platform holds at Spaceship and has switched: only the platform's account can set its nameservers back.
   const heldSwitched = !!d.hosted && d.hosted.at === 'spaceship' && ['SWITCHING', 'MANAGED', 'MOVED'].includes(String(d.hosted.phase || '').toUpperCase());
@@ -1787,35 +1787,9 @@ function domainHtml(d, { live = null } = {}) {
     // header must not also claim "nothing to do", which is the contradiction that read as senseless.
     body = '';
   }
-  let transferAction = '';
-  // A name registered through PragOptics: its term and the renewal choice
-  // (the owner's). The row is the truth the yearly renewal reads.
-  if (d.registrar) {
-    const r = d.registrar;
-    const owner = myRole() === 'owner';
-    // MOVE OUT (2026-12-10): the owner, or the Live Agent they requested, unlocks a name held at Spaceship and gets its
-    // transfer code to take it to any registrar. Two steps; the code lives only in this page's memory, never stored.
-    const atSpaceship = r.provider === 'spaceship';
-    const moved = (ev.moveOut || {})[d.host];
-    const renews = r.autoRenew && ev.planRenews !== false;   // a plan that does not bill renewals lets the name end with its term
-    const unpaidFor = r.autoRenew && ev.planRenews === false;   // set to renew, with nothing on file to pay for it (PO-0123)
-    const moveOutHtml = !atSpaceship || !(owner || myRole() === 'agent') ? ''
-      : moved
-        ? `<div class="ev-link-box"><code class="ev-code">${e(moved.authCode)}</code>${iconBtn('domain-copy', 'copy', 'Copy the transfer code', `data-text="${e(moved.authCode)}"`)}</div>
-      <p class="acct-card-note ev-dom-note">${e(moved.note || '')}${moved.authCodeExpires ? ` The code expires ${e(D.fmtDate(moved.authCodeExpires))}.` : ''}</p>`
-        : '';
-    // the Transfer icon sits with the row's other actions, not on a line of its own (2026-12-11)
-    transferAction = !atSpaceship || !(owner || myRole() === 'agent') || moved ? '' : twoStep('moveout', 'lock', 'Transfer this domain to another registrar', 'Unlock and show the transfer code?');
-    body += `
-      <p class="ev-serve-what">${atSpaceship ? 'Registered at Spaceship through PragOptics' : 'Registered through PragOptics'}${r.expiresAt ? ` · ${renews ? 'renews' : 'ends'} ${e(nameDay(r.expiresAt))}` : ''}${renews && Number.isInteger(r.renewalCents) ? ` · ${e(money(r.renewalCents))} a year` : ''}${!owner && unpaidFor ? ' · auto-renew is off until its owner adds a billing profile and a card' : ''}</p>
-      ${owner ? `
-      <label class="ev-agree ev-renew"><input type="checkbox" data-env-toggle="domain-renew" data-host="${e(d.host)}" ${r.autoRenew ? 'checked' : ''} /> <span>Renew automatically each year${unpaidFor ? ', once a card is on file' : ''}</span></label>` : ''}
-      ${owner && unpaidFor ? renewCardHtml(d.host, r) : ''}
-      ${owner && renews ? renewOnCardHtml(d.host) : ''}
-      ${!owner && unpaidFor && r.noCardToldAt ? `<p class="acct-card-note ev-dom-note">Its owner was emailed about it ${e(D.fmtDate(r.noCardToldAt))}.</p>` : ''}
-      ${atSpaceship && dnsm === 'self' && !d.hosted ? `<p class="acct-card-note ev-dom-note">This name still answers from ${e(r.nameServers && r.nameServers.length ? r.nameServers.join(', ') : 'its old DNS host')}. Manage its DNS here to copy its records into Spaceship and then switch; nothing changes until you switch.</p>` : ''}
-      ${moveOutHtml}`;
-  }
+  // a name registered through PragOptics: its term, its renewal and the way out; the Transfer icon sits with the row's actions
+  const reg = registrarHtml(d, twoStep);
+  body += reg.html;
   // its records sit with the name's own lines, under a worded control (an icon alone at the foot of the row read as nothing)
   if (ownRecords && manage) body += `
       <div class="ev-dom-actions act-row">${leadBtn('domain-dns-records', recsShown ? 'eye' : 'list', recsShown ? 'Hide the records' : 'Show the records', `data-host="${e(d.host)}"`)}</div>
@@ -1832,7 +1806,7 @@ function domainHtml(d, { live = null } = {}) {
       <div class="ev-dom-head">
         <span class="ev-dom-host">${e(d.host)}</span>
         ${d.hosted ? hostedTag(d.hosted) : domainTag(d)}
-        ${linked ? '<span class="acct-tag">linked</span>' : d.registrar ? '<span class="acct-tag">registered here</span>' : ''}
+        ${linked ? '<span class="acct-tag">linked</span>' : d.registrar?.facts?.missing ? '<span class="acct-tag is-bad">no longer held here</span>' : d.registrar ? '<span class="acct-tag">registered here</span>' : ''}
         ${d.addedBy ? `<span class="ev-dom-when">added by ${e(d.addedBy)} ${e(D.fmtDate(d.addedAt))}</span>` : ''}
       </div>
       ${body}${use === 'studio' && hosted ? '<p class="acct-card-note ev-note">To put something you published here instead, disconnect the Studio first.</p>' : ''}
@@ -1849,19 +1823,20 @@ function domainHtml(d, { live = null } = {}) {
         ${verified && hosted && use === 'none' ? (armed('studio')
           ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-studio" data-host="${e(d.host)}" aria-label="Open the Studio at ${e(d.host)}? Press again to confirm." data-tip="Press again to confirm">${ico('link')}<span>Open the Studio at ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
           : iconBtn('domain-studio', 'link', 'Open the Studio at this domain instead', `data-host="${e(d.host)}"`)) : ''}
-        ${d.registrar && d.registrar.provider === 'spaceship' && dnsm === 'self' && !d.hosted ? stateLead('domain-dns-start', 'globe', 'Manage its DNS here', { out: ev.dnsBusy === d.host && ev.dnsAct === 'start', busyWord: 'Copying its records…' }, `data-host="${e(d.host)}" data-tip="Copy this domain’s records into Spaceship, then switch"`, 'btn-primary') : ''}
-        ${transferAction}
+        ${d.registrar && d.registrar.provider === 'spaceship' && !d.registrar.facts?.missing && dnsm === 'self' && !d.hosted ? stateLead('domain-dns-start', 'globe', 'Manage its DNS here', { out: ev.dnsBusy === d.host && ev.dnsAct === 'start', busyWord: 'Copying its records…' }, `data-host="${e(d.host)}" data-tip="Copy this domain’s records into Spaceship, then switch"`, 'btn-primary') : ''}
+        ${reg.transfer}
         ${heldSwitched ? (ev.dnsBusy === d.host
           ? stateIcon('domain-dns-switch-back', 'undo', 'Switch back', { out: ev.dnsAct === 'switch-back', busyWord: 'Switching back…', waiting: ev.dnsAct === 'switch-back' ? '' : 'Wait for the DNS change being made' }, `data-host="${e(d.host)}"`)
           : twoStep('dns-switch-back', 'undo', `Switch back to the nameservers it had${(d.hosted.originalNameServers || []).length ? `: ${d.hosted.originalNameServers.join(', ')}` : ''}`, 'Switch back?'))
         : d.hosted ? (ev.dnsBusy === d.host
           ? stateIcon('domain-dns-cancel', 'undo', 'Hand DNS back', { out: ev.dnsAct === 'cancel', busyWord: 'Handing DNS back…', waiting: ev.dnsAct === 'cancel' ? '' : 'Wait for the DNS change being made' }, `data-host="${e(d.host)}"`)
           : twoStep('dns-cancel', 'undo', 'Hand DNS back to where it was', 'Hand DNS back?')) : ''}
-        ${d.registrar?.attached && myRole() === 'agent' ? twoStep('detach', 'logOut', 'Detach: take this domain off this environment. It stays in the registrar account, untouched.', 'Detach it?') : ''}
+        ${d.registrar?.attached && myRole() === 'agent' ? twoStep('detach', 'logOut', 'Detach: take this domain off this environment. It stays in the registrar account with its auto-renew turned off; nothing else about it changes.', 'Detach it?') : ''}
         ${linked ? iconBtn('domain-unlink', 'link', 'Unlink: manage its records yourself again', `data-host="${e(d.host)}"`) : ''}
         ${d.registrar
-          // A domain held at Spaceship is never deleted from here (2026-12-11): Transfer, or renewal off, is the way out.
-          ? (d.registrar.provider === 'spaceship' ? '' : twoStep('remove', 'trash', 'Cancel and delete this domain at the registrar. If a refund is due, it is handled by our team.', 'Cancel & delete?'))
+          // A domain held at Spaceship is never deleted from here (2026-12-11): Transfer, or renewal off, is the way out. Once
+          // Spaceship no longer lists it, Remove takes it off this card (2026-12-24).
+          ? (d.registrar.provider === 'spaceship' && !d.registrar.facts?.missing ? '' : d.registrar.facts?.missing ? twoStep('remove', 'trash', 'Remove this domain from here. Nothing changes where it is now.', 'Remove?') : twoStep('remove', 'trash', 'Cancel and delete this domain at the registrar. If a refund is due, it is handled by our team.', 'Cancel & delete?'))
           : twoStep('remove', 'trash', 'Remove this domain', 'Remove?')}
       </div>` : ''}
     </div>`;
@@ -1905,9 +1880,11 @@ function domainFamilyHtml(fam) {
     return '';
   }).join('') : '';
   const source = shared ? `<p class="acct-card-note ev-dom-note">Source: <a href="${e(shared)}" target="_blank" rel="noopener">${e(hostOnly(shared))}</a>. This is where the platform publishes and stores the site.</p>` : '';
+  // the head name's registration and renewal (2026-12-24): until then a held name with another name under it showed neither
+  const reg = registrarHtml(p, (k, icon, tip, sure) => two(p.host, k, icon, tip, sure));
   const openBtn = liveUrl ? `<a class="btn btn-sm" href="${e(liveUrl)}" target="_blank" rel="noopener" data-tip="Open the live site">${ico('globe')}<span>Open site</span></a>` : '';
   const actions = manage
-    ? `<div class="ev-dom-actions act-row">${openBtn}${live.length ? two(fam.host, 'family-unserve', 'x', 'Take the website off this domain, every name of it (it stays published at its own address)', 'Take it off?') : ''}${two(fam.host, 'family-remove', 'trash', 'Remove this domain and every name under it', 'Remove the domain?')}</div>`
+    ? `<div class="ev-dom-actions act-row">${openBtn}${reg.transfer}${live.length ? two(fam.host, 'family-unserve', 'x', 'Take the website off this domain, every name of it (it stays published at its own address)', 'Take it off?') : ''}${two(fam.host, 'family-remove', 'trash', 'Remove this domain and every name under it', 'Remove the domain?')}</div>`
     : (openBtn ? `<div class="ev-dom-actions act-row">${openBtn}</div>` : '');
   return `
     <div class="ev-dom ev-dom-family">
@@ -1915,7 +1892,7 @@ function domainFamilyHtml(fam) {
         <span class="ev-dom-host">${e(fam.host)}</span>${tags}
         ${p.addedBy ? `<span class="ev-dom-when">added by ${e(p.addedBy)} ${e(D.fmtDate(p.addedAt))}</span>` : ''}
       </div>
-      ${sentence}${list}${needs}${source}${actions}
+      ${sentence}${reg.html}${list}${needs}${source}${actions}
     </div>`;
 }
 /* The family's rows now, for its actions. */
@@ -3614,8 +3591,10 @@ async function attachDomain() {
   try {
     await post(`${ENV_URL}/domains/attach`, { host });
     ev.attachBusy = false;
-    ev.domainNote = `${host} is attached. Spaceship's auto-renew is off; renewals bill the owner a month ahead.`;
     await loadDomains();
+    const said = (ev.domains || []).find(d => normHost(d.host) === normHost(host))?.registrar?.renewal;
+    ev.domainNote = `${host} is attached. ${typeof said?.autoRenew === 'boolean' ? `Spaceship's auto-renew is ${said.autoRenew ? 'on' : 'off'}${said.whyWords ? `, because ${said.whyWords}` : ''}. ` : ''}Each year is charged to its owner a month before it ends.`;
+    paintDomains();
   } catch (ex) { ev.attachBusy = false; ev.attachError = errText(ex, 'Could not attach that domain.'); paintDomains(); }
 }
 // MOVE OUT (2026-12-10): two steps; the transfer code is shown once, kept only in this page's memory.
@@ -3782,7 +3761,7 @@ async function detachDomain(host, btn = null) {
   try {
     await post(`${ENV_URL}/domains/remove`, { host, detach: true });
     if (ev.dnsRecs) delete ev.dnsRecs[host];
-    ev.domainNote = `${host} was taken off this environment. It stays in the registrar account as it is.`;
+    ev.domainNote = `${host} was taken off this environment. It stays in the registrar account, with its auto-renew off.`;
     await loadDomains();
   } catch (ex) { paintDomains(); D.showError('evDomainError', errText(ex, 'Could not detach that domain.')); }
   finally { done(); }
@@ -4965,34 +4944,97 @@ async function removeConnection(id, label, btn = null) {
   finally { done(); }
 }
 
+/** What a name held here says of its registration (2026-12-24): when it renews or ends, what this year needs from its owner,
+ *  and the way out. { html, transfer }: the lines, and the Transfer icon for the card's other actions. One name's card and a
+ *  family's card both show it. The backend decides (auth/domainAutoRenew.js); this only says it. */
+function registrarHtml(d, twoStep) {
+  const r = d.registrar;
+  if (!r) return { html: '', transfer: '' };
+  const e = D.escapeHtml, owner = myRole() === 'owner', atSpaceship = r.provider === 'spaceship';
+  const dnsm = d.dns?.managed || 'platform', s = renewalStanding(r, { planRenews: ev.planRenews });
+  if (s.gone) return { html: `
+      <p class="ev-serve-what">This domain is no longer at Spaceship under PragOptics, so it is not renewed here.${canManageDomains() ? ' Remove takes it off this card.' : ''}</p>`, transfer: '' };
+  // MOVE OUT (2026-12-10): the owner, or the Live Agent they requested, unlocks a name held at Spaceship and gets its
+  // transfer code to take it to any registrar. Two steps; the code lives only in this page's memory, never stored.
+  const moved = (ev.moveOut || {})[d.host], mayMove = atSpaceship && (owner || myRole() === 'agent');
+  const moveOutHtml = !mayMove || !moved ? ''
+    : `<div class="ev-link-box"><code class="ev-code">${e(moved.authCode)}</code>${iconBtn('domain-copy', 'copy', 'Copy the transfer code', `data-text="${e(moved.authCode)}"`)}</div>
+      <p class="acct-card-note ev-dom-note">${e(moved.note || '')}${moved.authCodeExpires ? ` The code expires ${e(D.fmtDate(moved.authCodeExpires))}.` : ''}</p>`;
+  const words = renewalWords(r, { planRenews: ev.planRenews, owner, money });
+  return {
+    html: `
+      <p class="ev-serve-what">${atSpaceship ? 'Registered at Spaceship through PragOptics' : 'Registered through PragOptics'}${words ? ` · ${e(words)}` : ''}</p>
+      ${owner ? ownerRenewalHtml(d.host, r) : ''}
+      ${!owner && s.needsCard && r.noCardToldAt ? `<p class="acct-card-note ev-dom-note">Its owner was emailed about it on ${e(D.fmtDate(r.noCardToldAt))}.</p>` : ''}
+      ${atSpaceship && dnsm === 'self' && !d.hosted ? `<p class="acct-card-note ev-dom-note">This name still answers from ${e(r.nameServers && r.nameServers.length ? r.nameServers.join(', ') : 'its old DNS host')}. Manage its DNS here to copy its records into Spaceship and then switch; nothing changes until you switch.</p>` : ''}
+      ${moveOutHtml}`,
+    transfer: !mayMove || moved ? '' : twoStep('moveout', 'lock', 'Transfer this domain to another registrar', 'Unlock and show the transfer code?')
+  };
+}
+/** The owner's own lines under it: the yearly choice, then what this year needs from them. */
+function ownerRenewalHtml(host, r) {
+  const h = D.escapeHtml(host), s = renewalStanding(r, { planRenews: ev.planRenews }), note = (words) => `<p class="acct-card-note ev-dom-note">${words}</p>`;
+  if (s.state === 'ended') return note('It was not renewed in time, so it can no longer be kept here.');
+  const next = s.unpaid ? renewUnpaidHtml(host, r, s)
+    : s.needsCard ? renewCardHtml(host, r, s)
+      : s.given && r.autoRenew ? note(`Its renewal ${s.state === 'refunded' ? 'was refunded' : 'invoice was canceled'}, so it ${endsWords(r, s)}. To renew it after all, turn renewal off and on again.`)
+        : s.renews && r.autoRenew ? renewOnCardHtml(host, r, s) : '';
+  return `
+      <label class="ev-agree ev-renew"><input type="checkbox" data-env-toggle="domain-renew" data-host="${h}" ${r.autoRenew ? 'checked' : ''} /> <span>Renew automatically each year${s.needsCard ? ', once a card is on file' : ''}</span></label>
+      ${next}`;
+}
+/** When a name ends, inside its sentence, escaped; past its end, until when it can still be kept. */
+function endsWords(r, s) {
+  const e = D.escapeHtml, day = r.expiresAt ? e(nameDay(r.expiresAt)) : 'the end of its term', keep = r.renewal?.keepUntil;
+  return s.past ? `ended ${day}${keep ? ` and can be kept until about ${e(nameDay(keep))}` : ''}` : `ends ${day}`;
+}
+/** When the card is charged, by the backend's own time (renewalView chargeAt), so the words follow the rule: the day on the reader's own clock, not the registry's as a name's end is. A lane that does not send it yet gets no day. */
+function chargeWords(r) {
+  const at = Date.parse(r.renewal?.chargeAt || '');
+  return Number.isNaN(at) ? { now: false, when: 'about a month before that date' } : at <= Date.now() ? { now: true, when: 'within a day' } : { now: false, when: `about ${D.escapeHtml(D.fmtDate(r.renewal.chargeAt))}` };
+}
+/** With a plan the card is changed on Billing, which has no card to show without one. */
+const hasPlan = () => String((D.cachedPing?.() || {}).user?.tier || 'free').toLowerCase() !== 'free';
+/** Billed and not paid, or renewed by the registrar before it was paid: how much, what happens, and the two ways to pay it. */
+function renewUnpaidHtml(host, r, s) {
+  if (ev.renewSaved) return CARD_SAVED;
+  const e = D.escapeHtml, h = e(host), day = r.expiresAt ? e(nameDay(r.expiresAt)) : 'the end of its term', owed = s.state === 'owed';
+  const cents = r.renewal.totalCents ?? r.renewal.cents, sum = Number.isInteger(cents) ? `, ${e(money(cents))},` : '', keep = r.renewal.keepUntil;
+  const what = owed ? `${h} was renewed until ${day}, and that year${sum} is not paid. It does not renew again until it is paid.`
+    : s.past ? `${h} ended ${day} and its renewal${sum} is not paid. Its website and email can stop within days.${keep ? ` It can be kept until about ${e(nameDay(keep))}.` : ''}`
+      : `The renewal of ${h}${sum} is not paid, so it ends ${day}. It renews as soon as it is paid.`;
+  const onBilling = ev.cardOnFile && hasPlan();
+  return `<p class="acct-error ev-dom-note">${what}</p>
+      <p class="acct-card-note ev-dom-note">Pay it with the button in the email we sent you, or put ${ev.cardOnFile ? 'another card' : 'a card'} ${onBilling ? 'on your <a href="#account?section=subscription" class="acct-inline-link">Billing page</a>' : 'on here'} and that card pays it.${owed ? '' : ' To let it end instead, turn renewal off and the invoice is canceled.'}</p>
+      ${onBilling ? '' : ev.renewFor === host ? renewDetailsHtml(h) : cardFormHtml(h, ev.cardOnFile ? 'Change the card' : 'Add a card')}`;
+}
+
 /* PO-0123 (Cameron, 2026-12-11: "auto-renew should be default to on for the domain, and after the user adds a billing
  * profile"): a name the owner wants renewed that nothing can bill says so in plain words, with the way to fix it: a card
  * on file, no subscription needed (POST v1/billing/card-on-file saves it; the renewal then bills it). With no billing
  * details yet they are given right here first (2026-12-23, Cameron: "they need a path to do that, and not subscribe
  * still"): until then the press led to the Billing page, which had no such card and offered only Subscribe. Every value
  * from the answer is escaped. */
-function renewCardHtml(host, r) {
-  const e = D.escapeHtml;
-  const h = e(host);
-  const ends = r.expiresAt ? e(nameDay(r.expiresAt)) : 'the end of its term';
+function renewCardHtml(host, r, s) {
+  const h = D.escapeHtml(host), ends = endsWords(r, s), charge = chargeWords(r);
   const editing = ev.renewFor === host;   // the details form: none given yet, or an address that could not be placed for sales tax
   if (editing || !ev.billingProfile) {
-    const lead = `<p class="acct-card-note ev-dom-note">Auto-renew is off for ${h} until you add a billing profile, so it ends ${ends}. Give your billing details here, then your card. No subscription is needed, and nothing is charged today.</p>`;
+    const lead = `<p class="acct-card-note ev-dom-note">Auto-renew is off for ${h} until you add a billing profile, so it ${ends}. Give your billing details here, then your card. No subscription is needed, and ${charge.now ? 'the next year is charged to your card within a day' : 'nothing is charged today'}.</p>`;
     if (!editing) return `${lead}
       <div class="acct-actions-row"><button class="btn btn-sm" type="button" data-env-action="domain-details" data-host="${h}">Add your billing details</button></div>`;
     return lead + renewDetailsHtml(h);
   }
   if (ev.renewSaved) return CARD_SAVED;
-  return `<p class="acct-card-note ev-dom-note">No card is on file to renew ${h}, so it ends ${ends}. Add a card for renewals; no subscription is needed. Nothing is charged today: the card is charged about a month before that date.</p>
+  return `<p class="acct-card-note ev-dom-note">No card is on file to renew ${h}, so it ${ends}. Add a card for renewals; no subscription is needed. ${charge.now ? 'The next year is charged to it within a day.' : `Nothing is charged today: the card is charged ${charge.when}.`}</p>
       ${cardFormHtml(h, 'Add a card for renewals')}`;
 }
 const CARD_SAVED = '<p class="acct-card-note ev-dom-note" role="status">Card saved. This line changes once Stripe confirms it, usually within a minute.</p>';
-/** A name that renews on its owner's card with no plan: what it renews on, and the way to change that card. With a plan the card is changed on Billing, which has no card to show without one. */
-function renewOnCardHtml(host) {
-  if (!ev.cardOnFile || String((D.cachedPing?.() || {}).user?.tier || 'free').toLowerCase() !== 'free') return '';
+/** A name that renews on its owner's card with no plan: what it renews on and when it is charged, and the way to change that card. */
+function renewOnCardHtml(host, r, s) {
+  if (!ev.cardOnFile || hasPlan()) return '';
   if (ev.renewSaved) return CARD_SAVED;
   const h = D.escapeHtml(host);
-  return `<p class="acct-card-note ev-dom-note">${h} renews on your card on file. It is charged about a month before that date.</p>
+  return `<p class="acct-card-note ev-dom-note">${h} renews on your card on file.${s.paid ? '' : ` It is charged ${chargeWords(r).when}.`}</p>
       ${ev.renewFor === host ? renewDetailsHtml(h) : cardFormHtml(h, 'Change the card')}`;
 }
 /** The billing details of one name's renewal (`h` is already escaped): what was typed, what was refused, and the press that goes on to the card. */
@@ -5089,14 +5131,16 @@ async function saveRenewCard(host, btn) {
     // the site's own sentence for what Stripe answered, never Stripe's own text
     if (error) throw Object.assign(new Error(cardErrorWords(error, { doing: 'save' })), { plain: true });
     renewCards.delete(host);
+    // a year billed and not paid is paid by this card (backend auth/domainRenewalEvents.js), so its payment is waited for too
+    const unpaidNow = () => renewalStanding((ev.domains || []).find(d => d.host === host)?.registrar).unpaid, owing = unpaidNow();
     ev.renewSaved = true; paintDomains();
     // Stripe tells the platform a few seconds later: read until it has, for a minute at most
     for (let i = 0; i < 20 && ev.renewSaved && document.getElementById('evDomains'); i += 1) {
       await new Promise(r => setTimeout(r, 3000));
       await loadDomains();
-      if (ev.cardOnFile) { ev.renewSaved = false; ev.domainNote = `Your card is on file. ${host} renews on it.`; paintDomains(); }
+      if (ev.cardOnFile && !unpaidNow()) { ev.renewSaved = false; ev.domainNote = owing ? `${host} is paid for another year.` : `Your card is on file. ${host} renews on it.`; paintDomains(); }
     }
-    if (ev.renewSaved) { ev.renewSaved = false; paintDomains(); }
+    if (ev.renewSaved) { ev.renewSaved = false; if (owing && ev.cardOnFile) ev.domainNote = `Your card is on file, and ${host} is not paid yet. If its bank declined it, try another card.`; paintDomains(); }
   } catch (ex) {
     btn.disabled = false;
     renewSay('data-renew-err', host, ex?.plain ? ex.message : cardErrorWords(ex, { doing: 'save' }));

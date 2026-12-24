@@ -97,11 +97,15 @@ export function notifyCell(t, e) {
 /**
  * The Overview's card of the mail tenants, for the platform owner: what each one sent in its last 24 hours against its stop
  * (Microsoft counts a tenant over a sliding 24 hours, not a calendar day), where it sends from and its state, and the
- * mailbox the platform sent from before. A Notify sends from each Free owner's own mailbox and shows how many it holds;
+ * mailbox the platform sent from before. On dev (`d.dev`) it is what dev itself sends from Platform mail. A Notify sends from each Free owner's own mailbox and shows how many it holds;
  * Platform mail sends from its one no-reply mailbox. statCard escapes what it is given; `e` escapes the rest.
  */
 export function mailTenantsCardHtml(d, { statCard, e }) {
   const list = Array.isArray(d && d.tenants) ? d.tenants : [];
+  if (d && d.dev) {
+    const cards = list.map(f => statCard(f.last24 == null ? '?' : `${f.last24} of ${f.stop}`, `${f.name}: last 24 hours`, `Sending from ${f.sender}, up to ${f.minute} a minute.`, '')).join('');
+    return `<div class="adm-card"><h3 class="adm-card-h">Platform mail on dev</h3><p class="adm-note">Dev sends its email from the same address as live, on a count of its own. It has no Notify, and nothing stands behind Platform mail here: an email it cannot send is an error, and an item in Needs attention.</p>${cards ? `<div class="adm-stat-grid">${cards}</div>` : '<p class="adm-empty">Microsoft did not name the tenant dev sends from, so dev sends no email now.</p>'}</div>`;
+  }
   const old = (d && d.old) || {};
   const head = '<h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-note">The Microsoft tenants the platform owns that send email. Notify sends Free accounts\' notices to their owners, each from the owner\'s own mailbox; Platform mail sends the platform\'s own email. Each sends only once the platform has verified its SPF, DKIM and DMARC, and stops at 90% of Microsoft\'s limit for its age over any 24 hours. DNSSEC on pragoptics.com holds no mail: if the registry shows it off, Needs attention says so, and closes that by itself once it is on. Needs attention also says when to create the next.</p>';
   const was = e(old.address || 'no-reply@pragoptics.com');

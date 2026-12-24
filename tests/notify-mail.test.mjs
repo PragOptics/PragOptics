@@ -93,12 +93,21 @@ test("the Overview's card: each mail tenant's last 24 hours against its stop, wh
   assert.doesNotMatch(html, /: today\|/, 'a tenant is counted over a sliding 24 hours, never named a day');
   assert.match(html, /no-reply@pragoptics\.com, the mailbox the platform sent from before, last sent on December 20, 2026 at 8:05 AM Central\./);
   const retired = mailTenantsCardHtml({ tenants: [], old: { address: 'no-reply@pragoptics.com', lastUsedAt: '2027-02-01T00:00:00.000Z', retiredAt: '2027-03-01T18:00:00.000Z' } }, { statCard, e });
-  // the address can be sending again from its new tenant, so the line names the mailbox that was retired
   assert.match(retired, /The mailbox the platform sent from before, .*no-reply@pragoptics\.com.* in the Bridges Industrial tenant, was retired on March 1, 2027; the platform never sends from it/);
   const none = mailTenantsCardHtml({ tenants: [], old: { address: '<b>no-reply@pragoptics.com</b>', lastUsedAt: '', retiredAt: '' } }, { statCard, e });
   assert.match(none, /None yet\. Create Notify from its item in Needs attention when it appears/);
   assert.match(none, /the platform's own email goes from &lt;b&gt;no-reply@pragoptics\.com&lt;\/b&gt; as it always has/, 'what the server sent is escaped');
   assert.doesNotMatch(html + none, /border-radius:\s*999/);
+});
+
+test('on dev the card is what dev itself sends from Platform mail: no Notify to create, no old mailbox, and a tenant Microsoft did not name says dev sends nothing', () => {
+  const statCard = (v, l, h, tone) => `[${v}|${l}|${h}|${tone || ''}]`;
+  const dev = mailTenantsCardHtml({ dev: true, tenants: [{ kind: 'platform', n: 1, name: 'Platform mail', sender: 'no-reply@mail.pragoptics.com', stop: 100, minute: 10, last24: 7, ready: true }], old: {} }, { statCard, e });
+  assert.match(dev, /<h3 class="adm-card-h">Platform mail on dev<\/h3>/);
+  assert.match(dev, /\[7 of 100\|Platform mail: last 24 hours\|Sending from no-reply@mail\.pragoptics\.com, up to 10 a minute\.\|\]/);
+  assert.match(dev, /It has no Notify, and nothing stands behind Platform mail here/);
+  assert.doesNotMatch(dev, /Create|no-reply@pragoptics\.com|as it always has|None yet/);
+  assert.match(mailTenantsCardHtml({ dev: true, tenants: [], old: {} }, { statCard, e }), /dev sends no email now/);
 });
 
 test('the Licensing tab: a domain that is not ready for mail says what it waits on and lists any record to add, each with Copy, and Check; a seat waiting for a domain says so', () => {

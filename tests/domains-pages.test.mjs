@@ -96,6 +96,22 @@ test('the owner’s list says who writes each name’s records, where a move sta
   assert.deepEqual(desk.concernWords({ concerns: ['suspended'], suspensions: ['clientHold'] }), ['Suspended at Spaceship (clientHold)']);
   assert.deepEqual(desk.concernWords(null), [], 'a name never read at the registrar says nothing');
 });
+// 2026-12-24 (Cameron: paid, it stays on and renews; not paid, it goes off): the list said Renews for every owner's yes, card or none
+test('the owner’s list says whether a held name renews or ends by the registrar’s own switch, and why', () => {
+  const say = (renewal, r = {}) => desk.renewalNote({ provider: 'spaceship', expiresAt: '2099-01-25T02:35:35.000Z', autoRenew: true, renewal, ...r });
+  assert.equal(say({ autoRenew: true, state: null, whyWords: 'its owner has a card on file and the charge is not due yet' }), 'Renews Jan 25, 2099: its owner has a card on file and the charge is not due yet');
+  assert.equal(say({ autoRenew: false, state: null, whyWords: 'its owner has no card on file' }), 'Ends Jan 25, 2099: its owner has no card on file');
+  assert.equal(say({ autoRenew: false, state: 'paid', whyWords: '' }), 'Renews Jan 25, 2099', 'a paid year is renewed whatever the switch says');
+  assert.equal(say(undefined), 'Renews Jan 25, 2099'); assert.equal(say({ autoRenew: null, state: null, whyWords: '' }, { autoRenew: false }), 'Ends Jan 25, 2099', 'not read yet: the owner’s choice');
+  assert.equal(say({ autoRenew: true, state: null }, { expiresAt: '' }), '');
+  const stuck = { host: 'stuck.com', status: 'VERIFIED', registrar: { provider: 'spaceship', facts: { concerns: [] }, renewal: { autoRenew: true, error: 'Spaceship left auto-renew on for stuck.com.' } } };
+  assert.equal(desk.needsLook(stuck), true, 'a change the registrar did not take needs a look');
+  assert.equal(desk.switchWords(stuck.registrar.renewal), 'Auto-renew is still on and should be off: Spaceship left auto-renew on for stuck.com');
+  assert.equal(desk.switchWords({ autoRenew: false, error: 'Spaceship did not answer.' }), 'Auto-renew is still off and should be on: Spaceship did not answer');
+  assert.equal(desk.switchWords({ autoRenew: null, error: 'Spaceship did not answer.' }), 'Auto-renew was not set: Spaceship did not answer'); assert.equal(desk.switchWords({ autoRenew: true, error: '' }), ''); assert.equal(desk.switchWords(null), '');
+  assert.equal(say({ autoRenew: true, state: null, error: 'Spaceship did not answer.', whyWords: 'its owner has a card on file and the charge is not due yet' }), 'Renews Jan 25, 2099', 'the reason kept is the old one: not said beside a change that was not taken');
+  assert.deepEqual(desk.concernWords({ concerns: ['autorenew'] }), [], 'on is no longer wrong by itself');
+});
 test('the list’s filters: all, held at Spaceship, moving, and the ones that need a look', () => {
   const all = desk.listGroups(domains, 'all');
   assert.deepEqual(all.filters.map(f => [f.text, f.count]), [['All', 5], ['Held at Spaceship', 2], ['Moving', 1], ['Needs a look', 3]]);
@@ -118,6 +134,8 @@ test('the platform’s own name shows its nameservers and DNSSEC as the registry
   // the explanation page and the mail card say the same
   const doc = read('docs/explain/domains.md');
   assert.match(doc, /as the registry itself has them, the moment they change/);
+  // the renewal, as it is since 2026-12-24
+  assert.match(doc, /## Renewing it each year/); assert.match(doc, /No subscription is needed/); assert.doesNotMatch(doc, /without an active subscription|the registrar never renews it on its own/);
   assert.doesNotMatch(doc, /two days after a switch|look at it at Spaceship before a switch/);
   assert.match(read('src/account/notifyWords.js'), /if the registry shows it off, Needs attention says so/);
 });
@@ -138,7 +156,7 @@ test('the Domains page is the platform owner’s, and Detach is a Live Agent’s
   const account = read('src/account/account.js');
   assert.match(account, /\{ id: 'domains',\s+label: 'Domains' \}/);
   const env = read('src/account/environment.js');
-  assert.match(env, /d\.registrar\?\.attached && myRole\(\) === 'agent' \? twoStep\('detach', 'logOut', 'Detach: take this domain off this environment\. It stays in the registrar account, untouched\.', 'Detach it\?'\)/);
+  assert.match(env, /d\.registrar\?\.attached && myRole\(\) === 'agent' \? twoStep\('detach', 'logOut', 'Detach: take this domain off this environment\. It stays in the registrar account with its auto-renew turned off; nothing else about it changes\.', 'Detach it\?'\)/);
   assert.match(env, /await post\(`\$\{ENV_URL\}\/domains\/remove`, \{ host, detach: true \}\);/);
   // the X is the panel's cancel: it is not the mark of an action that takes a domain off an environment
   assert.doesNotMatch(env, /twoStep\('detach', 'x'/);

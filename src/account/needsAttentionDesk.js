@@ -125,7 +125,8 @@ const KIND_LABEL = {
   // an environment's archive push to GitHub failed (auth/archiveAttention.js), on the nightly sweep or an Archive now
   'archive': 'Archive',
   // what the registrar itself says about a name the platform holds, read each night (2026-12-22, backend auth/registrarFacts.js):
-  // an open verification, a suspension, Spaceship's own auto-renew on, the platform's own name unlocked or near its expiry
+  // an open verification, a suspension, the platform's own name unlocked or near its expiry; and since 2026-12-24 a renewal
+  // that needs a person (auth/domainAutoRenew.js): auto-renew not taken, a paid year not renewed, one renewed before it was paid
   'domain-registrar': 'Domain at the registrar'
 };
 // The icon beside each action's word, and the word it shows while its request is out.

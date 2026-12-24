@@ -11,14 +11,23 @@ import * as families from '../src/account/domainFamilies.js';
 const source = fs.readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-function renewCardHtml(ev) {
-  const start = source.indexOf('function renewCardHtml(host, r) {');
-  assert.ok(start > 0, 'renewCardHtml is in the Domains card');
+const accountJs = fs.readFileSync(new URL('../src/account/account.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const fmtDate = vm.runInThisContext(`(${/^function fmtDate\([\s\S]*?^}/m.exec(accountJs)[0]})`);   // the site's own date words
+const money = (c) => `$${(c / 100).toFixed(2)}`;
+/** The renewal's own functions, cut out of the file and run with only what the file itself gives them: until 2026-12-23 this test handed one of them an `e` the file does not have, and a Free owner's whole Environment page answered "e is not defined" on the live site from December 11. */
+function renewal(ev, { role = 'owner', tier = 'free' } = {}) {
+  const start = source.indexOf('/** What a name held here says of its registration');
+  assert.ok(start > 0, 'the renewal lines are in the Domains card');
   const code = source.slice(start, source.indexOf('\nconst renewCards', start));
-  // only what the file itself gives the function: until 2026-12-23 this test handed it an `e` the file does not have, and a
-  // Free owner's whole Environment page answered "e is not defined" on the live site from December 11
-  return vm.runInNewContext(code + '; renewCardHtml', { ev, D: { escapeHtml: esc }, detailsFieldsHtml, nameDay: families.nameDay });
+  return vm.runInNewContext(code + '; ({ registrarHtml, ownerRenewalHtml, renewCardHtml })', {
+    ev, D: { escapeHtml: esc, fmtDate, cachedPing: () => ({ user: { tier } }) }, detailsFieldsHtml, money, myRole: () => role, canManageDomains: () => ['owner', 'admin', 'agent'].includes(role),
+    nameDay: families.nameDay, renewalStanding: families.renewalStanding, renewalWords: families.renewalWords, iconBtn: (k) => `<i data-icon="${k}"></i>`
+  });
 }
+const renewCardHtml = (ev) => (host, r) => renewal(ev).renewCardHtml(host, r, families.renewalStanding({ autoRenew: true, ...r }, { planRenews: false }));
+const HELD = { provider: 'spaceship', autoRenew: true, renewalCents: 1088, expiresAt: '2099-01-25T02:35:35.000Z', renewal: { state: null, chargeAt: '2098-12-25T02:35:35.000Z', keepUntil: '2099-02-24T02:35:35.000Z' } };
+const drawn = (r, ev = {}, who = {}) => renewal({ planRenews: true, cardOnFile: true, billingProfile: true, ...ev }, who).registrarHtml({ host: 'held.com', registrar: { ...HELD, ...r, renewal: { ...HELD.renewal, ...(r.renewal || {}) } } }, () => '<i data-icon="transfer"></i>');
+const textOf = (html) => html.replace(/<label[\s\S]*?<\/label>/g, ' [the yearly choice] ').replace(/<div class="ev-renew-card"[\s\S]*?<\/div><\/div>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 
 test('the day a name ends is the registry\'s own day, the one the renewal email names, wherever the page is read', () => {
   // SEEN ON LIVE (2026-12-24): the email says January 25, 2028 and the card it opens said Jan 24, 2028, in Central time
@@ -31,17 +40,15 @@ test('the day a name ends is the registry\'s own day, the one the renewal email 
     }
   } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
   assert.equal(families.nameDay(''), ''); assert.equal(families.nameDay(null), ''); assert.equal(families.nameDay('soon'), 'soon', 'what cannot be read as a date is shown as it is');
-  // every place a name's end is written: the owner's card, twice, and the platform's Domains page, twice
-  assert.match(source, /\$\{renews \? 'renews' : 'ends'\} \$\{e\(nameDay\(r\.expiresAt\)\)\}/);
-  assert.match(source, /const ends = r\.expiresAt \? e\(nameDay\(r\.expiresAt\)\) : 'the end of its term';/);
+  // every place a name's end is written: the owner's card and the platform's Domains page
   const desk = fs.readFileSync(new URL('../src/account/domainsDesk.js', import.meta.url), 'utf8');
-  assert.match(desk, /fact\('Expires', f\.expiresAt \? esc\(nameDay\(f\.expiresAt\)\)/); assert.match(desk, /'Renews' : 'Ends'\} \$\{nameDay\(r\.expiresAt\)\}/);
+  assert.match(desk, /fact\('Expires', f\.expiresAt \? esc\(nameDay\(f\.expiresAt\)\)/);
   for (const [name, text] of [['environment.js', source], ['domainsDesk.js', desk]]) assert.doesNotMatch(text, /(?:fmtDate|when)\([a-z]\.expiresAt\)/, name);
 });
 
 test('a name nothing can bill says so, with Add a card for renewals once billing details exist', () => {
-  const html = renewCardHtml({ billingProfile: true })('bridgesindust.com', { expiresAt: '2026-11-05T00:00:00Z' });
-  assert.match(html, /No card is on file to renew bridgesindust\.com, so it ends Nov 5, 2026\./);
+  const html = renewCardHtml({ billingProfile: true })('bridgesindust.com', { expiresAt: '2099-11-05T00:00:00Z' });
+  assert.match(html, /No card is on file to renew bridgesindust\.com, so it ends Nov 5, 2099\./);
   assert.match(html, /no subscription is needed/);
   assert.match(html, /data-env-action="domain-card" data-host="bridgesindust\.com">Add a card for renewals</);
   assert.match(html, /data-env-action="domain-card-save" data-host="bridgesindust\.com">Save the card</);
@@ -51,9 +58,9 @@ test('a name nothing can bill says so, with Add a card for renewals once billing
 // do that, and not subscribe still"): from December 11 this press led to the Billing page, which had no such card and offered
 // only Subscribe. The details are given right here, then the card, and a plan is never part of it.
 test('without billing details the owner gives them right here, then the card: no link to the page that only offers Subscribe', () => {
-  const at = { expiresAt: '2026-11-05T00:00:00Z' };
+  const at = { expiresAt: '2099-11-05T00:00:00Z' };
   const html = renewCardHtml({ billingProfile: false })('bridgesindust.com', at);
-  assert.match(html, /Auto-renew is off for bridgesindust\.com until you add a billing profile, so it ends Nov 5, 2026\./);
+  assert.match(html, /Auto-renew is off for bridgesindust\.com until you add a billing profile, so it ends Nov 5, 2099\./);
   assert.match(html, /No subscription is needed, and nothing is charged today\./);
   assert.match(html, /data-env-action="domain-details" data-host="bridgesindust\.com">Add your billing details</);
   assert.doesNotMatch(html, /section=subscription|domain-card/);
@@ -105,21 +112,93 @@ test('Billing shows the details card to an account that has given none, with a w
   assert.equal(card.split('businessOptional: businessOptional()').length - 1, 2, 'the form and its check agree');
 });
 
-test('once the card is there, an owner with no plan sees what the name renews on and changes the card right there', () => {
-  const code = source.slice(source.indexOf('function renewCardHtml(host, r) {'), source.indexOf('\nconst renewCards'));
-  const on = (ev, tier) => vm.runInNewContext(code + '; renewOnCardHtml', { ev, D: { escapeHtml: esc, fmtDate: () => 'January 25, 2028', cachedPing: () => ({ user: { tier } }) }, detailsFieldsHtml })('shadyease.com');
-  const html = on({ cardOnFile: true }, 'free');
-  assert.match(html, /shadyease\.com renews on your card on file\. It is charged about a month before that date\./);
-  assert.match(html, /data-env-action="domain-card" data-host="shadyease\.com">Change the card</);
-  assert.match(html, /<div class="ev-renew-card" data-renew-card="shadyease\.com" hidden><div data-renew-el><\/div>/);
+test('once the card is there, an owner with no plan sees what the name renews on, the day it is charged, and changes the card right there', () => {
+  const on = (ev, tier, r = {}) => drawn(r, ev, { tier }).html;
+  const html = on({}, 'free');
+  // the charge comes with the night after 2:35 AM UTC on December 25: that is December 24 in Texas and December 25 in London
+  const zone = process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  try {
+    process.env.TZ = 'America/Chicago'; assert.match(on({}, 'free'), /held\.com renews on your card on file\. It is charged about Dec 24, 2098\./, 'the day on the reader\'s own clock, from the backend\'s own time, so it moves when the rule does');
+    assert.match(on({}, 'free'), /renews Jan 25, 2099/, 'the end of the name stays the registry\'s day');
+    process.env.TZ = 'Europe/London'; assert.match(on({}, 'free'), /It is charged about Dec 25, 2098\./);
+  } finally { process.env.TZ = zone; }
+  assert.match(on({}, 'free', { renewal: { chargeAt: '' } }), /It is charged about a month before that date\./, 'a lane that does not say the day yet');
+  assert.match(html, /data-env-action="domain-card" data-host="held\.com">Change the card</);
+  assert.match(html, /<div class="ev-renew-card" data-renew-card="held\.com" hidden><div data-renew-el><\/div>/);
   // with a plan the card is changed on Billing, and with no card there is nothing to change
-  assert.equal(on({ cardOnFile: true }, 'user'), '');
-  assert.equal(on({ cardOnFile: false }, 'free'), '');
+  assert.doesNotMatch(on({}, 'user'), /on your card on file|Change the card/);
+  assert.doesNotMatch(on({ cardOnFile: false }, 'free'), /on your card on file|Change the card/);
   // an address Stripe cannot place on the way to a new card opens the details here too
-  const details = on({ cardOnFile: true, renewFor: 'shadyease.com', renewTyped: { city: 'Houston' }, renewError: 'Say so.' }, 'free');
-  assert.match(details, /id="rnCity"[^>]*value="Houston"/); assert.match(details, /Say so\./); assert.match(details, /data-env-action="domain-details-save" data-host="shadyease\.com"/); assert.doesNotMatch(details, /Change the card/);
-  assert.match(on({ cardOnFile: true, renewSaved: true }, 'free'), /Card saved\./);
-  assert.doesNotMatch(on({ cardOnFile: true, renewSaved: true }, 'free'), /Change the card/);
+  const details = on({ renewFor: 'held.com', renewTyped: { city: 'Houston' }, renewError: 'Say so.' }, 'free');
+  assert.match(details, /id="rnCity"[^>]*value="Houston"/); assert.match(details, /Say so\./); assert.match(details, /data-env-action="domain-details-save" data-host="held\.com"/); assert.doesNotMatch(details, /Change the card/);
+  assert.match(on({ renewSaved: true }, 'free'), /Card saved\./);
+  assert.doesNotMatch(on({ renewSaved: true }, 'free'), /Change the card/);
+});
+
+// 2026-12-24 (Cameron: paid, the name stays on and renews; not paid, it goes off): the line used to say "renews" for a plan
+// whatever this year's payment was.
+test('the name\'s own line says what will happen to it, by the backend\'s word on this year', () => {
+  const now = Date.parse('2027-12-30T00:00:00Z'), say = (r, o = {}) => families.renewalWords({ expiresAt: '2028-01-25T02:35:35.000Z', autoRenew: true, renewalCents: 1088, ...r }, { planRenews: true, owner: true, money, now, ...o });
+  const st = (state) => ({ renewal: { state } }), later = { now: Date.parse('2028-02-01T00:00:00Z') };
+  assert.equal(say({}), 'renews Jan 25, 2028 · $10.88 a year');
+  assert.equal(say(st('paid')), 'renews Jan 25, 2028 · $10.88 a year · the next year is paid');
+  assert.equal(say({ ...st('paid'), autoRenew: false }), 'renews Jan 25, 2028 · $10.88 a year · the next year is paid, and it ends after that', 'a year already paid for renews');
+  assert.equal(say(st('unpaid')), 'ends Jan 25, 2028 unless its renewal is paid');
+  assert.equal(say(st('owed')), 'renewed until Jan 25, 2028, and that year is not paid');
+  for (const x of [st('refunded'), st('voided'), { autoRenew: false }]) assert.equal(say(x), 'ends Jan 25, 2028');
+  assert.equal(say({}, { planRenews: false }), 'ends Jan 25, 2028');
+  assert.equal(say({}, { planRenews: false, owner: false }), 'ends Jan 25, 2028 · auto-renew is off until its owner adds a billing profile and a card');
+  assert.equal(say({ expiresAt: '' }), '$10.88 a year'); assert.equal(say({ renewal: undefined }), 'renews Jan 25, 2028 · $10.88 a year', 'a lane without the word yet');
+  assert.equal(say(st('unpaid'), later), 'ended Jan 25, 2028, and its renewal is not paid'); assert.equal(say(st('ended'), later), 'ended Jan 25, 2028'); assert.equal(say(st('paid'), later), 'the next year is paid, and it is being renewed now');
+  assert.equal(say({}, { ...later, planRenews: false }), 'ended Jan 25, 2028');
+});
+
+test('billed and not paid: its owner reads how much, what happens, and both ways to pay; with a plan the card is changed on Billing', () => {
+  const due = { renewal: { state: 'unpaid', cents: 1088, totalCents: 1178 } }, free = drawn(due);
+  assert.equal(textOf(free.html), 'Registered at Spaceship through PragOptics · ends Jan 25, 2099 unless its renewal is paid [the yearly choice] The renewal of held.com, $11.78, is not paid, so it ends Jan 25, 2099. It renews as soon as it is paid. Pay it with the button in the email we sent you, or put another card on here and that card pays it. To let it end instead, turn renewal off and the invoice is canceled. Change the card');
+  const plan = drawn(due, {}, { tier: 'user' }).html; assert.match(plan, /put another card on your <a href="#account\?section=subscription"[^>]*>Billing page<\/a> and that card pays it/); assert.doesNotMatch(plan, /domain-card/);
+  assert.match(drawn(due, { cardOnFile: false }, { tier: 'user' }).html, /data-env-action="domain-card" data-host="held\.com">Add a card</, 'a plan with no card at all has it here');
+  const owed = textOf(drawn({ renewal: { state: 'owed', totalCents: 1178 } }).html);
+  assert.match(owed, /held\.com was renewed until Jan 25, 2099, and that year, \$11\.78, is not paid\. It does not renew again until it is paid\. Pay it/); assert.doesNotMatch(owed, /let it end/);
+  const past = textOf(drawn({ ...due, expiresAt: '2020-01-25T00:00:00Z', renewal: { ...due.renewal, keepUntil: '2020-02-24T00:00:00Z' } }).html);
+  assert.match(past, /held\.com ended Jan 25, 2020 and its renewal, \$11\.78, is not paid\. Its website and email can stop within days\. It can be kept until about Feb 24, 2020\./);
+  assert.match(drawn(due, { renewSaved: true }).html, /Card saved\./); assert.doesNotMatch(drawn(due, { renewSaved: true }).html, /Change the card/);
+  assert.equal(textOf(drawn(due, {}, { role: 'agent' }).html), 'Registered at Spaceship through PragOptics · ends Jan 25, 2099 unless its renewal is paid', 'anybody else reads where it stands, with no form');
+});
+
+test('nothing on file, close to the end or past it: the charge is the next night, and the words say so', () => {
+  const none = { planRenews: false, cardOnFile: false }, soon = { renewal: { chargeAt: '2020-01-01T00:00:00Z' } };
+  assert.match(textOf(drawn({}, none).html), /No card is on file to renew held\.com, so it ends Jan 25, 2099\. Add a card for renewals; no subscription is needed\. Nothing is charged today: the card is charged about Dec 2[45], 2098\./);
+  assert.match(textOf(drawn(soon, none).html), /no subscription is needed\. The next year is charged to it within a day\./);
+  assert.match(textOf(drawn(soon, { ...none, billingProfile: false }).html), /No subscription is needed, and the next year is charged to your card within a day\./);
+  assert.match(textOf(drawn({ expiresAt: '2020-01-25T00:00:00Z', renewal: { chargeAt: '2019-12-25T00:00:00Z', keepUntil: '2020-02-24T00:00:00Z' } }, none).html), /so it ended Jan 25, 2020 and can be kept until about Feb 24, 2020\./);
+});
+
+test('refunded or canceled: it ends, and how to renew it after all; not renewed in time: nothing here can', () => {
+  assert.match(textOf(drawn({ renewal: { state: 'refunded' } }).html), /\[the yearly choice\] Its renewal was refunded, so it ends Jan 25, 2099\. To renew it after all, turn renewal off and on again\.$/);
+  assert.match(textOf(drawn({ renewal: { state: 'voided' } }).html), /Its renewal invoice was canceled, so it ends/);
+  assert.doesNotMatch(textOf(drawn({ autoRenew: false, renewal: { state: 'refunded' } }).html), /renew it after all/, 'its owner has turned it off');
+  assert.equal(textOf(drawn({ expiresAt: '2020-01-25T00:00:00Z', renewal: { state: 'ended' } }).html), 'Registered at Spaceship through PragOptics · ended Jan 25, 2020 It was not renewed in time, so it can no longer be kept here.');
+});
+
+test('a name Spaceship no longer lists says so and offers Remove: no renewal, no Transfer, nothing to switch', () => {
+  const gone = drawn({ facts: { missing: true } });
+  assert.equal(textOf(gone.html), 'This domain is no longer at Spaceship under PragOptics, so it is not renewed here. Remove takes it off this card.'); assert.equal(gone.transfer, '');
+  assert.equal(textOf(drawn({ facts: { missing: true } }, {}, { role: 'member' }).html), 'This domain is no longer at Spaceship under PragOptics, so it is not renewed here.');
+  assert.match(drawn({}).transfer, /transfer/); assert.equal(drawn({}, {}, { role: 'admin' }).transfer, '', 'only its owner and the Live Agent transfer a name out');
+  assert.match(source, /d\.registrar\.provider === 'spaceship' && !d\.registrar\.facts\?\.missing \? '' : /, 'and Remove is on the row only then');
+  assert.match(source, /d\.registrar\?\.facts\?\.missing \? '<span class="acct-tag is-bad">no longer held here<\/span>'/); assert.match(source, /const ownRecords = !d\.hosted && !d\.registrar\?\.facts\?\.missing && dnsm === 'platform'/, 'nor records the platform no longer holds');
+});
+
+test('a name with other names under it is one card, and that card carries the renewal too', () => {
+  const body = source.slice(source.indexOf('function domainFamilyHtml(fam) {'), source.indexOf('/* The family\'s rows now, for its actions. */'));
+  assert.match(body, /const reg = registrarHtml\(p, /); assert.match(body, /\$\{sentence\}\$\{reg\.html\}\$\{list\}/); assert.match(body, /\$\{openBtn\}\$\{reg\.transfer\}/);
+  assert.equal(renewal({}).registrarHtml({ host: 'own.com' }, () => 'x').html, '', 'a name at the customer\'s own registrar has none');
+});
+
+test('another card for an unpaid year: the card waits for the payment, then says paid, or that it is not', () => {
+  const body = source.slice(source.indexOf('async function saveRenewCard('), source.indexOf('async function setRenewal('));
+  assert.match(body, /if \(ev\.cardOnFile && !unpaidNow\(\)\)/); assert.match(body, /is paid for another year\./); assert.match(body, /is not paid yet\. If its bank declined it, try another card\./);
 });
 
 test('what was typed for a renewal is let go when the person or the team on the page changes', () => {
@@ -135,11 +214,10 @@ test('what was typed for a renewal is let go when the person or the team on the 
 
 test('the name says what turns its renewal on, never that a paid plan is needed', () => {
   assert.doesNotMatch(source, /renewing needs a paid plan/);
-  assert.match(source, /const unpaidFor = r\.autoRenew && ev\.planRenews === false;/);
   // the owner reads it in the lines with the way to do it; anyone else on the name's own line
-  assert.match(source, /!owner && unpaidFor \? ' · auto-renew is off until its owner adds a billing profile and a card' : ''/);
-  assert.match(source, /Renew automatically each year\$\{unpaidFor \? ', once a card is on file' : ''\}/);
-  assert.match(source, /Its owner was emailed about it \$\{e\(D\.fmtDate\(r\.noCardToldAt\)\)\}\./);
+  const none = { planRenews: false, cardOnFile: false };
+  assert.match(drawn({}, none).html, /Renew automatically each year, once a card is on file</); assert.match(drawn({}).html, /Renew automatically each year</);
+  assert.equal(textOf(drawn({ noCardToldAt: '2026-12-25T18:00:00Z' }, none, { role: 'agent' }).html), 'Registered at Spaceship through PragOptics · ends Jan 25, 2099 · auto-renew is off until its owner adds a billing profile and a card Its owner was emailed about it on Dec 25, 2026.');
 });
 
 test('an account with details and no plan is never marched to the plan wizard at sign-in, and Subscribe still opens it', () => {
@@ -172,7 +250,7 @@ test('a hostile name is escaped wherever it lands', () => {
 });
 
 test('the line shows only for the owner, with renewal on, when the backend says nothing can bill it; the presses reach the card-only route', () => {
-  assert.match(source, /\$\{owner && unpaidFor \? renewCardHtml\(d\.host, r\) : ''\}/);
+  assert.match(drawn({}, { planRenews: false, cardOnFile: false }).html, /Add a card for renewals/); assert.doesNotMatch(drawn({ autoRenew: false }, { planRenews: false, cardOnFile: false }).html, /Add a card/); assert.doesNotMatch(drawn({}).html, /Add a card/);
   assert.match(source, /if \(a === 'domain-details'\) return void openRenewDetails\(/);
   assert.match(source, /if \(a === 'domain-details-save'\) return void saveRenewDetails\(/);
   assert.match(source, /if \(a === 'domain-details-cancel'\) return void closeRenewDetails\(/);

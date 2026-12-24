@@ -128,6 +128,31 @@ export function nameDay(iso) {
   return Number.isNaN(at) ? String(iso || "") : new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+/**
+ * Where a held name's renewal stands (2026-12-24). `r.renewal` is the backend's own word on it (auth/domainAutoRenew.js
+ * renewalView): this year is paid; unpaid (billed, and not paid); owed (the registrar renewed it before it was paid);
+ * ended, refunded or voided (given up for this term); or nothing is due yet. `planRenews` false: nothing is on file to
+ * charge. A lane that does not send the word yet is read by the owner's choice alone.
+ */
+export function renewalStanding(r, { planRenews = null, now = Date.now() } = {}) {
+  const state = String(r?.renewal?.state || ""), paid = state === "paid", unpaid = state === "unpaid" || state === "owed";
+  const given = ["ended", "refunded", "voided"].includes(state), gone = r?.facts?.missing === true;
+  const on = r?.autoRenew === true && !paid && !unpaid && !given && !gone;
+  return { state, paid, unpaid, given, gone, past: Date.parse(r?.expiresAt || "") < now, renews: !gone && (paid || (on && planRenews !== false)), needsCard: on && planRenews === false };
+}
+
+/** The words after "Registered through PragOptics": when the name renews or ends, its price, and what stands in the way. Plain text: the caller escapes it. */
+export function renewalWords(r, { planRenews = null, owner = false, money = String, now = Date.now() } = {}) {
+  const s = renewalStanding(r, { planRenews, now }), day = r.expiresAt ? nameDay(r.expiresAt) : "", out = [];
+  if (s.paid && s.past) return "the next year is paid, and it is being renewed now";
+  if (s.state === "owed") out.push(`renewed${day ? ` until ${day}` : ""}, and that year is not paid`);
+  else if (day) out.push(`${s.past ? "ended" : s.renews ? "renews" : "ends"} ${day}${!s.unpaid ? "" : s.past ? ", and its renewal is not paid" : " unless its renewal is paid"}`);
+  if (s.renews && !s.past && Number.isInteger(r.renewalCents)) out.push(`${money(r.renewalCents)} a year`);
+  if (s.paid) out.push(`the next year is paid${r.autoRenew ? "" : ", and it ends after that"}`);
+  if (!owner && s.needsCard) out.push("auto-renew is off until its owner adds a billing profile and a card");
+  return out.join(" \u00b7 ");
+}
+
 /** What a domain row is used for (2026-12-11, Cameron: "the Studio creates websites, and anything else"): something the
  *  environment published, OR the Studio itself at that name, one at a time. "studio" once Connect has run (pending,
  *  connected or failed); "website" once something published is going live, live or failed; "none" for a fresh name. */
