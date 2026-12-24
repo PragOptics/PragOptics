@@ -789,6 +789,13 @@ select.adm-select option, select.adm-input option {
 /* Tell every owner about the new agreement (decision 37(4), src/account/agreementNotice.js): a label over each box */
 .nt-ag-field { display: grid; gap: 4px; margin: 0 0 10px; min-width: 0; }
 .nt-ag-field .nt-message { margin-top: 0; }
+/* Customer emails (src/account/customerEmails.js): the emails of one kind in a row of buttons under its name */
+.ce-group { margin-top: 12px; }
+.ce-group .na-k { margin-bottom: 5px; }
+.ce-one.is-sent .ev-ico { color: var(--brand-cyan); }
+.ce-one.is-unsent .ev-ico { color: var(--danger); }
+.ce-all { margin-top: 14px; }
+#ceResult { margin-top: 8px; }
 #agVersion { max-width: 12rem; width: 100%; box-sizing: border-box; }
 #ntSubject { width: 100%; min-width: 0; box-sizing: border-box; margin-top: 10px; }
 

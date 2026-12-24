@@ -223,7 +223,7 @@ Barely. ML-KEM-768 adds about 1.1 KB to the first message in each direction of t
 
 ## The guide for AI assistants to pragoptics.com (https://pragoptics.com/agent/)
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 832 controls in 81 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 834 controls in 82 template files.
 
 #### What an assistant never does on its own
 
@@ -451,6 +451,7 @@ Who: A signed-in person; the server checks their role on every press; the staff 
 | Sync from Stripe | Change | Saves or sends something for the person; the page says what happened. |
 | Import into | Change | Saves or sends something for the person; the page says what happened. |
 | Email … | Change | Saves or sends something for the person; the page says what happened. |
+| Send all … to me | Change | Saves or sends something for the person; the page says what happened. |
 | Change your billing details | Change | Saves or sends something for the person; the page says what happened. |
 | Save billing details | Change | Saves or sends something for the person; the page says what happened. |
 | Add billing details | Change | Saves or sends something for the person; the page says what happened. |

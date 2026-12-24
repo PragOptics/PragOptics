@@ -41,6 +41,7 @@ import { myOrdersHtml } from './customerLists.js';          // a person's purcha
 import { adminUsersHtml, USERS_LIST, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml } from './platformLists.js';   // the platform desks' tables on the shared list (2026-12-07)
 import { createAdminShipping } from './adminShipping.js';   // the shop orders desk's labels and print queue, drawn as a customer's Shipping card draws theirs (2026-12-07)
 import { renderAgreementNotice } from './agreementNotice.js';
+import { renderCustomerEmails } from './customerEmails.js';
 import { mailTenantsCardHtml } from './notifyWords.js';
 import { renderSetup, markSetupStale } from './setup.js';
 import { billingDetailsHtml, editBillingDetails, cancelBillingDetails, saveBillingDetails } from './billingDetails.js';
@@ -3799,12 +3800,14 @@ async function renderNotify(main) {
     <header class="adm-sec-head"><h2 class="adm-sec-title">Notifications</h2></header>
     <p class="adm-error" id="ntError" hidden></p>
     <div id="ntBody"><p class="adm-note">Loading…</p></div>
+    <div id="ceHost"></div>
     <div id="agNoticeHost"></div>
   `;
   // decision 37(4): a material agreement change emailed to every owner, whatever their news setting (agreementNotice.js)
   renderAgreementNotice(document.getElementById('agNoticeHost'), { apiFetch, escapeHtml, friendlyError }).catch(() => {});
   try {
     await refreshNotify();
+    renderCustomerEmails(document.getElementById('ceHost'), { apiFetch, escapeHtml, friendlyError }, ntState.customerEmails);
   } catch (ex) {
     document.getElementById('ntBody').innerHTML = `<p class="adm-empty">${ex?.status === 404
       ? 'The notification routes are not on this lane yet. Deploy the backend that carries them, then reload.'
@@ -3857,7 +3860,7 @@ async function ntTest(btn) {
     if (out) {
       out.hidden = false;
       out.textContent = res.sent
-        ? `Test for "${label}" sent: ${res.mailed || 0} email${res.mailed === 1 ? '' : 's'}, ${res.texted || 0} text${res.texted === 1 ? '' : 's'}.`
+        ? `Test for "${label}" sent: ${res.mailed || 0} email${res.mailed === 1 ? '' : 's'}, ${res.texted || 0} text${res.texted === 1 ? '' : 's'}${res.from ? `, from ${res.from}` : ''}.`
         : `Test for "${label}" was not sent (${res.reason || 'no recipient'}). Check the saved routing and that the accounts are active.`;
     }
   } catch (ex) {

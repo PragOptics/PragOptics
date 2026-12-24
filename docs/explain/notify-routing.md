@@ -12,4 +12,6 @@ Credential-storage notices always email the active platform owners at their curr
 
 Customer environments have their own team roles, permissions and form/mailer recipients. Those settings do not subscribe a customer to platform security incidents.
 
-The Test button uses what is saved, not what is on screen.
+The Test button uses what is saved, not what is on screen, and says which mailer carried the email.
+
+**Customer emails** lists every email the platform sends a customer. Press one and it is sent to you, with made-up details. Send all sends the whole list, one after another. Nobody else gets them, and the line under the buttons says which mailer carried them.
