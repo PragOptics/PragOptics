@@ -85,7 +85,7 @@ const PASSKEY_REMOVE_URL = `${PRAG_API_BASE}/auth/passkey/remove`;
 const CLOSE_ACCOUNT_URL = `${PRAG_API_BASE}/auth/account/close`;
 const CLOSE_SUMMARY_URL = `${PRAG_API_BASE}/auth/account/close/summary`;
 const PREFS_URL = `${PRAG_API_BASE}/account/preferences`;
-const BILLING_DETAILS_URL = `${PRAG_API_BASE}/billing/profile/details`;   // decision 24: the Billing details card
+const BILLING_PROFILE_URL = `${PRAG_API_BASE}/billing/profile`;   // the Billing details card (decision 24): POST the first details, no plan needed (2026-12-23); PUT …/details a change
 
 const SUB_URL        = `${PRAG_API_BASE}/billing/subscription`;
 const SUB_UPDATE_URL = `${PRAG_API_BASE}/billing/subscription/update`;
@@ -2310,7 +2310,7 @@ function subNotSubscribedHtml(data) {
         ${status === 'PAYMENT_PENDING' ? '' : leadBtn({ acct: 'subscribe' }, unfinished ? 'play' : 'layers', unfinished ? 'Finish subscribing' : 'Subscribe', '', 'btn-primary')}
       </div>
     </section>
-    ${billingDetailsHtml(cachedPing()?.billingProfile)}
+    ${billingDetailsHtml(cachedPing()?.billingProfile, { none: !!cachedPing() })}
   `;
 }
 
@@ -4008,8 +4008,8 @@ async function loadReports() {
   const body = document.getElementById('rpBody');
   if (!body) return;
   showError('rpError', '');
+  const word = rpKind === 'support' ? 'requests' : 'reports';
   try {
-    const word = rpKind === 'support' ? 'requests' : 'reports';
     const data = await apiFetch(`${rpKind === 'support' ? ADMIN_SUPPORT_URL : ADMIN_ANOMALIES_URL}?status=${encodeURIComponent(rpStatus)}&limit=200`);
     const reports = Array.isArray(data.reports) ? data.reports : [];
     body.innerHTML = reports.length
@@ -4970,7 +4970,7 @@ function bindOnce() {
       if (a === 'avatar-remove') return void removeAvatar(act);
       if (a === 'bd-edit') return void editBillingDetails();
       if (a === 'bd-cancel') { if (act.disabled) return; return void cancelBillingDetails(); }
-      if (a === 'bd-save') return void saveBillingDetails(act, { apiFetch, url: BILLING_DETAILS_URL });
+      if (a === 'bd-save') return void saveBillingDetails(act, { apiFetch, url: BILLING_PROFILE_URL });
       if (a === 'close-account') return void closeAccount(act);
       if (a === 'add-alias') return void addAlias(act);
       if (a === 'change-password') return void changePassword(act);

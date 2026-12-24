@@ -666,13 +666,16 @@ function applyPostLoginResolution({ ping, force = false }) {
   // not back to step 1. Only the first-run shape is gated: a billing profile
   // in any state, a canceled banner, and the finalizing step (5) always win.
   // The wizard menu entry stays visible (updateWizardMenuFromPing just set it).
+  // Billing details given with no plan (2026-12-23, a Free owner's domain renews
+  // on their card) are that choice made for good: there is nothing to finish.
+  const noPlan = ping?.billingProfile?.noPlan === true;
   if (
     decision.mode === "wizard" &&
     Number(decision.wizardStep) === 1 &&
     !decision.banner &&
-    !ping?.billingProfile &&
+    (!ping?.billingProfile || noPlan) &&
     !force &&
-    readFreeContinue(ping)
+    (noPlan || readFreeContinue(ping))
   ) {
     enterConsole();
     return;

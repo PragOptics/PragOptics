@@ -353,6 +353,9 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 .ev-agree input { accent-color: var(--brand-600); width: 15px; height: 15px; margin: 3px 0 0; flex: none; }
 .ev-pay { margin: 12px 0; }
 @media (max-width: 640px) { .ev-reg-form { grid-template-columns: 1fr; } }
+/* a name's renewal on its owner's own card (2026-12-23): the words, the details form or the card box, then the presses, none touching */
+.ev-dom .acct-actions-row, .ev-renew-card { margin-top: 12px; }
+.ev-dom .acct-actions-row[hidden], .ev-renew-card[hidden] { display: none; }
 .ev-renew { margin-top: 8px; }
 /* The second door on the Connected accounts card: a Stripe account the platform opens for the customer. */
 .ev-conn-managed { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }

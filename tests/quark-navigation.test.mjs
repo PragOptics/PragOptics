@@ -18,7 +18,7 @@ function fixture(destination){
   hasLiveSession:()=>true,CARD_IDS:{environment:{connections:'evConnections',data:'evData'}},CARD_TRIES:24,ROW_TRIES:56,
   setTimeout:(fn,ms)=>timers.push({fn,ms}),CSS:{escape:s=>s},openCardOf:noop,
   laneChoice:()=> 'live',D:null,ev:{lane:'live',teamId:'fixture-team'},freshReg:()=>({}),newSupplierSearch:()=>({}),
-  resetMail:noop,setMailContext:noop,mailContext:()=>({}),resetVariables:noop,setVariablesContext:noop,
+  resetMail:noop,resetRenew:noop,setMailContext:noop,mailContext:()=>({}),resetVariables:noop,setVariablesContext:noop,
   resetImport:noop,setImportContext:noop,resetSharePoint:noop,setSharePointContext:noop,resetDocuments:noop,setDocumentsContext:noop,documentProfiles:()=>[],
   url:noop,body:noop,myRole:role,initCards:noop,closeShipmentTracking:noop,setOpen:(key,value)=>opens.push({key,value}),
   explainLink:()=>"",checkShopifySupplierMode:noop,load:async()=>{},canManageConnections:()=>true,
