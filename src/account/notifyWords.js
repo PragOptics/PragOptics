@@ -106,7 +106,7 @@ export function mailTenantsCardHtml(d, { statCard, e }) {
   const head = '<h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-note">The Microsoft tenants the platform owns that send email. Notify sends Free accounts\' notices to their owners, each from the owner\'s own mailbox; Platform mail sends the platform\'s own email. Each sends only once the platform has verified its SPF, DKIM and DMARC, and stops at 90% of Microsoft\'s limit for its age over any 24 hours. DNSSEC on pragoptics.com holds no mail: if the registry shows it off, Needs attention says so, and closes that by itself once it is on. Needs attention also says when to create the next.</p>';
   const was = e(old.address || 'no-reply@pragoptics.com');
   const oldLine = old.retiredAt
-    ? `<p class="adm-note">${was} was retired on ${e(dayWords(old.retiredAt))}; the platform never sends from it.</p>`
+    ? `<p class="adm-note">The mailbox the platform sent from before, ${was} in the Bridges Industrial tenant, was retired on ${e(dayWords(old.retiredAt))}; the platform never sends from it.</p>`
     : old.lastUsedAt ? `<p class="adm-note">${was}, the mailbox the platform sent from before, last sent on ${e(timeWords(old.lastUsedAt))}.</p>` : '';
   if (!list.length) return `<div class="adm-card">${head}<p class="adm-empty">None yet. Create Notify from its item in Needs attention when it appears; until then nothing is emailed to Free owners, and the platform's own email goes from ${was} as it always has.</p>${oldLine}</div>`;
   const cards = list.map(f => {

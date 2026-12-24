@@ -93,7 +93,8 @@ test("the Overview's card: each mail tenant's last 24 hours against its stop, wh
   assert.doesNotMatch(html, /: today\|/, 'a tenant is counted over a sliding 24 hours, never named a day');
   assert.match(html, /no-reply@pragoptics\.com, the mailbox the platform sent from before, last sent on December 20, 2026 at 8:05 AM Central\./);
   const retired = mailTenantsCardHtml({ tenants: [], old: { address: 'no-reply@pragoptics.com', lastUsedAt: '2027-02-01T00:00:00.000Z', retiredAt: '2027-03-01T18:00:00.000Z' } }, { statCard, e });
-  assert.match(retired, /was retired on March 1, 2027; the platform never sends from it/);
+  // the address can be sending again from its new tenant, so the line names the mailbox that was retired
+  assert.match(retired, /The mailbox the platform sent from before, .*no-reply@pragoptics\.com.* in the Bridges Industrial tenant, was retired on March 1, 2027; the platform never sends from it/);
   const none = mailTenantsCardHtml({ tenants: [], old: { address: '<b>no-reply@pragoptics.com</b>', lastUsedAt: '', retiredAt: '' } }, { statCard, e });
   assert.match(none, /None yet\. Create Notify from its item in Needs attention when it appears/);
   assert.match(none, /the platform's own email goes from &lt;b&gt;no-reply@pragoptics\.com&lt;\/b&gt; as it always has/, 'what the server sent is escaped');
