@@ -1,6 +1,6 @@
 # The Needs attention desk
 
-Everything the platform could not settle on its own, across every customer, lands here for an operator to decide. You get one email when an item is new or comes back, never one per repeat.
+Everything the platform could not settle on its own, across every customer, lands here for an operator to decide. You get one email when an item is new or comes back, never one per repeat. Platform emails that only wait their turn are shown without an email, since that email would wait behind them.
 
 ## What shows up here
 

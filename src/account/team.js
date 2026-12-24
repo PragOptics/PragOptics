@@ -561,7 +561,7 @@ function inviteHtml(v) {
 
 function inviteResultHtml(r) {
   const e = D.escapeHtml;
-  const mail = r.emailed === true ? 'Emailed.' : r.emailed === 'suppressed' ? 'Email suppressed on this lane; share the link yourself.' : 'The email did not go out; share the link yourself.';
+  const mail = r.emailed === true ? (r.waiting ? 'The email waits its turn and goes by itself.' : 'Emailed.') : r.emailed === 'suppressed' ? 'Email suppressed on this lane; share the link yourself.' : 'The email did not go out; share the link yourself.';
   return `
     <div class="tm-invite-result">
       <p><b>Invite sent to ${e(r.invite?.email || '')}</b> as ${e(r.invite?.role || '')}. ${e(mail)} The link works once and expires ${e(D.fmtDate(r.invite?.expiresAt))}.</p>

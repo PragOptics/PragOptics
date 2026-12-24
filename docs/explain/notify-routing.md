@@ -15,3 +15,5 @@ Customer environments have their own team roles, permissions and form/mailer rec
 The Test button uses what is saved, not what is on screen, and says which mailer carried the email.
 
 **Customer emails** has one email of every design the platform sends a customer, one of them with a file attached and one of words alone. A renewal, traffic or reminder notice is other words in a design that is on the list. Press one and it is sent to you, with made-up details. Send all sends the whole list, one after another. Nobody else gets them, and the line under the buttons says which mailer carried them.
+
+An email that cannot go right away waits its turn and goes by itself, sign-in codes first. The line under the button says so, and there is nothing to press again. The Overview shows how many wait.

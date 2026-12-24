@@ -44,17 +44,27 @@ export function customerEmailsHtml(data, esc) {
 
 const words = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
 
+/** The emails that wait in the platform's line (PO-0181): not sent yet, and nobody has to press again. '' for none. */
+const waitWords = (n) => (n ? ` ${n} more email${n === 1 ? ' waits its turn and goes by itself' : 's wait their turn and go by themselves'}.` : '');
+
+/** What a Test or a notice of the desk did, as the server counts it: `mailed` includes the emails that wait. */
+export function wentWords(res) {
+  const wait = Number(res.waiting) || 0, mailed = Math.max(0, (Number(res.mailed) || 0) - wait), texted = Number(res.texted) || 0;
+  return `${mailed} email${mailed === 1 ? '' : 's'}, ${texted} text${texted === 1 ? '' : 's'}${res.from ? `, from ${res.from}` : ''}.${waitWords(wait)}`;
+}
+
 /** What one press did. */
 export function oneLine(mail, r) {
   const name = `${mail.group}, ${mail.label}`;
+  if (r.sent && r.waiting) return `${name} waits its turn and goes to you by itself.`;
   return r.sent ? `${name}: sent to you${r.from ? ` from ${r.from}` : ''}.` : `${name} was not sent: ${String(r.reason || 'no reason was given').replace(/\.?$/, '.')}`;
 }
 
 /** What the whole list did: how many went and which mailer carried them; each one that did not go, by name. */
 export function allLine(done, total, stopped = false) {
-  const sent = done.filter(x => x.r.sent), not = done.filter(x => !x.r.sent), from = [...new Set(sent.map(x => x.r.from).filter(Boolean))];
+  const sent = done.filter(x => x.r.sent && !x.r.waiting), wait = done.filter(x => x.r.sent && x.r.waiting), not = done.filter(x => !x.r.sent), from = [...new Set(sent.map(x => x.r.from).filter(Boolean))];
   const head = !not.length && !stopped && sent.length === total ? `All ${total} were sent to you` : `${stopped ? 'Stopped: ' : ''}${sent.length} of ${total} ${sent.length === 1 ? 'was' : 'were'} sent to you`;
-  return `${head}${from.length ? ` from ${words(from)}` : ''}.${not.length ? ` Not sent: ${not.map(x => `${x.mail.group}, ${x.mail.label} (${x.r.reason || 'no reason was given'})`).join('; ')}.` : ''}`;
+  return `${head}${from.length ? ` from ${words(from)}` : ''}.${waitWords(wait.length)}${not.length ? ` Not sent: ${not.map(x => `${x.mail.group}, ${x.mail.label} (${x.r.reason || 'no reason was given'})`).join('; ')}.` : ''}`;
 }
 
 /**

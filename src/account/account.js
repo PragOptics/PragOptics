@@ -41,7 +41,7 @@ import { myOrdersHtml } from './customerLists.js';          // a person's purcha
 import { adminUsersHtml, USERS_LIST, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml } from './platformLists.js';   // the platform desks' tables on the shared list (2026-12-07)
 import { createAdminShipping } from './adminShipping.js';   // the shop orders desk's labels and print queue, drawn as a customer's Shipping card draws theirs (2026-12-07)
 import { renderAgreementNotice } from './agreementNotice.js';
-import { renderCustomerEmails } from './customerEmails.js';
+import { renderCustomerEmails, wentWords } from './customerEmails.js';
 import { mailTenantsCardHtml } from './notifyWords.js';
 import { renderSetup, markSetupStale } from './setup.js';
 import { billingDetailsHtml, editBillingDetails, cancelBillingDetails, saveBillingDetails } from './billingDetails.js';
@@ -3860,7 +3860,7 @@ async function ntTest(btn) {
     if (out) {
       out.hidden = false;
       out.textContent = res.sent
-        ? `Test for "${label}" sent: ${res.mailed || 0} email${res.mailed === 1 ? '' : 's'}, ${res.texted || 0} text${res.texted === 1 ? '' : 's'}${res.from ? `, from ${res.from}` : ''}.`
+        ? `Test for "${label}" sent: ${wentWords(res)}`
         : `Test for "${label}" was not sent (${res.reason || 'no recipient'}). Check the saved routing and that the accounts are active.`;
     }
   } catch (ex) {
@@ -3885,7 +3885,7 @@ async function ntSend(btn) {
     try {
       const res = await apiFetch(ADMIN_NOTIFY_SEND_URL, { method: 'POST', body: JSON.stringify({ roles: ntNotice.roles, userIds: ntNotice.userIds, subject, message, sms }) });
       if (out) out.textContent = res.sent
-        ? `Sent to ${res.recipients || 0} account${res.recipients === 1 ? '' : 's'}: ${res.mailed || 0} email${res.mailed === 1 ? '' : 's'}, ${res.texted || 0} text${res.texted === 1 ? '' : 's'}${res.skipped ? `; ${res.skipped} customer${res.skipped === 1 ? '' : 's'} skipped (news off)` : ''}.`
+        ? `Sent to ${res.recipients || 0} account${res.recipients === 1 ? '' : 's'}: ${wentWords(res)}${res.skipped ? ` ${res.skipped} customer${res.skipped === 1 ? '' : 's'} skipped (news off).` : ''}`
         : `Nobody to send to${res.skipped ? `: ${res.skipped} matched but have news turned off` : ''}.`;
       const s = document.getElementById('ntSubject'); if (s && res.sent) s.value = '';
       const m = document.getElementById('ntMessage'); if (m && res.sent) m.value = '';

@@ -34,6 +34,17 @@ test('a press says which mailer carried the email, or why it did not go', () => 
   assert.equal(ce.oneLine(m, { sent: false, reason: 'email is switched off on this lane' }), 'Orders, Shipped was not sent: email is switched off on this lane.');
 });
 
+test('an email that waits its turn in the platform\u2019s line is not called sent: on one press, over the list, on the team\u2019s Test, on a notice and on an invite', () => {
+  const [a, b] = data.emails, ok = { sent: true, from: NEW }, waits = { sent: true, waiting: true };
+  assert.equal(ce.oneLine(b, waits), 'Orders, Shipped waits its turn and goes to you by itself.');
+  assert.equal(ce.allLine([{ mail: a, r: ok }, { mail: b, r: waits }], 2), `1 of 2 was sent to you from ${NEW}. 1 more email waits its turn and goes by itself.`);
+  assert.equal(ce.allLine([{ mail: a, r: waits }, { mail: b, r: waits }], 2), '0 of 2 were sent to you. 2 more emails wait their turn and go by themselves.');
+  assert.deepEqual([ce.wentWords({ mailed: 1 }), ce.wentWords({ mailed: 3, texted: 1, waiting: 2 }), ce.wentWords({ mailed: 1, waiting: 1, from: NEW })],
+    ['1 email, 0 texts.', '1 email, 1 text. 2 more emails wait their turn and go by themselves.', `0 emails, 0 texts, from ${NEW}. 1 more email waits its turn and goes by itself.`]);
+  const src = read('src/account/account.js'); assert.equal((src.match(/\$\{wentWords\(res/g) || []).length, 2, 'the Test and the notice');
+  assert.match(read('src/account/team.js'), /r\.emailed === true \? \(r\.waiting \? 'The email waits its turn and goes by itself\.' : 'Emailed\.'\)/);
+});
+
 test('the whole list says how many went and from where, and names each one that did not go', () => {
   const [a, b, c] = data.emails, ok = { sent: true, from: NEW };
   assert.equal(ce.allLine([{ mail: a, r: ok }, { mail: b, r: ok }, { mail: c, r: ok }], 3), `All 3 were sent to you from ${NEW}.`);
@@ -57,9 +68,11 @@ test('the list goes in order, one at a time, as far apart as the lane says, past
 
 test('the desk draws the card from its own read, and the team’s Test says which mailer carried it', () => {
   const src = read('src/account/account.js');
-  assert.match(src, /import \{ renderCustomerEmails \} from '\.\/customerEmails\.js';/);
+  assert.match(src, /import \{ renderCustomerEmails, wentWords \} from '\.\/customerEmails\.js';/);
   assert.match(src, /<div id="ntBody">[\s\S]{0,80}<div id="ceHost"><\/div>\s*<div id="agNoticeHost"><\/div>/);
   assert.match(src, /await refreshNotify\(\);\s*renderCustomerEmails\(document\.getElementById\('ceHost'\), \{ apiFetch, escapeHtml, friendlyError \}, ntState\.customerEmails\);/);
-  assert.match(src, /\$\{res\.from \? `, from \$\{res\.from\}` : ''\}/);
-  assert.match(read('docs/explain/notify-routing.md'), /\*\*Customer emails\*\*/);
+  assert.match(src, /\`Test for "\$\{label\}" sent: \$\{wentWords\(res\)\}\`/);
+  assert.match(read('docs/explain/notify-routing.md'), /\*\*Customer emails\*\*[\s\S]*waits its turn and goes by itself, sign-in codes first/);
+  assert.match(read('docs/explain/broadcast.md'), /goes out at a steady pace, after every email that is one person's/);
+  assert.match(read('docs/explain/needs-attention.md'), /only wait their turn are shown without an email/);
 });

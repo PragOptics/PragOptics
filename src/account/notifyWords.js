@@ -94,17 +94,31 @@ export function notifyCell(t, e) {
   return t && t.notify ? 'None' : 'Not read yet';
 }
 
+/** The tile of the platform's own emails that wait now: null is a line that could not be read, and undefined a server without one. */
+function lineTile(line, statCard) {
+  if (line === undefined) return '';
+  const tile = (n, hint, tone) => statCard(n, 'Platform email waiting', hint, tone);
+  if (!line) return tile('?', 'Could not be read just now.', '');
+  const n = Number(line.waiting) || 0, codes = Number(line.codes) || 0, since = timeWords(line.oldestAt);
+  if (!n) return tile(0, 'One that cannot go right away waits here and goes by itself, sign-in codes first.', '');
+  if (n === 1) return tile(1, `${codes ? 'A sign-in code, since' : 'Since'} ${since}. It goes by itself.`, 'amber');
+  const first = !codes ? '' : codes === 1 ? '1 is a sign-in code, which goes first. ' : `${codes.toLocaleString('en-US')} are sign-in codes, which go first. `;
+  return tile(`${n.toLocaleString('en-US')}${line.more ? ' or more' : ''}`, `${first}The oldest since ${since}. They go by themselves.`, 'amber');
+}
+
 /**
  * The Overview's card of the mail tenants, for the platform owner: what each one sent in its last 24 hours against its stop
  * (Microsoft counts a tenant over a sliding 24 hours, not a calendar day), where it sends from and its state, and the
- * mailbox the platform sent from before. On dev (`d.dev`) it is what dev itself sends from Platform mail. A Notify sends from each Free owner's own mailbox and shows how many it holds;
+ * mailbox the platform sent from before. On dev (`d.dev`) it is what dev itself sends from Platform mail. Both say how many
+ * of the platform's own emails wait in its line (`d.line`, PO-0181). A Notify sends from each Free owner's own mailbox and shows how many it holds;
  * Platform mail sends from its one no-reply mailbox. statCard escapes what it is given; `e` escapes the rest.
  */
 export function mailTenantsCardHtml(d, { statCard, e }) {
   const list = Array.isArray(d && d.tenants) ? d.tenants : [];
+  const waits = lineTile(d && d.line, statCard), grid = (tiles) => (tiles ? `<div class="adm-stat-grid">${tiles}</div>` : '');
   if (d && d.dev) {
     const cards = list.map(f => statCard(f.last24 == null ? '?' : `${f.last24} of ${f.stop}`, `${f.name}: last 24 hours`, `Sending from ${f.sender}, up to ${f.minute} a minute.`, '')).join('');
-    return `<div class="adm-card"><h3 class="adm-card-h">Platform mail on dev</h3><p class="adm-note">Dev sends its email from the same address as live, on a count of its own. It has no Notify, and nothing stands behind Platform mail here: an email it cannot send is an error, and an item in Needs attention.</p>${cards ? `<div class="adm-stat-grid">${cards}</div>` : '<p class="adm-empty">Microsoft did not name the tenant dev sends from, so dev sends no email now.</p>'}</div>`;
+    return `<div class="adm-card"><h3 class="adm-card-h">Platform mail on dev</h3><p class="adm-note">Dev sends its email from the same address as live, on a count of its own. It has no Notify and no old mailbox behind it: an email that cannot go right away waits and goes by itself.</p>${cards ? '' : '<p class="adm-empty">Microsoft did not name the tenant dev sends from, so dev sends no email now.</p>'}${grid(cards + waits)}</div>`;
   }
   const old = (d && d.old) || {};
   const head = '<h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-note">The Microsoft tenants the platform owns that send email. Notify sends Free accounts\' notices to their owners, each from the owner\'s own mailbox; Platform mail sends the platform\'s own email. Each sends only once the platform has verified its SPF, DKIM and DMARC, and stops at 90% of Microsoft\'s limit for its age over any 24 hours. DNSSEC on pragoptics.com holds no mail: if the registry shows it off, Needs attention says so, and closes that by itself once it is on. Needs attention also says when to create the next.</p>';
@@ -112,7 +126,7 @@ export function mailTenantsCardHtml(d, { statCard, e }) {
   const oldLine = old.retiredAt
     ? `<p class="adm-note">The mailbox the platform sent from before, ${was} in the Bridges Industrial tenant, was retired on ${e(dayWords(old.retiredAt))}; the platform never sends from it.</p>`
     : old.lastUsedAt ? `<p class="adm-note">${was}, the mailbox the platform sent from before, last sent on ${e(timeWords(old.lastUsedAt))}.</p>` : '';
-  if (!list.length) return `<div class="adm-card">${head}<p class="adm-empty">None yet. Create Notify from its item in Needs attention when it appears; until then nothing is emailed to Free owners, and the platform's own email goes from ${was} as it always has.</p>${oldLine}</div>`;
+  if (!list.length) return `<div class="adm-card">${head}<p class="adm-empty">None yet. Create Notify from its item in Needs attention when it appears; until then nothing is emailed to Free owners, and the platform's own email goes from ${was} as it always has.</p>${grid(waits)}${oldLine}</div>`;
   const cards = list.map(f => {
     const share = Number(f.share) || 0, full = Number(f.fullLimit) || 0;
     const limit = share < 1 ? `at ${Math.round(share * 100)}% of its ${full.toLocaleString('en-US')} limit while it is new` : `at its full limit of ${full.toLocaleString('en-US')}`;
@@ -123,7 +137,7 @@ export function mailTenantsCardHtml(d, { statCard, e }) {
     const hint = f.ready ? `Sending from ${from}, ${limit}.` : `Not sending yet: ${f.state}. ${from}, ${limit}.`;
     return statCard(f.last24 == null ? '?' : `${f.last24} of ${f.stop}`, `${f.name}: last 24 hours`, hint, f.ready ? '' : 'amber');
   }).join('');
-  return `<div class="adm-card">${head}<div class="adm-stat-grid">${cards}</div>${oldLine}</div>`;
+  return `<div class="adm-card">${head}${grid(cards + waits)}${oldLine}</div>`;
 }
 
 /**

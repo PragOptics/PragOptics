@@ -105,9 +105,27 @@ test('on dev the card is what dev itself sends from Platform mail: no Notify to 
   const dev = mailTenantsCardHtml({ dev: true, tenants: [{ kind: 'platform', n: 1, name: 'Platform mail', sender: 'no-reply@mail.pragoptics.com', stop: 100, minute: 10, last24: 7, ready: true }], old: {} }, { statCard, e });
   assert.match(dev, /<h3 class="adm-card-h">Platform mail on dev<\/h3>/);
   assert.match(dev, /\[7 of 100\|Platform mail: last 24 hours\|Sending from no-reply@mail\.pragoptics\.com, up to 10 a minute\.\|\]/);
-  assert.match(dev, /It has no Notify, and nothing stands behind Platform mail here/);
+  assert.match(dev, /It has no Notify and no old mailbox behind it: an email that cannot go right away waits and goes by itself\./);
+  assert.doesNotMatch(dev, /is an error/, 'an email that cannot go waits now');
   assert.doesNotMatch(dev, /Create|no-reply@pragoptics\.com|as it always has|None yet/);
   assert.match(mailTenantsCardHtml({ dev: true, tenants: [], old: {} }, { statCard, e }), /dev sends no email now/);
+});
+
+test("a tile of its own says how many platform emails wait, on live and on dev, also with no tenant to send from; one not read says so, and a server without the line has no tile", () => {
+  const statCard = (v, l, h, tone) => `[${v}|${l}|${h}|${tone || ''}]`, at = '2026-12-24T23:02:00.000Z', since = 'December 24, 2026 at 5:02 PM Central';
+  const one = [{ kind: 'platform', n: 1, name: 'Platform mail', sender: 'x', ready: true }];
+  for (const dev of [false, true]) for (const tenants of [one, []]) {
+    const card = (line) => mailTenantsCardHtml({ dev, tenants, old: {}, line }, { statCard, e });
+    const has = (line, tile) => assert.ok(card(line).includes(`<div class="adm-stat-grid">${tenants.length ? '[' : tile}`) && card(line).includes(tile), `${tile}\n${card(line)}`);
+    has({ waiting: 0, codes: 0, more: false, oldestAt: '' }, '[0|Platform email waiting|One that cannot go right away waits here and goes by itself, sign-in codes first.|]');
+    has({ waiting: 1, codes: 0, oldestAt: at }, `[1|Platform email waiting|Since ${since}. It goes by itself.|amber]`);
+    has({ waiting: 1, codes: 1, oldestAt: at }, `[1|Platform email waiting|A sign-in code, since ${since}. It goes by itself.|amber]`);
+    has({ waiting: 1200, codes: 2, oldestAt: at }, `[1,200|Platform email waiting|2 are sign-in codes, which go first. The oldest since ${since}. They go by themselves.|amber]`);
+    has({ waiting: 5000, codes: 1, more: true, oldestAt: at }, `[5,000 or more|Platform email waiting|1 is a sign-in code, which goes first. The oldest since ${since}. They go by themselves.|amber]`);
+    has({ waiting: 3, codes: 0, oldestAt: at }, `[3|Platform email waiting|The oldest since ${since}. They go by themselves.|amber]`);
+    has(null, '[?|Platform email waiting|Could not be read just now.|]');
+    assert.doesNotMatch(card(undefined), /email waiting/);
+  }
 });
 
 test('the Licensing tab: a domain that is not ready for mail says what it waits on and lists any record to add, each with Copy, and Check; a seat waiting for a domain says so', () => {
