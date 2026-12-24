@@ -1,8 +1,8 @@
 // src/account/customerEmails.js
 //
 // SEND ANY CUSTOMER EMAIL TO YOURSELF (2026-12-24, Cameron: "test it in full. that way there were no issues or surprises",
-// "i dont have the activity to hit all cases"). A card on the operator's Notifications desk with a button for every email the
-// platform sends a customer. A press sends that email, with made-up details, to the person who pressed it and to nobody else
+// "i dont have the activity to hit all cases"). A card on the operator's Notifications desk with a button for one email of every
+// design the platform sends a customer. A press sends that email, with made-up details, to the person who pressed it and to nobody else
 // (functions/adminNotifications.js, POST /admin/notifications/test { email }; the emails are auth/emailSamples.js), and the
 // line under the buttons says which mailer carried it, or why it did not go.
 //
