@@ -7,7 +7,7 @@
 // formats and tags are the panel's own and arrive in `h`; the icon buttons are the panel's one copy in cards.js.
 
 import { esc } from '../ui/words.js';
-import { recordListHtml, listFilter } from './recordList.js';
+import { recordListHtml, listFilter, rowsDrawn } from './recordList.js';
 import { iconBtn, ico } from './cards.js';
 
 const dash = '<span class="adm-muted">—</span>';
@@ -58,13 +58,93 @@ export function myOrdersHtml({ orders, view = '', h } = {}) {
   });
 }
 
-/* ---------- Team: the roster's groups ---------- */
+/* ---------- Team: the people, and the invites sent ---------- */
 
+/** The Team section's two lists, by name, for the panel's list controls (listControls.js). */
+export const MEMBERS_LIST = 'team-members', INVITES_LIST = 'team-invites';
+const tagOf = s => `<span class="acct-tag ${s.tone}">${esc(s.word)}</span>`;
+/** Where a person stands on the team, said once: their group, their tag, the card's count. The service turns away a suspended person and nobody else on the team (resolveTenantContext). */
+export function memberStanding(m) {
+  return String(m?.status || '').toUpperCase() === 'SUSPENDED' ? { state: 'suspended', word: 'suspended', tone: 'is-pending' } : { state: 'active', word: 'active', tone: 'is-verified' };
+}
 /** A team's people by standing: those who can work, then those suspended; a group with nobody is left out. */
 export function memberGroups(members) {
   const list = Array.isArray(members) ? members : [];
-  const suspended = m => String(m?.status || '').toUpperCase() === 'SUSPENDED';
-  return [{ key: 'active', heading: 'Active', rows: list.filter(m => !suspended(m)) }, { key: 'suspended', heading: 'Suspended', rows: list.filter(suspended) }].filter(g => g.rows.length);
+  return [['active', 'Active'], ['suspended', 'Suspended']].map(([key, heading]) => ({ key, heading, rows: list.filter(m => memberStanding(m).state === key) })).filter(g => g.rows.length);
+}
+/** The filter the people stand on: everyone, until one of the two states is chosen; with nobody suspended there is nothing to choose. */
+function memberFilter(groups, filter = '') {
+  const asked = filter || listFilter(MEMBERS_LIST, 'all');
+  return groups.some(g => g.key === 'suspended') && groups.some(g => g.key === asked) ? asked : 'all';
+}
+/** The people in view under the filter as it stands, in the order they are drawn: a press on one who is not in view is answered elsewhere. */
+export function membersShown(members, filter = '') {
+  const groups = memberGroups(members), chosen = memberFilter(groups, filter);
+  return groups.filter(g => chosen === 'all' || g.key === chosen).flatMap(g => rowsDrawn(MEMBERS_LIST, g));
+}
+/**
+ * rows: the people of GET v1/tenant/members in the order they are shown. h is the Team section's own: note(m) the quieter words
+ * beside a person (text), role(m) their role or the picker that changes it (already escaped), allowance(m) (text), the icons a
+ * person may press on them (none: '', and a group where nobody has one has no actions column), and under.
+ */
+export function membersListHtml({ rows, filter = '', view = '', h } = {}) {
+  const list = Array.isArray(rows) ? rows : [], groups = memberGroups(list), chosen = memberFilter(groups, filter);
+  return recordListHtml({
+    name: MEMBERS_LIST, noun: 'people', view,
+    filters: groups.some(g => g.key === 'suspended') ? [...groups.map(g => ({ value: g.key, text: g.heading, count: g.rows.length })), { value: 'all', text: 'All', count: list.length }] : null, filter: chosen,
+    columns: [
+      { head: 'Person', card: false, clip: true, tip: m => m.email, cell: m => `<span class="ev-label-main">${esc(m.email)}</span>${sub(h.note(m))}` },
+      { head: 'Role', cell: h.role },
+      { head: 'Status', card: false, cell: m => `${tagOf(memberStanding(m))}${m.seat ? '' : sub('no seat')}` },
+      { head: 'Seat', table: false, cell: m => (m.seat ? 'Has a seat' : 'No seat') },
+      { head: 'Allowance', cls: 'ev-label-fill', cell: m => esc(h.allowance(m)) }
+    ],
+    groups: groups.filter(g => chosen === 'all' || g.key === chosen).map(g => withIcons(g, h.actions)),
+    title: m => `${esc(m.email)}${h.note(m) ? ` <span class="adm-muted">(${esc(h.note(m))})</span>` : ''}`, marks: m => tagOf(memberStanding(m)), under: h.under
+  });
+}
+
+const INVITE_WORDS = { PENDING: ['pending', 'pending', 'is-pending'], ACCEPTED: ['past', 'accepted', 'is-verified'], EXPIRED: ['past', 'expired', 'is-quiet'], REVOKED: ['past', 'withdrawn', 'is-quiet'] };
+/** Where an invite stands (the service's inviteState): waiting for the person, or over and how. A status this page does not know is never shown as waiting. */
+export function inviteStanding(i) {
+  const s = String(i?.status || '').toUpperCase(), [state, word, tone] = INVITE_WORDS[s] || ['past', s.toLowerCase() || 'closed', 'is-quiet'];
+  return { state, word, tone };
+}
+export function inviteGroups(invites) {
+  const list = Array.isArray(invites) ? invites : [];
+  return [['pending', 'Pending', 'No invite is waiting.'], ['past', 'Past', 'No past invites.']].map(([key, heading, empty]) => ({ key, heading, empty, rows: list.filter(i => inviteStanding(i).state === key) }));
+}
+function inviteFilter(groups, filter = '') {
+  const asked = filter || listFilter(INVITES_LIST, 'pending');
+  return groups[1].rows.length && ['pending', 'past', 'all'].includes(asked) ? asked : 'pending';
+}
+/** The invites in view under the filter as it stands, in the order they are drawn. */
+export function invitesShown(invites, filter = '') {
+  const groups = inviteGroups(invites), chosen = inviteFilter(groups, filter);
+  return groups.filter(g => chosen === 'all' || g.key === chosen).flatMap(g => rowsDrawn(INVITES_LIST, g));
+}
+/**
+ * rows: the invites of GET v1/tenant/members (an owner or admin gets them), newest first. The list opens on the ones that are
+ * waiting; the filter is there once one is past. h: { fmtDate, role(i) (text), actions(i), under(i) }.
+ */
+export function invitesListHtml({ rows, filter = '', view = '', h } = {}) {
+  const list = Array.isArray(rows) ? rows : [], groups = inviteGroups(list), chosen = inviteFilter(groups, filter);
+  if (!list.length) return '<p class="acct-empty">No invites sent yet.</p>';
+  const past = i => inviteStanding(i).state === 'past';
+  return recordListHtml({
+    name: INVITES_LIST, noun: 'invites', view,
+    filters: groups[1].rows.length ? [...groups.map(g => ({ value: g.key, text: g.heading, count: g.rows.length })), { value: 'all', text: 'All', count: list.length }] : null, filter: chosen,
+    columns: [
+      { head: 'Invited', card: false, clip: true, tip: i => i.email, cell: i => `<span class="ev-label-main">${esc(i.email)}</span>` },
+      { head: 'Role', cell: i => `<span class="acct-tag">${esc(h.role(i))}</span>` },
+      { head: 'Status', card: false, cell: i => tagOf(inviteStanding(i)) },
+      { head: 'Sent', cls: 'adm-muted', cell: i => (i.createdAt ? esc(h.fmtDate(i.createdAt)) : dash) },
+      // the day its link stops working: of no use on one that was accepted or withdrawn before it
+      { head: 'Expires', cls: 'ev-label-fill', cell: i => (i.expiresAt && ['pending', 'expired'].includes(inviteStanding(i).word) ? esc(h.fmtDate(i.expiresAt)) : dash) }
+    ],
+    groups: groups.filter(g => chosen === 'all' || g.key === chosen).map(g => withIcons(g, h.actions)),
+    title: i => esc(i.email), marks: i => tagOf(inviteStanding(i)), under: h.under, rowCls: i => (past(i) ? 'ev-muted-row' : '')
+  });
 }
 
 /* ---------- Environment: API keys ---------- */
@@ -179,7 +259,7 @@ const licenseGroupsShown = (groups, chosen) => groups.filter(g => chosen === 'al
 /** The licenses in view under the filter as it stands: a press on one that is not in view is answered at the top of the card. */
 export function licensesShown(rows, stateOf, filter = '') {
   const groups = licenseGroups(rows, stateOf);
-  return licenseGroupsShown(groups, licenseFilter(groups, filter)).flatMap(g => g.rows);
+  return licenseGroupsShown(groups, licenseFilter(groups, filter)).flatMap(g => rowsDrawn(LICENSES_LIST, g));
 }
 /**
  * rows: the bought licenses of GET /environment/licensing, at least one. h is the page's own: name(l), and for a license its
@@ -218,7 +298,7 @@ export function mailboxGroups(rows, stateOf) {
 }
 function mailboxFilter(filter = '') { const asked = filter || listFilter(MAILBOXES_LIST, 'all'); return MAILBOX_STATES.some(s => s[0] === asked) ? asked : 'all'; }
 /** The team seats in view under the filter as it stands: a press on one that is not in view is answered at the top of the card. */
-export function mailboxesShown(rows, stateOf, filter = '') { const chosen = mailboxFilter(filter); return (Array.isArray(rows) ? rows : []).filter(s => chosen === 'all' || stateOf(s) === chosen); }
+export function mailboxesShown(rows, stateOf, filter = '') { const chosen = mailboxFilter(filter); return mailboxGroups(rows, stateOf).filter(g => chosen === 'all' || g.key === chosen).flatMap(g => rowsDrawn(MAILBOXES_LIST, g)); }
 /**
  * rows: the team seats of GET /environment/licensing, at least one, the person looking first. h: person(s) and its quieter
  * line, status, box (the address, or why there is none yet) and licenses (all already escaped), the icon a person may press

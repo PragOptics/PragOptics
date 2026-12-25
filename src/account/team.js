@@ -20,9 +20,9 @@ import { tierName, tierBadge } from '../components/tierCopy.js';
 import { explainLink } from '../components/explainer.js';
 import { cardHtml, iconBtn, leadBtn, ico, armed, busy, hold, stateLead, copyButton, initCards } from './cards.js';
 import { accountSelection } from '../runtime/accountContext.js';
-import { recordListHtml } from './recordList.js';   // the Tenants desk and the Team roster are drawn with the panel's shared list (2026-12-07)
-import { watchList } from './listControls.js';
-import { memberGroups } from './customerLists.js';
+import { recordListHtml, listView } from './recordList.js';   // the Tenants desk and the team's two lists are drawn with the panel's shared list (2026-12-07; 2026-12-24)
+import { watchList, keepSideways, keepKeyboard, keepTyped, showAsked, showSaid, sameControl, litWhileOpen, focusFirst } from './listControls.js';
+import { MEMBERS_LIST, INVITES_LIST, membersListHtml, membersShown, memberStanding, invitesListHtml, invitesShown, inviteStanding } from './customerLists.js';
 import { tenantBandwidthCell, tenantBandwidthLine, bandwidthResetButton, bandwidthResetDone } from './platformLists.js';   // the Tenants desk's bandwidth and its reset (2026-12-07)
 
 const TENANT_URL = `${PRAG_API_BASE}/tenant`;
@@ -162,12 +162,16 @@ const LATER_SCOPES = new Set([]);
 // scopesSaveError: { key, team, text, seen } for a save that failed, kept until the owner has seen it on that team.
 // acting: { sel, word, status } while a Team request other than a switch is out (one change at a time).
 const tm = {
-  teamId: '', view: null, members: [], invites: [], roles: ['admin', 'developer', 'member', 'viewer'], audit: [], lastInvite: null, editing: null, renaming: false,
+  teamId: '', view: null, members: [], invites: [], roles: ['admin', 'developer', 'member', 'viewer'], audit: [], lastInvite: null,
   scopes: null, scopesFor: '', scopesState: '', scopesError: '', scopesBusy: '', scopesTarget: false, scopesSaved: '', scopesSaveError: null,
   acting: null,
-  // licensing L5d (2026-09-24): a change that ends someone's seat asks first, in words, in a row under them (or under the
-  // team's head for Leave): { kind: 'viewer' | 'remove' | 'leave', userId, email }
-  confirm: null
+  // what a press opened, one thing at a time on the tab: { what: 'cap' | 'suspend' | 'remove' | 'viewer' | 'withdraw', id: the
+  // person or the invite whose row it stands under, own } or { what: 'rename' | 'leave', id: '' } under the team's name.
+  // A change that ends someone's seat asks there first, in words (licensing L5d, 2026-09-24)
+  open: null,
+  // what the last press did, or why it was refused, said where the person pressed (2026-12-24): { card: 'team' | 'members' |
+  // 'invites', id, beside, text, bad }; beside is the row next to it, for a row that is gone by the time the answer comes
+  said: null
 };
 try { tm.teamId = sessionStorage.getItem(TEAM_KEY) || ''; } catch { /* fine */ }
 
@@ -194,10 +198,6 @@ function gb(bytes) {
   return `${g >= 10 ? Math.round(g) : Math.round(g * 10) / 10} GB`;
 }
 function gbToBytes(g) { const v = Number(g); return Number.isFinite(v) && v > 0 ? Math.round(v * 1024 ** 3) : ''; }
-function statusTag(s) {
-  const st = String(s || 'ACTIVE').toUpperCase();
-  return `<span class="acct-tag ${st === 'ACTIVE' ? 'is-verified' : 'is-pending'}">${D.escapeHtml(st.toLowerCase())}</span>`;
-}
 /**
  * The roles this person may invite into or move someone into (decision 25, 2026-09-24): the owner every one; an admin
  * developer and member only, since making an admin or a viewer is the owner's. The server answers it with the member
@@ -226,7 +226,10 @@ export async function renderTeam(main, deps) {
   // (runtime/bootstrap.js captureAccountReturn), and Environment and Licensing read it on every call. The copy read at
   // load would show the old team here. Storage that refuses keeps the one in memory.
   try { tm.teamId = sessionStorage.getItem(TEAM_KEY) || ''; } catch { /* the one in memory */ }
-  tm.editing = null; tm.renaming = false; tm.scopesSaved = '';
+  tm.scopesSaved = '';
+  if (!tm.acting) tm.open = null;
+  // an answer that has been on the page goes; one that came while the person was away waits for them
+  if (tm.said?.shown) tm.said = null;
   // a failed permission save the owner has already seen goes; one that failed while they were away waits for them
   if (tm.scopesSaveError?.seen) tm.scopesSaveError = null;
   main.innerHTML = `
@@ -264,7 +267,7 @@ async function loadTeam({ keepScopes = false } = {}) {
   try {
     const view = await fetchView();
     tm.view = view;
-    if (!view.tenant) { host.innerHTML = emptyHtml(view); applyLocks(); return; }
+    if (!view.tenant) { delete host.dataset.team; host.innerHTML = `${saidOnTop('team')}${emptyHtml(view)}`; applyLocks(); return; }
     // What each role can do: read by a member and above (the route's own floor); a viewer never gets the card.
     const readsScopes = (ROLE_RANK[view.membership?.role] || 0) >= ROLE_RANK.member;
     if (!readsScopes) { tm.scopes = null; tm.scopesFor = ''; tm.scopesState = ''; tm.scopesError = ''; }
@@ -289,7 +292,13 @@ async function loadTeam({ keepScopes = false } = {}) {
     tm.audit = audit?.events || [];
     paint();
   } catch (ex) {
-    host.innerHTML = '';
+    // a read that got no answer leaves a team that is already on the page as it was drawn, and says so
+    if (host.dataset.team && !ex?.sessionInvalidated && !(ex?.status >= 400 && ex?.status < 500)) {
+      D.showError('tmError', 'The team could not be read again, so what is below may be out of date. Reload the page to see it as it is now.');
+      return;
+    }
+    // refused (left, removed, suspended), or never read: nothing of the team stays on the page
+    delete host.dataset.team; host.innerHTML = ''; tm.view = null;
     if (ex?.status === 404 && !ex?.data?.needsTenant) {
       host.innerHTML = `<p class="acct-empty">The team routes are not on this lane yet. Deploy the backend that carries them, then reload.</p>`;
       return;
@@ -304,8 +313,10 @@ async function loadTeam({ keepScopes = false } = {}) {
 function paint() {
   const host = document.getElementById('tmBody');
   if (!host || !tm.view?.tenant) return;
-  const v = tm.view;
-  host.innerHTML = `
+  const v = tm.view, team = v.tenant.environmentId;
+  if (tm.said) tm.said.at = saidPlace(tm.said);
+  const draw = () => {
+    host.innerHTML = `
     ${switcherHtml(v)}
     ${summaryHtml(v)}
     ${v.canReadTeam ? membersHtml(v) : viewerNoteHtml()}
@@ -313,8 +324,69 @@ function paint() {
     ${v.canManage ? inviteHtml(v) : ''}
     ${v.canManage ? activityHtml() : ''}
   `;
-  // a change still out (this paint may be a return to the tab while it is) keeps its control turning and the rest waiting
-  applyLocks();
+    // a change still out (this paint may be a return to the tab while it is) keeps its control turning and the rest waiting
+    applyLocks();
+  };
+  // the same team drawn again: its lists stay where they were scrolled sideways, the keyboard where it was, and what is half
+  // typed (an address to invite, a cap, a name) stays typed. Another team starts clean.
+  if (host.dataset.team === team) keepSideways(host, () => keepKeyboard(host, () => keepTyped(host, draw)));
+  else { host.dataset.team = team; draw(); }
+  // the picker names the team that is drawn, also after a pick this account may not open
+  const picker = document.getElementById('tmSwitch');
+  if (picker) picker.value = tm.teamId || team;
+  // an answer is brought into view the first time it is on the page: its row can have moved to another group, and one whose row
+  // is not drawn is said at the top of the card
+  if (tm.said && !tm.said.shown) {
+    tm.said.shown = true;
+    showSaid(host.querySelector('[data-said]'));
+  }
+}
+
+/* ---------- what a press opened, and what it did (2026-12-24) ----------
+ * As in Licensing: an icon in a list opens its question or its form on a line under its row, one at a time on the tab, and
+ * stays lit while that is open; what the press did, or why it was refused, is said on the same line, not at the top of the
+ * page. The team's own name and Leave open under the name the same way. */
+function isOpen(what, id = '') { return tm.open?.what === what && tm.open.id === id; }
+function openLine(what, id, control) {
+  if (isOpen(what, id)) { closeLine(); return; }
+  tm.open = { what, id, own: sameControl(control) }; tm.said = null;
+  paint();
+  const host = document.getElementById('tmBody');
+  showAsked(host);
+  // the keyboard lands in a form's field, in a question on the answer that changes nothing
+  focusFirst(host, ['.is-asking input', '.is-asking [data-team-action="line-close"]', tm.open?.own]);
+}
+function closeLine() {
+  const own = tm.open?.own;
+  tm.open = null; paint();
+  focusFirst(document.getElementById('tmBody'), [own]);
+}
+/** An icon that opens a line, drawn as open while it is. */
+function opener(what, id, action, icon, label, attrs = '', cls = '') { return litWhileOpen(isOpen(what, id), iconBtn({ team: action }, icon, label, attrs, cls)); }
+/** A question with its two answers: the one that does it, and the one that changes nothing. `html` is already escaped. */
+function askHtml(html, yes, no) {
+  return `<div class="ev-conn-needs">${html}</div><span class="act-row is-asking">${yes}${leadBtn({ team: 'line-close' }, 'x', no)}</span>`;
+}
+/** The rows of a card's list that are in view now, by id, in the order they are drawn. */
+function shownIds(card) {
+  return card === 'members' ? membersShown(people()).map(m => m.userId) : card === 'invites' ? invitesShown(tm.invites).map(i => i.inviteId) : [];
+}
+/** The row next to this one in the table: where the answer stands when the row itself is gone (a person removed, an invite withdrawn). On cards there is no such place. */
+function besideOf(card, id) {
+  if (!id || listView(card === 'members' ? MEMBERS_LIST : INVITES_LIST) === 'cards') return '';
+  const ids = shownIds(card), at = ids.indexOf(id);
+  return at < 0 ? '' : ids[at - 1] || ids[at + 1] || '';
+}
+/** The row an answer stands under, '' for the top of its card. */
+function saidPlace(s) { const ids = shownIds(s.card); return [s.id, s.beside].find(x => x && ids.includes(x)) || ''; }
+function saidHtml() { const s = tm.said; return `<p data-said class="${s.bad ? 'acct-error' : 'acct-card-note ev-note'}" role="${s.bad ? 'alert' : 'status'}">${D.escapeHtml(s.text)}</p>`; }
+function saidUnder(card, id) { return tm.said?.card === card && tm.said.at && tm.said.at === id ? saidHtml() : ''; }
+function saidOnTop(card) { return tm.said?.card === card && !tm.said.at ? saidHtml() : ''; }
+/** Something wrong with what was typed, said where it was typed; nothing is sent, and the keyboard goes to the field. */
+function refuse(card, id, text, fieldId) {
+  tm.said = { card, id, text, bad: true };
+  paint();
+  document.getElementById(fieldId)?.focus();
 }
 
 function emptyHtml(view) {
@@ -378,16 +450,10 @@ function summaryHtml(v) {
         </div>
         <div class="tm-summary-actions act-row">
           ${isOwner ? (() => { const tip = ['partner', 'super'].includes(t.tier) ? 'Add seats on Billing, per seat per month' : 'More seats come with Partner and Super, on Billing'; return `<button class="btn btn-sm btn-ico" type="button" data-acct-section="subscription" aria-label="${e(tip)}" data-tip="${e(tip)}">${ico('userPlus')}</button>`; })() : ''}
-          ${isOwner ? iconBtn({ team: 'rename' }, 'edit', name ? 'Rename the team' : 'Name the team') : iconBtn({ team: 'leave' }, 'logOut', 'Leave this team', '', 'is-risky')}
+          ${isOwner ? opener('rename', '', 'rename', 'edit', name ? 'Rename the team' : 'Name the team') : opener('leave', '', 'leave', 'logOut', 'Leave this team', '', 'is-risky')}
         </div>
       </div>
-      ${tm.confirm?.kind === 'leave' && !isOwner ? leaveConfirmHtml(t, me) : ''}
-      <div class="tm-rename ${tm.renaming ? '' : 'hidden'}" id="tmRename">
-        <div class="acct-add-row tm-inline-edit">
-          <input class="acct-input" type="text" id="tmNameInput" maxlength="80" value="${e(name)}" placeholder="Team name" autocomplete="organization" aria-label="Team name" />
-          <span class="act-row">${iconBtn({ team: 'rename-save' }, 'check', 'Save the name', '', 'btn-primary')}${iconBtn({ team: 'rename-cancel' }, 'x', 'Cancel')}</span>
-        </div>
-      </div>
+      ${isOwner && isOpen('rename') ? renameHtml(name) : ''}${!isOwner && isOpen('leave') ? leaveHtml(t, me) : ''}${saidOnTop('team')}
       <div class="tm-seats">
         <div class="tm-bar" role="img" aria-label="${e(`${s.used || 0} of ${limit} seats used`)}">
           <span class="tm-bar-used" style="width:${usedPct}%"></span><span class="tm-bar-pending" style="width:${pendPct}%"></span>
@@ -409,34 +475,23 @@ function summaryHtml(v) {
  * three asks first in words, and sends nothing until its own button is pressed.
  */
 const MAIL_KEPT = 'Once a mailbox ends, Microsoft keeps its mail for 30 days, then deletes it.';
-function seatEndsHtml(m) {
-  const e = D.escapeHtml, viewer = tm.confirm?.kind === 'viewer';
-  // a viewer holds no seat, so removing one ends no mailbox and no license (the server's isSeatRole, the row's m.seat)
-  const text = viewer
-    ? `Move ${m.email} to viewer? A viewer has no seat, so the included mailbox and any license given to them end with the seat. ${MAIL_KEPT}`
-    : m.seat
-      ? `Remove ${m.email} from the team? Their seat ends, and with it their included mailbox and any license given to them. ${MAIL_KEPT}`
-      : `Remove ${m.email} from the team? They hold no seat, so nothing else changes.`;
-  const who = `data-user="${e(m.userId)}" data-email="${e(m.email)}"`;
-  return `
-    <div class="tm-confirm-row" role="group" aria-label="${e(viewer ? `Move ${m.email} to viewer` : `Remove ${m.email} from the team`)}">
-      <p class="acct-card-note">${e(text)}</p>
-      <span class="act-row">
-        ${viewer ? leadBtn({ team: 'confirm-viewer' }, 'userMinus', 'Move to viewer', who, 'is-danger') : leadBtn({ team: 'confirm-remove' }, 'userMinus', 'Remove from the team', who, 'is-danger')}
-        ${leadBtn({ team: 'confirm-cancel' }, 'undo', viewer ? 'Keep the role' : 'Keep them')}
-      </span>
-    </div>`;
-}
-function leaveConfirmHtml(t, me = {}) {
+function leaveHtml(t, me = {}) {
   const e = D.escapeHtml, name = t.organizationName || 'this team';
   const seated = me.role !== 'viewer' && me.seat !== false;
   return `
     <div class="tm-confirm-row" role="group" aria-label="${e(`Leave ${name}`)}">
       <p class="acct-card-note">${e(seated ? `Leave ${name}? Your seat ends, and with it your included mailbox and any license given to you. ${MAIL_KEPT}` : `Leave ${name}?`)}</p>
-      <span class="act-row">
+      <span class="act-row is-asking">
         ${leadBtn({ team: 'confirm-leave' }, 'logOut', 'Leave the team', '', 'is-danger')}
-        ${leadBtn({ team: 'confirm-cancel' }, 'undo', 'Stay')}
+        ${leadBtn({ team: 'line-close' }, 'undo', 'Stay')}
       </span>
+    </div>`;
+}
+function renameHtml(name) {
+  return `
+    <div class="tm-rename acct-add-row tm-inline-edit is-asking">
+      <input class="acct-input" type="text" id="tmNameInput" maxlength="80" value="${D.escapeHtml(name)}" placeholder="Team name" autocomplete="organization" aria-label="Team name" />
+      <span class="act-row">${iconBtn({ team: 'rename-save' }, 'check', 'Save the name', '', 'btn-primary')}${iconBtn({ team: 'line-close' }, 'x', 'Cancel')}</span>
     </div>`;
 }
 
@@ -452,85 +507,116 @@ function allowanceText(m) {
   return parts.length ? parts.join(', ') : 'Plan limit';
 }
 
-function membersHtml(v) {
+/* ---------- the people (2026-12-24: the panel's one list, customerLists.js membersListHtml) ---------- */
+
+/** The team's people in the order they are listed: the highest role first, then by address. */
+function people() {
+  return [...tm.members].sort((a, b) => (ROLE_RANK[b.role] || 0) - (ROLE_RANK[a.role] || 0) || String(a.email).localeCompare(String(b.email)));
+}
+function isMe(m) { return m.userId === tm.view?.membership?.userId; }
+/** May the person looking change this one: never themselves or the owner, and an admin only the roles below admin. */
+function mayChange(m) { return !!tm.view?.canManage && !isMe(m) && canActOn(tm.view.membership?.role, m.role); }
+/** A suspension the owner made is the owner's to end, by restoring or by removing: the service refuses both to an admin. */
+function ownersToEnd(m) { return !!m.suspendedByOwner && tm.view?.membership?.role !== 'owner'; }
+/** The working copies a person has open in the work area in view (item 8, 2026-12-06). */
+function workOf(m) { return (tm.work || []).filter(w => w.userId === m.userId); }
+
+/** Their role: the picker for whoever may change it, else its tag. A pick that is being saved shows what was picked. */
+function roleHtml(m) {
   const e = D.escapeHtml;
-  const me = v.membership || {};
-  const manage = v.canManage;
-  const ceiling = v.tenant.limits || {};
-  const rows = [...tm.members].sort((a, b) => (ROLE_RANK[b.role] || 0) - (ROLE_RANK[a.role] || 0) || String(a.email).localeCompare(String(b.email)));
-  const rowHtml = (m) => {
-    const self = m.userId === me.userId;
-    const act = manage && !self && canActOn(me.role, m.role);
-    const give = assignableFor(me.role);
-    const choices = tm.roles.filter(r => give.includes(r) || r === m.role);
-    const roleCell = act
-      ? `<select class="adm-select tm-role" data-team-role="${e(m.userId)}" aria-label="Role for ${e(m.email)}">
-           ${choices.map(r => `<option value="${e(r)}" ${r === m.role ? 'selected' : ''}${give.includes(r) ? '' : ' disabled'}>${e(cap(r))}</option>`).join('')}
-         </select>`
-      : `<span class="acct-tag ${m.role === 'owner' ? 'is-primary' : ''}">${e(cap(m.role))}</span>`;
-    const suspended = String(m.status).toUpperCase() === 'SUSPENDED';
-    const theirs = Array.isArray(tm.work) ? tm.work.filter(w => w.userId === m.userId) : [];
-    const working = theirs.length ? `<span class="tm-working adm-muted">Working on ${theirs.slice(0, 3).map(w => `${e(w.name || w.projectId)} <span class="tm-working-when">(${w.baseVersion ? `from version ${e(String(w.baseVersion))}` : 'not saved yet'}, ${e(D.fmtDate(w.updatedAt))})</span>`).join('; ')}${theirs.length > 3 ? ` and ${theirs.length - 3} more` : ''}, in their own copy</span>` : '';
-    return `
-      <tr>
-        <td class="cell-ellip" data-th="Person" title="${e(m.email)}">${working ? '<span class="tm-person">' : ''}${e(m.email)}${self ? ' <span class="adm-muted">(you)</span>' : ''}${isPlatformOwner() && m.isAgent ? ' <span class="acct-tag is-verified">agent</span>' : ''}${working ? `${working}</span>` : ''}</td>
-        <td class="cell-tight" data-th="Role">${roleCell}</td>
-        <td class="cell-tight" data-th="Status">${statusTag(m.status)}${m.seat ? '' : ' <span class="adm-muted">no seat</span>'}</td>
-        <td class="cell-tight" data-th="Allowance"><span class="tm-allow">${e(allowanceText(m))}</span></td>
-        <td class="cell-tight tm-actions ev-actions-cell" data-th="">${act ? `<span class="act-row">
-          ${m.role !== 'owner' ? iconBtn({ team: 'allow-edit' }, 'sliders', `Cap ${m.email} under the plan`, `data-user="${e(m.userId)}"`) : ''}
-          ${suspended
-            ? (m.suspendedByOwner && me.role !== 'owner'
-              ? `<span class="adm-muted">Only the owner restores</span>`
-              : iconBtn({ team: 'restore' }, 'play', `Restore ${m.email}`, `data-user="${e(m.userId)}" data-email="${e(m.email)}"`))
-            : iconBtn({ team: 'suspend' }, 'pause', `Suspend ${m.email}: they stay on the team but cannot use it until restored`, `data-user="${e(m.userId)}" data-email="${e(m.email)}"`, 'is-risky')}
-          ${isPlatformOwner() && m.role !== 'owner'
-            ? iconBtn({ team: m.isAgent ? 'agent-off' : 'agent-on' }, m.isAgent ? 'x' : 'badge', m.isAgent ? `Remove the agent role from ${m.email}` : `Make ${m.email} an agent`, `data-user="${e(m.userId)}" data-email="${e(m.email)}"`, m.isAgent ? 'is-on' : '')
-            : ''}
-          ${iconBtn({ team: 'remove' }, 'userMinus', `Remove ${m.email} from the team`, `data-user="${e(m.userId)}" data-email="${e(m.email)}"`, 'is-risky')}
-        </span>` : ''}</td>
-      </tr>
-      ${tm.editing === m.userId ? `
-      <tr class="tm-edit"><td colspan="5">
-        <div class="tm-edit-row">
-          <label class="tm-field"><span class="acct-label">API calls per month</span>
-            <input class="acct-input" type="number" id="tmAllowCalls" min="1" step="1" max="${e(String(ceiling.apiCalls || ''))}" value="${e(String(m.allowance?.apiCalls || ''))}" placeholder="${e(num(ceiling.apiCalls))}" /></label>
-          <label class="tm-field"><span class="acct-label">Storage, GB</span>
-            <input class="acct-input" type="number" id="tmAllowGb" min="0.1" step="0.1" value="${e(m.allowance?.storageBytes ? String(Math.round(m.allowance.storageBytes / 1024 ** 3 * 10) / 10) : '')}" placeholder="${e(gb(ceiling.storageBytes).replace(' GB', ''))}" /></label>
-          <span class="act-row tm-edit-acts">
-            ${iconBtn({ team: 'allow-save' }, 'check', 'Save the cap', `data-user="${e(m.userId)}"`, 'btn-primary')}
-            ${iconBtn({ team: 'allow-clear' }, 'undo', 'Back to the plan limit', `data-user="${e(m.userId)}"`)}
-            ${iconBtn({ team: 'allow-cancel' }, 'x', 'Cancel')}
-          </span>
-        </div>
-        <p class="acct-card-note tm-edit-note">A cap sits under the plan: up to ${e(num(ceiling.apiCalls))} calls and ${e(gb(ceiling.storageBytes))}. Blank means the plan limit.</p>
-      </td></tr>` : ''}
-      ${tm.confirm && tm.confirm.userId === m.userId && tm.confirm.kind !== 'leave' ? `<tr class="tm-edit"><td colspan="5">${seatEndsHtml(m)}</td></tr>` : ''}`;
-  };
-  const busy = Array.isArray(tm.work) ? new Set(tm.work.map(w => w.userId)).size : 0;
-  return cardHtml({ key: 'team:members', icon: 'users', title: 'Members', summary: e(`${rows.length} ${rows.length === 1 ? 'person' : 'people'}${busy ? `, ${busy} working in ${tm.workLane === 'sandbox' ? 'Sandbox' : 'Live'}` : ''}`), open: true, body: `
-      <div class="ev-labels tm-list">${memberGroups(rows).map(g => `
-        <section class="ev-label-group" aria-label="${e(g.heading)}"><h5>${e(g.heading)} <span>${g.rows.length}</span></h5>
-          <div class="adm-table-scroll ev-label-scroll">
-            <table class="adm-table adm-table--wrap tm-table">
-              <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Allowance</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>
-              <tbody>${g.rows.map(rowHtml).join('')}</tbody>
-            </table>
-          </div>
-        </section>`).join('')}</div>
-      ${manage ? `<p class="acct-card-note ev-dom-door">Change a role from the list, cap a member under the plan, suspend or remove. The owner is never changed here.${me.role === 'owner' ? '' : ' Only the owner makes someone an admin or a viewer, and changes, suspends or removes an admin.'}</p>` : ''}` });
+  if (!mayChange(m)) return `<span class="acct-tag ${m.role === 'owner' ? 'is-primary' : ''}">${e(cap(m.role))}</span>`;
+  const give = assignableFor(tm.view.membership?.role), role = tm.acting?.role?.userId === m.userId ? tm.acting.role.to : m.role;
+  return `<select class="adm-select tm-role" data-team-role="${e(m.userId)}" aria-label="Role for ${e(m.email)}">${tm.roles.filter(r => give.includes(r) || r === m.role).map(r => `<option value="${e(r)}"${r === role ? ' selected' : ''}${give.includes(r) ? '' : ' disabled'}>${e(cap(r))}</option>`).join('')}</select>`;
+}
+/** What may be done with a person: cap them, suspend or restore them, the agent role (the platform owner), remove them. Each that asks or needs a number opens under the row. */
+function memberIcons(m) {
+  if (!mayChange(m)) return '';
+  const e = D.escapeHtml, who = `data-user="${e(m.userId)}" data-email="${e(m.email)}"`, suspended = memberStanding(m).state === 'suspended';
+  return [
+    opener('cap', m.userId, 'allow-edit', 'sliders', `Cap ${m.email} under the plan`, who),
+    ownersToEnd(m) ? '' : suspended ? iconBtn({ team: 'restore' }, 'play', `Restore ${m.email}`, who) : opener('suspend', m.userId, 'suspend', 'pause', `Suspend ${m.email}`, who, 'is-risky'),
+    isPlatformOwner() ? iconBtn({ team: m.isAgent ? 'agent-off' : 'agent-on' }, m.isAgent ? 'x' : 'badge', m.isAgent ? `Remove the agent role from ${m.email}` : `Make ${m.email} an agent`, who, m.isAgent ? 'is-on' : '') : '',
+    ownersToEnd(m) ? '' : opener('remove', m.userId, 'remove', 'userMinus', `Remove ${m.email} from the team`, who, 'is-risky')
+  ].join('');
+}
+/** What stands under a person: what they are working on, whose suspension it is, what an icon opened, and what the last press did. */
+function underMember(m) {
+  const e = D.escapeHtml, may = mayChange(m), who = `data-user="${e(m.userId)}" data-email="${e(m.email)}"`, name = `<strong>${e(m.email)}</strong>`, open = what => may && isOpen(what, m.userId);
+  return [
+    { kind: 'working', html: workingHtml(m) },
+    { kind: 'whose', html: may && ownersToEnd(m) ? '<div class="ev-conn-needs">The owner suspended them, so only the owner can restore or remove them.</div>' : '' },
+    { kind: 'cap', html: open('cap') ? capHtml(m, who) : '' },
+    { kind: 'suspend', html: open('suspend') ? askHtml(`Suspend ${name}? They stay on the team${m.seat ? ' and keep their seat' : ''}, but can't use it until they are restored.`, leadBtn({ team: 'confirm-suspend' }, 'pause', 'Suspend', who, 'is-danger'), 'Leave them as they are') : '' },
+    // a seat's included mailbox belongs to the seat (licensing L5d); a viewer holds no seat, so removing one ends no mailbox and no license
+    { kind: 'remove', html: open('remove') ? askHtml(`Remove ${name} from the team? ${m.seat ? `Their seat ends, and with it their included mailbox and any license given to them. ${MAIL_KEPT}` : 'They hold no seat, so nothing else changes.'}`, leadBtn({ team: 'confirm-remove' }, 'userMinus', 'Remove from the team', who, 'is-danger'), 'Keep them') : '' },
+    { kind: 'viewer', html: open('viewer') ? askHtml(`Move ${name} to viewer? A viewer has no seat, so the included mailbox and any license given to them end with the seat. ${MAIL_KEPT}`, leadBtn({ team: 'confirm-viewer' }, 'userMinus', 'Move to viewer', who, 'is-danger'), 'Keep the role') : '' },
+    { kind: 'note', html: saidUnder('members', m.userId) }
+  ];
+}
+function workingHtml(m) {
+  const e = D.escapeHtml, theirs = workOf(m);
+  if (!theirs.length) return '';
+  return `<p class="tm-working">Working on ${theirs.slice(0, 3).map(w => `<strong>${e(w.name || w.projectId)}</strong> (${w.baseVersion ? `from version ${e(String(w.baseVersion))}` : 'not saved yet'}, ${e(D.fmtDate(w.updatedAt))})`).join('; ')}${theirs.length > 3 ? ` and ${theirs.length - 3} more` : ''}, in their own copy.</p>`;
+}
+function capHtml(m, who) {
+  const e = D.escapeHtml, plan = tm.view?.tenant?.limits || {}, id = e(m.userId), has = m.allowance || {}, capped = !!(has.apiCalls || has.storageBytes);
+  return `
+    <div class="tm-cap is-asking" role="group" aria-label="${e(`Cap ${m.email} under the plan`)}">
+      <div class="tm-edit-row">
+        <label class="tm-field"><span class="acct-label">API calls a month</span>
+          <input class="acct-input" type="number" id="tmAllowCalls-${id}" min="1" step="1" max="${e(String(plan.apiCalls || ''))}" value="${e(String(has.apiCalls || ''))}" placeholder="${e(num(plan.apiCalls))}" /></label>
+        <label class="tm-field"><span class="acct-label">Storage, GB</span>
+          <input class="acct-input" type="number" id="tmAllowGb-${id}" min="0.1" step="0.1" value="${e(has.storageBytes ? String(Math.round(has.storageBytes / 1024 ** 3 * 10) / 10) : '')}" placeholder="${e(gb(plan.storageBytes).replace(' GB', ''))}" /></label>
+        <span class="act-row tm-edit-acts">${leadBtn({ team: 'allow-save' }, 'check', 'Save the cap', who, 'btn-primary')}${capped ? leadBtn({ team: 'allow-clear' }, 'undo', 'Back to the plan limit', who) : ''}${leadBtn({ team: 'line-close' }, 'x', 'Cancel')}</span>
+      </div>
+      <p class="tm-edit-note">A cap sits under the plan: up to ${e(num(plan.apiCalls))} calls a month and ${e(gb(plan.storageBytes))}. Blank means the plan limit.</p>
+    </div>`;
+}
+/** Why a cap as typed cannot be saved, in words, with the field it is about; null when it can. The service refuses these by its fields' internal names, and a storage of 0 used to be sent as blank: the whole plan. */
+function capProblem(userId) {
+  const plan = tm.view?.tenant?.limits || {}, calls = document.getElementById(`tmAllowCalls-${userId}`), storage = document.getElementById(`tmAllowGb-${userId}`);
+  const typed = f => !!f?.validity?.badInput || !!String(f?.value ?? '').trim();
+  const n = Number(calls?.value), bytes = gbToBytes(storage?.value);
+  if (typed(calls) && (calls.validity?.badInput || !Number.isInteger(n) || n < 1 || n > Number(plan.apiCalls))) return { field: calls.id, text: `API calls a month: a whole number from 1 to ${num(plan.apiCalls)}, or blank for the plan limit.` };
+  if (typed(storage) && (storage.validity?.badInput || !bytes || bytes > Number(plan.storageBytes))) return { field: storage.id, text: `Storage: more than 0 and up to ${gb(plan.storageBytes)}, or blank for the plan limit.` };
+  return null;
+}
+function capWords(a) { return [a?.apiCalls ? `${num(a.apiCalls)} API calls a month` : '', a?.storageBytes ? gb(a.storageBytes) : ''].filter(Boolean).join(' and '); }
+
+function membersHtml(v) {
+  const e = D.escapeHtml, rows = people(), suspended = rows.filter(m => memberStanding(m).state === 'suspended').length, working = rows.filter(m => workOf(m).length).length;
+  const summary = [`${num(rows.length)} ${rows.length === 1 ? 'person' : 'people'}`, suspended ? `${num(suspended)} suspended` : '', working ? `${num(working)} working in ${tm.workLane === 'sandbox' ? 'Sandbox' : 'Live'}` : ''].filter(Boolean).join(', ');
+  return cardHtml({ key: 'team:members', icon: 'users', title: 'Members', summary: e(summary), open: true, body: `
+      ${saidOnTop('members')}
+      ${membersListHtml({ rows, h: { note: m => [isMe(m) ? 'you' : '', isPlatformOwner() && m.isAgent ? 'agent' : ''].filter(Boolean).join(' · '), role: roleHtml, allowance: allowanceText, actions: memberIcons, under: underMember } })}
+      ${v.canManage ? `<p class="acct-card-note ev-dom-door">Change a role from the list, cap a member under the plan, suspend or remove. The owner is never changed here.${v.membership?.role === 'owner' ? '' : ' Only the owner makes someone an admin or a viewer, and changes, suspends or removes an admin.'}</p>` : ''}` });
+}
+
+/* ---------- the invites ---------- */
+
+/** An admin withdraws only the invites an admin could send (tenantStore revokeInvite): the owner's are the owner's. */
+function mayWithdraw(i) { return inviteStanding(i).state === 'pending' && assignableFor(tm.view?.membership?.role).includes(i.role); }
+function inviteIcons(i) {
+  return mayWithdraw(i) ? opener('withdraw', i.inviteId, 'revoke', 'xCircle', `Withdraw the invite to ${i.email}`, `data-invite="${D.escapeHtml(i.inviteId)}" data-email="${D.escapeHtml(i.email)}"`, 'is-risky') : '';
+}
+function underInvite(i) {
+  const e = D.escapeHtml, waiting = inviteStanding(i).state === 'pending';
+  return [
+    { kind: 'whose', html: waiting && !mayWithdraw(i) ? '<div class="ev-conn-needs">Only the owner withdraws an invite for an admin or a viewer.</div>' : '' },
+    { kind: 'withdraw', html: mayWithdraw(i) && isOpen('withdraw', i.inviteId) ? askHtml(`Withdraw the invite to <strong>${e(i.email)}</strong>? Its link stops working${i.seat ? ', and the seat held for them is open again' : ''}.`, leadBtn({ team: 'confirm-withdraw' }, 'xCircle', 'Withdraw it', `data-invite="${e(i.inviteId)}" data-email="${e(i.email)}"`, 'is-danger'), 'Leave it') : '' },
+    { kind: 'note', html: saidUnder('invites', i.inviteId) }
+  ];
 }
 
 function inviteHtml(v) {
   const e = D.escapeHtml;
   const s = v.tenant.seats || {};
   const open = Math.max(0, Number(s.available) || 0);
-  const pending = tm.invites.filter(i => i.status === 'PENDING');
-  const recent = tm.invites.filter(i => i.status !== 'PENDING').slice(0, 5);
+  const pending = tm.invites.filter(i => inviteStanding(i).state === 'pending').length;
   const myRole = v.membership?.role || '';
   const give = assignableFor(myRole);
   const isOwner = myRole === 'owner';
-  return cardHtml({ key: 'team:invite', icon: 'userPlus', title: 'Invite someone', summary: e(open ? `${open} seat${open === 1 ? '' : 's'} open${pending.length ? ` · ${pending.length} pending` : ''}` : (pending.length ? `no seats open · ${pending.length} pending` : 'no seats open')), body: `
+  return cardHtml({ key: 'team:invite', icon: 'userPlus', title: 'Invite someone', summary: e(open ? `${open} seat${open === 1 ? '' : 's'} open${pending ? ` · ${pending} pending` : ''}` : (pending ? `no seats open · ${pending} pending` : 'no seats open')), body: `
     <section class="tm-invite-card">
       <p class="acct-card-note ev-note">They get an email with a one-time link that works for seven days, and they must sign in with the address you invite. ${open ? `${e(String(open))} seat${open === 1 ? '' : 's'} open.` : (isOwner ? 'No seats open: invite as a viewer, free a seat, or add seats.' : 'No seats open: free a seat, or ask the owner for more seats.')}${isOwner ? '' : ' Only the owner invites admins and viewers.'}</p>
       <div class="tm-invite-row">
@@ -540,22 +626,9 @@ function inviteHtml(v) {
         </select>
         ${leadBtn({ team: 'invite' }, 'send', 'Invite', '', 'btn-primary tm-invite-send')}
       </div>
-      <p class="acct-error" id="tmInviteError" hidden></p>
+      ${saidOnTop('invites')}
       ${tm.lastInvite ? inviteResultHtml(tm.lastInvite) : ''}
-      <h4 class="tm-sub-h">Pending</h4>
-      ${pending.length ? `
-        <ul class="tm-invites">
-          ${pending.map(i => `
-            <li>
-              <span class="tm-inv-who">${e(i.email)}</span>
-              <span class="acct-tag">${e(cap(i.role))}</span>
-              <span class="adm-muted tm-inv-when">expires ${e(D.fmtDate(i.expiresAt))}</span>
-              ${give.includes(i.role)
-                ? `<span class="act-row">${iconBtn({ team: 'revoke' }, 'xCircle', `Withdraw the invite to ${i.email}`, `data-invite="${e(i.inviteId)}" data-email="${e(i.email)}"`, 'is-risky')}</span>`
-                : `<span class="adm-muted">Only the owner withdraws it</span>`}
-            </li>`).join('')}
-        </ul>` : `<p class="acct-empty">No pending invites.</p>`}
-      ${recent.length ? `<p class="acct-card-note tm-recent">Recent: ${recent.map(i => `${e(i.email)} (${e(i.status.toLowerCase())})`).join(', ')}.</p>` : ''}
+      <div class="tm-invites">${invitesListHtml({ rows: tm.invites, h: { fmtDate: D.fmtDate, role: i => cap(i.role), actions: inviteIcons, under: underInvite } })}</div>
     </section>` });
 }
 
@@ -871,8 +944,8 @@ async function retryScopes() {
 
 /* ---------- actions ---------- */
 
-async function post(path, payload, errorId = 'tmError') {
-  D.showError(errorId, '');
+async function post(path, payload) {
+  D.showError('tmError', '');
   return D.apiFetch(url(path), { method: 'POST', body: body(payload) });
 }
 
@@ -882,15 +955,14 @@ async function post(path, payload, errorId = 'tmError') {
  * refresh and spins, and its word (on an icon button, its tip and its label for screen readers) says what it is
  * doing; a role picker gets a turning "Saving…" beside it. Every other control that sends a request, and the team
  * picker, is disabled with the tip "Wait for the change being saved". The line under the heading says it in words,
- * for a phone that has no hover. When the answer comes the team is read again and painted, or, for an invite that
- * failed, the button comes back as it was with the reason under it. */
-const REQUEST_ACTIONS = new Set(['rename-save', 'leave', 'invite', 'revoke', 'suspend', 'restore', 'remove', 'allow-clear', 'allow-save', 'confirm-leave', 'confirm-remove', 'confirm-viewer', 'agent-on', 'agent-off']);
+ * for a phone that has no hover. When the answer comes the team is read again and painted, and what the press did, or why
+ * it was refused, stands where it was made: under the row, under the team's name, or under the invite form. */
+const REQUEST_ACTIONS = new Set(['rename-save', 'invite', 'restore', 'allow-clear', 'allow-save', 'confirm-suspend', 'confirm-leave', 'confirm-remove', 'confirm-viewer', 'confirm-withdraw', 'agent-on', 'agent-off']);
 /** The platform owner, the only one who grants or removes the agent role (also gated on the backend). */
 function isPlatformOwner() { try { return D.cachedPing?.()?.user?.isOwner === true; } catch { return false; } }
 const WAIT_TIP = 'Wait for the change being saved';
 
 function teamBusy() { return !!(tm.acting || tm.scopesBusy); }
-function emailOf(userId) { return tm.members.find(m => m.userId === userId)?.email || 'this person'; }
 /** A selector that finds the same control again after the tab is painted anew. */
 function selectorOf(el) {
   if (!el) return '';
@@ -942,22 +1014,27 @@ function applyLocks() {
 
 /**
  * Send one Team change and read the team again. `el` is the control that sent it and `word` what it says while the
- * request is out ("Removing…"); `status` is the sentence under the heading. The server's sentences on a refusal are
- * written for the team manager (seats, the ladder, a bad address) and win over the generic wording.
+ * request is out ("Removing…"); `status` is the sentence under the heading. fn answers what to say once it is done: it is
+ * said on `card`, under the row `id` ('' for the top of the card), and so is a refusal. The server's sentences on a refusal
+ * are written for the team manager (seats, the ladder, a bad address) and win over the generic wording.
  */
-async function act(fn, { errorId = 'tmError', fallback = 'That change did not go through.', el = null, word = 'Saving…', status = '' } = {}) {
+async function act(fn, { card = 'members', id = '', el = null, word = 'Saving…', status = '', role = null, fallback = 'That change did not go through.' } = {}) {
   if (teamBusy()) return;
-  tm.acting = { sel: selectorOf(el), word, status: status || word };
-  applyLocks(); paintScopes();
-  try { await fn(); await loadTeam({ keepScopes: true }); }
-  catch (ex) {
-    const msg = ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, fallback));
-    if (errorId === 'tmInviteError') { D.showError(errorId, msg); }
-    else { await loadTeam({ keepScopes: true }); D.showError(errorId, msg); }
-  } finally {
-    tm.acting = null;
-    applyLocks(); paintScopes();
+  const from = tm.open, beside = besideOf(card, id);
+  tm.said = null;
+  tm.acting = { sel: selectorOf(el), word, status: status || word, role };
+  paint();
+  let said = null;
+  try {
+    const text = await fn();
+    if (text) said = { card, id, beside, text };
+    if (tm.open === from) tm.open = null;   // the line it was sent from closes; one opened meanwhile stays
+  } catch (ex) {
+    const text = ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, fallback));
+    if (text) said = { card, id, beside, text, bad: true };
   }
+  try { tm.said = said; await loadTeam({ keepScopes: true }); }
+  finally { tm.acting = null; if (tm.view?.tenant) paint(); else applyLocks(); }
 }
 
 /** The invite link to the clipboard (cards.js copyButton); where the browser refuses, its field is selected for the keyboard. */
@@ -973,69 +1050,75 @@ function copyLink(btn) {
 const TEAM_ACTIONS = {
   scope: (btn) => saveScope(btn),
   'scopes-retry': () => retryScopes(),
-  rename: () => { tm.renaming = true; document.getElementById('tmRename')?.classList.remove('hidden'); document.getElementById('tmNameInput')?.focus(); },
-  'rename-cancel': () => { tm.renaming = false; document.getElementById('tmRename')?.classList.add('hidden'); },
+  // an icon opens its line (a second press closes it); line-close is Cancel, Stay, Keep them: nothing changes
+  rename: (btn) => openLine('rename', '', btn),
+  leave: (btn) => openLine('leave', '', btn),
+  suspend: (btn, { userId }) => openLine('suspend', userId, btn),
+  remove: (btn, { userId }) => openLine('remove', userId, btn),
+  'allow-edit': (btn, { userId }) => openLine('cap', userId, btn),
+  revoke: (btn) => openLine('withdraw', btn.dataset.invite || '', btn),
+  'line-close': () => closeLine(),
   'rename-save': (btn) => {
     const name = (document.getElementById('tmNameInput')?.value || '').trim();
-    return act(async () => { await post(`${TENANT_URL}/rename`, { organizationName: name }); tm.renaming = false; },
-      { el: btn, word: 'Saving the name…', status: 'Saving the team name…' });
+    return act(async () => { const r = await post(`${TENANT_URL}/rename`, { organizationName: name }); return `The team is named ${r?.organizationName || name}.`; },
+      { card: 'team', el: btn, word: 'Saving the name…', status: 'Saving the team name…' });
   },
-  // licensing L5d: Leave, Remove and a move to viewer end a seat and its mailbox, so each opens its question first
-  leave: () => { tm.confirm = { kind: 'leave' }; paint(); document.querySelector('[data-team-action="confirm-leave"]')?.focus(); },
-  'confirm-cancel': () => { tm.confirm = null; paint(); },
   'confirm-leave': (btn) => {
-    const name = tm.view?.tenant?.organizationName || 'this team';
-    return act(async () => { await post(`${TENANT_URL}/leave`, {}); tm.confirm = null; tm.teamId = ''; remember(); },
-      { el: btn, word: 'Leaving…', status: `Leaving ${name}…` });
+    const name = tm.view?.tenant?.organizationName || 'the team';
+    return act(async () => { await post(`${TENANT_URL}/leave`, {}); tm.teamId = ''; tm.lastInvite = null; remember(); return `You left ${name}.`; },
+      { card: 'team', el: btn, word: 'Leaving…', status: `Leaving ${name}…` });
   },
-  'confirm-remove': (btn, { userId, who }) => act(async () => { await post(`${TENANT_URL}/members/remove`, { userId }); tm.confirm = null; },
-    { el: btn, word: 'Removing…', status: `Removing ${who} from the team…` }),
-  'confirm-viewer': (btn, { userId, who }) => act(async () => { await post(`${TENANT_URL}/members/patch`, { userId, role: 'viewer' }); tm.confirm = null; },
-    { el: btn, word: 'Moving…', status: `Changing the role of ${who} to Viewer…` }),
-  invite: (btn) => {
-    const email = (document.getElementById('tmInviteEmail')?.value || '').trim();
-    const role = document.getElementById('tmInviteRole')?.value || 'member';
-    if (!email) { D.showError('tmInviteError', 'Enter an email address.'); return; }
-    return act(async () => {
-      const res = await post(`${TENANT_URL}/invites`, { email, role }, 'tmInviteError');
-      tm.lastInvite = res;
-    }, { errorId: 'tmInviteError', fallback: 'The invite could not be sent.', el: btn, word: 'Sending…', status: `Sending the invite to ${email}…` });
+  'confirm-suspend': (btn, { userId, who }) => act(async () => { await post(`${TENANT_URL}/members/patch`, { userId, status: 'SUSPENDED' }); return `${who} is suspended: they can't use the team until they are restored.`; },
+    { id: userId, el: btn, word: 'Suspending…', status: `Suspending ${who}…` }),
+  restore: (btn, { userId, who }) => act(async () => { await post(`${TENANT_URL}/members/patch`, { userId, status: 'ACTIVE' }); return `${who} can use the team again.`; },
+    { id: userId, el: btn, word: 'Restoring…', status: `Restoring ${who}…` }),
+  'confirm-remove': (btn, { userId, who }) => {
+    const seat = tm.members.find(m => m.userId === userId)?.seat;
+    return act(async () => { await post(`${TENANT_URL}/members/remove`, { userId }); return `${who} is removed from the team.${seat ? ' Their seat is open.' : ''}`; },
+      { id: userId, el: btn, word: 'Removing…', status: `Removing ${who} from the team…` });
   },
-  'copy-link': (btn) => copyLink(btn),
-  revoke: (btn, { who }) => {
-    if (!armed(btn, 'Withdraw?')) return;
-    return act(async () => { await post(`${TENANT_URL}/invites/revoke`, { inviteId: btn.dataset.invite }); if (tm.lastInvite?.invite?.inviteId === btn.dataset.invite) tm.lastInvite = null; },
-      { el: btn, word: 'Withdrawing…', status: `Withdrawing the invite to ${who}…` });
-  },
-  suspend: (btn, { userId, who }) => {
-    if (!armed(btn, 'Suspend?', { keep: 'Leave them as they are' })) return;
-    return act(() => post(`${TENANT_URL}/members/patch`, { userId, status: 'SUSPENDED' }),
-      { el: btn, word: 'Suspending…', status: `Suspending ${who}…` });
-  },
-  restore: (btn, { userId, who }) => act(() => post(`${TENANT_URL}/members/patch`, { userId, status: 'ACTIVE' }),
-    { el: btn, word: 'Restoring…', status: `Restoring ${who}…` }),
+  'confirm-viewer': (btn, { userId, who }) => act(async () => { await post(`${TENANT_URL}/members/patch`, { userId, role: 'viewer' }); return `${who} is a Viewer now. Their seat is open.`; },
+    { id: userId, el: btn, word: 'Moving…', status: `Changing the role of ${who} to Viewer…` }),
   // the platform owner grants or removes the agent role from the team (the admin users patch, owner-gated on the backend)
-  'agent-on': (btn, { userId, who }) => act(async () => { await D.grantAgent(userId, who, true); },
-    { el: btn, word: 'Making agent…', status: `Making ${who} an agent…` }),
-  'agent-off': (btn, { userId, who }) => act(async () => { await D.grantAgent(userId, who, false); },
-    { el: btn, word: 'Removing…', status: `Removing the agent role from ${who}…` }),
-  remove: (btn, { userId, who }) => {
-    tm.confirm = { kind: 'remove', userId, email: who }; tm.editing = null; paint();
-    document.querySelector(`[data-team-action="confirm-remove"][data-user="${CSS.escape(userId)}"]`)?.focus();
-  },
-  'allow-edit': (btn, { userId }) => { tm.editing = userId; paint(); document.getElementById('tmAllowCalls')?.focus(); },
-  'allow-cancel': () => { tm.editing = null; paint(); },
-  'allow-clear': (btn, { userId }) => act(async () => { await post(`${TENANT_URL}/members/patch`, { userId, allowance: {} }); tm.editing = null; },
-    { el: btn, word: 'Clearing the cap…', status: `Putting ${emailOf(userId)} back on the plan limit…` }),
-  'allow-save': (btn, { userId }) => {
-    const calls = (document.getElementById('tmAllowCalls')?.value || '').trim();
-    const gbv = (document.getElementById('tmAllowGb')?.value || '').trim();
+  'agent-on': (btn, { userId, who }) => act(async () => { await D.grantAgent(userId, who, true); return `${who} is an agent now.`; },
+    { id: userId, el: btn, word: 'Making agent…', status: `Making ${who} an agent…` }),
+  'agent-off': (btn, { userId, who }) => act(async () => { await D.grantAgent(userId, who, false); return `${who} is no longer an agent.`; },
+    { id: userId, el: btn, word: 'Removing…', status: `Removing the agent role from ${who}…` }),
+  'allow-clear': (btn, { userId, who }) => act(async () => { await post(`${TENANT_URL}/members/patch`, { userId, allowance: {} }); return `${who} is back on the plan limit.`; },
+    { id: userId, el: btn, word: 'Clearing the cap…', status: `Putting ${who} back on the plan limit…` }),
+  'allow-save': (btn, { userId, who }) => {
+    const wrong = capProblem(userId);
+    if (wrong) { refuse('members', userId, wrong.text, wrong.field); return; }
+    const calls = (document.getElementById(`tmAllowCalls-${userId}`)?.value || '').trim(), storage = (document.getElementById(`tmAllowGb-${userId}`)?.value || '').trim();
     const allowance = {};
     if (calls) allowance.apiCalls = Number(calls);
-    if (gbv) allowance.storageBytes = gbToBytes(gbv);
-    return act(async () => { await post(`${TENANT_URL}/members/patch`, { userId, allowance }); tm.editing = null; },
-      { el: btn, word: 'Saving the cap…', status: `Saving the cap for ${emailOf(userId)}…` });
-  }
+    if (storage) allowance.storageBytes = gbToBytes(storage);
+    return act(async () => {
+      // the cap that is said is the one the service answers with
+      const r = await post(`${TENANT_URL}/members/patch`, { userId, allowance }), now = capWords(r?.member?.allowance || allowance);
+      return now ? `${who} is capped at ${now}.` : `${who} is on the plan limit.`;
+    }, { id: userId, el: btn, word: 'Saving the cap…', status: `Saving the cap for ${who}…` });
+  },
+  invite: (btn) => {
+    const box = document.getElementById('tmInviteEmail'), email = (box?.value || '').trim();
+    const role = document.getElementById('tmInviteRole')?.value || 'member';
+    if (!email) { refuse('invites', '', 'Enter an email address.', 'tmInviteEmail'); return; }
+    return act(async () => {
+      tm.lastInvite = await post(`${TENANT_URL}/invites`, { email, role });
+      // sent: the form is empty for the next one, unless another address is already typed
+      const now = document.getElementById('tmInviteEmail'), picked = document.getElementById('tmInviteRole');
+      if (now && now.value.trim() === email) { now.value = ''; if (picked) picked.value = 'member'; }
+    }, { card: 'invites', fallback: 'The invite could not be sent.', el: btn, word: 'Sending…', status: `Sending the invite to ${email}…` });
+  },
+  'confirm-withdraw': (btn, { who }) => {
+    const inviteId = btn.dataset.invite || '';
+    return act(async () => {
+      await post(`${TENANT_URL}/invites/revoke`, { inviteId });
+      if (tm.lastInvite?.invite?.inviteId === inviteId) tm.lastInvite = null;
+      return `The invite to ${who} is withdrawn: its link no longer works.`;
+    }, { card: 'invites', id: inviteId, el: btn, word: 'Withdrawing…', status: `Withdrawing the invite to ${who}…` });
+  },
+  'copy-link': (btn) => copyLink(btn)
 };
 
 /* The Tenants desk's row actions (operators): Repair, and the community standards (2026-09-24), the operator's window for
@@ -1059,6 +1142,8 @@ export function bindTeamActions(deps) {
   if (bindTeamActions._bound) return;
   bindTeamActions._bound = true;
   D = D || deps;
+  // a press on a list's filter, or on List or Cards, draws the team again with what is typed and what is open as it was
+  watchList(MEMBERS_LIST, paint); watchList(INVITES_LIST, paint);
 
   document.addEventListener('click', (e) => {
     const tb = e.target.closest('[data-tenant-action]');
@@ -1083,7 +1168,7 @@ export function bindTeamActions(deps) {
       // the picker is disabled while a change is out; should a change still arrive, the team in view stays
       if (teamBusy()) { e.target.value = tm.teamId || tm.view?.tenant?.environmentId || e.target.value; return; }
       tm.teamId = e.target.value || '';
-      tm.lastInvite = null; tm.editing = null; tm.scopesSaved = ''; tm.confirm = null;
+      tm.lastInvite = null; tm.open = null; tm.said = null; tm.scopesSaved = '';
       if (tm.scopesSaveError?.seen) tm.scopesSaveError = null;
       remember();
       // the picker waits for the team it names, saying so (the tab paints the team anew on the answer)
@@ -1093,26 +1178,24 @@ export function bindTeamActions(deps) {
     }
     const sel = e.target.closest?.('[data-team-role]');
     if (sel) {
-      const userId = sel.dataset.teamRole;
-      const role = sel.value;
-      const was = sel.querySelector('option[selected]')?.value || role;
-      if (teamBusy()) { sel.value = was; return; }
-      // licensing L5d: a seat role moved to viewer loses its seat and mailbox; the select goes back and the row asks first
-      if (role === 'viewer' && ['admin', 'developer', 'member'].includes(was)) {
-        sel.value = was;
-        tm.confirm = { kind: 'viewer', userId, email: emailOf(userId) }; tm.editing = null; paint();
-        document.querySelector(`[data-team-action="confirm-viewer"][data-user="${CSS.escape(userId)}"]`)?.focus();
-        return;
-      }
-      act(() => post(`${TENANT_URL}/members/patch`, { userId, role }),
-        { el: sel, word: 'Saving…', status: `Changing the role of ${emailOf(userId)} to ${cap(role)}…` });
+      const userId = sel.dataset.teamRole, to = sel.value, m = tm.members.find(x => x.userId === userId);
+      if (!m) return;
+      if (teamBusy()) { sel.value = m.role; return; }
+      if (to === m.role) return;
+      // licensing L5d: a seat role moved to viewer loses its seat and mailbox; the picker goes back and the row asks first
+      if (to === 'viewer') { if (isOpen('viewer', userId)) paint(); else openLine('viewer', userId, sel); return; }
+      act(async () => { const r = await post(`${TENANT_URL}/members/patch`, { userId, role: to }); return `${m.email} is ${A_ROLE[r?.member?.role] || A_ROLE[to]} now.`; },
+        { id: userId, el: sel, word: 'Saving…', status: `Changing the role of ${m.email} to ${cap(to)}…`, role: { userId, to } });
     }
   });
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
-    if (e.target.id === 'tmInviteEmail') { e.preventDefault(); document.querySelector('[data-team-action="invite"]')?.click(); }
-    if (e.target.id === 'tmNameInput') { e.preventDefault(); document.querySelector('[data-team-action="rename-save"]')?.click(); }
+    // Enter in a box presses its own button, once: a second one while the request is out does nothing (the button is disabled)
+    const press = a => { e.preventDefault(); document.querySelector(`#tmBody [data-team-action="${a}"]`)?.click(); };
+    if (e.target.id === 'tmInviteEmail') press('invite');
+    else if (e.target.id === 'tmNameInput') press('rename-save');
+    else if (e.target.matches?.('.tm-cap input')) press('allow-save');
   });
 }
 

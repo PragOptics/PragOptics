@@ -16,7 +16,7 @@
 
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { cardHtml as sharedCard, stateLead, stateIcon, waitingWord } from './cards.js';
-import { showAsked, showSaid } from './listControls.js';
+import { showAsked, showSaid, litWhileOpen, focusFirst } from './listControls.js';
 import { esc, countWord, money, cents, dayWord } from '../ui/words.js';
 // the platform's formatters (src/ui/words.js), handed on to the tab's modules from here as before
 export { countWord, money, cents, dayWord };
@@ -215,20 +215,17 @@ export function openUnderRow(what, id, btn) {
   const body = document.getElementById('licBody');
   showAsked(body);
   // the keyboard lands in what opened: in a question on the answer that changes nothing, in a form on its field, else on the icon
-  for (const at of ['.is-asking [data-lic-action="asking-no"]', '.is-asking input, .is-asking select', own]) { const el = body?.querySelector(at); if (el) { el.focus({ preventScroll: true }); return; } }
+  focusFirst(body, ['.is-asking [data-lic-action="asking-no"]', '.is-asking input, .is-asking select', own]);
 }
 /** What is open under a row goes away, and the keyboard is back on the icon that opened it. */
 export function closeUnderRow() {
   const own = lc.asking?.own;
   lc.asking = null; st.paint();
-  if (own) document.getElementById('licBody')?.querySelector(own)?.focus({ preventScroll: true });
+  focusFirst(document.getElementById('licBody'), [own]);
 }
 export function askedUnder(what, id) { return lc.asking?.what === what && lc.asking.id === id; }
-/** The icon that opens it (reqIcon's markup): while it is open it reads as pressed, and has no bubble (the pointer is on it, and a bubble covers what it opened). */
-export function openerIcon(what, id, html) {
-  const on = askedUnder(what, id), out = html.replace('<button class="', `<button aria-expanded="${on}" class="${on ? 'is-on ' : ''}`);
-  return on ? out.replace(/ data-tip="[^"]*"/, '') : out;
-}
+/** The icon that opens it, drawn as open while it is (listControls.js litWhileOpen). */
+export function openerIcon(what, id, html) { return litWhileOpen(askedUnder(what, id), html); }
 /** The next answer on the card `key` is said under the row `id` ('' for the top of the card); what was said before goes. */
 export function saidAtRow(key, id) { lc.saidAt[key] = id; lc.saidShown[key] = false; lc.notes[key] = null; lc.err[key] = ''; lc.links[key] = null; }
 /** After a paint: a row's answer that is on the page for the first time is brought into view (listControls.js showSaid). */

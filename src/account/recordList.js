@@ -44,6 +44,16 @@ const filterChosen = new Map();
 export function listFilter(name, fallback = '') { return filterChosen.has(name) ? filterChosen.get(name) : fallback; }
 export function rememberListFilter(name, value) { filterChosen.set(name, String(value ?? '')); }
 
+// A GROUP OF MORE THAN A HUNDRED ROWS OPENS ON ITS FIRST HUNDRED (2026-12-24). A press draws its list again, and with 2,000
+// people on a team that took 3.2 seconds, on every press. The heading and the filter still count every row, and "Show all"
+// under the group draws the rest, for this page. Only in a named list that runs its own controls, for a group with a key.
+export const FIRST_ROWS = 100;
+const allRows = new Set();   // "list group": the groups opened to every row
+export function toggleAllRows(name, key) { const g = `${name} ${key}`; if (!allRows.delete(g)) allRows.add(g); }
+/** The rows of a group that are drawn. A page that answers a press under its row looks for the row here, not in the whole group. */
+export function rowsDrawn(name, g) { return g.rows.length > FIRST_ROWS && !allRows.has(`${name} ${g.key}`) ? g.rows.slice(0, FIRST_ROWS) : g.rows; }
+const count = n => (Number(n) || 0).toLocaleString('en-US');
+
 /** 'ship-label-filter' is the Environment section's data-env-action; { la: 'case-filter' } is data-la-action (as iconBtn in cards.js). */
 function actionAttr(action) {
   const [attr, value] = typeof action === 'string' ? ['data-env-action', action] : Object.entries(action).map(([k, v]) => [`data-${k}-action`, v])[0];
@@ -63,7 +73,8 @@ const textOf = (v, row) => esc(typeof v === 'function' ? v(row) : v);
  * noun          the plural word for what is listed ("labels", "cases"): names the two control groups for a screen reader
  * filters       [{ value, text, count? }] with filter (the chosen value) and filterAction; a count is shown in brackets
  * view          'list' | 'cards', with viewAction; a list given no viewAction is a table only
- * groups        [{ key, heading, rows, empty, columns?, actions? }] drawn in order; a group with no rows says its empty line
+ * groups        [{ key, heading, rows, empty, columns?, actions? }] drawn in order; a group with no rows says its empty line,
+ *               and a long one opens on its first rows (FIRST_ROWS above)
  * columns       [{ head, cell(row), cls?, headCls?, tdCls?(row), card?, cardLabel?, cardCell?, clip?, tip?(row) }]: a table
  *               column unless table is false (a fact only the card has room for), and a fact on the card unless card
  *               is false (the column the card's title already shows); tdCls
@@ -88,20 +99,22 @@ export function recordListHtml({ name = '', noun = 'records', cls = '', rootAttr
   if (ownFilter && filters) { filterAction = { list: 'filter' }; filter = filter || listFilter(name, filters[0]?.value ?? ''); }
   const cards = view === 'cards' && !!viewAction;
   const filterHtml = filters && filterAction
-    ? `<div class="ev-label-filter" role="group" aria-label="Filter ${esc(noun)}">${filters.map(f => pick(filterAction, f.value, `${esc(f.text)}${f.count == null ? '' : ` (${Number(f.count) || 0})`}`, f.value === filter, ownFilter ? name : '')).join('')}</div>` : '';
+    ? `<div class="ev-label-filter" role="group" aria-label="Filter ${esc(noun)}">${filters.map(f => pick(filterAction, f.value, `${esc(f.text)}${f.count == null ? '' : ` (${count(f.count)})`}`, f.value === filter, ownFilter ? name : '')).join('')}</div>` : '';
   const viewHtml = viewAction
     ? `<div class="ev-label-view" role="group" aria-label="${esc(capital(noun))} view">${pick(viewAction, 'list', 'List', !cards, ownView ? name : '')}${pick(viewAction, 'cards', 'Cards', cards, ownView ? name : '')}</div>` : '';
   const controls = filterHtml || viewHtml ? `<div class="ev-label-controls">${filterHtml}${viewHtml}</div>` : '';
   const lines = row => (under ? under(row) || [] : []).filter(u => u && u.html);
   const own = (row, cls = '') => { const c = [cls, rowCls ? rowCls(row) : ''].filter(Boolean).join(' '), a = rowAttrs ? rowAttrs(row) : ''; return `${c ? ` class="${c}"` : ''}${a ? ` ${a}` : ''}`; };
   const group = g => {
-    const rows = g.rows || [], all = g.columns || columns, cols = all.filter(c => c.table !== false), acts = g.actions === undefined ? actions : g.actions;
+    const every = g.rows || [], long = ownView && !!g.key && every.length > FIRST_ROWS, rows = long ? rowsDrawn(name, g) : every, all = g.columns || columns, cols = all.filter(c => c.table !== false), acts = g.actions === undefined ? actions : g.actions;
     const label = g.heading ? ` aria-label="${esc(g.heading)}"` : '';
     if (!rows.length) return `<section class="ev-label-group"${label}>${g.heading ? `<h5>${esc(g.heading)}</h5>` : ''}<p class="acct-empty">${esc(g.empty || `No ${noun}.`)}</p></section>`;
     const content = cards
       ? `<div class="ev-label-cards">${rows.map(row => `<article${own(row, 'ev-label-card')}><div class="ev-label-card-head">${title ? `<strong>${title(row)}</strong>` : ''}${marks ? marks(row) : ''}</div><dl>${all.filter(c => c.card !== false).map(c => `<div><dt>${textOf(c.cardLabel || c.head, row)}</dt><dd>${(c.cardCell || c.cell)(row)}</dd></div>`).join('')}</dl>${lines(row).map(u => `<div class="ev-label-card-under" data-under="${esc(u.kind)}">${u.html}</div>`).join('')}${acts ? `<div class="ev-label-card-foot">${acts(row)}</div>` : ''}</article>`).join('')}</div>`
       : `<div class="adm-table-scroll ev-label-scroll"><table class="adm-table ev-label-table${tableCls ? ` ${esc(tableCls)}` : ''}"><thead><tr>${cols.map(c => `<th${c.headCls ? ` class="${c.headCls}"` : ''}>${esc(c.head)}</th>`).join('')}${acts ? '<th class="ev-actions-head"><span class="sr-only">Actions</span></th>' : ''}</tr></thead><tbody>${rows.map(row => `<tr${own(row)}>${cols.map(c => { const cls = [c.cls, c.tdCls ? c.tdCls(row) : '', c.clip ? 'ev-label-clip' : ''].filter(Boolean).join(' '); const tip = c.clip && c.tip ? String(c.tip(row) ?? '') : ''; return `<td${cls ? ` class="${cls}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}>${c.cell(row)}</td>`; }).join('')}${acts ? `<td class="ev-actions-cell">${acts(row)}</td>` : ''}</tr>${lines(row).map(u => `<tr class="ev-note-row" data-under="${esc(u.kind)}"><td colspan="${cols.length + (acts ? 1 : 0)}"><div class="ev-subrow">${u.html}</div></td></tr>`).join('')}`).join('')}</tbody></table></div>`;
-    return `<section class="ev-label-group"${label}>${g.heading ? `<h5>${esc(g.heading)} <span>${rows.length}</span></h5>` : ''}${content}</section>`;
+    const cut = rows.length < every.length;
+    const rest = long ? `<div class="ev-key-row"><button type="button" class="btn btn-sm" data-list-action="rows" data-list="${esc(name)}" data-value="${esc(g.key)}" aria-expanded="${!cut}">${cut ? `Show all ${count(every.length)}` : `Show the first ${count(FIRST_ROWS)}`}</button><span class="acct-card-note">${cut ? `The first ${count(rows.length)} are shown` : `All ${count(every.length)} are shown`}</span></div>` : '';
+    return `<section class="ev-label-group"${label}>${g.heading ? `<h5>${esc(g.heading)} <span>${count(every.length)}</span></h5>` : ''}${content}${rest}</section>`;
   };
   // a named list says its name on its root (a test, or a person reading the page's markup, finds the list by it)
   const named = name && viewAction ? ` data-list="${esc(name)}"` : '';

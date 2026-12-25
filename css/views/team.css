@@ -65,32 +65,34 @@
 .tm-limits dt { font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .tm-limits dd { margin: 0; font-weight: 700; color: var(--card-title); font-variant-numeric: tabular-nums; }
 
-.tm-table td { vertical-align: middle; }
+/* the people and the invites (2026-12-24) are the panel's one list (customerLists.js). What a person is working on, the cap
+   form, a question and what a press did stand on lines of their own under the row (environment.css .ev-subrow). */
 .tm-role { min-width: 132px; }
+/* the Builds desk's actions cell, until that table is the panel's list too */
 .tm-actions { white-space: nowrap; text-align: right; }
 .tm-actions .btn + .btn { margin-left: 8px; }   /* room between the row's icons on the wide table too (2026-09-29) */
 .tm-actions .act-row { flex-wrap: nowrap; justify-content: flex-end; }
-.tm-allow { font-variant-numeric: tabular-nums; }
-/* item 8 (2026-12-06): what a person is working on, under their address, for the owner and whoever oversees the team */
-.tm-person { display: flex; flex-direction: column; min-width: 0; }
-.tm-working { display: block; font-size: .8rem; line-height: 1.35; margin-top: 2px; max-width: var(--cell-cap, 26rem); overflow: hidden; text-overflow: ellipsis; }
-.tm-working-when { opacity: .8; }
-.tm-edit td { background: color-mix(in srgb, var(--brand-600) 5%, transparent); }
-/* the allowance editor: two labeled fields and the three icons on one line; stacked on a phone */
+/* item 8 (2026-12-06): what a person is working on, for the owner and whoever oversees the team */
+.tm-working { margin: 0; padding: 4px 0 0; font-size: .86em; line-height: 1.4; color: var(--muted); max-width: 90ch; overflow-wrap: anywhere; }
+.tm-working strong { font-weight: 600; color: var(--card-title, var(--ink)); }
+.ev-label-card-under > .tm-working { padding: 0; font-size: inherit; }
+/* the cap form: two labelled fields and its buttons on one line; they wrap where the line is short */
+.tm-cap { padding: 4px 0 10px; }
 .tm-edit-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
 .tm-field { display: grid; gap: 4px; flex: 0 1 170px; min-width: 0; }
 .tm-field .acct-label { margin: 0; font-size: .74rem; letter-spacing: .06em; color: var(--muted); }
 .tm-field .acct-input { width: 100%; }
 .tm-edit-acts { padding-bottom: 1px; }
-.tm-edit-note { margin: 8px 0 0; }
+.tm-edit-note { margin: 8px 0 0; font-size: .86em; color: var(--muted); max-width: 80ch; }
 /* a change that ends a seat asks first (licensing L5d): the question in words, then its two buttons; they wrap on a phone */
 .tm-confirm-row { display: grid; gap: 8px; margin-top: 10px; }
-.tm-edit .tm-confirm-row { margin-top: 0; }
 .tm-confirm-row .acct-card-note { margin: 0; }
 .tm-confirm-row .act-row { flex-wrap: wrap; gap: 8px; }
 /* an input with its icons (rename, the invite link): the field takes the room */
 .tm-inline-edit { display: flex; gap: 8px; align-items: center; }
 .tm-inline-edit .acct-input { flex: 1 1 auto; min-width: 0; }
+/* the two answers stay side by side on a phone: the box gives way */
+.tm-inline-edit > .act-row { flex: none; flex-wrap: nowrap; }
 
 /* the invite: address, role, Invite; on a phone the address takes the whole first line */
 .tm-invite-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; margin-top: 4px; }
@@ -106,13 +108,7 @@
 .tm-invite-result p { margin: 0 0 8px; font-size: .88rem; line-height: 1.5; }
 .tm-invite-result p b { color: var(--card-title); }
 .tm-link { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
-.tm-sub-h { margin: 18px 0 8px; font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
-.tm-invites { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.tm-invites li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--surface-3); font-size: .88rem; }
-.tm-invites li .act-row { margin-left: auto; }
-.tm-inv-when { font-size: .82rem; }
-.tm-inv-who { font-weight: 600; color: var(--card-title); flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tm-recent { margin: 10px 0 0; }
+.tm-invites { margin-top: 18px; }
 
 /* ---------- what each role can do (src/account/team.js scopesHtml, 2026-09-23) ----------
    One group per role (Admin, Developer, Member), one row per permission: its label with the

@@ -2,8 +2,9 @@
 //
 // THE CONTROLS OF A NAMED LIST, ANSWERED ONCE FOR THE WHOLE PANEL (2026-12-07). recordList.js draws a list; a list that
 // is given a name carries data-list-action on its filter and its List or Cards. One click listener here remembers the
-// choice (the view in the browser, the filter for this page) and redraws that list: in its own host element, or by the
-// painter its desk registered. A desk writes its columns and its rows; it writes no handler for these two controls.
+// choice (the view in the browser, the filter for this page, a long group opened to every row) and redraws that list: in its
+// own host element, or by the painter its desk registered. A desk writes its columns and its rows; it writes no handler for
+// these controls.
 //
 // Nothing here reads the platform: a press redraws rows the desk already holds.
 //
@@ -13,7 +14,7 @@
 // css/views/admin.css, "A TABLE SCROLLS SIDEWAYS").
 
 import { esc } from '../ui/words.js';
-import { rememberListView, rememberListFilter } from './recordList.js';
+import { rememberListView, rememberListFilter, toggleAllRows, FIRST_ROWS } from './recordList.js';
 
 const painters = new Map();   // list name -> () => void
 let bound = false;
@@ -27,10 +28,17 @@ function bind() {
     const name = btn.dataset.list || '', action = btn.dataset.listAction, value = btn.dataset.value || '';
     if (!painters.has(name)) return;
     e.preventDefault?.();
-    if (action === 'view') rememberListView(name, value); else if (action === 'filter') rememberListFilter(name, value); else return;
+    if (action === 'view') rememberListView(name, value); else if (action === 'filter') rememberListFilter(name, value); else if (action === 'rows') toggleAllRows(name, value); else return;
     painters.get(name)();
     // the pressed control was redrawn: the keyboard goes back to the same one
-    try { document.querySelector(`[data-list="${CSS.escape(name)}"][data-list-action="${CSS.escape(action)}"][data-value="${CSS.escape(value)}"]`)?.focus({ preventScroll: true }); } catch { /* focus is a courtesy */ }
+    try {
+      const again = document.querySelector(`[data-list="${CSS.escape(name)}"][data-list-action="${CSS.escape(action)}"][data-value="${CSS.escape(value)}"]`);
+      // a long list opened to every row goes on where the person is: the keyboard is on the first row that was not there, and
+      // the window stays. Folded again it is much shorter, and its control is brought back into view
+      const next = action === 'rows' && again?.getAttribute('aria-expanded') === 'true' ? [...again.closest('.ev-label-group').querySelectorAll('tbody > tr:not(.ev-note-row), .ev-label-card')][FIRST_ROWS]?.querySelector('button, select, input, a') : null;
+      (next || again)?.focus({ preventScroll: true });
+      if (action === 'rows' && !next) showSaid(again);
+    } catch { /* focus is a courtesy */ }
   });
 }
 
@@ -54,7 +62,7 @@ export function keepSideways(root, paint) {
 const keyboardAt = new WeakMap();   // a piece of the page -> the control its keyboard goes back to, while a request has that control disabled
 const isField = el => !!el?.matches?.('input, select, textarea');
 /** A selector for the same control in the next drawing: by its id, else by the data attributes it acts by. */
-function sameControl(el) {
+export function sameControl(el) {
   if (el.id) return `#${CSS.escape(el.id)}`;
   const by = [...(el.attributes || [])].filter(a => a.name.startsWith('data-') && !['data-tip', 'data-armed'].includes(a.name));
   return by.length ? by.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : '';
@@ -90,6 +98,19 @@ export function showAsked(root) {
   const asked = root?.querySelector?.('.is-armed, .is-asking');
   // a line under a row is pinned in the frame already: its cell is as wide as the whole table and would drag the frame along
   try { (asked?.closest('.ev-subrow') || asked?.closest('td') || asked)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* where it is drawn is not worth a failure */ }
+}
+
+/**
+ * The icon that opens something under its row (iconBtn's markup): while that is open the icon reads as pressed, and has no
+ * bubble (the pointer is on it, and a bubble covers what it opened).
+ */
+export function litWhileOpen(on, html) {
+  const out = html.replace('<button class="', `<button aria-expanded="${on}" class="${on ? 'is-on ' : ''}`);
+  return on ? out.replace(/ data-tip="[^"]*"/, '') : out;
+}
+/** The keyboard goes to the first of these that is there: what just opened, else the control that opened it. */
+export function focusFirst(root, selectors) {
+  for (const s of selectors) { const el = s ? root?.querySelector?.(s) : null; if (el) { el.focus({ preventScroll: true }); return; } }
 }
 
 /**
