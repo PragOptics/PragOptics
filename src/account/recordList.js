@@ -72,10 +72,15 @@ const textOf = (v, row) => esc(typeof v === 'function' ? v(row) : v);
  * tableCls      a further class on the table (a dense ledger keeps its own column rules)
  * title, marks  the card's head: the row's name, and the tags beside it
  * actions       row => HTML: the last table column, the card's foot
+ * under         row => [{ kind, html }]: what stands under a row, in order (what an account still needs, the question a
+ *               removal asks, a form opened in place): a line of its own across the table, as wide as the frame and pinned
+ *               in view, and on a card a block above its buttons. An entry with no html is left out, so a caller names every
+ *               line a row can have and the empty ones fall away
+ * rowCls, rowAttrs   row => a further class, and further attributes (already escaped), for the row and for its card
  * more          HTML under the groups (a "Load earlier" row); loading: one line in place of the whole list
  */
 export function recordListHtml({ name = '', noun = 'records', cls = '', rootAttrs = '', filters = null, filter = '', filterAction = null, view = '', viewAction = null,
-  groups = [], columns = [], title = null, marks = null, actions = null, more = '', loading = '', tableCls = '' } = {}) {
+  groups = [], columns = [], title = null, marks = null, actions = null, under = null, rowCls = null, rowAttrs = null, more = '', loading = '', tableCls = '' } = {}) {
   if (loading) return `<p class="acct-loading">${esc(loading)}</p>`;
   const ownView = !!name && !viewAction, ownFilter = !!name && !filterAction;
   // a caller that already knows the choice (it picked its rows by it) says so; otherwise the list's own remembered one
@@ -87,13 +92,15 @@ export function recordListHtml({ name = '', noun = 'records', cls = '', rootAttr
   const viewHtml = viewAction
     ? `<div class="ev-label-view" role="group" aria-label="${esc(capital(noun))} view">${pick(viewAction, 'list', 'List', !cards, ownView ? name : '')}${pick(viewAction, 'cards', 'Cards', cards, ownView ? name : '')}</div>` : '';
   const controls = filterHtml || viewHtml ? `<div class="ev-label-controls">${filterHtml}${viewHtml}</div>` : '';
+  const lines = row => (under ? under(row) || [] : []).filter(u => u && u.html);
+  const own = (row, cls = '') => { const c = [cls, rowCls ? rowCls(row) : ''].filter(Boolean).join(' '), a = rowAttrs ? rowAttrs(row) : ''; return `${c ? ` class="${c}"` : ''}${a ? ` ${a}` : ''}`; };
   const group = g => {
     const rows = g.rows || [], all = g.columns || columns, cols = all.filter(c => c.table !== false), acts = g.actions === undefined ? actions : g.actions;
     const label = g.heading ? ` aria-label="${esc(g.heading)}"` : '';
     if (!rows.length) return `<section class="ev-label-group"${label}>${g.heading ? `<h5>${esc(g.heading)}</h5>` : ''}<p class="acct-empty">${esc(g.empty || `No ${noun}.`)}</p></section>`;
     const content = cards
-      ? `<div class="ev-label-cards">${rows.map(row => `<article class="ev-label-card"><div class="ev-label-card-head">${title ? `<strong>${title(row)}</strong>` : ''}${marks ? marks(row) : ''}</div><dl>${all.filter(c => c.card !== false).map(c => `<div><dt>${textOf(c.cardLabel || c.head, row)}</dt><dd>${(c.cardCell || c.cell)(row)}</dd></div>`).join('')}</dl>${acts ? `<div class="ev-label-card-foot">${acts(row)}</div>` : ''}</article>`).join('')}</div>`
-      : `<div class="adm-table-scroll ev-label-scroll"><table class="adm-table ev-label-table${tableCls ? ` ${esc(tableCls)}` : ''}"><thead><tr>${cols.map(c => `<th${c.headCls ? ` class="${c.headCls}"` : ''}>${esc(c.head)}</th>`).join('')}${acts ? '<th class="ev-actions-head"><span class="sr-only">Actions</span></th>' : ''}</tr></thead><tbody>${rows.map(row => `<tr>${cols.map(c => { const cls = [c.cls, c.tdCls ? c.tdCls(row) : '', c.clip ? 'ev-label-clip' : ''].filter(Boolean).join(' '); const tip = c.clip && c.tip ? String(c.tip(row) ?? '') : ''; return `<td${cls ? ` class="${cls}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}>${c.cell(row)}</td>`; }).join('')}${acts ? `<td class="ev-actions-cell">${acts(row)}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+      ? `<div class="ev-label-cards">${rows.map(row => `<article${own(row, 'ev-label-card')}><div class="ev-label-card-head">${title ? `<strong>${title(row)}</strong>` : ''}${marks ? marks(row) : ''}</div><dl>${all.filter(c => c.card !== false).map(c => `<div><dt>${textOf(c.cardLabel || c.head, row)}</dt><dd>${(c.cardCell || c.cell)(row)}</dd></div>`).join('')}</dl>${lines(row).map(u => `<div class="ev-label-card-under" data-under="${esc(u.kind)}">${u.html}</div>`).join('')}${acts ? `<div class="ev-label-card-foot">${acts(row)}</div>` : ''}</article>`).join('')}</div>`
+      : `<div class="adm-table-scroll ev-label-scroll"><table class="adm-table ev-label-table${tableCls ? ` ${esc(tableCls)}` : ''}"><thead><tr>${cols.map(c => `<th${c.headCls ? ` class="${c.headCls}"` : ''}>${esc(c.head)}</th>`).join('')}${acts ? '<th class="ev-actions-head"><span class="sr-only">Actions</span></th>' : ''}</tr></thead><tbody>${rows.map(row => `<tr${own(row)}>${cols.map(c => { const cls = [c.cls, c.tdCls ? c.tdCls(row) : '', c.clip ? 'ev-label-clip' : ''].filter(Boolean).join(' '); const tip = c.clip && c.tip ? String(c.tip(row) ?? '') : ''; return `<td${cls ? ` class="${cls}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}>${c.cell(row)}</td>`; }).join('')}${acts ? `<td class="ev-actions-cell">${acts(row)}</td>` : ''}</tr>${lines(row).map(u => `<tr class="ev-note-row" data-under="${esc(u.kind)}"><td colspan="${cols.length + (acts ? 1 : 0)}"><div class="ev-subrow">${u.html}</div></td></tr>`).join('')}`).join('')}</tbody></table></div>`;
     return `<section class="ev-label-group"${label}>${g.heading ? `<h5>${esc(g.heading)} <span>${rows.length}</span></h5>` : ''}${content}</section>`;
   };
   // a named list says its name on its root (a test, or a person reading the page's markup, finds the list by it)

@@ -2,7 +2,8 @@
 //
 // THE CUSTOMERS' LISTS (2026-12-07, Cameron: every table at the look of the Shippo label list, on both layers; this is
 // the layer a customer and their team see). A person's purchases from PragOptics, the grouping of a team's people, and
-// an environment's API keys, drawn with the panel's shared list (recordList.js). This file draws; it reads nothing. The
+// an environment's API keys and connected accounts, drawn with the panel's shared list (recordList.js). This file draws; it
+// reads nothing. The
 // formats and tags are the panel's own and arrive in `h`; the icon buttons are the panel's one copy in cards.js.
 
 import { esc } from '../ui/words.js';
@@ -111,5 +112,47 @@ export function keysListHtml({ keys, me = '', canManage = false, armed = '', fil
     groups: chosen === 'all' ? [active, revoked] : chosen === 'revoked' ? [revoked] : [active],
     title: label, marks: k => (String(k.status || '').toUpperCase() === 'ACTIVE' ? '<span class="acct-tag is-verified">active</span>' : `<span class="acct-tag">${esc(String(k.status || 'revoked').toLowerCase())}</span>`),
     actions
+  });
+}
+
+/* ---------- Environment: connected accounts ---------- */
+
+/** The Environment section's connected accounts, by name, for the panel's list controls (listControls.js). */
+export const CONNS_LIST = 'env-connections';
+// what needs a person first; then what works; then what is kept as a record
+const CONN_STATES = [['off', 'Not working', 'not working'], ['waiting', 'Waiting', 'waiting'], ['connected', 'Connected', 'connected'], ['history', 'History only', 'history only'], ['closed', 'Deleted', 'deleted']];
+/** The accounts by where each stands. stateOf(row) is the page's own rule and answers one of the keys above. */
+export function connectionGroups(rows, stateOf) {
+  const list = Array.isArray(rows) ? rows : [];
+  return CONN_STATES.map(([key, heading]) => ({ key, heading, rows: list.filter(c => stateOf(c) === key), empty: 'No account is in this state now.' }));
+}
+/** The card's one line, from the same groups as the list: "2 connected, 1 waiting". The connected count is said even at none. */
+export function connectionCounts(rows, stateOf) {
+  const n = Object.fromEntries(connectionGroups(rows, stateOf).map(g => [g.key, g.rows.length]));
+  const said = ['connected', 'waiting', 'off', 'history', 'closed'].filter(k => k === 'connected' ? n.connected || !n.closed : n[k]);
+  return said.map(k => `${n[k]} ${CONN_STATES.find(s => s[0] === k)[2]}`).join(', ');
+}
+/**
+ * rows: GET /environment/connections, at least one. h is the page's own: fmtDate, and for a row its mark (the provider's tag),
+ * kind (words), identity and status (already escaped), its actions, and under (what stands under it, recordList.js).
+ * The list opens on every account: one that waits or stopped working is never behind a filter.
+ */
+export function connectionsListHtml({ rows, stateOf, filter = '', view = '', h } = {}) {
+  const list = Array.isArray(rows) ? rows : [], groups = connectionGroups(list, stateOf);
+  const asked = filter || listFilter(CONNS_LIST, 'all'), chosen = CONN_STATES.some(s => s[0] === asked) ? asked : 'all';
+  const name = c => `${h.mark(c)} ${esc(c.label)}`;
+  return recordListHtml({
+    name: CONNS_LIST, noun: 'accounts', view,
+    filters: [...groups.filter(g => g.rows.length || g.key === chosen).map(g => ({ value: g.key, text: g.heading, count: g.rows.length })), { value: 'all', text: 'All', count: list.length }], filter: chosen,
+    columns: [
+      { head: 'Account', clip: true, tip: c => c.label, cell: c => `<span class="ev-label-main">${name(c)}</span>${sub(h.kind(c))}`, cardLabel: 'Kind', cardCell: c => esc(h.kind(c)) },
+      { head: 'Status', card: false, cell: h.status },
+      { head: 'Identity', cls: 'ev-label-fill adm-muted', cell: c => { const who = h.identity(c); return who ? `<span title="${who}">${who}</span>` : dash; }, cardCell: c => h.identity(c) || dash },
+      { head: 'Checked', cls: 'adm-muted', cell: c => (c.verifiedAt ? esc(h.fmtDate(c.verifiedAt)) : 'never') }
+    ],
+    groups: chosen === 'all' ? groups.filter(g => g.rows.length) : groups.filter(g => g.key === chosen),
+    title: name, marks: h.status, actions: h.actions, under: h.under,
+    rowCls: c => (stateOf(c) === 'off' ? 'ev-muted-row' : ''),
+    rowAttrs: c => `data-row="${esc(c.provider)}"`   // another card's link opens this card at the account's row
   });
 }

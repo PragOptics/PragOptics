@@ -362,6 +362,7 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 /* what a connected account still needs: the row's own line under it (a sentence, sometimes a paragraph), as wide as the frame */
 .ev-conn-needs { margin: 0; padding: 6px 0 8px; font-size: .86em; white-space: normal; color: var(--muted); max-width: 80ch; }
 .ev-conn-needs p { margin: 6px 0 0; }
+.ev-conn-needs + .ev-conn-whose { padding-top: 0; }
 .ev-conn-managed .ev-key-row { margin-top: 6px; }
 
 /* ---- 2026-09-17: one line per card until opened, icon buttons, tabs ---- */
@@ -617,6 +618,14 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
    for every table (css/views/admin.css, .adm-rowline, the frame being the container tframe); these two selectors
    are the lines written before it had a name. */
 .adm-table .ev-subrow, .adm-table td > .ev-row-note { position: sticky; left: 12px; box-sizing: border-box; width: calc(100cqi - 26px); max-width: 100%; white-space: normal; }
+/* the same lines on a card: a quiet block of their own above its buttons */
+.ev-label-card-under { margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--brand-600) 5%, transparent); font-size: .8rem; overflow-wrap: anywhere; }
+.ev-label-card-under > :first-child { margin-top: 0; padding-top: 0; }
+.ev-label-card-under > :last-child { margin-bottom: 0; padding-bottom: 0; }
+/* a row's own worded buttons on that line: they wrap, where the actions column's icons never do */
+#accountView .ev-labels .ev-subrow .act-row, #accountView .ev-labels .ev-label-card-under .act-row { display: flex; flex-wrap: wrap; }
+.ev-subrow > .ev-conn-needs + .act-row, .ev-subrow > .act-row:first-child { margin: 2px 0 10px; }
+.ev-label-card-under > .ev-conn-needs { padding: 0 0 8px; font-size: inherit; }
 .ev-subrow > .act-row { margin: 0 0 4px; }
 .ev-subrow > a.btn { margin: 2px 0 6px; }
 /* THE CONNECTED ACCOUNTS TABLE IS A TABLE AT EVERY WIDTH (Cameron, 2026-12-22). From 2026-12-21 evening to this date the

@@ -96,13 +96,19 @@ function place(anchor) {
   arrow.style.left = `${Math.round(arrowX)}px`;
 }
 
+// A control that is redrawn away (a card repainted after a press) leaves no pointerout behind it, and its bubble stood on with
+// words that were no longer true ("Getting the link…" beside the link, 2026-12-24). Watched only while a bubble is open.
+const redrawn = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (current && !current.isConnected) hide(); }) : null;
+
 function show(el) {
   if (!el || !labelFor(el)) return;
   current = el;
   place(el);
+  redrawn?.observe(document.body, { childList: true, subtree: true });
 }
 function hide() {
   current = null;
+  redrawn?.disconnect();
   if (!tip) return;
   tip.classList.remove('is-shown');
   tip.setAttribute('aria-hidden', 'true');

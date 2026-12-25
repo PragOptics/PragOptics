@@ -37,7 +37,7 @@ import { sessionVersion } from './sessionPrivacy.js';
 import { openShipmentTracking, closeShipmentTracking, trackingWords } from './shippingTracking.js';
 import { shippingLabelsHtml, labelView, rememberLabelView, LABEL_LIST } from './shippingLabels.js';
 import { watchList, listHost, keepSideways, showAsked } from './listControls.js';
-import { keysListHtml, KEYS_LIST } from './customerLists.js';   // the API keys card's list (2026-12-07)
+import { connectionCounts, connectionsListHtml, CONNS_LIST, keysListHtml, KEYS_LIST } from './customerLists.js';   // the API keys card's list (2026-12-07)
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
@@ -605,7 +605,7 @@ function paintKeys(fresh = false) {
  * table"). From 2026-12-21 evening it was measured after each paint and drawn as cards when it was wider than its frame
  * (PO-0161, PO-0163; fitConnections). That measuring is gone: the table keeps its columns and scrolls sideways with its
  * actions pinned in view (css/views/admin.css, "A TABLE SCROLLS SIDEWAYS"). */
-function paintConnections() { const h = document.getElementById('evConnections'); if (h) h.innerHTML = connectionsHtml(); }
+function paintConnections() { const h = document.getElementById('evConnections'); if (h) keepSideways(h, () => { h.innerHTML = connectionsHtml(); }); }
 function paintArchive() { const h = document.getElementById('evArchive'); if (h) h.innerHTML = archiveHtml(); }
 /* THE ARCHIVE (2026-11-10, Cameron: "external archiving ... integral to the platform"; "data is data ... it should be able to
  * come into pragoptics, and out of. simple"): ONE read of GET v1/environment/archive: the settings, the last run, the GitHub
@@ -2444,9 +2444,9 @@ function connIdentity(c) {
   const e = D.escapeHtml;
   const d = c.detail || {}, f = c.fields || {};
   if (isManagedPrintful(c)) return e(printfulConnectionWords(c).identity);
-  if (c.provider === 'twilio') return e(d.friendlyName || f.accountSid || '');
   if (c.provider === 'stripe') return e([d.accountId, d.mode, isManagedStripe(c) ? (d.accountName || d.businessName) : ''].filter(Boolean).join(' · '));
   if (isManagedTwilio(c)) return e([d.friendlyName, d.accountSid, d.type ? `${String(d.type).toLowerCase()} account` : ''].filter(Boolean).join(' · ') || 'not yet authorized');
+  if (c.provider === 'twilio') return e(d.friendlyName || f.accountSid || '');
   if (isManagedShippo(c)) return e(shippoConnectionWords(c).identity);
   if (isManagedShopify(c)) return e(c.status === 'ACTIVE' ? [d.name, d.domain || d.shop, d.productCount !== undefined ? `${d.productCount} products` : ''].filter(Boolean).join(' · ') : [d.shop, shopifyManagedBy(c) === 'self' ? 'waiting for your approval' : 'waiting for the supplier'].filter(Boolean).join(' · '));
   if (c.provider === 'shippo') return e(d.mode ? `${d.mode} token` : '');
@@ -2459,59 +2459,87 @@ function connIdentity(c) {
   return e(Object.values(f)[0] || '');
 }
 
-/** Remove's confirmation (2026-12-21, Cameron: "THE UI CHANGES AROUND ONCE YOU CLICK THE FUCKING BUTTON"): a line of its own
+/** Remove's question (2026-12-21, Cameron: "THE UI CHANGES AROUND ONCE YOU CLICK THE FUCKING BUTTON"): a line of its own
  *  under the row, so no button in the row moves, and it stays until Remove or Keep it is pressed. */
-function connRemoveConfirmRow(c) {
+function connRemoveQuestion(c) {
   const e = D.escapeHtml;
   const what = isManagedShopify(c)
     ? (c.status === 'ACTIVE' ? 'Its approval at Shopify ends, its stored credentials are deleted and its synced products are removed.' : 'Its link stops working. Nothing was connected yet.')
     : 'Its stored credential is deleted and anything using it stops.';
-  return `
-              <tr class="ev-note-row" data-row="remove-confirm">
-                <td colspan="5" data-th="Remove"><div class="ev-subrow"><p class="acct-card-note ev-row-note">Remove <b>${e(c.label)}</b>? ${e(what)}</p>
-                  <span class="act-row"><button class="btn btn-sm is-danger" type="button" data-env-action="conn-remove" data-confirm="1" data-id="${e(c.id)}" data-label="${e(c.label)}">${ico('trash')}<span>Remove</span></button><button class="btn btn-sm" type="button" data-env-action="conn-remove-cancel">Keep it</button></span></div></td>
-              </tr>`;
+  return `<p class="acct-card-note ev-row-note">Remove <b>${e(c.label)}</b>? ${e(what)}</p>
+    <span class="act-row"><button class="btn btn-sm is-danger" type="button" data-env-action="conn-remove" data-confirm="1" data-id="${e(c.id)}" data-label="${e(c.label)}">${ico('trash')}<span>Remove</span></button><button class="btn btn-sm" type="button" data-env-action="conn-remove-cancel">Keep it</button></span>`;
 }
-function connStatusTag(c) {
-  const e = D.escapeHtml;
+/**
+ * WHERE AN ACCOUNT STANDS, said once: its tag, its group in the list and the card's own count all come from here (2026-12-24;
+ * they were two rules, and a GitHub or Google connection that was started and never finished had no words of its own, so its
+ * tag read "verified"). An account whose standing this page does not know is never shown as connected.
+ *   state  connected | waiting (someone has a step to take) | off (it stopped working) | history (past labels only) | closed
+ *   word   the tag's word;  tip  the sentence behind it;  tone  the tag's colour where it is not the state's own
+ */
+function connStanding(c) {
+  const d = c.detail || {}, error = String(c.lastError || '');
+  const say = (state, word, tip = '', tone = '') => ({ state, word, tip, tone });
   // closing (2026-09-24, agreement 13.3): the owner closed the account and every stored credential was deleted; only a
   // member of the paused environment can still read the list, and the row is the record
-  if (c.status === 'CLOSED') return '<span class="acct-tag is-quiet" data-tip="The credential was deleted for good. The account itself stays yours at its provider.">deleted when the account closed</span>';
-  if (isManagedPrintful(c)) return `<span class="acct-tag ${c.status === 'ACTIVE' ? 'is-verified' : 'is-pending'}" title="${e(printfulConnectionWords(c).billing)}">${e(printfulConnectionWords(c).status)}</span>`;
-  if (isManagedMicrosoft(c)) return msStatusTag(c);   // its own words first: a REJECTED Microsoft row reads disconnected, never rejected
-  if (c.status === 'REJECTED' && c.detail?.disconnected) return `<span class="acct-tag is-bad" title="${e(c.lastError || '')}">disconnected</span>`;
-  if (c.status === 'REJECTED') return `<span class="acct-tag is-bad" title="${e(c.lastError || '')}">rejected</span>`;
+  if (c.status === 'CLOSED') return say('closed', 'deleted when the account closed', 'The credential was deleted for good. The account itself stays yours at its provider.');
+  if (isManagedShippo(c) && d.historyOnly) return say('history', shippoConnectionWords(c).label, shippoConnectionWords(c).needs);
+  if (isManagedPrintful(c)) { const w = printfulConnectionWords(c); return say(w.connected ? 'connected' : c.status === 'REJECTED' || d.disconnected ? 'off' : 'waiting', w.status, w.billing); }
+  if (isManagedMicrosoft(c)) return msStanding(c);   // its own words first: a REJECTED Microsoft row reads disconnected, never rejected
+  if (isManagedGithub(c) && c.status === 'REJECTED') return say('off', d.uninstalled ? 'removed at GitHub' : 'disconnected', error);
+  if (c.status === 'REJECTED') return say('off', d.disconnected ? 'disconnected' : 'rejected', error);
   // a pasted Microsoft credential may still check out, but nothing reads through it (pastedMicrosoftWords): never "verified"
-  if (c.provider === 'microsoft') return '<span class="acct-tag is-pending" data-tip="The software reads Microsoft 365 only through a connection made through PragOptics, never through a pasted credential.">not used</span>';
+  if (c.provider === 'microsoft') return say('waiting', 'not used', 'The software reads Microsoft 365 only through a connection made through PragOptics, never through a pasted credential.');
   if (isManagedShopify(c)) {
-    const d = c.detail || {};
-    if (c.status === 'ACTIVE') return `<span class="acct-tag is-verified" data-tip="${e(d.name || d.shop || 'The supplier')} approved this environment on their store.">connected</span>`;
-    if (d.declined) return `<span class="acct-tag is-pending" data-tip="${e(c.lastError || '')}">declined</span>`;
+    if (c.status === 'ACTIVE') return say('connected', 'connected', `${d.name || d.shop || 'The supplier'} approved this environment on their store.`);
+    if (d.declined) return say('waiting', 'declined', error);
     return shopifyManagedBy(c) === 'self'
-      ? `<span class="acct-tag is-pending" data-tip="Open this connection’s approval link in this browser and approve it in Shopify; the row reads connected once you do.">waiting for your approval</span>`
-      : `<span class="acct-tag is-pending" data-tip="Send the supplier their link; the row reads connected once they approve.">waiting for the supplier</span>`;
+      ? say('waiting', 'waiting for your approval', 'Open this connection’s approval link in this browser and approve it in Shopify; the row reads connected once you do.')
+      : say('waiting', 'waiting for the supplier', 'Send the supplier their link; the row reads connected once they approve.');
   }
   if (isManagedShippo(c)) {
-    const words = shippoConnectionWords(c);
-    return `<span class="acct-tag is-${words.kind}" title="${e(words.needs || 'Shippo bills this connected account directly for labels.')}">${e(words.label)}</span>`;
+    const w = shippoConnectionWords(c), tip = w.needs || 'Shippo bills this connected account directly for labels.';
+    return shippoCanBuy(c) ? say('connected', 'connected', tip) : say(d.disconnected ? 'off' : 'waiting', w.label, tip, w.kind === 'bad' ? 'bad' : '');
   }
   if (isManagedTwilio(c)) {
-    const d = c.detail || {};
-    if (c.status === 'ACTIVE') return `<span class="acct-tag is-verified" title="${e(d.type === 'Trial' ? 'A trial account: Twilio limits what it can do until it is upgraded.' : 'Twilio bills you directly; the platform acts on a subaccount inside your account.')}">connected</span>`;
-    if (c.status === 'REJECTED') return `<span class="acct-tag is-bad" title="${e(c.lastError || '')}">disconnected</span>`;
-    if (d.status === 'suspended') return `<span class="acct-tag is-bad" title="${e(c.lastError || '')}">suspended</span>`;
-    if (d.declined) return `<span class="acct-tag is-pending" title="${e(c.lastError || '')}">declined</span>`;
-    return `<span class="acct-tag is-pending" title="${e(c.lastError || 'Waiting for you to authorize PragOptics at Twilio.')}">not authorized</span>`;
+    if (c.status === 'ACTIVE') return say('connected', 'connected', d.type === 'Trial' ? 'A trial account: Twilio limits what it can do until it is upgraded.' : 'Twilio bills you directly; the platform acts on a subaccount inside your account.');
+    if (d.status === 'suspended') return say('off', 'suspended', error);
+    if (d.declined) return say('waiting', 'declined', error);
+    return say('waiting', 'not authorized', error || 'Waiting for you to authorize PragOptics at Twilio.');
   }
   if (isManagedStripe(c)) {
-    const s = stripeState(c.detail);
-    if (s.kind === 'active') return `<span class="acct-tag is-verified" title="${e(s.text)}">active</span>`;
-    if (s.kind === 'payments') return `<span class="acct-tag is-verified" title="${e(s.text)}">payments on</span>`;
-    if (s.kind === 'action') return `<span class="acct-tag is-bad" title="${e(s.text)}">action needed</span>`;
-    if (s.kind === 'review') return `<span class="acct-tag is-pending" title="${e(s.text)}">in review</span>`;
-    return `<span class="acct-tag is-pending" title="${e(s.text)}">setup incomplete</span>`;
+    const s = stripeState(d);
+    if (s.kind === 'active') return say('connected', 'active', s.text);
+    if (s.kind === 'payments') return say('connected', 'payments on', s.text);
+    if (s.kind === 'action') return say('waiting', 'action needed', s.text, 'bad');
+    return say('waiting', s.kind === 'review' ? 'in review' : 'setup incomplete', s.text);
   }
-  return '<span class="acct-tag is-verified">verified</span>';
+  if (isManagedGithub(c)) {
+    if (c.status === 'ACTIVE') return say('connected', 'connected', `The PragOptics app is installed${d.login ? ` on @${d.login}` : ''}.`);
+    if (githubSuspended(c)) return say('off', 'suspended', error);
+    return say('waiting', d.declined ? 'declined' : 'not installed yet', connWaitingWords(c));
+  }
+  if (isManagedGoogle(c)) {
+    if (c.status === 'ACTIVE') return say('connected', 'connected', d.projectId ? `Google bills your project ${d.projectId} for the answers.` : '');
+    return say('waiting', d.declined ? 'declined' : googleSignedIn(c) ? 'pick the project that pays' : 'waiting for you at Google', connWaitingWords(c));
+  }
+  if (c.status === 'ACTIVE') return say('connected', 'verified');
+  return say('waiting', String(c.status || 'not checked').toLowerCase(), error || 'Not confirmed as working yet. The check on this row asks the provider.');
+}
+const CONN_TONE = { connected: 'verified', waiting: 'pending', off: 'bad', history: 'quiet', closed: 'quiet' };
+/** The tag a row wears. */
+function connStatusTag(c) {
+  const e = D.escapeHtml, s = connStanding(c);
+  return `<span class="acct-tag is-${s.tone || CONN_TONE[s.state]}"${s.tip ? ` data-tip="${e(s.tip)}"` : ''}>${e(s.word)}</span>`;
+}
+/** The installation exists at GitHub and GitHub has it on hold: the row carries GitHub's word for it and no flag of its own. */
+function githubSuspended(c) { return isManagedGithub(c) && c.status !== 'ACTIVE' && !!c.detail?.installationId && /suspended at GitHub/i.test(String(c.lastError || '')); }
+/** Signed in at Google with only the paying project left to pick (the row's own button says so too). */
+function googleSignedIn(c) { const d = c.detail || {}; return !!d.email && !d.disconnected && !d.failed && !d.declined; }
+/** What a GitHub or Google row that is not connected waits on: the service's own reason, or the step that is left. */
+function connWaitingWords(c) {
+  if (c.lastError) return String(c.lastError);
+  if (isManagedGithub(c)) return 'Waiting for you to install the PragOptics app at GitHub.';
+  return googleSignedIn(c) ? 'Signed in at Google. Pick the Google Cloud project that pays for the answers.' : 'Waiting for you to sign in at Google and approve PragOptics.';
 }
 /** A Stripe account the platform opened for this environment (Stripe Connect): no credential on the card, Stripe's own state instead. */
 function isManagedStripe(c) { return c?.provider === 'stripe' && c?.detail?.managed === 'stripe-connect'; }
@@ -2556,13 +2584,12 @@ function shippoAccountChoice(c, manage) {
   const attrs = `data-id="${e(c.id)}" data-confirmation="${e(c.detail.confirmationId)}" data-account="${e(c.detail.shippoAccountId || '')}"`;
   const disabled = ev.connBusy || ev.connTesting ? 'disabled' : '';
   const detected = words.canCreateNew;
-  return `<tr class="ev-note-row"><td colspan="5" data-th="Confirm billing account">
-    ${words.canConfirm ? `<p class="acct-card-note">Shippo identified <strong>${e(c.detail.shippoAccountEmail)}</strong>. This account will pay for new labels if you use it.</p>` : ''}
+  return `${words.canConfirm ? `<p class="acct-card-note">Shippo identified <strong>${e(c.detail.shippoAccountEmail)}</strong>. This account will pay for new labels if you use it.</p>` : ''}
     ${manage ? `<div class="ev-key-row" data-shippo-switch="${e(shippoSwitchScope(c))}">
       ${words.canConfirm ? `<button type="button" class="btn btn-sm btn-primary" data-env-action="conn-shippo-confirm" ${attrs} ${disabled}>Use this account</button>` : ''}
       <button type="button" class="btn btn-sm" data-env-action="${detected ? 'conn-shippo-new' : 'conn-shippo-reject'}" ${attrs} ${disabled}>${detected ? 'Create a new account' : 'Choose a different account'}</button>
     </div>`
-    : '<p class="acct-card-note">An authorized environment manager can confirm which account pays for labels.</p>'}</td></tr>`;
+    : '<p class="acct-card-note">An authorized environment manager can confirm which account pays for labels.</p>'}`;
 }
 function isManagedShopify(c) { return c?.provider === 'shopify' && c?.detail?.managed === 'shopify-supplier'; }
 /**
@@ -2591,17 +2618,17 @@ function msApproved(c) { return msWaiting(c) && !msAwaiting(c) && !c.detail?.nee
 const MS_AWAITING_WORDS = 'The Microsoft sign-in is waiting to be finished on the PragOptics page where Connect was pressed. If that page was closed, press Connect again.';
 // What the row's other controls say while its sign-in is being finished (THE BUTTON RULE: disabled, saying why).
 const MS_CONFIRM_WAIT = 'Wait for the Microsoft sign-in to finish';
-function isManaged(c) { return isManagedPrintful(c) || isManagedStripe(c) || isManagedTwilio(c) || isManagedShippo(c) || isManagedShopify(c) || isManagedMicrosoft(c) || isManagedGithub(c); }
+function isManaged(c) { return isManagedPrintful(c) || isManagedStripe(c) || isManagedTwilio(c) || isManagedShippo(c) || isManagedShopify(c) || isManagedMicrosoft(c) || isManagedGithub(c) || isManagedGoogle(c); }
 
-/** The Microsoft row's tag: connected, waiting for you at Microsoft, needs your Microsoft administrator, PragOptics is approving, disconnected. */
-function msStatusTag(c) {
-  const e = D.escapeHtml, d = c.detail || {};
-  if (c.status === 'ACTIVE') return `<span class="acct-tag is-verified" data-tip="${e(microsoftWriteAccess(c).words || `PragOptics uses the SharePoint access of ${d.accountName || d.account || 'the account that signed in'}.`)}">${d.writeAccessPending ? 'connected · publishing approval pending' : 'connected'}</span>`;
-  if (c.status === 'REJECTED') return `<span class="acct-tag is-bad" data-tip="${e(c.lastError || 'PragOptics can no longer read with this sign-in.')}">disconnected</span>`;
-  if (msAwaiting(c)) return '<span class="acct-tag is-pending" data-tip="Signed in at Microsoft. The PragOptics page where Connect was pressed finishes it.">waiting to be finished</span>';
-  if (msApproving(c)) return '<span class="acct-tag is-pending" data-tip="PragOptics holds your organization\'s administrator account and approves it for you.">PragOptics is approving</span>';
-  if (msNeedsApproval(c)) return '<span class="acct-tag is-pending" data-tip="Your organization lets only its Microsoft administrator approve an app that reads SharePoint.">needs your Microsoft administrator</span>';
-  return `<span class="acct-tag is-pending" data-tip="${e(msApproved(c) ? 'Approved for your organization. Connect finishes the sign-in.' : 'Waiting for you to sign in at Microsoft and approve PragOptics.')}">waiting for you at Microsoft</span>`;
+/** Where a Microsoft row stands (connStanding): connected, waiting for you at Microsoft, needs your Microsoft administrator, PragOptics is approving, disconnected. */
+function msStanding(c) {
+  const d = c.detail || {}, say = (state, word, tip) => ({ state, word, tip, tone: '' });
+  if (c.status === 'ACTIVE') return say('connected', d.writeAccessPending ? 'connected · publishing approval pending' : 'connected', microsoftWriteAccess(c).words || `PragOptics uses the SharePoint access of ${d.accountName || d.account || 'the account that signed in'}.`);
+  if (c.status === 'REJECTED') return say('off', 'disconnected', c.lastError || 'PragOptics can no longer read with this sign-in.');
+  if (msAwaiting(c)) return say('waiting', 'waiting to be finished', 'Signed in at Microsoft. The PragOptics page where Connect was pressed finishes it.');
+  if (msApproving(c)) return say('waiting', 'PragOptics is approving', "PragOptics holds your organization's administrator account and approves it for you.");
+  if (msNeedsApproval(c)) return say('waiting', 'needs your Microsoft administrator', 'Your organization lets only its Microsoft administrator approve an app that reads SharePoint.');
+  return say('waiting', 'waiting for you at Microsoft', msApproved(c) ? 'Approved for your organization. Connect finishes the sign-in.' : 'Waiting for you to sign in at Microsoft and approve PragOptics.');
 }
 /** The line under a Microsoft row that is not connected: where it stands and what to press, in plain words. */
 function msStateWords(c) {
@@ -2697,6 +2724,7 @@ function stripeNeedsHtml(c) {
   if (isManagedShippo(c)) { const words = shippoConnectionWords(c); return words.needs ? `<div class="ev-conn-needs">${e(words.needs)}</div>` : ''; }
   if (isManagedMicrosoft(c)) return `<div class="ev-conn-needs">${e(msStateWords(c))}${ev.msWriteConsent === c.id ? '<p>Publishing lets PragOptics create SharePoint lists and add the data you export from Studio. Microsoft grants broader site-content permissions for this; your organization may require administrator approval. Continue using the same Microsoft account. Your existing read connection is kept if you cancel.</p>' : ''}</div>`;
   if (c.provider === 'microsoft') return `<div class="ev-conn-needs">${e(pastedMicrosoftWords())}</div>`;
+  if (isManagedGithub(c) || isManagedGoogle(c)) return c.status === 'ACTIVE' || c.status === 'CLOSED' ? '' : `<div class="ev-conn-needs">${e(connWaitingWords(c))}</div>`;
   if (!isManagedStripe(c) || c.status === 'REJECTED') return '';
   const d = c.detail || {}, s = stripeState(d);
   if (s.kind === 'active') return '';
@@ -2727,13 +2755,101 @@ function printfulNameStepHtml(c) {
   const words = printfulConnectionWords(c), choosing = ev.printfulStoreNaming && ev.printfulNaming === c.id;
   if (!choosing && !(words.namingRequired && c.status === 'ACTIVE')) return '';
   const e = D.escapeHtml, manage = canManageConnections();
-  return `<tr class="ev-note-row" data-row="printful-name"><td colspan="5" data-th="Store name">
-    ${choosing && manage ? `<label class="ev-conn-field"><span class="ev-conn-field-label">Store name</span><input class="acct-input" id="evPrintfulName-${e(c.id)}" type="text" maxlength="120" required autocomplete="organization" value="${e(ev.connDraft.printfulNames?.[c.id] ?? words.requestedName)}" placeholder="e.g. Bridges Industrial" /></label>
+  return `${choosing && manage ? `<label class="ev-conn-field"><span class="ev-conn-field-label">Store name</span><input class="acct-input" id="evPrintfulName-${e(c.id)}" type="text" maxlength="120" required autocomplete="organization" value="${e(ev.connDraft.printfulNames?.[c.id] ?? words.requestedName)}" placeholder="e.g. Bridges Industrial" /></label>
       <div class="ev-key-row"><button class="btn btn-primary btn-sm" type="button" data-env-action="conn-printful-name-save" data-id="${e(c.id)}" ${ev.connBusy ? 'disabled' : ''}>${ev.connBusy ? 'Saving…' : 'Save store name'}</button><button class="btn btn-sm" type="button" data-env-action="conn-printful-name-cancel" ${ev.connBusy ? 'disabled' : ''}>Cancel</button></div>` : ''}
     ${words.namingRequired && c.status === 'ACTIVE' ? `<p class="acct-card-note">Chosen name: <b>${e(words.requestedName)}</b>. Printful currently calls this store <b>${e(c.detail.storeName)}</b>.</p>
       <p class="acct-card-note">${manage ? 'Open this store’s Printful settings, enter the chosen name in Store name and Save. Return here and check the name to finish.' : 'An owner or admin can finish the name in Printful and verify it here.'}</p>
-      ${manage && words.settingsUrl ? `<div class="ev-key-row"><a class="btn btn-sm" href="${e(words.settingsUrl)}" target="_blank" rel="noopener noreferrer">Open Printful store settings</a><button class="btn btn-sm" type="button" data-env-action="conn-printful-refresh" data-id="${e(c.id)}" ${ev.connTesting ? 'disabled' : ''}>${ev.connTesting === c.id ? 'Checking…' : 'Check store name'}</button></div>` : ''}` : ''}
-    </td></tr>`;
+      ${manage && words.settingsUrl ? `<div class="ev-key-row"><a class="btn btn-sm" href="${e(words.settingsUrl)}" target="_blank" rel="noopener noreferrer">Open Printful store settings</a><button class="btn btn-sm" type="button" data-env-action="conn-printful-refresh" data-id="${e(c.id)}" ${ev.connTesting ? 'disabled' : ''}>${ev.connTesting === c.id ? 'Checking…' : 'Check store name'}</button></div>` : ''}` : ''}`;
+}
+
+function connKindWords(c) {
+  const kind = isManagedShopify(c) ? (shopifyManagedBy(c) === 'self' ? 'your store' : 'supplier') : isManaged(c) ? 'via PragOptics' : `key ••••${c.hint || ''}`;
+  return `${providerOf(c.provider)?.label || PROVIDER_NAMES[c.provider] || cap(c.provider)} · ${kind}`;
+}
+/**
+ * A provider's page opened from a row: its button turns and says so; the other rows' (and this row's other door, a Microsoft
+ * row waiting on an approval carries two) wait, saying why; while a Microsoft sign-in is being finished every door waits for
+ * it (a door leaves the page, and the finish is still out).
+ */
+function connDoorBtn(c, action, icon, label, word, tip, extra, cls = '') {
+  const e = D.escapeHtml, mine = ev.connBusy && ev.connRow === c.id && (!ev.connAct || ev.connAct === action);
+  return stateLead(action, icon, label, { out: !!mine, busyWord: word, waiting: ev.connConfirming ? MS_CONFIRM_WAIT : ev.connBusy && !mine ? 'Wait for the account being opened' : '' }, `data-id="${e(c.id)}" ${extra} data-tip="${e(mine ? word : tip)}"`, cls);
+}
+/**
+ * An account's own steps, in words: approve it, sign in, pick the project that pays, sync its products. They stand on the line
+ * under its row, beside the sentence that asks for them (2026-12-24): in the actions column three of them filled most of the
+ * frame, so that column could not stay in view and a person was told to press a button that was out of sight.
+ */
+function connStepsHtml(c) {
+  if (!canManageConnections() || c.status === 'CLOSED') return '';
+  const e = D.escapeHtml;
+  const steps = `${isManagedStripe(c) && (() => { const s = stripeState(c.detail); return s.kind === 'action' || s.kind === 'incomplete' || (s.kind === 'payments' && s.needs.length > 0); })() ? connDoorBtn(c, 'conn-stripe-continue', 'external', 'Continue setup', 'Opening with Stripe…', "Stripe's own pages for what it still needs", '', 'btn-primary') : ''}
+    ${isManagedTwilio(c) && c.status !== 'ACTIVE' ? connDoorBtn(c, 'conn-twilio-start', 'external', c.detail?.disconnected || c.detail?.declined ? 'Connect again' : 'Authorize at Twilio', 'Opening with Twilio…', "Twilio's authorization page for PragOptics, on your own Twilio account", '', 'btn-primary') : ''}
+    ${isManagedPrintful(c) && c.status !== 'ACTIVE' ? connDoorBtn(c, 'conn-printful-start', 'external', 'Authorize at Printful', 'Opening Printful…', 'Approve your Printful store for this environment', '', 'btn-primary') : ''}
+    ${isManagedMicrosoft(c) && microsoftWriteAccess(c).canUpgrade ? (ev.msWriteConsent === c.id ? connDoorBtn(c, 'conn-microsoft-write-continue', 'external', 'Continue at Microsoft', 'Opening Microsoft…', 'Approve creating SharePoint lists and adding exported data using this Microsoft account', `data-id="${e(c.id)}"`, 'btn-primary') + leadBtn('conn-microsoft-write-cancel', 'x', 'Keep read-only access', `data-id="${e(c.id)}"`) : leadBtn('conn-microsoft-write', 'external', 'Enable SharePoint publishing', `data-id="${e(c.id)}"`)) : ''}
+    ${isManagedMicrosoft(c) && microsoftWriteAccess(c).pending ? leadBtn('conn-microsoft-write-stop', 'x', 'Cancel publishing approval', `data-id="${e(c.id)}"`) : ''}
+    ${isManagedMicrosoft(c) && microsoftWriteAccess(c).needsApproval ? connDoorBtn(c, 'conn-microsoft-write-approve', 'external', 'Approve publishing for my organization', 'Opening Microsoft…', 'A Microsoft organization administrator must approve the publishing permissions', `data-id="${e(c.id)}"`, 'btn-primary') : ''}
+    ${isManagedGoogle(c) && c.status !== 'ACTIVE' ? (googleSignedIn(c) ? stateLead('conn-google-pick', 'check', 'Pick the project that pays', { out: ev.connPicking === c.id, busyWord: 'Reading your projects…' }, `data-id="${e(c.id)}"`, 'btn-primary') : connDoorBtn(c, 'conn-google-start', 'external', c.detail?.email ? 'Sign in again' : 'Sign in at Google', 'Opening with Google…', 'Sign in with Google and approve PragOptics', '')) : ''}
+    ${isManagedGithub(c) && c.status !== 'ACTIVE' ? connDoorBtn(c, 'conn-github-app-start', 'external', c.detail?.installationId || c.detail?.uninstalled ? 'Install again' : 'Install on GitHub', 'Opening GitHub…', "GitHub's install page for the PragOptics app", '') : ''}
+    ${isManagedMicrosoft(c) && c.status !== 'ACTIVE' && !msApproving(c) ? (msNeedsApproval(c)
+      ? connDoorBtn(c, 'conn-microsoft-approve', 'external', 'Approve for my organization', 'Opening with Microsoft…', "Microsoft's approval page: your organization's Microsoft administrator signs in there and approves PragOptics once", '', 'btn-primary')
+        + connDoorBtn(c, 'conn-microsoft-start', 'external', 'Sign in at Microsoft', 'Opening with Microsoft…', 'Once your administrator has approved PragOptics, sign in and connect', '')
+      : connDoorBtn(c, 'conn-microsoft-start', 'external', c.status === 'REJECTED' || c.detail?.declined || c.detail?.failed || msAwaiting(c) ? 'Connect again' : msApproved(c) ? 'Connect' : 'Sign in at Microsoft', 'Opening with Microsoft…', "Microsoft's sign-in page, for a work or school account in your organization", '', 'btn-primary')) : ''}
+    ${isManagedShopify(c) && c.status !== 'ACTIVE' ? connDoorBtn(c, 'conn-shopify-show', 'link', shopifyManagedBy(c) === 'self' ? 'Approval link' : 'Supplier link', 'Getting the link…', 'Show this connection’s current link, to copy or send', '') : ''}
+    ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-sync', 'refresh', 'Sync products', { out: ev.connSyncing === c.id, busyWord: 'Syncing…' }, `data-id="${e(c.id)}" data-tip="Copy the store's products into this environment's data, table supplier_products"`) : ''}
+    ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-testorder', 'send', 'Review supplier order', { out: ev.connBusy && ev.connRow === c.id, busyWord: 'Reviewing…' }, `data-id="${e(c.id)}" data-tip="Place a real Shopify order. Your supplier can fulfill and bill it."`) : ''}
+    ${isManagedPrintful(c) && ev.printfulStoreNaming ? `<button class="btn btn-sm" type="button" data-env-action="conn-printful-name" data-id="${e(c.id)}" ${ev.connBusy ? 'disabled' : ''}>${c.detail?.requestedStoreName ? 'Change store name' : 'Name store'}</button>` : ''}`.trim();
+  return steps ? `<span class="act-row">${steps}</span>` : '';
+}
+/** What every row has: its check and its removal, two icons that stay in view. */
+function connActionsHtml(c) {
+  if (!canManageConnections() || c.status === 'CLOSED') return '<span class="act-row"></span>';
+  const e = D.escapeHtml, testing = ev.connTesting === c.id, confirming = ev.connConfirming === c.id;
+  // while its question is open right under it, the trash says nothing on hover: the bubble covered the question's last words
+  const trash = iconBtn('conn-remove', 'trash', 'Remove this connection', `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky');
+  const refreshAction = isManagedPrintful(c) ? 'conn-printful-refresh' : isManagedGithub(c) ? 'conn-github-app-refresh' : isManagedStripe(c) ? 'conn-stripe-refresh' : isManagedTwilio(c) ? 'conn-twilio-refresh' : isManagedShippo(c) ? 'conn-shippo-refresh' : isManagedShopify(c) ? 'conn-shopify-refresh' : isManagedMicrosoft(c) ? 'conn-microsoft-refresh' : 'conn-test';
+  return `<span class="act-row">
+    ${stateIcon(refreshAction, 'check', isManaged(c) ? 'Check status' : 'Test the credential', { out: !!testing, busyWord: 'Checking…', waiting: confirming ? MS_CONFIRM_WAIT : ev.connTesting && !testing ? 'Wait for the check being made' : '' }, `data-id="${e(c.id)}"`)}
+    ${confirming ? stateIcon('conn-remove', 'trash', 'Remove this connection', { waiting: MS_CONFIRM_WAIT }, `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')
+      : ev.connArm === c.id ? trash.replace(/ data-tip="[^"]*"/, '') : trash}</span>`;
+}
+/** The approval link of a waiting Shopify store: its address with Copy, and for a supplier the box that emails it to them. */
+function supplierLinkHtml(c) {
+  const e = D.escapeHtml;
+  // the supplier's published address, found for the person when the row's link is shown (findSupplierContact)
+  const contact = ev.shopifyContact?.id === c.id ? ev.shopifyContact : null, contactLine = supplierContactLine(contact);
+  return `<p class="acct-card-note ev-link-for">${e(supplierLinkCaption(c.label, shopifyManagedBy(c)))}</p>
+    <div class="ev-link-box"><code class="ev-code">${e(ev.shopifyLink)}</code>${iconBtn('domain-copy', 'copy', 'Copy the link', `data-text="${e(ev.shopifyLink)}"`)}</div>
+    ${shopifyManagedBy(c) === 'self' ? `<p class="acct-card-note ev-note">Open this link in this browser, sign in to Shopify, and approve it for your store. The row says connected once you do.</p>
+    <a class="btn btn-sm btn-primary" href="${e(ev.shopifyLink)}">Open the approval</a>` : `<div class="ev-key-row ev-invite-row"><input class="acct-input" type="email" inputmode="email" autocomplete="off" placeholder="supplier@email.com" aria-label="The Shopify store administrator’s designated email address" value="${e(contact?.typed || contact?.email || '')}" id="evShopInvite-${e(c.id)}">${connDoorBtn(c, 'conn-shopify-email', 'send', 'Email it to them', 'Sending…', 'PragOptics emails this link to your supplier', `data-id="${e(c.id)}" data-shop="${e(c.detail?.shop || '')}"`)}</div>${contactLine ? `
+    <p class="acct-card-note ev-note" role="status">${e(contactLine)}</p>` : ''}
+    <p class="acct-card-note ev-note">Enter the store administrator’s email and PragOptics emails them this link, or copy it and send it yourself. Once they approve in Shopify, the row says connected.</p>`}
+    <div class="ev-key-row">${connDoorBtn(c, 'conn-shopify-link', 'refresh', 'New link', 'Making the link…', 'A fresh link for your supplier; the old one stops working', `data-shop="${e(c.detail?.shop || '')}"`)}</div>`;
+}
+/**
+ * What stands under an account's row, in order; an empty one is left out by the list. What the account still needs is a
+ * sentence (a Microsoft approval is a paragraph): it is the row's own line, as wide as the frame and pinned in view, not a
+ * second line squeezed into the Identity column (2026-12-22).
+ */
+function connUnderRow(c) {
+  const e = D.escapeHtml, manage = canManageConnections(), note = ev.rowNote && ev.rowNote.id === c.id ? ev.rowNote : null, stands = connStanding(c);
+  // an account that waits or stopped working says why here; a sentence that lived only in the tag's tip is never read on a phone
+  const open = ['waiting', 'off'].includes(stands.state);
+  // to someone who may not act on accounts it also says whose step this is: they have none of the buttons it names
+  const why = (stripeNeedsHtml(c) || (open && stands.tip ? `<div class="ev-conn-needs">${e(stands.tip)}</div>` : '')) + (open && !manage ? '<div class="ev-conn-needs ev-conn-whose">The owner or an admin takes care of this.</div>' : '');
+  return [
+    { kind: 'needs', html: why + connStepsHtml(c) },
+    { kind: 'remove-confirm', html: manage && ev.connArm === c.id ? connRemoveQuestion(c) : '' },
+    { kind: 'billing-account', html: shippoAccountChoice(c, manage) },
+    { kind: 'printful-name', html: printfulNameStepHtml(c) },
+    { kind: 'note', html: note ? `<p class="${note.error ? 'acct-error' : 'acct-card-note'} ev-row-note" aria-live="polite">${e(note.text)}</p>` : '' },
+    { kind: 'shopify-link', html: isManagedShopify(c) && ev.shopifyLink && ev.shopifyLinkId === c.id ? supplierLinkHtml(c) : '' }
+  ];
+}
+/** The accounts, drawn by the panel's one list (customerLists.js). */
+function connRowsHtml() {
+  const e = D.escapeHtml;
+  return connectionsListHtml({ rows: ev.connections || [], stateOf: c => connStanding(c).state, h: { fmtDate: D.fmtDate, kind: connKindWords, identity: connIdentity, status: connStatusTag, actions: canManageConnections() ? connActionsHtml : null, under: connUnderRow, mark: c => `<span class="acct-tag is-primary">${e(PROVIDER_ICON[c.provider] || c.provider)}</span>` } });
 }
 
 function connectionsHtml() {
@@ -2741,84 +2857,11 @@ function connectionsHtml() {
   const manage = canManageConnections();
   const rows = ev.connections;
   const switchShippo = shippoSwitchSource();
-  const summary = rows == null ? (ev.connNote ? 'not on this lane' : 'loading') : !rows.length ? 'nothing connected yet' : (() => {
-    const current = rows.filter(c => !(isManagedShippo(c) && c.detail.historyOnly));
-    const live = current.filter(c => isManagedShippo(c) ? shippoCanBuy(c) : c.status === 'ACTIVE').length;
-    const off = current.filter(c => c.status === 'REJECTED').length, waiting = current.length - live - off;
-    return [`${live} connected`, waiting ? `${waiting} waiting` : '', off ? `${off} not working` : '', rows.length > current.length ? `${rows.length - current.length} history only` : ''].filter(Boolean).join(', ') + (ev.connLimit ? ` · ${connectionQuotaUsed()} of ${ev.connLimit} used` : '');
-  })();
+  const summary = rows == null ? (ev.connNote ? 'not on this lane' : 'loading') : !rows.length ? 'nothing connected yet'
+    : `${connectionCounts(rows, c => connStanding(c).state)}${ev.connLimit ? ` · ${connectionQuotaUsed()} of ${ev.connLimit} used` : ''}`;
   const list = rows == null ? (ev.connNote ? '' : '<p class="acct-loading">Loading connected accounts…</p>')
     : !rows.length ? `<p class="acct-empty">${manage ? 'Nothing connected yet.' : 'Nothing connected yet. The owner or an admin connects accounts.'}</p>`
-    : `
-      <div class="adm-table-scroll ev-label-scroll">
-        <table class="adm-table adm-table--wrap ev-table adm-table--acts-wide">
-          <thead><tr><th>Account</th><th>Identity</th><th>Status</th><th>Checked</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>
-          <tbody>
-            ${rows.map(c => {
-              const p = providerOf(c.provider);
-              const testing = ev.connTesting === c.id;
-              // the supplier's published address, found for the person when the row's link is shown (findSupplierContact)
-              const contact = ev.shopifyContact?.id === c.id ? ev.shopifyContact : null;
-              const contactLine = supplierContactLine(contact);
-              const kind = isManagedShopify(c) ? (shopifyManagedBy(c) === 'self' ? 'your store' : 'supplier') : isManaged(c) ? 'via PragOptics' : `key ••••${e(c.hint || '')}`;
-              const refreshAction = isManagedPrintful(c) ? 'conn-printful-refresh' : isManagedGithub(c) ? 'conn-github-app-refresh' : isManagedStripe(c) ? 'conn-stripe-refresh' : isManagedTwilio(c) ? 'conn-twilio-refresh' : isManagedShippo(c) ? 'conn-shippo-refresh' : isManagedShopify(c) ? 'conn-shopify-refresh' : isManagedMicrosoft(c) ? 'conn-microsoft-refresh' : 'conn-test';
-              // a provider's page opened from this row: its button turns and says so; the other rows' (and this row's
-              // other door, a Microsoft row waiting on an approval carries two) wait, saying why; while a Microsoft sign-in is
-              // being finished every door waits for it (a door leaves the page, and the finish is still out)
-              const doorBtn = (action, icon, label, word, tip, extra, cls = '') => {
-                const mine = ev.connBusy && ev.connRow === c.id && (!ev.connAct || ev.connAct === action);
-                return stateLead(action, icon, label, { out: !!mine, busyWord: word, waiting: ev.connConfirming ? MS_CONFIRM_WAIT : ev.connBusy && !mine ? 'Wait for the account being opened' : '' }, `data-id="${e(c.id)}" ${extra} data-tip="${e(mine ? word : tip)}"`, cls);
-              };
-              const confirming = ev.connConfirming === c.id;
-              // what the account still needs is a sentence (a Microsoft approval is a paragraph): it is the row's own line,
-              // as wide as the frame and pinned in view, not a second line squeezed into the Identity column (2026-12-22)
-              const needs = stripeNeedsHtml(c);
-              return `
-              <tr class="${c.status === 'REJECTED' ? 'ev-muted-row' : ''}" data-row="${e(c.provider)}">
-                <td class="cell-ellip" data-th="Account"><span class="ev-conn-name" title="${e(c.label)}"><span class="acct-tag is-primary">${e(PROVIDER_ICON[c.provider] || c.provider)}</span> ${e(c.label)}</span><span class="ev-conn-kind adm-muted">${e(p?.label || PROVIDER_NAMES[c.provider] || cap(c.provider))} · ${kind}</span></td>
-                <td class="cell-ellip adm-muted" data-th="Identity">${connIdentity(c)}</td>
-                <td class="cell-tight" data-th="Status">${connStatusTag(c)}</td>
-                <td class="cell-tight adm-muted" data-th="Checked">${c.verifiedAt ? e(D.fmtDate(c.verifiedAt)) : 'never'}</td>
-                <td class="cell-tight ev-actions-cell">${manage && c.status !== 'CLOSED' ? `<span class="act-row">
-                  ${isManagedStripe(c) && (() => { const s = stripeState(c.detail); return s.kind === 'action' || s.kind === 'incomplete' || (s.kind === 'payments' && s.needs.length > 0); })() ? doorBtn('conn-stripe-continue', 'external', 'Continue setup', 'Opening with Stripe…', "Stripe's own pages for what it still needs", '', 'btn-primary') : ''}
-                  ${isManagedTwilio(c) && c.status !== 'ACTIVE' ? doorBtn('conn-twilio-start', 'external', c.detail?.disconnected || c.detail?.declined ? 'Connect again' : 'Authorize at Twilio', 'Opening with Twilio…', "Twilio's authorization page for PragOptics, on your own Twilio account", '', 'btn-primary') : ''}
-                  ${isManagedPrintful(c) && c.status !== 'ACTIVE' ? doorBtn('conn-printful-start', 'external', 'Authorize at Printful', 'Opening Printful…', 'Approve your Printful store for this environment', '', 'btn-primary') : ''}
-                  ${isManagedMicrosoft(c) && microsoftWriteAccess(c).canUpgrade ? (ev.msWriteConsent === c.id ? doorBtn('conn-microsoft-write-continue', 'external', 'Continue at Microsoft', 'Opening Microsoft…', 'Approve creating SharePoint lists and adding exported data using this Microsoft account', `data-id="${e(c.id)}"`, 'btn-primary') + iconBtn('conn-microsoft-write-cancel', 'x', 'Keep read-only access', `data-id="${e(c.id)}"`) : iconBtn('conn-microsoft-write', 'external', 'Enable SharePoint publishing', `data-id="${e(c.id)}"`)) : ''}
-                  ${isManagedMicrosoft(c) && microsoftWriteAccess(c).pending ? iconBtn('conn-microsoft-write-stop', 'x', 'Cancel publishing approval', `data-id="${e(c.id)}"`) : ''}
-                  ${isManagedMicrosoft(c) && microsoftWriteAccess(c).needsApproval ? doorBtn('conn-microsoft-write-approve', 'external', 'Approve publishing for my organization', 'Opening Microsoft…', 'A Microsoft organization administrator must approve the publishing permissions', `data-id="${e(c.id)}"`, 'btn-primary') : ''}
-                  ${isManagedGoogle(c) && c.status !== 'ACTIVE' ? (c.detail?.email && !c.detail?.disconnected && !c.detail?.failed && !c.detail?.declined ? stateLead('conn-google-pick', 'check', 'Pick the project that pays', { out: ev.connPicking === c.id, busyWord: 'Reading your projects…' }, `data-id="${e(c.id)}"`, 'btn-primary') : doorBtn('conn-google-start', 'external', c.detail?.email ? 'Sign in again' : 'Sign in at Google', 'Opening with Google…', 'Sign in with Google and approve PragOptics', '')) : ''}
-                  ${isManagedGithub(c) && c.status !== 'ACTIVE' ? doorBtn('conn-github-app-start', 'external', c.detail?.installationId || c.detail?.uninstalled ? 'Install again' : 'Install on GitHub', 'Opening GitHub…', "GitHub's install page for the PragOptics app", '') : ''}
-                  ${isManagedMicrosoft(c) && c.status !== 'ACTIVE' && !msApproving(c) ? (msNeedsApproval(c)
-                    ? doorBtn('conn-microsoft-approve', 'external', 'Approve for my organization', 'Opening with Microsoft…', "Microsoft's approval page: your organization's Microsoft administrator signs in there and approves PragOptics once", '', 'btn-primary')
-                      + doorBtn('conn-microsoft-start', 'external', 'Sign in at Microsoft', 'Opening with Microsoft…', 'Once your administrator has approved PragOptics, sign in and connect', '')
-                    : doorBtn('conn-microsoft-start', 'external', c.status === 'REJECTED' || c.detail?.declined || c.detail?.failed || msAwaiting(c) ? 'Connect again' : msApproved(c) ? 'Connect' : 'Sign in at Microsoft', 'Opening with Microsoft…', "Microsoft's sign-in page, for a work or school account in your organization", '', 'btn-primary')) : ''}
-                  ${isManagedShopify(c) && c.status !== 'ACTIVE' ? doorBtn('conn-shopify-show', 'link', shopifyManagedBy(c) === 'self' ? 'Approval link' : 'Supplier link', 'Getting the link…', 'Show this connection’s current link, to copy or send', '') : ''}
-                  ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-sync', 'refresh', 'Sync products', { out: ev.connSyncing === c.id, busyWord: 'Syncing…' }, `data-id="${e(c.id)}" data-tip="Copy the store's products into this environment's data, table supplier_products"`) : ''}
-                  ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-testorder', 'send', 'Review supplier order', { out: ev.connBusy && ev.connRow === c.id, busyWord: 'Reviewing…' }, `data-id="${e(c.id)}" data-tip="Place a real Shopify order. Your supplier can fulfill and bill it."`) : ''}
-                  ${stateIcon(refreshAction, 'check', isManaged(c) ? 'Check status' : 'Test the credential', { out: !!testing, busyWord: 'Checking…', waiting: confirming ? MS_CONFIRM_WAIT : ev.connTesting && !testing ? 'Wait for the check being made' : '' }, `data-id="${e(c.id)}"`)}
-                  ${isManagedPrintful(c) && ev.printfulStoreNaming ? `<button class="btn btn-sm" type="button" data-env-action="conn-printful-name" data-id="${e(c.id)}" ${ev.connBusy ? 'disabled' : ''}>${c.detail?.requestedStoreName ? 'Change store name' : 'Name store'}</button>` : ''}
-                  ${confirming ? stateIcon('conn-remove', 'trash', 'Remove this connection', { waiting: MS_CONFIRM_WAIT }, `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')
-                    : iconBtn('conn-remove', 'trash', 'Remove this connection', `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')}</span>` : ''}</td>
-              </tr>${needs ? `
-              <tr class="ev-note-row" data-row="needs"><td colspan="5" data-th="What it needs"><div class="ev-subrow">${needs}</div></td></tr>` : ''}${manage && ev.connArm === c.id ? connRemoveConfirmRow(c) : ''}${shippoAccountChoice(c, manage)}${printfulNameStepHtml(c)}${isManagedShippo(c) && c.status !== 'ACTIVE' && c.lastError && !(ev.rowNote && ev.rowNote.id === c.id) ? `
-              <tr class="ev-note-row" data-row="note"><td colspan="5" data-th="Problem"><p class="acct-error ev-row-note">${e(c.lastError)}</p></td></tr>` : ''}${ev.rowNote && ev.rowNote.id === c.id ? `
-              <tr class="ev-note-row" data-row="note">
-                <td colspan="5" data-th="${ev.rowNote.error ? 'Problem' : 'Result'}"><p class="${ev.rowNote.error ? 'acct-error' : 'acct-card-note'} ev-row-note" aria-live="polite">${e(ev.rowNote.text)}</p></td>
-              </tr>` : ''}${isManagedShopify(c) && ev.shopifyLink && ev.shopifyLinkId === c.id ? `
-              <tr class="ev-link-row" data-row="shopify-link">
-                <td colspan="5" data-th="Supplier link"><div class="ev-subrow">
-                  <p class="acct-card-note ev-link-for">${e(supplierLinkCaption(c.label, shopifyManagedBy(c)))}</p>
-                  <div class="ev-link-box"><code class="ev-code">${e(ev.shopifyLink)}</code>${iconBtn('domain-copy', 'copy', 'Copy the link', `data-text="${e(ev.shopifyLink)}"`)}</div>
-                  ${shopifyManagedBy(c) === 'self' ? `<p class="acct-card-note ev-note">Open this link in this browser, sign in to Shopify, and approve it for your store. The row says connected once you do.</p>
-                  <a class="btn btn-sm btn-primary" href="${e(ev.shopifyLink)}">Open the approval</a>` : `<div class="ev-key-row ev-invite-row"><input class="acct-input" type="email" inputmode="email" autocomplete="off" placeholder="supplier@email.com" aria-label="The Shopify store administrator’s designated email address" value="${e(contact?.typed || contact?.email || '')}" id="evShopInvite-${e(c.id)}">${doorBtn('conn-shopify-email', 'send', 'Email it to them', 'Sending…', 'PragOptics emails this link to your supplier', `data-id="${e(c.id)}" data-shop="${e(c.detail?.shop || '')}"`)}</div>${contactLine ? `
-                  <p class="acct-card-note ev-note" role="status">${e(contactLine)}</p>` : ''}
-                  <p class="acct-card-note ev-note">Enter the store administrator’s email and PragOptics emails them this link, or copy it and send it yourself. Once they approve in Shopify, the row says connected.</p>`}
-                  <div class="ev-key-row">${doorBtn('conn-shopify-link', 'refresh', 'New link', 'Making the link…', 'A fresh link for your supplier; the old one stops working', `data-shop="${e(c.detail?.shop || '')}"`)}</div>
-                </div></td>
-              </tr>` : ''}`; }).join('')}
-          </tbody>
-        </table>
-      </div>`;
+    : listHost(CONNS_LIST, connRowsHtml);
 
   const pick = ev.connAccess ? 'm:shopify' : String(ev.connPick || '');
   const picked = providerOf(pick);

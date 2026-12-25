@@ -48,6 +48,13 @@ export function keepSideways(root, paint) {
   paint();
   frames().forEach((f, i) => { if (at[i]) f.scrollLeft = at[i]; });
 }
+/** Repaints a piece of the page and leaves what is typed or picked in its named fields (a quantity, an email address) as it was. */
+export function keepTyped(root, paint) {
+  const fields = () => [...(root?.querySelectorAll?.('input[id], select[id], textarea[id]') || [])];
+  const was = new Map(fields().map(f => [f.id, f.type === 'checkbox' || f.type === 'radio' ? f.checked : f.value]));
+  paint();
+  for (const f of fields()) if (was.has(f.id)) { if (typeof was.get(f.id) === 'boolean') f.checked = was.get(f.id); else if (f.value !== was.get(f.id)) f.value = was.get(f.id); }
+}
 /** After a press that asks again: the question and Keep it are brought into view, however narrow the table's frame is. */
 export function showAsked(root) {
   const asked = root?.querySelector?.('.is-armed');
@@ -56,9 +63,10 @@ export function showAsked(root) {
 
 /**
  * The list inside its own host element, for a list that sits in a larger piece of markup: build() returns the list's
- * HTML (recordListHtml with the same name) and is called again, into that host, on each press.
+ * HTML (recordListHtml with the same name) and is called again, into that host, on each press. A press on a filter or on
+ * List or Cards never takes away what is half typed in a row.
  */
 export function listHost(name, build) {
-  watchList(name, () => { const host = document.querySelector(`[data-list-host="${CSS.escape(name)}"]`); if (host) host.innerHTML = build(); });
+  watchList(name, () => { const host = document.querySelector(`[data-list-host="${CSS.escape(name)}"]`); if (host) keepTyped(host, () => { host.innerHTML = build(); }); });
   return `<div class="ev-list-host" data-list-host="${esc(name)}">${build()}</div>`;
 }

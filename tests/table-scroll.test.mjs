@@ -59,9 +59,16 @@ test('the actions column stays in view in every table of the panel, and scrolls 
   assert.ok(RULES.some(r => r.selector === '#accountView .adm-table th.ev-actions-head' && says(r, 'opacity', '1')), 'the pinned heading is not see-through');
   const admin = noComments(read('css/views/admin.css'));
   assert.match(admin, /@container tframe \(max-width: 36rem\)\s*\{\s*#accountView \.adm-table th\.ev-actions-head, #accountView \.adm-table td\.ev-actions-cell \{ position: static;/);
-  // a table whose rows carry several worded buttons keeps them pinned only in a frame wide enough to leave the other columns room
-  assert.match(admin, /@container tframe \(max-width: 76rem\)\s*\{\s*#accountView \.adm-table--acts-wide th\.ev-actions-head, #accountView \.adm-table--acts-wide td\.ev-actions-cell \{ position: static;/);
-  assert.match(read('src/account/environment.js'), /<table class="adm-table adm-table--wrap ev-table adm-table--acts-wide">\n\s*<thead><tr><th>Account<\/th>/);
+  // that is the only exception: worded buttons stand on the line under their row, never in this column (2026-12-24)
+  assert.equal((admin.match(/ev-actions-cell \{ position: static;/g) || []).length, 1);
+});
+
+// 2026-12-24: "a code is one line in a table" also held on a row's own line, so a supplier's link ran past its box and its Copy
+// button stood outside the frame.
+test('a code is one line in a cell and wraps on a line across the table', () => {
+  const cell = RULES.find(r => r.selector === '.adm-table:not(.adm-table--cards) .ev-code'), line = RULES.find(r => r.selector === '.adm-table:not(.adm-table--cards) tbody td[colspan] .ev-code');
+  assert.ok(cell && says(cell, 'white-space', 'nowrap')); assert.ok(line && says(line, 'white-space', 'normal') && says(line, 'max-width', '100%') && says(line, 'min-width', '0'));
+  assert.ok(RULES.indexOf(line) > RULES.indexOf(cell));
 });
 
 test('a value is cut only past the table\'s cap, never to a narrow fixed width', () => {

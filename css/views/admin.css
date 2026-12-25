@@ -283,6 +283,9 @@ th.adm-num { text-align: right; }
 /* a code (an id, a key, a record's value) is one line in a table: the panel's code chip breaks anywhere to fit a card,
    and in a table that let the column shrink until an account id stood three letters to a line (seen 2026-12-22) */
 .adm-table:not(.adm-table--cards) .ev-code { white-space: nowrap; word-break: normal; overflow-wrap: normal; max-width: none; }
+/* on a line across the table it wraps like the rest of that line: on one line a supplier's link ran out of its box and pushed
+   its Copy button out of the frame (seen 2026-12-24) */
+.adm-table:not(.adm-table--cards) tbody td[colspan] .ev-code { white-space: normal; word-break: break-all; overflow-wrap: anywhere; max-width: 100%; min-width: 0; }
 /* a line across the table is a sentence: it wraps */
 .adm-table tbody td[colspan] { white-space: normal; }
 /* a row's own line (its result, its link, a question, an opened row's detail): as wide as the frame and pinned in view,
@@ -309,13 +312,8 @@ th.adm-num { text-align: right; }
 @container tframe (max-width: 36rem) {
   #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { position: static; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 }
-/* a table whose rows carry several worded buttons (Connected accounts: Sync products, Review supplier order, Sign in at
-   Microsoft): pinned, they covered 71% of a 628px frame and hid every column but the first (measured 2026-12-22). Its
-   actions are pinned only in a frame wide enough to leave the other columns their room; below that they scroll with
-   the table. */
-@container tframe (max-width: 76rem) {
-  #accountView .adm-table--acts-wide th.ev-actions-head, #accountView .adm-table--acts-wide td.ev-actions-cell { position: static; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
-}
+/* a row's worded buttons do not go in that column: they stand on the line under the row (recordList.js `under`). In it, three of
+   them covered 71% of a 628px frame (Connected accounts, measured 2026-12-22). */
 .adm-table code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: .9rem;

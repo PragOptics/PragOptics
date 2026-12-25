@@ -41,6 +41,18 @@ test('a host name is escaped where it is written', () => {
 
 // 2026-12-24, in the local run at the width Cameron works at: the first press on Revoke redrew the keys from the table's
 // left edge, and "Revoke?" and Keep it, in the last column, were out of sight.
+// 2026-12-24: a quantity or an address typed into a row was gone the moment the person pressed a filter or Cards.
+test('a press on a filter or a view keeps what is typed or picked in the rows', () => {
+  let fields = [];
+  const host = { set innerHTML(v) { fields = [{ id: 'mail-1', type: 'email', value: 'found@x.test' }, { id: 'tick-1', type: 'checkbox', checked: false, value: 'on' }]; }, querySelectorAll: sel => (/input\[id\]/.test(sel) ? fields : []) };
+  const real = document.querySelector; document.querySelector = sel => (sel === '[data-list-host="typed-list"]' ? host : null);
+  try {
+    listHost('typed-list', () => '<rows>'); host.innerHTML = '<rows>'; const before = fields;
+    fields[0].value = 'half@typ'; fields[1].checked = true;
+    press('typed-list', 'filter', 'waiting');
+    assert.notEqual(fields, before, 'the rows were drawn again'); assert.deepEqual([fields[0].value, fields[1].checked], ['half@typ', true]);
+  } finally { document.querySelector = real; }
+});
 test('a repaint leaves each table where it was scrolled sideways, and a press that asks again shows its question', () => {
   const drawn = () => [{ scrollLeft: 0 }, { scrollLeft: 0 }]; let frames = drawn(); frames[1].scrollLeft = 640; const before = frames;
   const root = { querySelectorAll: sel => (sel === '.adm-table-scroll' ? frames : []) };
