@@ -119,3 +119,18 @@ test('nobody but the platform owner sees it, a lane without it shows nothing, an
   assert.match(acct, /if \(isOwner\(\)\) loadAmazonMail\(main\.querySelector\('#admAmazonMailBlock'\), \{ apiFetch, url: ADMIN_AMAZON_MAIL_URL, statCard, friendlyError \}\);/);
   assert.match(acct, /\/admin\/amazon-mail`/);
 });
+
+test('on the desk its item is named for people, and Send through Amazon asks once more before it goes', async () => {
+  const { renderNeedsAttention } = await import('../src/account/needsAttentionDesk.js');
+  const item = { id: 'i-1', kind: 'platform-amazon', ref: 'ready', status: 'OPEN', count: 1, title: "Amazon is ready to carry the platform's email", detail: 'It takes 50,000 a day.', actions: [{ id: 'on', label: 'Send through Amazon' }], createdAt: '2026-12-29T20:00:00Z', lastSeenAt: '2026-12-29T20:00:00Z', history: [] };
+  const posts = [];
+  await renderNeedsAttention(page.one('main'), { escapeHtml: s => String(s), friendlyError: (e, f) => e.message || f, showError: () => {}, fmtDate: v => v,
+    apiFetch: async (url, how) => { if (how?.method === 'POST') { posts.push([url, JSON.parse(how.body || '{}')]); return { ok: true, resolved: true, note: 'Done.', item: { ...item, status: 'RESOLVED' } }; } return { items: posts.length ? [] : [item, { ...item, id: 'i-2', kind: 'mail-tenant', title: 'Notify stopped', actions: [] }] }; } });
+  await page.settle();
+  assert.deepEqual(page.all('.na-head .adm-pill').map(p => page.words(p)), ['Platform mail', 'Mail tenant']);
+  const press = () => page.all('button').find(b => /Amazon/.test(page.words(b)));
+  await page.press(press());
+  assert.deepEqual([posts, page.words(press())], [[], 'Send it all through Amazon?']);
+  await page.press(press());
+  assert.equal(posts.length, 1); assert.match(posts[0][0], /\/i-1\/actions\/on$/);
+});

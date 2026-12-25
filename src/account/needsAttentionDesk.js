@@ -127,10 +127,13 @@ const KIND_LABEL = {
   // what the registrar itself says about a name the platform holds, read each night (2026-12-22, backend auth/registrarFacts.js):
   // an open verification, a suspension, the platform's own name unlocked or near its expiry; and since 2026-12-24 a renewal
   // that needs a person (auth/domainAutoRenew.js): auto-renew not taken, a paid year not renewed, one renewed before it was paid
-  'domain-registrar': 'Domain at the registrar'
+  'domain-registrar': 'Domain at the registrar',
+  // the platform's own mail: the Microsoft tenants it sends from (backend auth/mailTenants.js), and Amazon (auth/platformAmazon.js)
+  'mail-tenant': 'Mail tenant',
+  'platform-amazon': 'Platform mail'
 };
 // The icon beside each action's word, and the word it shows while its request is out.
-const ACTION_ICON = { attach: 'link', refused: 'xCircle', check: 'search', ack: 'check', retry: 'refresh', done: 'checkCircle', approve: 'external', connect: 'external', takedown: 'stop', suspend: 'pause', close: 'power', 'mailbox-yes': 'check', 'mailbox-no': 'x', charge: 'card', paid: 'checkCircle', reorder: 'send', refund: 'undo', approved: 'checkCircle', denied: 'xCircle' };
+const ACTION_ICON = { on: 'send', attach: 'link', refused: 'xCircle', check: 'search', ack: 'check', retry: 'refresh', done: 'checkCircle', approve: 'external', connect: 'external', takedown: 'stop', suspend: 'pause', close: 'power', 'mailbox-yes': 'check', 'mailbox-no': 'x', charge: 'card', paid: 'checkCircle', reorder: 'send', refund: 'undo', approved: 'checkCircle', denied: 'xCircle' };
 const ACTION_BUSY = { attach: 'Attaching…', refused: 'Marking refused…', check: 'Checking…', ack: 'Saving…', retry: 'Trying again…', done: 'Recording it…', approve: 'Opening Microsoft…', connect: 'Connecting…', takedown: 'Taking it down…', suspend: 'Suspending…', close: 'Closing…', 'mailbox-yes': 'Saving…', 'mailbox-no': 'Saving…', charge: 'Charging…', paid: 'Recording it…', reorder: 'Ordering again…', refund: 'Refunding…', approved: 'Recording it…', denied: 'Recording it…' };
 // Actions that cannot be taken back ask once, in words, before they act ('' asks with the action's own label). Money
 // moves on Order again (a new order on the money taken) and Refund to card (decision 37(9)).
@@ -145,9 +148,11 @@ const KIND_ASK = {
   'license.debt': { retry: 'Charge the card again?' },
   'qualification.request': { approved: 'Microsoft approved?', denied: 'Microsoft did not approve?' },
   // a held build's files and row go for good on Remove
-  'build.carries-data': { remove: 'Remove the build and its files?' }
+  'build.carries-data': { remove: 'Remove the build and its files?' },
+  'platform-amazon': { on: 'Send it all through Amazon?' }
 };
 const KIND_BUSY = {
+  'platform-amazon': { on: 'Switching…' },
   'build.carries-data': { remove: 'Removing…', 'keep-off': 'Recording it…' },
   'builds.secret-sweep': { retry: 'Sweeping…' },
   'projects.secret-sweep': { retry: 'Sweeping…' },
