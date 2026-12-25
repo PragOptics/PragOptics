@@ -68,10 +68,6 @@
 /* the people and the invites (2026-12-24) are the panel's one list (customerLists.js). What a person is working on, the cap
    form, a question and what a press did stand on lines of their own under the row (environment.css .ev-subrow). */
 .tm-role { min-width: 132px; }
-/* the Builds desk's actions cell, until that table is the panel's list too */
-.tm-actions { white-space: nowrap; text-align: right; }
-.tm-actions .btn + .btn { margin-left: 8px; }   /* room between the row's icons on the wide table too (2026-09-29) */
-.tm-actions .act-row { flex-wrap: nowrap; justify-content: flex-end; }
 /* item 8 (2026-12-06): what a person is working on, for the owner and whoever oversees the team */
 .tm-working { margin: 0; padding: 4px 0 0; font-size: .86em; line-height: 1.4; color: var(--muted); max-width: 90ch; overflow-wrap: anywhere; }
 .tm-working strong { font-weight: 600; color: var(--card-title, var(--ink)); }

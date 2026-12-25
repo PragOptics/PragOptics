@@ -102,8 +102,8 @@ test('the AI desk, the subscriptions in force and the Builds board are drawn in 
   const subs = subscriptionReportHtml({ warnings: [], rows: [{ label: 'po.pro.monthly', subscriptions: 9, units: 9, pricedItems: 9, unpricedItems: 0, monthlyMinor: 44100, currency: 'USD' }] }, null);
   for (const text of ['data-list="admin-subscriptions"', '<code>po.pro.monthly</code>', 'USD', '441.00', '>Gross monthly equivalent</th>']) assert.ok(subs.includes(text), text);
   const { buildGroups } = await import('../src/account/buildsDesk.js');
-  const groups = buildGroups([{ buildId: 'a', status: 'draft' }, { buildId: 'b', status: 'approved' }, { buildId: 'c', status: 'pending' }, { buildId: 'd', status: 'rejected' }, { buildId: 'e', status: 'published' }, { buildId: 'f' }]);
-  assert.deepEqual(groups.map(g => [g.heading, g.rows.length]), [['Awaiting review', 1], ['On the board', 2], ['Sent back', 1], ['Drafts', 2]], 'what waits for review leads; a build with no status is a draft');
+  const groups = buildGroups([{ buildId: 'a', status: 'draft' }, { buildId: 'b', status: 'superseded' }, { buildId: 'c', status: 'pending' }, { buildId: 'd', status: 'rejected' }, { buildId: 'e', status: 'published' }, { buildId: 'f' }], { operator: true });
+  assert.deepEqual(groups.map(g => [g.heading, g.rows.length]), [['Awaiting review', 1], ['On the board', 1], ['Sent back', 1], ['Drafts', 2], ['Replaced', 1]], 'what waits for review leads; a build with no status is a draft; one that a newer build replaced is not on the board');
   assert.deepEqual(buildGroups([]), []);
 });
 

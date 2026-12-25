@@ -10,10 +10,11 @@ import { esc } from '../ui/words.js';
 import { recordListHtml, listFilter, rowsDrawn } from './recordList.js';
 import { iconBtn, ico } from './cards.js';
 
-const dash = '<span class="adm-muted">—</span>';
-const sub = text => (text ? `<span class="ev-label-sub">${esc(text)}</span>` : '');
+/* the pieces a row is drawn with; the builds pages draw theirs with the same ones (buildsDesk.js) */
+export const dash = '<span class="adm-muted">—</span>';
+export const sub = text => (text ? `<span class="ev-label-sub">${esc(text)}</span>` : '');
 /** A group with its rows' icons (icons(row) is '' where there is none to press): a group where no row has one has no actions column. */
-const withIcons = (group, icons) => ({ ...group, actions: group.rows.some(r => icons(r)) ? r => `<span class="act-row">${icons(r)}</span>` : null });
+export const withIcons = (group, icons) => ({ ...group, actions: group.rows.some(r => icons(r)) ? r => `<span class="act-row">${icons(r)}</span>` : null });
 
 /* ---------- Shop purchases: what the person bought from PragOptics ---------- */
 
@@ -106,7 +107,7 @@ export function monthsListHtml({ rows, free = false, view = '', h } = {}) {
 
 /** The Team section's two lists, by name, for the panel's list controls (listControls.js). */
 export const MEMBERS_LIST = 'team-members', INVITES_LIST = 'team-invites';
-const tagOf = s => `<span class="acct-tag ${s.tone}">${esc(s.word)}</span>`;
+export const tagOf = s => `<span class="acct-tag ${s.tone}">${esc(s.word)}</span>`;
 /** Where a person stands on the team, said once: their group, their tag, the card's count. The service turns away a suspended person and nobody else on the team (resolveTenantContext). */
 export function memberStanding(m) {
   return String(m?.status || '').toUpperCase() === 'SUSPENDED' ? { state: 'suspended', word: 'suspended', tone: 'is-pending' } : { state: 'active', word: 'active', tone: 'is-verified' };

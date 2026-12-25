@@ -419,14 +419,23 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 .ev-card-ico.is-danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .tm-invite-card, .tm-activity-card { border: 0; padding: 0; background: transparent; }
 
-/* The builds board's first column (a name, a sentence, a line of facts) is three lines, each whole on one line up to the
-   table's cap (2026-12-22). From 2026-12-07 it wrapped so that the table fitted its frame; now the table keeps its
-   width, the frame scrolls and the buttons stay pinned in view. */
-#accountView .bd-list .adm-table tbody td.cell-ellip:first-child > * { max-width: var(--cell-cap); overflow: hidden; text-overflow: ellipsis; }
-
-/* The build chain's diff under a row of the Builds desk (2026-09-21). */
-.bd-diff-row td.bd-diff-cell { padding: 0 0 12px; }
-.bd-diff-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 4px 0 0; }
+/* The builds lists (2026-12-25): what a build does, and what it is, on the line under its row. The two are one row: no rule
+   between them, and one hover. */
+#accountView .ev-label-table tr:has(+ [data-under="about"]) td { border-bottom: 0; padding-bottom: 2px; }
+#accountView .ev-label-table [data-under="about"] td { padding-top: 4px; background: none; }
+#accountView .ev-label-table tr:hover + [data-under="about"] td, #accountView .ev-label-table [data-under="about"]:hover td,
+#accountView .ev-label-table tr:has(+ [data-under="about"]:hover) td:not(.ev-actions-cell) { background: color-mix(in srgb, var(--brand-purp-solid) 6%, transparent); }
+#accountView .ev-label-table tr:has(+ [data-under="about"]:hover) td.ev-actions-cell { --ev-pin-tint: color-mix(in srgb, var(--brand-purp-solid) 6%, transparent); }
+.bd-about { margin: 0; font-size: .86em; line-height: 1.45; color: var(--ink); max-width: 90ch; overflow-wrap: anywhere; }
+.bd-about span { display: block; margin-top: 2px; font-size: .72rem; color: var(--muted); }
+/* why a build is sent back: the box takes a line of its own where its two buttons would leave it none (a phone) */
+#accountView .bd-reason { flex-wrap: wrap; padding: 0 0 12px; }
+#accountView .bd-reason .acct-input { flex: 1 1 16rem; }
+.ev-label-card-under > .bd-reason:last-child { padding: 0; }
+/* The build chain's diff on its line under a build (2026-09-21; the builds pages are the panel's one list since 2026-12-25). */
+.bd-diff-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 4px 0 12px; }
+/* on a card its lines already stand in a block of their own */
+.ev-label-card-under > .bd-diff-box { border: 0; border-radius: 0; padding: 0; margin: 0; }
 .bd-diff-box .adm-note { margin: 4px 0; }
 .bd-diff { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-x: auto; max-height: 360px; margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(127,127,127,.08); }
 .bd-diff .is-add { color: var(--ok-text); }
