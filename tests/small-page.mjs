@@ -61,7 +61,8 @@ function fits(el, parts, scope, i = parts.length - 1) {
 
 /* ---------- elements ---------- */
 
-class Text { constructor(text) { this.text = text; Object.defineProperty(this, 'parentElement', { value: null, writable: true, enumerable: false }); } get textContent() { return this.text; } get outerHTML() { return safe(this.text); } }
+class Text { constructor(text) { this.text = text; Object.defineProperty(this, 'parentElement', { value: null, writable: true, enumerable: false }); } get textContent() { return this.text; } get outerHTML() { return safe(this.text); }
+  remove() { const p = this.parentElement; if (p) { p.childNodes = p.childNodes.filter(n => n !== this); this.parentElement = null; } } }
 class El {
   constructor(tag, page) {
     this.tagName = tag.toUpperCase(); this.attributes = []; this.heard = {}; this.scrollLeft = 0; this.scrollTop = 0; this.style = {};
@@ -92,6 +93,9 @@ class El {
   get checked() { return this.isChecked ?? this.hasAttribute('checked'); } set checked(on) { this.isChecked = !!on; }
   get isField() { return ['INPUT', 'SELECT', 'TEXTAREA'].includes(this.tagName); }
   get options() { return this.querySelectorAll('option'); }
+  get selectedOptions() { const o = this.options; return [this.picked && o.includes(this.picked) ? this.picked : o.find(x => x.hasAttribute('selected')) || o.find(x => !x.disabled)].filter(Boolean); }
+  get defaultSelected() { return this.hasAttribute('selected'); } get defaultChecked() { return this.hasAttribute('checked'); }
+  get defaultValue() { return this.tagName === 'TEXTAREA' ? this.textContent : this.getAttribute('value') ?? ''; }
   get value() {
     if (this.tagName === 'OPTION') return this.getAttribute('value') ?? this.textContent;
     if (this.tagName === 'SELECT') { const o = this.options; return (this.picked && o.includes(this.picked) ? this.picked : o.find(x => x.hasAttribute('selected')) || o.find(x => !x.disabled) || { value: '' }).value; }
@@ -115,11 +119,12 @@ class El {
   remove() { const p = this.parentElement; if (p) { p.childNodes = p.childNodes.filter(n => n !== this); this.parentElement = null; } }
   place(at, nodes) { for (const n of nodes) { n.remove?.(); n.parentElement = this; } this.childNodes.splice(at, 0, ...nodes); }
   append(...nodes) { this.place(this.childNodes.length, nodes); } appendChild(n) { this.append(n); return n; }
-  after(...nodes) { this.parentElement.place(this.parentElement.childNodes.indexOf(this) + 1, nodes); }
+  get parentNode() { return this.parentElement; }
+  after(...nodes) { for (const n of nodes) n.remove?.(); this.parentElement.place(this.parentElement.childNodes.indexOf(this) + 1, nodes); }
   replaceWith(...nodes) { const p = this.parentElement, at = p.childNodes.indexOf(this); this.remove(); p.place(at, nodes); }
   /** What a <template> holds: its own children, which is all a page here asks of it. */
   get content() { return this.tagName === 'TEMPLATE' ? this : undefined; }
-  before(...nodes) { this.parentElement.place(this.parentElement.childNodes.indexOf(this), nodes); }
+  before(...nodes) { for (const n of nodes) n.remove?.(); this.parentElement.place(this.parentElement.childNodes.indexOf(this), nodes); }
   contains(n) { for (let p = n; p; p = p.parentElement) if (p === this) return true; return false; }
   matches(selector) { return list(selector).some(s => fits(this, s, this)); }
   closest(selector) { for (let p = this; p; p = p.parentElement) if (p.matches(selector)) return p; return null; }

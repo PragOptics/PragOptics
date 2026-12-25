@@ -392,6 +392,19 @@ test('a group of more than a hundred opens on its first hundred, counts everyone
   await page.press(more()); assert.equal(active().length, FIRST_ROWS); assert.equal(document.activeElement, more());
 });
 
+test('with everyone of a long team shown a press leaves the other rows where they are, held while a change is out and free after it', async () => {
+  team.people = [...PEOPLE(), ...Array.from({ length: 240 }, (_, i) => person(`p${String(i + 1).padStart(3, '0')}`, 'member'))]; await open(); await page.press('[data-list-action="rows"][data-value="active"]');
+  const stands = () => new Map(drawn(MEMBERS_LIST).Active.map(r => [r.name.replace('@x.test', ''), r.tr])), was = stands(), others = () => [...stands()].filter(([name, tr]) => was.get(name) !== tr).map(([name]) => name);
+  await page.press(icon('suspend', 'p050')); assert.deepEqual(others(), ['p050']); assert.ok(row('p050').under.suspend);
+  await page.pick('[data-team-role="u-p120"]', 'viewer'); assert.equal(lines(), 1); assert.equal(page.one('[data-team-role="u-p120"]').value, 'member', 'a role picked is not shown as theirs until it is confirmed');
+  let go; wait = new Promise(r => { go = r; });
+  await page.press(icon('suspend', 'p051')); await page.press(button('confirm-suspend')); assert.equal(page.one('[data-team-role="u-p200"]').disabled, true);
+  go(); wait = null; await page.settle();
+  assert.deepEqual([said().under, filters(MEMBERS_LIST).slice(0, 2)], ['p051', ['Active (247)', 'Suspended (3)']]); assert.equal(page.all('#tmBody [data-team-role][disabled]').length, 0); assert.equal(icon('suspend', 'p200').disabled, false);
+  assert.deepEqual(others(), ['p050'], 'the 246 others were never drawn again');
+  await page.press('[data-list-action="rows"][data-value="active"]');   // folded again for the next test
+});
+
 test('someone past the first hundred still gets an answer, said where it can be seen', async () => {
   team.people = [...PEOPLE(), ...Array.from({ length: 240 }, (_, i) => person(`p${String(i + 1).padStart(3, '0')}`, 'member'))]; await open();
   assert.equal(membersShown(team.people).length, FIRST_ROWS + 2, 'the page looks for a row only among those that are drawn');

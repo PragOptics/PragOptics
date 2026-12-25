@@ -22,6 +22,7 @@ import { cardHtml, iconBtn, leadBtn, ico, armed, busy, hold, stateLead, copyButt
 import { accountSelection } from '../runtime/accountContext.js';
 import { recordListHtml, listView } from './recordList.js';   // the Tenants desk and the team's two lists are drawn with the panel's shared list (2026-12-07; 2026-12-24)
 import { watchList, keepSideways, keepKeyboard, keepTyped, showAsked, showSaid, sameControl, litWhileOpen, focusFirst } from './listControls.js';
+import { putHtml } from './longList.js';   // a team of thousands: a press puts back only the rows that changed
 import { MEMBERS_LIST, INVITES_LIST, membersListHtml, membersShown, memberStanding, invitesListHtml, invitesShown, inviteStanding } from './customerLists.js';
 import { tenantBandwidthCell, tenantBandwidthLine, bandwidthResetButton, bandwidthResetDone } from './platformLists.js';   // the Tenants desk's bandwidth and its reset (2026-12-07)
 
@@ -316,14 +317,14 @@ function paint() {
   const v = tm.view, team = v.tenant.environmentId;
   if (tm.said) tm.said.at = saidPlace(tm.said);
   const draw = () => {
-    host.innerHTML = `
+    putHtml(host, `
     ${switcherHtml(v)}
     ${summaryHtml(v)}
     ${v.canReadTeam ? membersHtml(v) : viewerNoteHtml()}
     <div id="tmScopes" class="tm-scopes-host">${scopesHtml()}</div>
     ${v.canManage ? inviteHtml(v) : ''}
     ${v.canManage ? activityHtml() : ''}
-  `;
+  `);
     // a change still out (this paint may be a return to the tab while it is) keeps its control turning and the rest waiting
     applyLocks();
   };
