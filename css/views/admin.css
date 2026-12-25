@@ -263,7 +263,8 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-th.adm-num { text-align: right; }
+/* over its figures; by one class less it lost to the heading's own left (seen 2026-12-24 on every list with figures) */
+.adm-table thead th.adm-num { text-align: right; }
 /* Money moves in standard colors: green in, red out. Never decorative.
    (Element-qualified: the table's own td color rule outranks a lone class.) */
 .adm-money-pos, .adm-table td.adm-money-pos, .adm-table td .adm-money-pos { color: var(--ok-text); }

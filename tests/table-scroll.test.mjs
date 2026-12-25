@@ -36,14 +36,14 @@ test('no rule lets the cells of a table wrap', () => {
   // a rule that names a table, its rows or its cells and sets white-space to normal: only a line across the table
   // (colspan, a row line), a table the person chose to see as cards, or a card of the list may
   const allowed = /\[colspan\]|adm-rowline|ev-subrow|ev-row-note|adm-table--cards|ev-label-cards|ev-label-card\b/;
-  const wraps = rulesFor(/\.adm-table|\.ev-label-table|\.ev-table\b|\.nt-table|\.bw-hist|\.ev-budget|\.ev-rows/)
+  const wraps = rulesFor(/\.adm-table|\.ev-label-table|\.ev-table\b|\.nt-table|\.ev-budget|\.ev-rows/)
     .filter(r => says(r, 'white-space', '(normal|pre-wrap|pre-line)') && !each(r.selector).every(s => allowed.test(s)));
   assert.deepEqual(wraps.map(r => `${r.sheet}: ${r.selector}`), []);
   assert.equal(RULES.some(r => /adm-table--wrap tbody td$/.test(r.selector) && says(r, 'white-space', 'normal')), false, 'adm-table--wrap wraps nothing');
 });
 
 test('no rule turns a table into stacked blocks or cards by width, hides a column, or fixes a squeezed layout', () => {
-  const tableParts = /(\.adm-table(--wrap)?|\.ev-label-table|\.ev-table|\.nt-table|\.bw-hist)\b[^,]*\b(thead|tbody|tr|td|th)\b|\.adm-table--wrap\s*$|\.adm-table--wrap\s*,/;
+  const tableParts = /(\.adm-table(--wrap)?|\.ev-label-table|\.ev-table|\.nt-table)\b[^,]*\b(thead|tbody|tr|td|th)\b|\.adm-table--wrap\s*$|\.adm-table--wrap\s*,/;
   const byChoice = /adm-table--cards/;   // the Data rows' own Table or Cards control (2026-11-02, "i want both")
   const restyled = RULES.filter(r => tableParts.test(r.selector) && !each(r.selector).every(s => byChoice.test(s)) && says(r, 'display', '(block|grid|flex|none|contents)'));
   assert.deepEqual(restyled.map(r => `${r.sheet}: ${r.selector} { ${r.body.slice(0, 60)} }`), []);
@@ -153,4 +153,15 @@ test('every table written by hand in the panel sits in a frame that scrolls side
     }
   }
   assert.deepEqual(bare, []);
+});
+
+// 2026-12-24: a rule for the headings over figures was there and lost to the headings' own "left" by one class: on every list
+// with figures the heading stood left and its figures right
+test('a heading over a column of figures stands right, with them', () => {
+  const weight = sel => [(sel.match(/#[\w-]+/g) || []).length, (sel.match(/\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+/g) || []).length, (sel.replace(/[#.:][\w-]+|\[[^\]]*\]/g, '').match(/[a-z][\w-]*/gi) || []).length];
+  const heads = RULES.flatMap(r => r.selector.split(',').map(sel => ({ sel: sel.trim(), align: /(?:^|;)\s*text-align:\s*([a-z]+)/.exec(r.body)?.[1] }))).filter(r => r.align && /\bth\b/.test(r.sel) && !/\.adm-table--cards/.test(r.sel));
+  const right = heads.filter(r => /\.adm-num/.test(r.sel)), left = heads.filter(r => !/\.adm-num/.test(r.sel) && /\.adm-table\b/.test(r.sel));
+  assert.ok(right.length && right.every(r => r.align === 'right')); assert.ok(left.length);
+  const over = (a, b) => (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) > 0;
+  for (const l of left) assert.ok(right.some(r => over(weight(r.sel), weight(l.sel))), `${l.sel} outweighs the figures' heading`);
 });

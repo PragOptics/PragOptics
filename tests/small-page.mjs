@@ -74,7 +74,7 @@ class El {
   hasAttribute(n) { return this.getAttribute(n) != null; }
   toggleAttribute(n, on = !this.hasAttribute(n)) { if (on) this.setAttribute(n, ''); else this.removeAttribute(n); return on; }
   get id() { return this.getAttribute('id') || ''; } set id(v) { this.setAttribute('id', v); }
-  get type() { return this.getAttribute('type') || (this.tagName === 'INPUT' ? 'text' : this.tagName === 'SELECT' ? 'select-one' : ''); }
+  get type() { return this.getAttribute('type') || (this.tagName === 'INPUT' ? 'text' : this.tagName === 'SELECT' ? 'select-one' : ''); } set type(v) { this.setAttribute('type', v); }
   get className() { return this.getAttribute('class') || ''; } set className(v) { this.setAttribute('class', v); }
   get classList() {
     const el = this, all = () => el.className.split(/\s+/).filter(Boolean), put = l => { el.className = l.join(' '); };

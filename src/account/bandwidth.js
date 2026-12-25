@@ -35,6 +35,8 @@ import { PRAG_API_BASE } from '../runtime/config.js';
 import { cardHtml, leadBtn, stateLead, armed } from './cards.js';
 import { esc, cents, countWord } from '../ui/words.js';
 import { forecastHtml, resetHtml } from './bandwidthForecast.js';
+import { MONTHS_LIST, monthsListHtml } from './customerLists.js';
+import { listHost, keepSideways } from './listControls.js';
 
 const READ_URL = `${PRAG_API_BASE}/usage/bandwidth`;
 const PAYG_URL = `${PRAG_API_BASE}/account/bandwidth/payg`;
@@ -255,39 +257,14 @@ function freeHtml() {
     <div class="acct-actions-row">${leadBtn({ acct: 'subscribe' }, 'layers', 'See plans')}</div>`;
 }
 
-const BILLING_WORDS = { 'invoice-item': 'with the plan', invoice: 'invoiced', carried: 'carried' };
-function chargedCell(h) {
-  const c = num(h.chargedCents);
-  if (c <= 0) return 'None';
-  const how = BILLING_WORDS[String(h.billing || '')] || 'pending';
-  return `${esc(cents(c))} <span class="acct-tag">${esc(how)}</span>`;
-}
-
+/** The closed months, one of the panel's lists (customerLists.js): a press on List or Cards redraws it alone, and a half-typed cap stays. */
 function historyHtml(d) {
   const rows = (Array.isArray(d.history) ? d.history : []).filter(h => h && typeof h === 'object').slice(0, 12);
   const head = '<h4 class="bw-sub">Past months</h4>';
   if (!rows.length) return `${head}<p class="acct-card-note">No closed months yet. Each month appears here once it ends.</p>`;
-  const carried = rows.some(h => String(h.billing || '') === 'carried');
-  // Free is never charged (no pay as you go), so its table has no Charged column; a month charged before a move to Free
-  // still shows it
-  const charges = !isFree(d) || rows.some(h => num(h.chargedCents) > 0);
+  const carried = rows.some(h => String(h.billing || '') === 'carried'), h = { month: monthWords, size: siteSize, of: gbWords, cents };
   return `${head}
-    <div class="adm-table-scroll ev-label-scroll">
-      <table class="adm-table adm-table--wrap bw-hist">
-        <thead><tr><th>Month</th><th class="adm-num">Served</th><th class="adm-num">Allowance</th><th class="adm-num">Past the allowance</th>${charges ? '<th class="adm-num">Charged</th>' : ''}<th>Paused</th></tr></thead>
-        <tbody>
-          ${rows.map(h => `
-            <tr>
-              <td class="cell-tight" data-th="Month">${esc(monthWords(h.month))}</td>
-              <td class="adm-num cell-tight" data-th="Served">${esc(D.gbFmt(h.bytes))}</td>
-              <td class="adm-num cell-tight" data-th="Allowance">${esc(D.gbFmt(h.allowanceBytes))}</td>
-              <td class="adm-num cell-tight" data-th="Past the allowance">${num(h.overageBytes) > 0 ? esc(siteSize(h.overageBytes)) : 'None'}</td>
-              ${charges ? `<td class="adm-num cell-tight" data-th="Charged">${chargedCell(h)}</td>` : ''}
-              <td class="cell-tight" data-th="Paused">${h.paused ? 'Yes' : 'No'}</td>
-            </tr>`).join('')}
-        </tbody>
-      </table>
-    </div>
+    ${listHost(MONTHS_LIST, () => monthsListHtml({ rows, free: isFree(d), h }))}
     ${carried ? '<p class="lic-hint">On an annual plan, charges under $5.00 are carried and invoiced together once they reach $5.00.</p>' : ''}`;
 }
 
@@ -325,11 +302,11 @@ function paint() {
     return;
   }
   const pct = percentOf(d);
-  host.innerHTML = cardHtml({
+  keepSideways(host, () => { host.innerHTML = cardHtml({
     key: CARD_KEY, icon: 'globe', title: 'Bandwidth', summary: esc(summaryOf(d)),
     danger: !!d.paused, cls: !d.paused && (pct >= 75 || capLevelHtml(d)) ? 'acct-card-warn' : '',
     body: bodyHtml(d)
-  });
+  }); });
   startTicker();
 }
 

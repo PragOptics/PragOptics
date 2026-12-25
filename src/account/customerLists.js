@@ -58,6 +58,50 @@ export function myOrdersHtml({ orders, view = '', h } = {}) {
   });
 }
 
+/* ---------- Billing: what the account's sites served in each closed month ---------- */
+
+export const MONTHS_LIST = 'bandwidth-months';
+const figure = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
+/**
+ * Where a closed month stands, from the figures of GET v1/usage/bandwidth: its sites were paused in it, it went past the
+ * allowance and they stayed up, it stayed within it, or it is still being counted (the first pass of a new month writes what
+ * the closed one is held against).
+ */
+export function monthStanding(m) {
+  if (m?.paused) return { state: 'paused', word: 'sites paused', tone: 'is-bad' };
+  if (figure(m?.overageBytes) > 0) return { state: 'past', word: 'past allowance', tone: 'is-pending' };
+  if (figure(m?.allowanceBytes) > 0) return { state: 'within', word: 'within allowance', tone: 'is-quiet' };
+  return { state: 'open', word: 'being counted', tone: 'is-quiet' };
+}
+// how a month's charge was billed (backend auth/bandwidthPayg.js); a word this page does not know is left out
+const CHARGED_HOW = { 'invoice-item': 'with the plan', invoice: 'invoiced', carried: 'carried' };
+/**
+ * rows: the history of that answer, newest first, at least one. free: a Free account is never charged (no pay as you go), so
+ * its list has no Charged column, unless a month was charged before the move to Free. h: { month(ym), size(bytes), of(bytes)
+ * for the allowance, cents }. What went past the allowance stands under what was served, so a charge is in view beside it.
+ */
+export function monthsListHtml({ rows, free = false, view = '', h } = {}) {
+  const list = Array.isArray(rows) ? rows : [], tag = m => tagOf(monthStanding(m));
+  const past = m => figure(m.overageBytes), held = m => figure(m.allowanceBytes), least = 0.05 * 1024 ** 3;   // sizes are shown to a tenth of a GB
+  const num = { headCls: 'adm-num', cls: 'ev-label-number adm-num' };
+  const against = m => (past(m) >= least ? `${h.size(past(m))} past ${h.of(held(m))}` : past(m) > 0 ? `just past ${h.of(held(m))}` : held(m) > 0 ? `of ${h.of(held(m))}` : '');
+  const charged = m => (figure(m.chargedCents) > 0 ? `<span class="ev-label-main">${esc(h.cents(m.chargedCents))}</span>${sub(CHARGED_HOW[m.billing])}` : monthStanding(m).state === 'open' ? dash : `<span class="adm-muted">${past(m) > 0 ? 'Not charged' : 'None'}</span>`);
+  // more was served than the allowance and what is past it add up to: the month's count was reset
+  const uncounted = m => held(m) > 0 && figure(m.bytes) - past(m) - held(m) >= least;
+  return recordListHtml({
+    name: MONTHS_LIST, noun: 'months', view,
+    columns: [
+      { head: 'Month', card: false, cell: m => `<span class="ev-label-main">${esc(h.month(m.month))}</span>` },
+      { head: 'Status', card: false, cell: tag },
+      { head: 'Served', ...num, cell: m => `${esc(h.size(m.bytes))}${sub(against(m))}` },
+      ...(!free || list.some(m => figure(m.chargedCents) > 0) ? [{ head: 'Charged', ...num, cell: charged }] : [])
+    ],
+    groups: [{ key: 'months', heading: '', rows: list }],
+    title: m => esc(h.month(m.month)), marks: tag,
+    under: m => [{ kind: 'uncounted', html: uncounted(m) ? '<p class="ev-note">Part of this month has not counted against the allowance.</p>' : '' }]
+  });
+}
+
 /* ---------- Team: the people, and the invites sent ---------- */
 
 /** The Team section's two lists, by name, for the panel's list controls (listControls.js). */
