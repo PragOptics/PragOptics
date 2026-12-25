@@ -44,6 +44,7 @@ import { createAdminShipping } from './adminShipping.js';   // the shop orders d
 import { renderAgreementNotice } from './agreementNotice.js';
 import { renderCustomerEmails, wentWords } from './customerEmails.js';
 import { mailTenantsCardHtml } from './notifyWords.js';
+import { loadAmazonMail } from './amazonMail.js';
 import { renderSetup, markSetupStale } from './setup.js';
 import { billingDetailsHtml, editBillingDetails, cancelBillingDetails, saveBillingDetails } from './billingDetails.js';
 import { loadBandwidthCard, bandwidthAction } from './bandwidth.js';
@@ -118,6 +119,7 @@ const USAGE_MINE_URL = `${PRAG_API_BASE}/usage/mine`;
 const ADMIN_USAGE_URL = `${PRAG_API_BASE}/admin/usage/overview`;
 const ADMIN_AI_URL = `${PRAG_API_BASE}/admin/ai/usage`;
 const ADMIN_MAIL_TENANTS_URL = `${PRAG_API_BASE}/admin/mail-tenants`;   // PO-0121, PO-0137: the platform owner's only
+const ADMIN_AMAZON_MAIL_URL = `${PRAG_API_BASE}/admin/amazon-mail`;   // PO-0186: the platform owner's only
 const ADMIN_COSTS_URL = `${PRAG_API_BASE}/admin/costs`;
 const ADMIN_COST_ALERT_URL = `${PRAG_API_BASE}/admin/costs/alert`;
 const NOTIFY_PREFS_URL = `${PRAG_API_BASE}/account/notifications`;
@@ -2946,6 +2948,7 @@ async function renderOverview(main) {
       ${statCard('…', 'Codes available')}${statCard('…', 'Codes claimed')}${statCard('…', 'Launch interest')}
     </div>
     <div id="admMailTenantsBlock"></div>
+    <div id="admAmazonMailBlock"></div>
     <div class="adm-card">
       <h3 class="adm-card-h">Integrations</h3>
       <p class="adm-note">Each sync sets the provider to send exactly the events the platform handles, no more and none missing.</p>
@@ -2979,6 +2982,7 @@ async function renderOverview(main) {
   loadAdminCosts();
   loadCostAlert();
   if (isOwner()) loadMailTenants();
+  if (isOwner()) loadAmazonMail(main.querySelector('#admAmazonMailBlock'), { apiFetch, url: ADMIN_AMAZON_MAIL_URL, statCard, friendlyError });
   const grid = main.querySelector('#admOverviewGrid');
   try {
     const [users, avail, claimed, interest] = await Promise.all([

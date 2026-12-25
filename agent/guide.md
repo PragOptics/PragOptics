@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 832 controls in 84 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 836 controls in 85 template files.
 
 ## What an assistant never does on its own
 
@@ -448,13 +448,14 @@ Who: Platform staff only. How it works: [docs/explain/needs-attention.md](https:
 |---|---|---|
 | Buy label | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Refund | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Send through Amazon | Change | Saves or sends something for the person; the page says what happened. |
 | Take down | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Suspend for the community standards | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Reset this month's bandwidth for …: it counts from now…; the plan and its allowance stay as they are | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Save review expiry | Change | Saves or sends something for the person; the page says what happened. |
 | Revoke review access | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 
-Controls that only show or open something: Acknowledge; Acknowledge all; Allow publishing again; Allow publishing again on …; Close for cause; Done; Lift the suspension; Open; Print; Receipt; Refresh; Show the other; Take every site down (live and sandbox).
+Controls that only show or open something: Acknowledge; Acknowledge all; Allow publishing again; Allow publishing again on …; Close for cause; Done; Email … again; Go back to Microsoft; Lift the suspension; Open; Open your Amazon account; Print; Receipt; Refresh; Show the other; Take every site down (live and sandbox).
 
 ## About this guide
 

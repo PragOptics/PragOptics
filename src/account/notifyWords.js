@@ -15,7 +15,7 @@ function dayWords(iso) {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { timeZone: CENTRAL, month: 'long', day: 'numeric', year: 'numeric' });
 }
 /** A day and time in words, in US Central: "December 20, 2026 at 8:05 AM Central". */
-function timeWords(iso) {
+export function timeWords(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return `${dayWords(iso)} at ${d.toLocaleTimeString('en-US', { timeZone: CENTRAL, hour: 'numeric', minute: '2-digit' })} Central`;
