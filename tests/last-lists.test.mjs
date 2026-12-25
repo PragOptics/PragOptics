@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { smallPage } from './small-page.mjs';
 import { routingListHtml } from '../src/account/routingList.js';
 import { modelsListHtml, budgetListHtml } from '../src/account/aiLists.js';
+import { renderAi, bindEnvironmentActions } from '../src/account/environment.js';
 
 // The panel's last three tables written by hand (2026-12-25, PO-0044): who hears about what, the models' prices, and where the
 // AI spend goes, each as the one list every other table is.
@@ -42,7 +43,7 @@ test('texts wait until the platform can send them', () => {
 });
 
 test('a test of a notice answers under its own line, and no second one goes out before it', () => {
-  const out = draw(routing({ said: { key: 'order.late', text: 'Sending the test…', out: true } })); assert.ok(out.all('[data-nt-test]').every(b => b.disabled)); assert.equal(text(out.one('tr[data-under="said"]')), 'Sending the test…');
+  const out = draw(routing({ said: { key: 'order.late', text: 'Sending the test…', out: true } })); assert.ok(out.all('[data-nt-test]').every(b => b.disabled)); assert.deepEqual(out.all('tr[data-under="said"]').map(text), ['Sending the test…'], 'under that one and no other');
   const bad = draw(routing({ said: { key: 'order.late', text: 'Not sent <b>', bad: true } })); assert.equal(text(bad.one('.acct-error')), 'Not sent <b>'); assert.ok(bad.all('[data-nt-test]').every(b => !b.disabled));
 });
 
@@ -72,6 +73,30 @@ test('on an account of your own there is no share; a person who may not change t
   assert.doesNotMatch(text(own.one('thead')), /Share/); assert.doesNotMatch(text(own.one('tbody')), /\$0\.36/);
   const read = draw(budgetListHtml({ budget: BUDGET, manage: false, h: h2 })); assert.equal(read.all('[data-budget-field]').length, 0); assert.match(text(read.all('tbody tr')[0]), /Smart ?model-<big> ?Low ?500 ?250 ¢/);
   assert.ok(draw(budgetListHtml({ budget: BUDGET, manage: true, busy: true, h: h2 })).all('[data-budget-field]').every(f => f.disabled));
+});
+
+test('Save on the page itself: a refusal is said by the button and what was typed stays; a saved budget says so and draws what the service kept', async () => {
+  const page = smallPage('<main id="acctMain"></main>'), sent = [], waiting = []; let refuse = true;
+  const deps = { escapeHtml: String, friendlyError: (ex, words) => ex?.data?.error || words, fmtDate: String, fmtDay: String, isAdmin: () => false, cachedPing: () => ({ user: {} }), teamPicked() {}, showError() {},
+    async apiFetch(address, o = {}) {
+      const at = new URL(address).pathname;
+      if (at.endsWith('/tenant')) return { ok: true, canManage: true, canReadTeam: true, membership: { userId: 'u1', role: 'owner', status: 'ACTIVE' }, teams: [{ environmentId: 'env-1', organizationName: 'Harbor', role: 'owner', own: true }], tenant: { environmentId: 'env-1', phase: 'READY', organizationName: 'Harbor', role: 'owner' } };
+      if (at.endsWith('/environment/ai')) return { ok: true, enabled: true, provider: { configured: true }, source: 'platform', balance: { balanceCents: 1000 }, month: {}, defaultLane: 'smart', lanes: LANES, byLane: {} };
+      if (at.endsWith('/ai/budget') && o.method === 'PUT') {
+        sent.push(JSON.parse(o.body).installs); waiting.push(text(page.one('#evAi')));
+        if (refuse) throw Object.assign(new Error('no'), { status: 400, data: { error: 'The shares add up to 90.00 dollars. Lower one.' } });
+        return { ok: true, ...BUDGET, installs: [{ ...BUDGET.installs[0], shareCents: 300 }] };
+      }
+      if (at.endsWith('/ai/budget')) return { ok: true, ...BUDGET };
+      return { ok: true, agents: [] };
+    } };
+  bindEnvironmentActions(deps); await renderAi(page.one('#acctMain'), deps); await page.settle(); await page.settle();
+  const share = () => page.one('[data-budget-field="share_cents"]'), save = () => page.one('[data-env-action="budget-save"]');
+  await page.type('#evBudget-i-1-share_cents', '9000'); await page.press(save()); await page.settle();
+  assert.equal(share().value, '9000'); assert.equal(Number(sent[0][0].share_cents), 9000); assert.match(text(page.one('#evAi')), /Save the rows ?The shares add up to 90\.00 dollars\. Lower one\./);
+  refuse = false; await page.type('#evBudget-i-1-share_cents', '300'); await page.press(save()); await page.settle();
+  assert.equal(share().value, '300'); assert.match(text(page.one('#evBudgetStatus')), /^Saved\.$/); assert.doesNotMatch(text(page.one('#evAi')), /Lower one/);
+  assert.match(waiting[1], /Saving…/); assert.doesNotMatch(waiting[1], /Lower one/, 'the old refusal goes with the next press');
 });
 
 test('no assistant yet: the line says how one gets here, and the Studio still stands', () => {
