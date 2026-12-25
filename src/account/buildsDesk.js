@@ -38,12 +38,13 @@ const STANDINGS = {
 /**
  * Where a build stands, said once (backend auth/buildsStore.js, THE BUILD CHAIN): a finished build is a ready draft its builder
  * proves on their own environment; submitted it awaits review; approved it is on the board, and the version it replaces steps
- * down. A status this page does not know is never shown as on the board, and nothing is offered on it.
+ * down. A status this page does not know is never shown as on the board, and nothing is offered on it. In the platform's queue
+ * a ready draft asks for nothing: only its builder can submit it (seen on live, 2026-12-25: eight of them in the color of work that waits).
  */
-export function buildStanding(b) {
+export function buildStanding(b, { operator = false } = {}) {
   const status = String(b?.status || 'draft'), known = STANDINGS[status];
   if (!known) return { state: 'other', word: 'Not on the board', tone: 'is-quiet' };
-  return status === 'draft' && b?.ready ? { state: status, word: 'Ready to submit', tone: 'is-pending' } : { state: status, word: known[0], tone: known[1] };
+  return status === 'draft' && b?.ready ? { state: status, word: operator ? 'Not submitted' : 'Ready to submit', tone: operator ? 'is-quiet' : 'is-pending' } : { state: status, word: known[0], tone: known[1] };
 }
 
 const GROUPS = { pending: 'Awaiting review', published: 'On the board', rejected: 'Sent back', draft: 'Drafts', other: 'Other', superseded: 'Replaced' };
@@ -105,7 +106,7 @@ const DAY = {
  */
 export function buildsListHtml({ rows, operator = false, filter = '', view = '', h } = {}) {
   const name = operator ? QUEUE_LIST : MINE_LIST, list = Array.isArray(rows) ? rows : [], past = list.filter(replaced).length;
-  const tag = b => tagOf(buildStanding(b)), cards = (view || listView(name)) === 'cards';
+  const tag = b => tagOf(buildStanding(b, { operator })), cards = (view || listView(name)) === 'cards';
   const day = b => { const [, word, of] = DAY[buildStanding(b).state]; return of(b) ? [word, h.fmtDate(of(b))].filter(Boolean).join(' ') : ''; };
   const about = b => `<p class="bd-about">${b.summary ? `${esc(b.summary)} ` : ''}<span>${esc(kindOf(b))}</span></p>`;
   const columns = key => [

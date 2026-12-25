@@ -128,6 +128,17 @@ test('where a build stands is said once, and only a published one is on the boar
   assert.deepEqual(say('draft', { ready: true }), ['draft', 'Ready to submit']); assert.deepEqual(say('draft'), ['draft', 'Not finished']); assert.deepEqual(say(undefined), ['draft', 'Not finished']);
   assert.deepEqual(say('withheld', { ready: true }), ['other', 'Not on the board'], 'a status this page does not know is never shown as on the board, nor as ready');
   assert.deepEqual(['pending', 'published', 'rejected', 'superseded', 'draft'].map(s => desk.buildStanding({ status: s }).tone), ['is-pending', 'is-verified', 'is-bad', 'is-quiet', 'is-quiet']);
+  // only its builder can submit a finished draft: on My Builds it asks for that, in the platform's queue it asks for nothing
+  const { state, word, tone } = desk.buildStanding({ status: 'draft', ready: true }, { operator: true }); assert.deepEqual([state, word, tone], ['draft', 'Not submitted', 'is-quiet']);
+  assert.equal(desk.buildStanding({ status: 'draft', ready: true }).tone, 'is-pending'); assert.equal(desk.buildStanding({ status: 'draft' }, { operator: true }).word, 'Not finished');
+});
+
+test('a finished draft in the queue is its builder\'s to submit: quiet, in the list and as a card', async () => {
+  await queue(); for (const view of ['list', 'cards']) {
+    if (view === 'cards') await page.press('[data-list-action="view"][data-value="cards"]');
+    const tag = page.one('[data-build-row="pricelstx"] .acct-tag'); assert.equal(words(tag), 'Not submitted'); assert.ok(tag.classList.contains('is-quiet'), view);
+  }
+  await mine(); const own = page.one('[data-build-row="pricelstx"] .acct-tag'); assert.equal(words(own), 'Ready to submit'); assert.ok(own.classList.contains('is-pending'));
 });
 
 test('the queue: what waits for review first, then the board, what was sent back and the drafts; a replaced build is not on the board', async () => {
@@ -171,7 +182,7 @@ test('each row has its facts under headings that say what they are', async () =>
   is('quote140x', { Build: 'Quote form v1.4.0 · revision 3', Status: 'Awaiting review submitted Dec 24, 2026', Builder: 'Harbor Tinting' });
   is('wall100x', { Build: 'Fabric <b>wall</b> v1.0 · revision 1', Status: 'Awaiting review submitted Dec 23, 2026', Builder: 'Lakeside Awnings' });
   is('reviews2x', { Status: 'On the board since Dec 5, 2026', Installs: '1,284' }); is('breaklogx', { Status: 'Sent back Dec 21, 2026' });
-  is('pricelstx', { Build: 'Price list v0.1.0', Status: 'Ready to submit changed Dec 16, 2026' }); is('hours100x', { Status: 'Not finished changed Dec 13, 2026' });
+  is('pricelstx', { Build: 'Price list v0.1.0', Status: 'Not submitted changed Dec 16, 2026' }); is('hours100x', { Status: 'Not finished changed Dec 13, 2026' });
   // what it does and what it is are read whole on the line under the row, first of its lines
   assert.equal(under('quote140x', 'about'), 'A quote form that mails the owner Module · 2 settings · 75 KB · assistant-ready'); assert.equal(lines('breaklogx')[0].dataset.under, 'about');
   assert.equal(under('wall100x', 'about'), 'Shows <i>every</i> fabric Module · 20 KB'); assert.equal(under('breaklogx', 'about'), 'Module · 20 KB'); assert.equal(under('reviews2x', 'about'), 'Module · 1 setting · 20 KB'); assert.equal(under('hours100x', 'about'), 'Module', 'no size is known until its files are here');
