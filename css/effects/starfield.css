@@ -30,7 +30,7 @@ html[data-starfield="off"] #bg-stars{ display:none; animation:none; }
   position:fixed;
   inset:0;
   z-index:-0.5;
-  background:var(--surface-3);
+  background:var(--page-veil);
   pointer-events:none;
 }
 

@@ -55,24 +55,29 @@ test('no rule turns a table into stacked blocks or cards by width, hides a colum
 test('the actions column stays in view in every table of the panel, and scrolls with the rest only in a narrow frame', () => {
   const pin = RULES.find(r => /#accountView \.adm-table th\.ev-actions-head/.test(r.selector) && /#accountView \.adm-table td\.ev-actions-cell/.test(r.selector) && says(r, 'position', 'sticky'));
   assert.ok(pin && says(pin, 'right', '0'), 'pinned to the right edge of the frame');
-  // 2026-12-24: in a table that fits, the column has nothing of its own: the heading's and the hover's tints are the row's
+  // 2026-12-24: the column stands on the table's own solid ground, under the heading's and the hover's tints: it is its row
   const head = RULES.find(r => r.selector === '#accountView .adm-table th.ev-actions-head'), hover = RULES.find(r => r.selector === '#accountView .adm-table tbody tr:hover td.ev-actions-cell');
   const tintOf = r => /--ev-pin-tint:\s*([^;]+);/.exec(r.body)[1].trim(), fillOf = selector => RULES.filter(r => r.selector === selector).map(r => /(?:^|;)\s*background:\s*([^;]+);/.exec(r.body)?.[1].trim()).find(Boolean);
   assert.equal(tintOf(pin), 'transparent'); assert.equal(tintOf(head), fillOf('.adm-table thead th')); assert.equal(tintOf(hover), fillOf('.adm-table tbody tr:hover td'));
-  assert.equal(/background:([^;]+);/.exec(pin.body)[1].replace(/var\(--ev-pin-tint\)|var\(--ev-pin-(fill|base), transparent\)|linear-gradient|[(),\s]/g, ''), '', 'the tint, and what a scrolling table puts under it');
-  assert.match(pin.body, /box-shadow:[^;]+var\(--ev-pin-edge, transparent\)/); assert.match(head.body, /opacity: var\(--ev-pin-head, \.85\)/);
-  // a table that scrolls: solid, with its edge, and the heading no longer see-through (a heading's 85% let the headings under it show)
+  assert.match(pin.body, /background: linear-gradient\(var\(--ev-pin-tint\), var\(--ev-pin-tint\)\), linear-gradient\(var\(--ev-pin-veil\), var\(--ev-pin-veil\)\), var\(--card-ground\);/); assert.match(pin.body, /--ev-pin-veil: var\(--page-veil\);/); assert.equal(fillOf('.adm-table-scroll'), 'var(--card-ground)', 'one ground for the table and the column over it');
+  const tokens = noComments(read('css/tokens.css')); assert.deepEqual([...tokens.matchAll(/--card-ground:\s*([^;]+);/g)].map(m => /^#[0-9a-f]{6}$/.test(m[1])), [true, true], 'solid in the dark and in the light');
+  // the page's veil lies over the rows and under the column: the same veil on both, and none in the light, where the layer is not drawn
+  const veils = [...tokens.matchAll(/--page-veil:\s*([^;]+);/g)].map(m => m[1]); assert.equal(veils.length, 2); assert.equal(veils[1], 'transparent');
+  assert.match(noComments(read('css/effects/starfield.css')), /\.global-darken\{[^}]*background:var\(--page-veil\);/); assert.match(read('css/theme-light.css'), /\.global-darken\{ display: none; \}/);
+  assert.deepEqual(RULES.filter(r => /thead th\b|ev-actions-(head|cell)/.test(r.selector) && /(^|;)\s*opacity/.test(r.body)).map(r => r.selector), [], 'a see-through heading let the headings under it show');
+  // a table that scrolls shows the column's edge
+  assert.match(pin.body, /box-shadow:[^;]+var\(--ev-pin-edge, transparent\)/);
   const admin = noComments(read('css/views/admin.css'));
   const scrolls = /@keyframes admTableScrolls \{ from, to \{([^}]+)\}/.exec(admin)[1];
-  for (const part of [/--ev-pin-base: var\(--card-ground\)/, /--ev-pin-fill: var\(--card-fill, transparent\)/, /--ev-pin-edge: var\(--ink\)/, /--ev-pin-head: 1;/]) assert.match(scrolls, part);
+  assert.equal(scrolls.trim(), '--ev-pin-edge: var(--ink);');
   assert.match(admin, /@supports \(animation-timeline: scroll\(\)\) \{\s*\.adm-table-scroll \{ animation: admTableScrolls linear both; animation-timeline: scroll\(self inline\); \}/);
-  assert.match(admin, /@supports not \(animation-timeline: scroll\(\)\) \{\s*\.adm-table-scroll \{ --ev-pin-fill: var\(--surface-2\); --ev-pin-edge: var\(--ink\); --ev-pin-head: 1; \}/, 'a browser that cannot tell keeps a fill');
+  assert.match(admin, /@supports not \(animation-timeline: scroll\(\)\) \{\s*\.adm-table-scroll \{ --ev-pin-edge: var\(--ink\); \}/, 'a browser that cannot tell shows it always');
   // the only exceptions: a frame of 36rem for a table written by hand, of 30rem for the panel's one list, whose column holds icons alone
   const still = [...admin.matchAll(/@container tframe \(max-width: (\d+)rem\)\s*\{\s*([^{}]+?)\s*\{ position: static;([^}]*)\}/g)].map(m => [m[1], m[2], m[3]]);
   assert.deepEqual(still.map(s => s.slice(0, 2)), [
     ['36', '#accountView .adm-table:not(.ev-label-table) th.ev-actions-head, #accountView .adm-table:not(.ev-label-table) td.ev-actions-cell'],
     ['30', '#accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell']]);
-  for (const s of still) for (const part of ['base', 'fill', 'edge']) assert.match(s[2], new RegExp(`--ev-pin-${part}: transparent;`));
+  for (const s of still) assert.equal(s[2].trim(), '--ev-pin-edge: transparent; --ev-pin-veil: transparent;', 'not pinned, it is under the page’s veil like the rest of its row: a veil of its own darkened it twice');
   assert.equal((admin.match(/ev-actions-cell \{ position: static;/g) || []).length, 2);
 });
 

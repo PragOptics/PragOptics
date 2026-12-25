@@ -225,6 +225,7 @@
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 9px;
+  background: var(--card-ground);   /* solid: the column pinned over it has the same, and no star of the page shows behind a value */
   container: tframe / inline-size;
 }
 
@@ -240,8 +241,7 @@
   font: 700 .6rem/1.4 ui-monospace, "Cascadia Code", Consolas, monospace;
   letter-spacing: .16em;
   text-transform: uppercase;
-  color: var(--brand-600);
-  opacity: .85;
+  color: color-mix(in srgb, var(--brand-600) 85%, transparent);   /* its own color, not opacity: a pinned heading let the ones passing under it show through (2026-12-22) */
   padding: 9px 12px;
   background: color-mix(in srgb, var(--ink) 3%, transparent);
   border-bottom: 1px solid var(--border);
@@ -294,36 +294,32 @@ th.adm-num { text-align: right; }
 .adm-table .adm-rowline,
 .adm-table tbody td[colspan] > :is(div, p, form, section, ul, ol, label, details) { position: sticky; left: 12px; box-sizing: border-box; width: calc(100cqi - 26px); max-width: 100%; white-space: normal; }
 /* THE ACTIONS STAY IN VIEW when the table scrolls sideways (his list standard of 2026-12-07, first on the Shippo label
-   list, now every table). In a table that fits, the column is drawn as the rest of its row: the row's own ground, the
-   heading's and the hover's own tint, nothing of its own (until 2026-12-24 it had a fill, and stood as a block, near black
-   in the dark and white in the light). A table that really scrolls puts a solid ground and an edge under the same tints,
-   so the text passing under it never shows through the buttons ("TRACKING" read through "ACTIONS", 2026-12-07): the color its
-   card has on screen (tokens.css --card-ground, and --card-fill where the card has a fill of its own), so it still reads as its row. The
-   scroller says it can scroll through a scroll timeline, which exists only while there is overflow. */
-#accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { --ev-pin-tint: transparent; position: sticky; right: 0; z-index: 1; background: linear-gradient(var(--ev-pin-tint), var(--ev-pin-tint)), linear-gradient(var(--ev-pin-fill, transparent), var(--ev-pin-fill, transparent)), var(--ev-pin-base, transparent); box-shadow: -7px 0 9px -9px var(--ev-pin-edge, transparent); }
-/* a heading is drawn at 85% (the rule for every heading above); pinned over others, that let the headings passing under it show
-   through ("LABEL" and "NET" read faintly through ACTIONS on the orders ledger, seen 2026-12-22): there it is solid */
-#accountView .adm-table th.ev-actions-head { --ev-pin-tint: color-mix(in srgb, var(--ink) 3%, transparent); opacity: var(--ev-pin-head, .85); }
+   list, now every table). The column stands on the table's own ground (.adm-table-scroll above) under the heading's and the
+   hover's own tints, so it reads as the rest of its row, and the text passing under it never shows through the buttons
+   ("TRACKING" read through "ACTIONS", 2026-12-07). Until 2026-12-24 the tables were see-through and only this column had a
+   ground: a block beside its rows, black in the dark and white in the light, on every card of another color (seen on the
+   records of pragoptics.com). Where a table really scrolls the column has an edge: the scroller says so through a scroll
+   timeline, which exists only while there is overflow; a browser without one shows the edge always. The column stands above
+   the page's veil and the rest of the row under it (tokens.css --page-veil), so it lays the same veil on its own ground;
+   not pinned (the narrow frames below), it is under the veil like its row and lays none. */
+#accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { --ev-pin-tint: transparent; --ev-pin-veil: var(--page-veil); position: sticky; right: 0; z-index: 1; background: linear-gradient(var(--ev-pin-tint), var(--ev-pin-tint)), linear-gradient(var(--ev-pin-veil), var(--ev-pin-veil)), var(--card-ground); box-shadow: -7px 0 9px -9px var(--ev-pin-edge, transparent); }
+#accountView .adm-table th.ev-actions-head { --ev-pin-tint: color-mix(in srgb, var(--ink) 3%, transparent); }
 #accountView .adm-table tbody tr:hover td.ev-actions-cell { --ev-pin-tint: color-mix(in srgb, var(--brand-purp-solid) 6%, transparent); }
-@keyframes admTableScrolls { from, to { --ev-pin-base: var(--card-ground); --ev-pin-fill: var(--card-fill, transparent); --ev-pin-edge: var(--ink); --ev-pin-head: 1; } }
+@keyframes admTableScrolls { from, to { --ev-pin-edge: var(--ink); } }
 @supports (animation-timeline: scroll()) {
   .adm-table-scroll { animation: admTableScrolls linear both; animation-timeline: scroll(self inline); }
 }
-/* a browser without scroll timelines cannot tell which tables scroll: the column keeps a frosted fill, and on a narrow screen,
-   where nearly all of them do, a solid one */
 @supports not (animation-timeline: scroll()) {
-  .adm-table-scroll { --ev-pin-fill: var(--surface-2); --ev-pin-edge: var(--ink); --ev-pin-head: 1; }
-  #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-  @media (max-width: 760px) { .adm-table-scroll { --ev-pin-base: var(--card-ground); --ev-pin-fill: var(--card-fill, transparent); } }
+  .adm-table-scroll { --ev-pin-edge: var(--ink); }
 }
 /* a frame too narrow to share (a phone, a half-width card): the actions scroll with the other columns. The panel's one list has
    icons alone in that column (its worded buttons stand on the line under the row), so its column stays down to 30rem: at 36rem
    the pencil and the bin of a domain's records stood out of sight in a 561px frame (seen 2026-12-24) */
 @container tframe (max-width: 36rem) {
-  #accountView .adm-table:not(.ev-label-table) th.ev-actions-head, #accountView .adm-table:not(.ev-label-table) td.ev-actions-cell { position: static; --ev-pin-base: transparent; --ev-pin-fill: transparent; --ev-pin-edge: transparent; --ev-pin-head: .85; }
+  #accountView .adm-table:not(.ev-label-table) th.ev-actions-head, #accountView .adm-table:not(.ev-label-table) td.ev-actions-cell { position: static; --ev-pin-edge: transparent; --ev-pin-veil: transparent; }
 }
 @container tframe (max-width: 30rem) {
-  #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { position: static; --ev-pin-base: transparent; --ev-pin-fill: transparent; --ev-pin-edge: transparent; --ev-pin-head: .85; }
+  #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { position: static; --ev-pin-edge: transparent; --ev-pin-veil: transparent; }
 }
 /* a row's worded buttons do not go in that column: they stand on the line under the row (recordList.js `under`). In it, three of
    them covered 71% of a 628px frame (Connected accounts, measured 2026-12-22). */

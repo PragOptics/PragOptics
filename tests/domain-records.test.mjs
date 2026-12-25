@@ -232,7 +232,7 @@ test('a name’s records are one list by what they are for, one line each, all o
   assert.match(words(block()), /^These are kept in Spaceship’s DNS and answer for harbor\.test now\. A change is picked up as resolvers’ copies run out\. Add a record/);
   assert.equal(form(), null, 'nothing is open'); assert.equal(said(), null);
   // every group carries one thing each but Verification: there the difference is said
-  assert.equal(block().querySelectorAll('.ev-label-sub').length, 1); assert.match(row('TXT', 'google-site').cells[0], /A proof another service reads$/);
+  assert.equal(block().querySelectorAll('.ev-label-sub').length, 1); assert.match(row('TXT', 'google-site').cells[2], /A proof another service reads$/); assert.equal(row('TXT', 'google-site').cells[0], HOST, 'under the value: a long one pushed the value out of view from under the name');
 });
 
 test('the filter shows one group, a group without records says so, and a name with no records says that', async () => {
@@ -523,6 +523,7 @@ test('List or Cards is one choice for every name’s records; the filter is each
 test('as cards: the whole value, what it carries, and the same presses under the card', async () => {
   rememberListView(recordsList(HOST), 'cards'); await open();
   const r = row('MX', 'mail'); assert.equal(r.name, HOST); assert.match(apart(r.at), /Value 10 mail\.harbor\.test Lifetime 1 hour Carries The domain’s email/);
+  assert.deepEqual([...block().querySelectorAll('.ev-label-sub')].map(words), [], 'a card says what a record carries in its own place, once');
   await page.press(on(r, 'change')); assert.ok(row('MX', 'mail').at.contains(form())); page.type(box('priority'), '5');
   await page.press(btn('change-save')); await page.press(btn('change-sure'));
   assert.deepEqual(said(), { at: HOST, text: 'Changed. harbor.test answers with the new one now.', bad: false }); assert.ok(row('MX', '5 mail'));

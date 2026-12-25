@@ -302,7 +302,7 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 
 /* domains */
 .ev-domains { display: grid; gap: 10px; margin-top: 12px; }
-.ev-dom { --card-fill: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: 10px 12px; background: var(--card-fill); }
+.ev-dom { border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: 10px 12px; background: var(--surface-3); }
 .ev-dom-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ev-dom-host { font-weight: 700; color: var(--card-title); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .9rem; overflow-wrap: anywhere; }
 .ev-dom-when { color: var(--muted); font-size: .84rem; }
@@ -900,7 +900,7 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .account .adm-table--cards td { border: 0; padding: 4px 0; white-space: normal; overflow: visible; text-overflow: clip; text-align: left; max-width: none; overflow-wrap: anywhere; }
 .account .adm-table--cards td[data-th]::before { content: attr(data-th); display: block; font-size: .64rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
 .account .adm-table--cards td:empty { display: none; }
-.account .adm-table-scroll:has(> .adm-table--cards) { overflow: visible; border: 0; }
+.account .adm-table-scroll:has(> .adm-table--cards) { overflow: visible; border: 0; background: none; }
 
 /* VISUALS on the Data rows (2026-11-03, D9): counts of the rows loaded as thin bars, the count beside each, the longest at
    the track's width; By status and By mail side by side at width, Over time and By field across; one column on a phone.

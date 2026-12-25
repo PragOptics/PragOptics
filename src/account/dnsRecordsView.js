@@ -268,18 +268,19 @@ export function domainRecords({ id, send, read, errText, mayChange = () => true,
   }
   function listHtml(host, s, may) {
     const { groups, chosen, shown } = shownGroups(host, s.data.records), all = groups.reduce((n, g) => n + g.rows.length, 0), kinds = groups.filter(g => g.rows.length);
-    // what a record carries is said under its name where the records of its group carry different things; where they all carry
+    // what a record carries is said under its value (under its name it pushed the value out of view, seen on the records of
+    // pragoptics.com) where the records of its group carry different things; where they all carry
     // the same, the group's heading has said it, and the question before a change says it again
     const differ = new Set(kinds.filter(g => new Set(g.rows.map(r => r.carries || '')).size > 1).flatMap(g => g.rows));
-    const name = r => `<span class="ev-label-main">${esc(nameWords(host, r))}</span>`;
+    const name = r => `<span class="ev-label-main">${esc(nameWords(host, r))}</span>`, value = r => `<code class="ev-code">${esc(valueWords(r))}</code>`;
     const opener = (r, what, icon, label, cls = '') => litWhileOpen(s.open?.key === recordKey(r) && (what === 'remove') === (s.open.what === 'remove'), act(what, icon, label, { s, attrs: `data-rec="${esc(recordKey(r))}"`, cls }));
     return recordListHtml({
       name: recordsList(host), noun: 'records',
       filters: kinds.length > 1 || chosen !== 'all' ? [...groups.filter(g => g.rows.length || g.key === chosen).map(g => ({ value: g.key, text: g.heading, count: g.rows.length })), { value: 'all', text: 'All', count: all }] : null, filter: chosen,
       columns: [
-        { head: 'Name', card: false, clip: true, tip: r => (r.label === '@' ? '' : r.name), cell: r => `${name(r)}${differ.has(r) && r.carries && !r.locked ? `<span class="ev-label-sub">${esc(capital(r.carries))}</span>` : ''}` },
+        { head: 'Name', card: false, clip: true, tip: r => (r.label === '@' ? '' : r.name), cell: name },
         { head: 'Type', card: false, cell: r => esc(r.type) },
-        { head: 'Value', clip: true, tip: valueWords, cell: r => `<code class="ev-code">${esc(valueWords(r))}</code>` },
+        { head: 'Value', clip: true, tip: valueWords, cardCell: r => value(r), cell: r => `${value(r)}${differ.has(r) && r.carries && !r.locked ? `<span class="ev-label-sub">${esc(capital(r.carries))}</span>` : ''}` },
         { head: 'Lifetime', cell: r => esc(lifetimeWords(r.ttl)) },
         { head: 'Carries', table: false, cell: r => (r.carries ? esc(capital(r.carries)) : '<span class="adm-muted">—</span>') }
       ],
