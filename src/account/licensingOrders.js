@@ -29,7 +29,7 @@ import { explainLink } from '../components/explainer.js';
 import { iconBtn, leadBtn, armed, disarm, btnLabel } from './cards.js';
 import { listHost } from './listControls.js';
 import { LICENSES_LIST, licensesListHtml, licensesShown } from './customerLists.js';
-import { LIC_URL, lc, st, cardHtml, countWord, money, cents, dayWord, sentence, cap, TERM_NAMES, STATUS_WORDS, loadOffers, billWord, commitWord, ruleWords, licName, perms, me, call, send, sayError, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, withLink, showsLicensing, forgetMarks, stepWord, stepGate, agreementStands, saveAccountName, openUnderRow, openerIcon, askedUnder, saidAtRow, saidUnder, saidOnTop } from './licensingShared.js';
+import { LIC_URL, lc, st, cardHtml, countWord, money, cents, dayWord, dayHere, sentence, cap, TERM_NAMES, STATUS_WORDS, loadOffers, billWord, commitWord, ruleWords, licName, perms, me, call, send, sayError, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, withLink, showsLicensing, forgetMarks, stepWord, stepGate, agreementStands, saveAccountName, openUnderRow, openerIcon, askedUnder, saidAtRow, saidUnder, saidOnTop } from './licensingShared.js';
 import { ask, lineRequestHtml } from './licensingRequests.js';
 import { quoteNew, quoteSeats, fresh, moved, moneyCodes, addChargeWords, addGoLabel, seatChargeWords, planTermLine, notForPlanLine } from './licensingMoney.js';
 
@@ -59,7 +59,7 @@ export function agreementHtml() {
     inner = `
       <div class="lic-facts">
         <div class="lic-fact"><span class="lic-k">Accepted by</span><span class="lic-v">${e(`${mca.firstName} ${mca.lastName}`.trim())}, <span class="ev-code">${e(mca.email)}</span></span></div>
-        <div class="lic-fact"><span class="lic-k">On</span><span class="lic-v">${e(dayWord(mca.acceptedAt))}</span></div>
+        <div class="lic-fact"><span class="lic-k">On</span><span class="lic-v">${e(dayHere(mca.acceptedAt))}</span></div>
       </div>
       <p class="lic-hint">It stands while that person is on the team with "Accept agreements". If they leave or lose it, someone who has it accepts again before the next order.</p>`;
   } else {

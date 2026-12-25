@@ -226,16 +226,19 @@ export function keysListHtml({ keys, me = '', canManage = false, armed = '', fil
       : `<span class="act-row">${iconBtn('key-revoke', 'trash', 'Revoke this key: every call with it stops', id, 'is-risky')}</span>`;
   };
   const label = k => esc(k.label || 'Unlabelled');
+  const columns = [
+    { head: 'Label', card: false, clip: true, tip: k => k.label || 'Unlabelled', cell: k => `<span class="ev-label-main">${label(k)}</span>` },
+    { head: 'Key', cell: k => `<code class="ev-prefix">${esc(k.prefix)}_…</code>` },
+    { head: 'Scopes', cell: k => (k.scopes || []).map(s => `<span class="acct-tag">${esc(s)}</span>`).join(' ') || dash },
+    { head: 'Made by', clip: true, tip: k => k.createdByEmail || '', cell: k => (k.createdByEmail || mine(k) ? `${esc(k.createdByEmail || '')}${mine(k) ? ' <span class="adm-muted">(you)</span>' : ''}` : dash) },
+    { head: 'Last used', cls: 'adm-muted', cell: k => (k.lastUsedAt ? esc(h.fmtDate(k.lastUsedAt)) : 'never') }
+  ];
+  // a revoked key says the day it stopped working (2026-12-25)
+  revoked.columns = [...columns, { head: 'Revoked', cls: 'adm-muted', cell: k => (k.revokedAt ? esc(h.fmtDate(k.revokedAt)) : dash) }];
   return recordListHtml({
     name: KEYS_LIST, noun: 'keys', view,
     filters: [{ value: 'active', text: 'Active', count: active.rows.length }, { value: 'revoked', text: 'Revoked', count: revoked.rows.length }, { value: 'all', text: 'All', count: list.length }], filter: chosen,
-    columns: [
-      { head: 'Label', card: false, clip: true, tip: k => k.label || 'Unlabelled', cell: k => `<span class="ev-label-main">${label(k)}</span>` },
-      { head: 'Key', cell: k => `<code class="ev-prefix">${esc(k.prefix)}_…</code>` },
-      { head: 'Scopes', cell: k => (k.scopes || []).map(s => `<span class="acct-tag">${esc(s)}</span>`).join(' ') || dash },
-      { head: 'Made by', clip: true, tip: k => k.createdByEmail || '', cell: k => (k.createdByEmail || mine(k) ? `${esc(k.createdByEmail || '')}${mine(k) ? ' <span class="adm-muted">(you)</span>' : ''}` : dash) },
-      { head: 'Last used', cls: 'adm-muted', cell: k => (k.lastUsedAt ? esc(h.fmtDate(k.lastUsedAt)) : 'never') }
-    ],
+    columns,
     groups: chosen === 'all' ? [active, revoked] : chosen === 'revoked' ? [revoked] : [active],
     title: label, marks: k => (String(k.status || '').toUpperCase() === 'ACTIVE' ? '<span class="acct-tag is-verified">active</span>' : `<span class="acct-tag">${esc(String(k.status || 'revoked').toLowerCase())}</span>`),
     actions

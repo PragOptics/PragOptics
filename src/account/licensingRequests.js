@@ -15,7 +15,7 @@
 //
 // licensing.js reads the list with the tab, paints this card and routes its clicks here.
 
-import { REQ_URL, lc, st, url, cardHtml, countWord, cents, dayWord, sentence, perms, call, send, reqLead, errHtml, noteHtml, setNote, kept, forget, showsLicensing, forgetMarks, cardLink } from './licensingShared.js';
+import { REQ_URL, lc, st, url, cardHtml, countWord, cents, dayHere, sentence, perms, call, send, reqLead, errHtml, noteHtml, setNote, kept, forget, showsLicensing, forgetMarks, cardLink } from './licensingShared.js';
 import { iconBtn, armed } from './cards.js';
 import { quoteRequest, fresh, moved, amountWords, moneyCodes } from './licensingMoney.js';
 import { explainLink } from '../components/explainer.js';
@@ -102,7 +102,7 @@ function stateOf(r) {
 
 function itemHtml(r, owner) {
   const e = st.D.escapeHtml, s = stateOf(r);
-  const when = r.createdAt ? dayWord(r.createdAt) : '';
+  const when = r.createdAt ? dayHere(r.createdAt) : '';
   const summary = sentence(r.summary || KIND_WORDS[r.kind] || 'A request');
   const why = r.reason && r.status !== 'PENDING' ? `<p class="lic-req-why">${r.status === 'DECLINED' ? 'Reason: ' : ''}${e(sentence(r.reason))}</p>` : '';
   let acts = '';

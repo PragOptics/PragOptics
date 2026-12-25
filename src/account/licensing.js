@@ -35,7 +35,7 @@ import { explainLink } from '../components/explainer.js';
 import { ico, leadBtn, initCards } from './cards.js';
 import { listHost, keepSideways, keepKeyboard } from './listControls.js';
 import { MAILBOXES_LIST, mailboxesListHtml, mailboxesShown, mailboxGroups } from './customerLists.js';
-import { LIC_URL, lc, st, url, cardHtml, countWord, cap, dayWord, sentence, perms, isOperator, me, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, keepInput, withLink, cardLink, showsLicensing, stepWord, stepGate, tenantNamed, heroHtml, openUnderRow, closeUnderRow, openerIcon, askedUnder, saidAtRow, saidUnder, saidOnTop, showAnswers } from './licensingShared.js';
+import { LIC_URL, lc, st, url, cardHtml, countWord, cap, dayHere, sentence, perms, isOperator, me, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, keepInput, withLink, cardLink, showsLicensing, stepWord, stepGate, tenantNamed, heroHtml, openUnderRow, closeUnderRow, openerIcon, askedUnder, saidAtRow, saidUnder, saidOnTop, showAnswers } from './licensingShared.js';
 import { agreementHtml, licensesHtml, orderAction, orderChange, seatsEnter, seatsTyped } from './licensingOrders.js';
 import { catalogHtml, catalogAction, catalogInput } from './licensingCatalog.js';
 import { billingHtml, billingAction } from './licensingBilling.js';
@@ -246,7 +246,7 @@ function accountHtml({ step = true } = {}) {
       <div class="lic-facts">
         <div class="lic-fact"><span class="lic-k">Business</span><span class="lic-v">${name}</span></div>
         <div class="lic-fact"><span class="lic-k">Status</span><span class="lic-v"><span class="lic-state ${a.active ? 'is-verified' : 'is-bad'}">${e(sentence(a.statusText || (a.active ? 'Active' : 'Not active yet. We are looking into it')))}</span></span></div>
-        <div class="lic-fact"><span class="lic-k">Opened</span><span class="lic-v">${e(dayWord(a.createdAt))}</span></div>
+        <div class="lic-fact"><span class="lic-k">Opened</span><span class="lic-v">${e(dayHere(a.createdAt))}</span></div>
         <div class="lic-fact"><span class="lic-k">Microsoft tenant</span><span class="lic-v">${e(sentence(tenantWords(v.microsoft)))}</span></div>
         ${isOperator() ? `<div class="lic-fact"><span class="lic-k">Pax8 company</span><span class="lic-v"><span class="ev-code">${e(a.customerId)}</span> <span class="adm-muted">operator only</span></span></div>` : ''}
       </div>${v.eligible ? '' : tierNote}`;

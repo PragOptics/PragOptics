@@ -17,7 +17,7 @@
 
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { leadBtn, armed, busy, btnLabel } from './cards.js';
-import { countWord, dayWord } from '../ui/words.js';
+import { countWord, dayHere } from '../ui/words.js';
 import { agreementVersionOf } from '../components/agreementVersion.js';
 import { explainLink } from '../components/explainer.js';
 
@@ -43,7 +43,7 @@ async function publishedVersion() {
 
 function countHtml(c) {
   if (!c) return '';
-  const started = c.startedAt ? ` Sending started ${e(dayWord(c.startedAt))}${c.startedBy ? ` by ${e(c.startedBy)}` : ''}.` : '';
+  const started = c.startedAt ? ` Sending started ${e(dayHere(c.startedAt))}${c.startedBy ? ` by ${e(c.startedBy)}` : ''}.` : '';
   const stuck = c.stuck ? ` <b>${e(countWord(c.stuck, 'owner', 'owners'))}</b> could not be reached: they are on the Needs attention desk.` : '';
   const sending = c.sending ? ` ${e(countWord(c.sending, 'email is', 'emails are'))} being sent by another press.` : '';
   return `<p class="adm-note" role="status">Agreement <b>${e(c.version)}</b>: ${e(countWord(c.owners, 'owner', 'owners'))}. ${e(String(c.told))} told already, <b>${e(String(c.toTell))}</b> still to tell.${stuck}${sending}${started}</p>`;

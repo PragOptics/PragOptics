@@ -17,9 +17,9 @@
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { cardHtml as sharedCard, stateLead, stateIcon, waitingWord } from './cards.js';
 import { showAsked, showSaid, litWhileOpen, focusFirst } from './listControls.js';
-import { esc, countWord, money, cents, dayWord } from '../ui/words.js';
+import { esc, countWord, money, cents, dayWord, dayHere } from '../ui/words.js';
 // the platform's formatters (src/ui/words.js), handed on to the tab's modules from here as before
-export { countWord, money, cents, dayWord };
+export { countWord, money, cents, dayWord, dayHere };
 
 export const LIC_URL = `${PRAG_API_BASE}/environment/licensing`;
 export const REQ_URL = `${LIC_URL}/requests`;

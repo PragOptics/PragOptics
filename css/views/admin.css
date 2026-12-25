@@ -658,7 +658,7 @@ select.adm-select option, select.adm-input option {
   font: 700 .62rem/1 ui-monospace, Consolas, monospace;
   letter-spacing: .08em; text-transform: uppercase;
   color: #fff; background: rgba(255, 255, 255, .18);
-  border-radius: 999px; padding: 6px 11px; white-space: nowrap;
+  border-radius: 4px; padding: 6px 11px; white-space: nowrap;
 }
 
 .adm-ca-grid { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; margin-bottom: 18px; }
@@ -694,28 +694,6 @@ select.adm-select option, select.adm-input option {
 .adm-pill.adm-flag-admin { color: var(--ok-text); background: color-mix(in srgb, var(--ok) 12%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); margin-right: 4px; }
 .adm-pill.adm-flag-dev   { color: var(--danger-text); background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); }
 .adm-pill.adm-flag-agent { color: var(--brand-cyan); background: color-mix(in srgb, var(--brand-cyan) 12%, transparent); border: 1px solid color-mix(in srgb, var(--brand-cyan) 30%, transparent); margin-right: 4px; }
-
-/* ---------- coming-soon sections ---------- */
-.adm-soon {
-  border: 1px dashed var(--border);
-  border-radius: 12px;
-  padding: 44px 24px;
-  text-align: center;
-  color: var(--muted);
-}
-.adm-soon-badge {
-  display: inline-block;
-  font-size: .66rem;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  font-weight: 700;
-  color: var(--brand-600);
-  border: 1px solid color-mix(in srgb, var(--brand-600) 30%, transparent);
-  border-radius: var(--radius-pill);
-  padding: .2rem .7rem;
-  margin-bottom: 12px;
-}
-.adm-soon p { margin: 0; font-size: .9rem; max-width: 42ch; margin-inline: auto; line-height: 1.5; }
 
 /* ---------- responsive: sidebar becomes a top rail ---------- */
 @media (max-width: 46rem) {

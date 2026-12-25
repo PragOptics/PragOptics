@@ -31,7 +31,7 @@
 
 import { iconBtn, leadBtn, copyButton, ringHtml } from './cards.js';
 import { explainLink } from '../components/explainer.js';
-import { LIC_URL, lc, st, url, cardHtml, perms, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, sentence, showsLicensing, dayWord, countWord, cap, heroHtml, cardLink } from './licensingShared.js';
+import { LIC_URL, lc, st, url, cardHtml, perms, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, sentence, showsLicensing, dayHere, countWord, cap, heroHtml, cardLink } from './licensingShared.js';
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { tenantConnected } from './licensingWizard.js';
 import { mailerRecord, whoWords } from './mailRouting.js';
@@ -135,12 +135,12 @@ export function exchangeHtml() {
 /** The hero: the plan's ring with its count, how many mailers, the state as a tag, ONE sentence, New mailer. */
 function heroMailers(x, made, count, limit, green, e) {
   const sendAt = lc.exMailers?.sendProvenAt || null;
-  const tags = `${green ? `<span class="acct-tag is-verified" data-tip="Approved and checked ${e(dayWord(x.provenAt))}">ready</span>` : x.role?.assignedAt ? '<span class="acct-tag is-pending">not checked yet</span>' : '<span class="acct-tag is-pending">permission not given yet</span>'}${sendAt ? '<span class="acct-tag is-verified">sending proven</span>' : ''}`;
+  const tags = `${green ? `<span class="acct-tag is-verified" data-tip="Approved and checked ${e(dayHere(x.provenAt))}">ready</span>` : x.role?.assignedAt ? '<span class="acct-tag is-pending">not checked yet</span>' : '<span class="acct-tag is-pending">permission not given yet</span>'}${sendAt ? '<span class="acct-tag is-verified">sending proven</span>' : ''}`;
   // the count is in the ring and on the card's line; the sentence says what a mailer is, with the owner's own domain
   const line = !count
     ? `A mailer is a shared mailbox on your own domain, such as notify@${exampleHost(x)}, that your forms and notices send from${green ? '.' : '; give PragOptics its permission and check it below first.'}`
     : green
-      ? `Your forms and notices send from ${count === 1 ? 'it' : 'them'}${sendAt ? `; a test went out ${dayWord(sendAt)}` : ''}.`
+      ? `Your forms and notices send from ${count === 1 ? 'it' : 'them'}${sendAt ? `; a test went out ${dayHere(sendAt)}` : ''}.`
       : 'Nothing sends until PragOptics has its permission and is checked below.';
   const full = limit > 0 && count >= limit;
   const canNew = canAssign() && !!x.provenAt && !full && x.writes !== false;
@@ -151,14 +151,14 @@ function heroMailers(x, made, count, limit, green, e) {
 /** The three steps while one is not done: approved (date), the permission with its button, the check with its button. */
 function stateHtml(x, e) {
   const roleRow = x.role?.assignedAt
-    ? `<div class="lic-fact"><span class="lic-k">Permission</span><span class="lic-v"><span class="lic-state is-verified">Given ${e(dayWord(x.role.assignedAt))}</span></span></div>`
+    ? `<div class="lic-fact"><span class="lic-k">Permission</span><span class="lic-v"><span class="lic-state is-verified">Given ${e(dayHere(x.role.assignedAt))}</span></span></div>`
     : `<div class="lic-fact"><span class="lic-k">Permission</span><span class="lic-v"><span class="lic-state is-pending">Not given yet</span>${canManage() ? ` ${reqIcon('ex-role', { lic: 'ex-role' }, 'refresh', 'Give PragOptics its mail permission now', 'Asking Microsoft…')}` : ''}</span></div>`;
   const why = !x.role?.assignedAt && x.role?.why ? `<p class="lic-hint">${e(sentence(x.role.why))}</p>` : '';
-  const proofRow = `<div class="lic-fact"><span class="lic-k">Checked</span><span class="lic-v">${x.provenAt ? `<span class="lic-state is-verified">${e(dayWord(x.provenAt))}</span>` : '<span class="lic-state is-pending">Not yet</span>'}</span></div>`;
+  const proofRow = `<div class="lic-fact"><span class="lic-k">Checked</span><span class="lic-v">${x.provenAt ? `<span class="lic-state is-verified">${e(dayHere(x.provenAt))}</span>` : '<span class="lic-state is-pending">Not yet</span>'}</span></div>`;
   const check = canManage() && !x.provenAt ? `<div class="acct-actions-row">${reqLead('ex-check', { lic: 'ex-check' }, 'checkCircle', 'Check it', 'Checking… up to a minute', '', 'btn-primary')}</div>` : '';
   return `
     <div class="lic-facts">
-      <div class="lic-fact"><span class="lic-k">Approved</span><span class="lic-v">${e(dayWord(x.approvedAt))}</span></div>
+      <div class="lic-fact"><span class="lic-k">Approved</span><span class="lic-v">${e(dayHere(x.approvedAt))}</span></div>
       ${roleRow}${proofRow}
     </div>${why}
     <p class="lic-hint">Microsoft can take a few minutes to apply an approval and a permission.</p>
@@ -167,7 +167,7 @@ function stateHtml(x, e) {
 
 /** Every step green: the approval's dates and Check again, folded under the card. */
 function approvedHtml(x, e) {
-  const a = dayWord(x.approvedAt), r = dayWord(x.role.assignedAt), c = dayWord(x.provenAt);
+  const a = dayHere(x.approvedAt), r = dayHere(x.role.assignedAt), c = dayHere(x.provenAt);
   const when = a === r && r === c ? `Approved at Microsoft ${a}` : `Approved ${a}, permission ${r}, checked ${c}`;
   const check = canManage() ? `<div class="acct-actions-row">${reqLead('ex-check', { lic: 'ex-check' }, 'checkCircle', 'Check again', 'Checking… up to a minute')}</div>` : '';
   return `<details class="lic-past lic-runtime"><summary>${e(when)}</summary><p class="lic-hint">PragOptics makes your mailers in your Microsoft tenant with the permission you approved there. Check again reads your tenant; it takes up to a minute.</p>${check}</details>`;
@@ -186,7 +186,7 @@ function listHtml(x, made, e) {
   };
   const rows = made.map(m => {
     const a = String(m.address || '').toLowerCase();
-    return `<li class="lic-mailer"><div class="lic-dom-row"><span class="ev-code lic-dom-host" id="licEx-${e(m.address)}">${e(m.address)}</span>${a === dflt ? '<span class="acct-tag is-verified">default</span>' : ''}<span class="lic-state is-quiet">${e(m.displayName || m.name || '')}</span><span class="lic-dom-act">${iconBtn({ lic: 'ex-copy' }, 'copy', `Copy ${m.address}`, `data-address="${e(m.address)}"`)}${canManage() ? reqLead(`ex-test:${m.address}`, { lic: 'ex-test' }, 'send', 'Send a test', 'Sending…', `data-address="${e(m.address)}" data-tip="Send one test message from this mailer to you"`) : ''}</span></div>${tells(a)}<p class="lic-hint">Made ${e(dayWord(m.createdAt))}. Your team reads it in Outlook once given access in the Exchange admin center.</p>${testNote(m)}</li>`;
+    return `<li class="lic-mailer"><div class="lic-dom-row"><span class="ev-code lic-dom-host" id="licEx-${e(m.address)}">${e(m.address)}</span>${a === dflt ? '<span class="acct-tag is-verified">default</span>' : ''}<span class="lic-state is-quiet">${e(m.displayName || m.name || '')}</span><span class="lic-dom-act">${iconBtn({ lic: 'ex-copy' }, 'copy', `Copy ${m.address}`, `data-address="${e(m.address)}"`)}${canManage() ? reqLead(`ex-test:${m.address}`, { lic: 'ex-test' }, 'send', 'Send a test', 'Sending…', `data-address="${e(m.address)}" data-tip="Send one test message from this mailer to you"`) : ''}</span></div>${tells(a)}<p class="lic-hint">Made ${e(dayHere(m.createdAt))}. Your team reads it in Outlook once given access in the Exchange admin center.</p>${testNote(m)}</li>`;
   }).join('');
   const others = live ? live.filter(m => !made.some(x2 => x2.address === m.address)) : [];
   const liveRows = others.map(m => `<li class="lic-mailer"><div class="lic-dom-row"><span class="ev-code lic-dom-host">${e(m.address)}</span><span class="lic-state is-quiet">${e(m.displayName || m.name || '')}</span></div><p class="lic-hint">In your tenant already, not made here${m.fullAccess?.length ? `; ${countWord(m.fullAccess.length, 'person has', 'people have')} access` : ''}.</p></li>`).join('');

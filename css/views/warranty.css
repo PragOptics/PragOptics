@@ -96,7 +96,7 @@
 .wr-code-chip {
   align-self: center; display: inline-flex; align-items: center; gap: 12px;
   flex-wrap: wrap; justify-content: center; max-width: 100%;
-  padding: 8px 14px; border-radius: var(--radius-pill);
+  padding: 8px 14px; border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--brand-600) 35%, transparent); background: color-mix(in srgb, var(--brand-600) 7%, transparent);
 }
 .wr-chip-device { font-weight: 800; font-size: .88rem; color: var(--ink); }

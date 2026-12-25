@@ -26,6 +26,14 @@ export function dayWord(iso) {
   return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
 }
 
+/** "December 9, 2026", the day it was for the person reading: for the moment somebody asked, approved or sent something. A
+ *  request made at 9:26 PM in Texas read the next day's date, because dayWord reads every time in UTC (2026-12-25). A day a
+ *  term or a period ends on stays with dayWord. */
+export function dayHere(iso) {
+  const t = Date.parse(String(iso || ''));
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+}
+
 /** An address (a web address, a host, an email address, a site's name written as one word) made safe for HTML, which a
  *  phone may break after a dot, a slash or an @, or between the words of a name written together
  *  (Bridges|Industrial|Scheduling), and never inside a word: a narrow column otherwise splits

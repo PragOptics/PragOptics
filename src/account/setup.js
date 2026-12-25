@@ -164,7 +164,7 @@ function catHtml(title, c, planWaits) {
       ${ringHtml(c.done, c.total, complete)}
       <span class="su-cat-main">
         <span class="su-cat-title">${e(title)}</span>
-        <span class="su-line"><span class="su-count">${e(`${c.done} of ${c.total} done`)}</span>${more}<span class="su-sep" aria-hidden="true">·</span><span class="su-next">${next}</span></span>
+        <span class="su-line"><span class="su-count">${e(`${c.done} of ${c.total} done`)}</span>${more}<span class="su-next">${next}</span></span>
       </span>
     </div>`;
 }

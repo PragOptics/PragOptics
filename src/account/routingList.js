@@ -21,6 +21,8 @@ export function routingListHtml({ events, routes, owner, sms, said = null, view 
   const routeOf = ev => routes[ev.key] || { roles: ['admin'], userIds: [], email: true, sms: false };
   // two kinds always reach the platform owner by email: one takes further team roles, the other nobody else
   const shared = ev => !!(ev.ownerManaged && ev.ownerRequired), fixed = ev => shared(ev) || !!ev.ownerOnly, mine = ev => owner && ev.canManage !== false;
+  // the service's words carry the day a notice was added, a note for whoever reads the code, never for the desk
+  const about = ev => esc(String(ev.detail || '').replace(/\s*\(\d{4}-\d{2}-\d{2}\)/g, ''));
   const quiet = text => `<span class="ev-label-sub">${text}</span>`;
   const roles = ev => {
     const r = routeOf(ev), named = (r.userIds || []).length ? quiet(`Named teammates: ${r.userIds.map(id => esc(h.person(id))).join(', ')}`) : '';
@@ -38,8 +40,8 @@ export function routingListHtml({ events, routes, owner, sms, said = null, view 
     groups: [...groups].map(([heading, rows]) => ({ key: heading, heading, rows })),
     title: ev => esc(ev.label), marks: byDefault,
     columns: [
-      { head: 'Event', card: false, cell: ev => `<span class="ev-label-main ev-lines">${esc(ev.label)}${byDefault(ev)}</span><span class="ev-label-sub ev-lines">${esc(ev.detail)}</span>` },
-      { head: 'What it is', table: false, cell: ev => esc(ev.detail), wide: () => true },
+      { head: 'Event', card: false, cell: ev => `<span class="ev-label-main ev-lines">${esc(ev.label)}${byDefault(ev)}</span><span class="ev-label-sub ev-lines">${about(ev)}</span>` },
+      { head: 'What it is', table: false, cell: ev => about(ev), wide: () => true },
       { head: 'Roles', cell: ev => `<div class="nt-who">${roles(ev)}</div>`, wide: () => true },
       { head: 'Channels', cell: channels }
     ],

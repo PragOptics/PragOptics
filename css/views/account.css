@@ -9,29 +9,6 @@
   -webkit-text-fill-color: currentColor !important;
 }
 
-.acct-shell {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  min-height: min(74vh, 720px);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--ink) 1.2%, transparent);
-}
-
-/* sidebar */
-.acct-side { display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--surface-3); padding: 16px 12px; }
-.acct-side-brand { padding: 6px 10px 14px; }
-.acct-side-kicker { display: block; font-size: .62rem; letter-spacing: .16em; text-transform: uppercase; color: var(--brand-600); font-weight: 700; }
-.acct-side-title { display: block; font-size: .92rem; font-weight: 700; color: var(--ink); word-break: break-all; }
-.acct-nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.acct-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: .9rem; font-weight: 500; text-align: left; cursor: pointer; transition: background 140ms ease, color 140ms ease; }
-.acct-nav-item:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); color: var(--ink); }
-.acct-nav-item.is-active { background: color-mix(in srgb, var(--brand-600) 12%, transparent); color: var(--ink); }
-.acct-nav-item.is-active .acct-nav-ico { color: var(--brand-600); }
-.acct-nav-ico { display: inline-grid; place-items: center; color: var(--muted); }
-.acct-nav-item:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 1px; }
-.acct-side-foot { margin-top: auto; padding: 12px 6px 4px; border-top: 1px solid var(--border); }
 .acct-signout { width: 100%; }
 
 /* main */
@@ -143,7 +120,6 @@
 
 /* coming soon */
 .acct-soon { border: 1px dashed var(--border); border-radius: 12px; padding: 44px 24px; text-align: center; color: var(--muted); }
-.acct-soon-badge { display: inline-block; font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--brand-600); border: 1px solid color-mix(in srgb, var(--brand-600) 30%, transparent); border-radius: var(--radius-pill); padding: .2rem .7rem; margin-bottom: 12px; }
 .acct-soon p { margin: 0; font-size: .9rem; max-width: 42ch; margin-inline: auto; line-height: 1.5; }
 
 /* step-up modal */
@@ -159,14 +135,6 @@
 .acct-modal-note { margin: 0 0 8px; color: var(--muted); font-size: .84rem; line-height: 1.5; }
 .acct-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
-/* responsive */
-@media (max-width: 46rem) {
-  .acct-shell { grid-template-columns: minmax(0, 1fr); }
-  .acct-side { flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--border); padding: 10px; gap: 4px; overflow-x: auto; }
-  .acct-side-brand, .acct-side-foot { display: none; }
-  .acct-nav { flex-direction: row; }
-  .acct-nav-item span:not(.acct-nav-ico) { display: none; }
-}
 
 /* ---- Registered hardware ---- */
 .acct-product-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -559,8 +527,9 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 .su-title { font-weight: 700; color: var(--card-title); white-space: nowrap; }
 .su-line { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; color: var(--muted); font-size: .86rem; }
 .su-count { white-space: nowrap; }
-.su-sep { opacity: .6; }
-.su-next { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the next step has its own line at every width: beside the count it was cut to "Next: …" and named nothing, first on a phone
+   (2026-10-02) and then on a desktop too (Cameron's own page, 2026-12-25) */
+.su-next { flex: 1 1 100%; min-width: 0; }
 .su-next .su-link { font-weight: 600; }
 .su-link { background: none; border: 0; padding: 0; font: inherit; color: var(--brand-600); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--brand-600) 40%, transparent); text-underline-offset: 3px; cursor: pointer; text-align: left; }
 .su-link:hover { color: var(--card-title); text-decoration-color: var(--brand-purp); }
@@ -590,7 +559,7 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 .su-main { min-width: 0; flex: 1 1 auto; }
 .su-step-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 /* "Step N" marks each required step (2026-10-09); the brand tint ties it to the step's dot, and it reads on both themes */
-.su-num { flex: none; font-size: .6rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--brand-600); background: color-mix(in srgb, var(--brand-600) 13%, transparent); border-radius: 999px; padding: 2px 7px; line-height: 1.5; }
+.su-num { flex: none; font-size: .6rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--brand-600); background: color-mix(in srgb, var(--brand-600) 13%, transparent); border-radius: 4px; padding: 2px 7px; line-height: 1.5; }
 .su-step.is-done .su-num { color: var(--muted); background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .su-step-title { font-size: .92rem; font-weight: 600; color: var(--card-title); }
 .su-step.is-next .su-step-title { color: var(--brand-600); }
@@ -608,7 +577,7 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 .su-cat { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 260px; }
 .su-cat-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
 .su-cat-title { font-weight: 700; color: var(--card-title); font-size: .92rem; line-height: 1.25; }
-.su-cat .su-line { flex: 0 1 auto; }
+.su-cat .su-line { flex: 0 1 auto; flex-wrap: wrap; row-gap: 2px; }
 .su-cat.is-done .su-cat-title { color: var(--brand-cyan); }
 /* the locked steps on this side: beside this ring's own count, so a denominator that grows later is expected rather
    than a number going backwards. Quiet, but not fine print, and never styled as a link: nothing here is clickable. */
@@ -622,11 +591,6 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
      full-width break nor the 44px indent the single-ring row needed */
   .su-cat { flex: 1 1 100%; }
   .su-cat .su-line { flex-basis: auto; padding-left: 0; flex-wrap: wrap; column-gap: 6px; row-gap: 2px; }
-  /* the count and the next step share one row until it is too narrow for the longer titles, where the next step was
-     ellipsed to "Next: ..." and said nothing (2026-10-02, measured at 375px: it wanted 149px and had 120px). It takes
-     its own line and wraps instead, and the dot between them goes, since they are no longer side by side. */
-  .su-cat .su-next { flex: 1 1 100%; white-space: normal; overflow: visible; text-overflow: clip; }
-  .su-cat .su-sep { display: none; }
 }
 /* THE ONE THING ONLY THE CUSTOMER CAN DO (2026-10-02). The administrator sign-in sat in three quiet card notes that
    read like the rest of the page, in the window where everything is stopped waiting on it. It gets a panel of its own:

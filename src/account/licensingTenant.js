@@ -49,7 +49,7 @@
 
 import { mailReadyHtml, seatWaitWords } from './notifyWords.js';   // PO-0106: a domain's readiness for mail, in words
 import { iconBtn, leadBtn, ico, copyButton, armed } from './cards.js';
-import { LIC_URL, lc, st, url, cardHtml, perms, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, sentence, showsLicensing, dayWord, countWord, stepWord, stepNo, STEPS, stepGate, tenantNamed, heroHtml } from './licensingShared.js';
+import { LIC_URL, lc, st, url, cardHtml, perms, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, sentence, showsLicensing, dayHere, countWord, stepWord, stepNo, STEPS, stepGate, tenantNamed, heroHtml } from './licensingShared.js';
 import { listWords, familiesOf } from './domainFamilies.js';
 import { explainLink } from '../components/explainer.js';
 
@@ -185,14 +185,14 @@ export function tenantConnectedHtml() {
   const of = (h) => inT.find(x => x.host === h) || null;
   // the sentence speaks of each domain family's head (bridgesindust.com, not its www: the Environment tab's family rule, domainFamilies.js)
   const heads = familyHeads(hosts);
-  const parts = heads.map(h => { const d = of(h); return !d ? `${h} is not in your tenant yet` : d.state !== 'verified' ? `${h} waits for Microsoft to see its record` : d.mailAt ? `${h} carries its mail at Microsoft since ${dayWord(d.mailAt)}` : `${h} is in your tenant; PragOptics has not switched its mail yet`; });
+  const parts = heads.map(h => { const d = of(h); return !d ? `${h} is not in your tenant yet` : d.state !== 'verified' ? `${h} waits for Microsoft to see its record` : d.mailAt ? `${h} carries its mail at Microsoft since ${dayHere(d.mailAt)}` : `${h} is in your tenant; PragOptics has not switched its mail yet`; });
   const line = parts.length ? sentence(listWords(parts)) : 'No verified domain yet: connect one on the Environment tab and it can join your tenant here.';
   const again = canDomains() && !p.readOnly && t.writes !== false ? reqLead('tn-connect', { lic: 'tn-connect' }, 'external', 'Approve again', 'Opening Microsoft…') : '';
   const inner = connectionHtml(m, p, { hero: true, again });
   if (!inner) return '';
   // open while a domain still has a step on this card (join the tenant, its record, its mail); folded once every domain is through
   const todo = heads.some(h => { const d = of(h); return !d || d.state !== 'verified' || !d.mailAt; });
-  const hero = heroHtml({ title: e(t.orgName || t.tenantId), tags: t.consentAt ? `<span class="ev-dom-when">connected ${e(dayWord(t.consentAt))}</span>` : '', line: e(line) });
+  const hero = heroHtml({ title: e(t.orgName || t.tenantId), tags: t.consentAt ? `<span class="ev-dom-when">connected ${e(dayHere(t.consentAt))}</span>` : '', line: e(line) });
   return cardHtml({
     key: 'tenant-connected', icon: 'building', title: 'Your Microsoft tenant', summary: `${e(t.orgName || t.tenantId || '')} · connected`, open: todo,
     explain: explainLink('licensing', 'What your tenant card does'),
@@ -300,7 +300,7 @@ function connectionHtml(m, p, { hero = false, again = '' } = {}) {
     `<div class="lic-fact"><span class="lic-k">Organization</span><span class="lic-v">${e(t.orgName || t.tenantId)}</span></div>`
   ]).concat([
     `<div class="lic-fact"><span class="lic-k">Tenant ID</span><span class="lic-v"><span class="ev-code">${e(t.tenantId)}</span></span></div>`,
-    !hero && t.consentAt ? `<div class="lic-fact"><span class="lic-k">Connected</span><span class="lic-v">${e(dayWord(t.consentAt))}</span></div>` : ''
+    !hero && t.consentAt ? `<div class="lic-fact"><span class="lic-k">Connected</span><span class="lic-v">${e(dayHere(t.consentAt))}</span></div>` : ''
   ]).join('');
   const err = t.error ? `<p class="acct-card-note ev-note is-bad">${e(sentence(t.error))}</p>` : '';
   // Approve again with its reason beside it (2026-11-02): the one press that takes a permission PragOptics gained since the approval
@@ -360,7 +360,7 @@ function domainsHtml(t) {
       // PO-0106: a domain is ready for mail once DKIM is on and it has one DMARC record; until then no mailbox is made on it.
       // A server that says nothing about readiness yet reads as before.
       const mr = d.mailReady || null;
-      state = mr && mr.ready ? `in your tenant · ready for mail since ${dayWord(mr.at)}` : mr ? `in your tenant · mail at Microsoft since ${dayWord(d.mailAt)} · not ready for mail yet` : `in your tenant · mail at Microsoft since ${dayWord(d.mailAt)}`;
+      state = mr && mr.ready ? `in your tenant · ready for mail since ${dayHere(mr.at)}` : mr ? `in your tenant · mail at Microsoft since ${dayHere(d.mailAt)} · not ready for mail yet` : `in your tenant · mail at Microsoft since ${dayHere(d.mailAt)}`;
       ready = mailReadyHtml(host, mr, { e, can, checkBtn: (h) => reqLead(`tn-ready:${h}`, { lic: 'tn-mail-ready' }, 'refresh', 'Check', 'Checking…', `data-host="${e(h)}"`), copyBtn: (id) => iconBtn({ lic: 'tn-ready-copy' }, 'copy', 'Copy the record', `data-id="${e(id)}"`) });
     } else {
       state = 'in your tenant · mail not switched yet';
@@ -538,7 +538,7 @@ export function myMailboxHtml() {
       <p class="acct-card-note">Your first password is ready. It is shown once, then deleted, so have somewhere safe to keep it.</p>
       <div class="acct-actions-row">${reqLead('mb-pw', { lic: 'mb-pw' }, 'lock', 'Show my first password', 'Getting it…', '', 'btn-primary')}</div>`;
   else if (mine.firstPasswordFailed) first = '<p class="acct-card-note ev-note is-bad">Your first password could not be kept for you. Reset it below and a new one waits here.</p>';
-  else if (mine.firstPasswordShownAt) first = `<p class="acct-card-note">You saw your first password on ${e(dayWord(mine.firstPasswordShownAt))}; it is no longer kept. If you did not keep it, reset it below.</p>`;
+  else if (mine.firstPasswordShownAt) first = `<p class="acct-card-note">You saw your first password on ${e(dayHere(mine.firstPasswordShownAt))}; it is no longer kept. If you did not keep it, reset it below.</p>`;
   // a seat that is the person's own existing Microsoft account (created: false from the server) is not the platform's
   // to reset: their organization manages that password, so no Reset row, and the ready-state note says so
   const own = mine.created === false;
@@ -636,7 +636,7 @@ function adminAskHtml(m, p) {
   const head = '<h4 class="lic-sub">Your administrator account</h4>';
   if (a.state === 'asked') {
     return `<div class="lic-admin">${head}
-      <p class="acct-card-note">You asked for <span class="ev-code">${e(a.signIn)}</span>${a.askedAt ? ` on ${e(dayWord(a.askedAt))}` : ''}. PragOptics makes it by hand in Microsoft; you get an email when it is ready, and its first password waits here for you, shown once.</p>
+      <p class="acct-card-note">You asked for <span class="ev-code">${e(a.signIn)}</span>${a.askedAt ? ` on ${e(dayHere(a.askedAt))}` : ''}. PragOptics makes it by hand in Microsoft; you get an email when it is ready, and its first password waits here for you, shown once.</p>
       ${a.canWithdraw ? `<div class="acct-actions-row">${reqLead('tn-admin-withdraw', { lic: 'tn-admin-withdraw' }, 'x', 'Withdraw the request', 'Withdrawing…')}</div>` : ''}
     </div>`;
   }
@@ -652,9 +652,9 @@ function adminAskHtml(m, p) {
       </div>` : a.passwordWaiting ? `
       <p class="acct-card-note">Its first password is ready. It is shown once, then deleted, so have somewhere safe to keep it.</p>
       <div class="acct-actions-row">${reqLead('tn-admin-pw', { lic: 'tn-admin-pw' }, 'lock', 'Show the first password', 'Getting it…', '', 'btn-primary')}</div>`
-      : a.passwordShownAt ? `<p class="acct-card-note">You saw its first password on ${e(dayWord(a.passwordShownAt))}; it is no longer kept. If you did not keep it, write to support@bridgesindust.com and PragOptics sets a new one.</p>` : '';
+      : a.passwordShownAt ? `<p class="acct-card-note">You saw its first password on ${e(dayHere(a.passwordShownAt))}; it is no longer kept. If you did not keep it, write to support@bridgesindust.com and PragOptics sets a new one.</p>` : '';
     return `<div class="lic-admin">${head}
-      <p class="acct-card-note">Your administrator account: <span class="ev-code">${e(a.signIn)}</span>${a.readyAt ? `, made ${e(dayWord(a.readyAt))}` : ''}. Sign in at <a href="https://admin.microsoft.com" target="_blank" rel="noopener noreferrer">admin.microsoft.com</a>.</p>
+      <p class="acct-card-note">Your administrator account: <span class="ev-code">${e(a.signIn)}</span>${a.readyAt ? `, made ${e(dayHere(a.readyAt))}` : ''}. Sign in at <a href="https://admin.microsoft.com" target="_blank" rel="noopener noreferrer">admin.microsoft.com</a>.</p>
       ${first}
     </div>`;
   }

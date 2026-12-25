@@ -29,7 +29,7 @@
 
 import { tierName } from '../components/tierCopy.js';
 import { explainLink } from '../components/explainer.js';
-import { LIC_URL, lc, st, cardHtml, countWord, cap, money, dayWord, loadOffers, billWord, commitWord, ruleWords, perMonth, perms, isKiosk, errHtml, noteHtml, setNote, reqLead, call, send } from './licensingShared.js';
+import { LIC_URL, lc, st, cardHtml, countWord, cap, money, dayHere, loadOffers, billWord, commitWord, ruleWords, perMonth, perms, isKiosk, errHtml, noteHtml, setNote, reqLead, call, send } from './licensingShared.js';
 import { addHtml, canAdd } from './licensingOrders.js';
 import { planTermLine, notForPlanLine } from './licensingMoney.js';
 import { leadBtn, ico } from './cards.js';
@@ -168,8 +168,8 @@ function approvalHtml(p) {
   const w = SEG[p.aud];
   if (!w) return '';
   const e = st.D.escapeHtml, q = lc.view?.qualifications?.[p.aud] || {}, owner = perms().isOwner;
-  if (q.status === 'approved') return `<p class="lic-hint">${e(`Microsoft approved your business for ${w.noun}${dayWord(q.decidedAt) ? ` on ${dayWord(q.decidedAt)}` : ''}.`)}</p>`;
-  if (q.status === 'asked') return `<p class="acct-card-note">${e(`Approval asked for on ${dayWord(q.askedAt) || 'an earlier day'}. We are handling it with Microsoft; the owner is emailed the answer.`)}</p>`;
+  if (q.status === 'approved') return `<p class="lic-hint">${e(`Microsoft approved your business for ${w.noun}${dayHere(q.decidedAt) ? ` on ${dayHere(q.decidedAt)}` : ''}.`)}</p>`;
+  if (q.status === 'asked') return `<p class="acct-card-note">${e(`Approval asked for on ${dayHere(q.askedAt) || 'an earlier day'}. We are handling it with Microsoft; the owner is emailed the answer.`)}</p>`;
   if (q.status === 'denied') return `<p class="acct-card-note ev-note is-bad">${e(`Microsoft did not approve your business for ${w.noun}. Ask support if you think this is wrong.`)}</p>`;
   const ask = owner && !lc.view?.readOnly && lc.view?.account
     ? `<div class="acct-actions-row">${reqLead(`qual:${p.aud}`, { lic: 'qual-ask' }, 'send', 'Ask for approval', 'Asking…', `data-segment="${e(p.aud)}"`, 'btn-primary')}</div>`
