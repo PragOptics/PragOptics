@@ -283,10 +283,10 @@
 .adm-table td.cell-ellip code { white-space: nowrap; }
 /* a code (an id, a key, a record's value) is one line in a table: the panel's code chip breaks anywhere to fit a card,
    and in a table that let the column shrink until an account id stood three letters to a line (seen 2026-12-22) */
-.adm-table:not(.adm-table--cards) .ev-code { white-space: nowrap; word-break: normal; overflow-wrap: normal; max-width: none; }
+.adm-table .ev-code { white-space: nowrap; word-break: normal; overflow-wrap: normal; max-width: none; }
 /* on a line across the table it wraps like the rest of that line: on one line a supplier's link ran out of its box and pushed
    its Copy button out of the frame (seen 2026-12-24) */
-.adm-table:not(.adm-table--cards) tbody td[colspan] .ev-code { white-space: normal; word-break: break-all; overflow-wrap: anywhere; max-width: 100%; min-width: 0; }
+.adm-table tbody td[colspan] .ev-code { white-space: normal; word-break: break-all; overflow-wrap: anywhere; max-width: 100%; min-width: 0; }
 /* a line across the table is a sentence: it wraps */
 .adm-table tbody td[colspan] { white-space: normal; }
 /* a row's own line (its result, its link, a question, an opened row's detail): as wide as the frame and pinned in view,
@@ -354,8 +354,11 @@
   background: color-mix(in srgb, var(--ink) 1.2%, transparent);
 }
 
-/* ---------- sidebar ---------- */
+/* ---------- sidebar ----------
+   overflow-anchor (2026-12-25): its foot stands at the end of the page, so a browser that held the page still by it moved
+   everything beside it whenever a card grew */
 .adm-side {
+  overflow-anchor: none;
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--border);
@@ -1040,4 +1043,4 @@ select.adm-select option, select.adm-input option {
 /* both buttons sit on one line, and so does a button armed for its second press with Keep it beside it ("Buy label?",
    worded as the panel's other confirms are, so the pair is no wider than the two buttons it replaces); the row's other
    action steps aside while it is armed (the shared list's rule, environment.css) */
-#accountView .adm-orders-list .act-row.adm-order-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+#accountView .adm-orders-list .act-row.adm-order-actions { gap: 6px; flex-wrap: nowrap; }

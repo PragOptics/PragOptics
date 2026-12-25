@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { steady } from '../src/account/steadyView.js';
+import { steady, showTop, placeOf } from '../src/account/steadyView.js';
 import { keepSideways, keepKeyboard } from '../src/account/listControls.js';
 
 // 2026-12-21 evening, on live (PO-0163): the Environment page's Projects section arrived late and opened above everything
@@ -17,6 +17,28 @@ function page({ hostBottom, belowTop, grow, bar = 92 }) {
   const win = { scrollBy: o => { moves.push(o); top -= o.top; } };
   return { host, below, doc, win, moves, write: () => { top += grow; }, top: () => top };
 }
+// 2026-12-25, on a wide window: a page grew by 709px and the browser moved it by the same 709px, away from the card a link had
+// just brought up. It held on to the side menu's foot, which stands at the end of the page and moves down as the page grows.
+test('the browser never holds the page still by the side menu', () => {
+  const css = fs.readFileSync(new URL('../css/views/admin.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), rule = name => css.match(new RegExp(`^\\.${name} \\{([^}]*)\\}`, 'm'))?.[1] || '';
+  assert.match(fs.readFileSync(new URL('../src/account/account.js', import.meta.url), 'utf8'), /<nav class="adm-side"/, 'the menu the page draws'); assert.match(rule('adm-side'), /overflow-anchor: none;/); assert.match(rule('adm-side-report'), /margin-top: auto;/, 'its foot still stands at the end');
+});
+
+// what a press just opened comes up by its top; what is well in view is left alone
+test('the top of what opened comes under the bar, unless it is already in view', () => {
+  const run = (top, opts) => { const moves = []; const el = { getBoundingClientRect: () => ({ top }) }; showTop(el, { doc: { querySelector: () => ({ getBoundingClientRect: () => ({ bottom: 92 }) }) }, win: { innerHeight: 1000, scrollBy: o => moves.push(o) }, ...opts }); return moves; };
+  assert.deepEqual(run(-400), [{ top: -504, left: 0, behavior: 'instant' }], 'past its top: back up to it'); assert.deepEqual(run(900), [{ top: 796, left: 0, behavior: 'instant' }], 'down the window: up to the bar');
+  assert.deepEqual(run(92), []); assert.deepEqual(run(500), [], 'in the upper half already'); assert.equal(run(501).length, 1); assert.equal(run(91).length, 1, 'under the bar is out of sight');
+  assert.deepEqual(run(200, { within: .2 }), []); assert.equal(run(201, { within: .2 }).length, 1, 'brought from elsewhere: nearer the bar'); assert.doesNotThrow(() => showTop(null));
+});
+
+test('coming back to a line puts it where it stood, its table as far sideways as it was', () => {
+  const line = (top, frame) => ({ getBoundingClientRect: () => ({ top }), closest: sel => (sel === '.adm-table-scroll' ? frame : null) }); const moves = [], win = { scrollBy: o => moves.push(o) };
+  const back = placeOf(line(430, { scrollLeft: 140 }), { win }), frame = { scrollLeft: 0 }; back(line(1290, frame));
+  assert.equal(frame.scrollLeft, 140); assert.deepEqual(moves, [{ top: 860, left: 0, behavior: 'instant' }]);
+  placeOf(line(430, null), { win })(line(430, null)); assert.equal(moves.length, 1, 'it stands there already: nothing moves'); assert.equal(placeOf(null), null);
+});
+
 test('a section that grows wholly above what is on screen does not move what is on screen', () => {
   const p = page({ hostBottom: -400, belowTop: -380, grow: 331 });
   assert.equal(steady(p.host, p.write, p), 331);

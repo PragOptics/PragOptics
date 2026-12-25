@@ -18,7 +18,7 @@ function fixture(destination){
   hasLiveSession:()=>true,CARD_IDS:{environment:{connections:'evConnections',data:'evData'}},CARD_TRIES:24,ROW_TRIES:56,
   setTimeout:(fn,ms)=>timers.push({fn,ms}),CSS:{escape:s=>s},openCardOf:noop,
   laneChoice:()=> 'live',D:null,ev:{lane:'live',teamId:'fixture-team'},freshReg:()=>({}),newSupplierSearch:()=>({}),
-  resetMail:noop,resetRenew:noop,setMailContext:noop,mailContext:()=>({}),resetVariables:noop,setVariablesContext:noop,
+  noTable:()=>({}),openData:noop,resetMail:noop,resetRenew:noop,setMailContext:noop,mailContext:()=>({}),resetVariables:noop,setVariablesContext:noop,
   resetImport:noop,setImportContext:noop,resetSharePoint:noop,setSharePointContext:noop,resetDocuments:noop,setDocumentsContext:noop,documentProfiles:()=>[],
   url:noop,body:noop,myRole:role,initCards:noop,closeShipmentTracking:noop,setOpen:(key,value)=>opens.push({key,value}),
   explainLink:()=>"",checkShopifySupplierMode:noop,load:async()=>{},canManageConnections:()=>true,
@@ -34,6 +34,16 @@ test('Quark supplier review survives actual account routing until the native env
  assert.deepEqual(f.reviews,['fixture-supplier']);assert.equal(f.notes.size,0);
  assert.ok(f.opens.some(v=>v.key==='environment:connections'&&v.value));
  f.context.showSection('environment');await new Promise(setImmediate);assert.equal(f.reviews.length,1,'the one-use navigation must not replay a review');
+});
+
+test('a linked card comes up under the site’s bar, and the row it names to the middle of the window',()=>{
+ // 2026-12-25: a card was centered too, while its rows were still being read; once they came the card was far down the window, and one taller than the window came in past its own name
+ const f=fixture({section:'environment',card:'data',row:'row-9'}),moves=[],lit=()=>({add:c=>moves.push('lit '+c),remove(){}});
+ const row={classList:lit(),scrollIntoView:o=>moves.push('row to the '+o.block)};
+ const card={classList:lit(),matches:()=>true,querySelector:s=>s.includes('row-9')?row:null,scrollIntoView:()=>moves.push('card centered')};
+ f.context.document.getElementById=id=>id==='evData'?card:null;f.context.showTop=(el,{within})=>moves.push((el===card?'card':'row')+' to the top, unless in the first '+within);
+ f.context.activeSection='environment';f.context.consumeOpenCard('environment');f.timers.shift().fn();
+ assert.deepEqual(moves,['card to the top, unless in the first 0.2','lit is-flash','row to the center','lit is-flash']);
 });
 
 test('ordinary supplier card navigation never starts an order review',async()=>{

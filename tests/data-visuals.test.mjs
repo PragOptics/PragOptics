@@ -75,7 +75,7 @@ test('the fields a person can count by come from the rows\' own keys; the defaul
   assert.deepEqual(byField(products, 'tags').buckets.map(b => [b.key, b.count]), [['red', 2], ['big', 1]]);
 });
 
-test('the By field pick never offers the platform\'s bookkeeping keys (dataColumns HIDDEN): a plain-object table with id, status, at, mail counts by its own fields only', () => {
+test('the By field pick never offers the platform\'s bookkeeping keys, nor an id: a plain-object table with id, status, at, mail counts by its own fields only', () => {
   // a studio- or key-written table: the stored value is the row itself, so its id and status sit beside its fields
   const plain = [
     { key: 'p1', value: { id: 'p1', status: 'active', at: '2026-11-01T12:00:00Z', mail: { team: {} }, decidedBy: 'x', title: 'Widget', colour: 'red' } },
@@ -83,7 +83,7 @@ test('the By field pick never offers the platform\'s bookkeeping keys (dataColum
     { key: 'p3', value: { id: 'p3', status: 'retired', at: '2026-11-03T12:00:00Z', title: 'Gizmo', colour: 'blue' } }
   ];
   const f = fieldKeys(plain);
-  assert.deepEqual(f.map(x => x.key), ['colour', 'title'], 'id, status, at, mail and decidedBy are the Table\'s hidden keys and never fields to count by');
+  assert.deepEqual(f.map(x => x.key), ['colour', 'title'], 'status, at, mail and decidedBy have blocks or columns of their own, and an id is one per row');
   assert.equal(defaultField(f), 'colour');
   assert.deepEqual(byField(plain, 'id'), { key: 'id', buckets: [], distinct: 0, without: 3 }, 'asked for a hidden key by hand, it counts nothing');
   assert.deepEqual(byField(plain, 'colour').buckets.map(b => [b.key, b.count]), [['red', 2], ['blue', 1]]);
@@ -92,6 +92,9 @@ test('the By field pick never offers the platform\'s bookkeeping keys (dataColum
   assert.deepEqual(v.byStatus.map(b => [b.key, b.count]), [['active', 2], ['retired', 1]], 'status still counts in its own block');
   // the submission rows read as before: fields only, nothing of the envelope
   assert.deepEqual(fieldKeys(rows).map(x => x.key), ['name', 'rating', 'sector']);
+  // an answer that shares a name with one of the platform's keys counts (2026-12-25: a freight quote's origin was left out)
+  const quotes = ['Dallas', 'Dallas', 'Houston'].map((origin, i) => sub('q' + i, '2026-11-03T12:00:00Z', { origin, text_ok: 'yes' }));
+  assert.deepEqual(fieldKeys(quotes).map(x => x.key), ['origin']); assert.deepEqual(byField(quotes, 'origin').buckets.map(b => [b.key, b.count]), [['Dallas', 2], ['Houston', 1]]);
 });
 
 test('by a field: the values as buckets, the most common first, rows that leave it empty counted apart, a long tail folded into "other"', () => {

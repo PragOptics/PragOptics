@@ -36,8 +36,8 @@ import { projectsCard } from './home.js';
 import { sessionVersion } from './sessionPrivacy.js';
 import { openShipmentTracking, closeShipmentTracking, trackingWords } from './shippingTracking.js';
 import { shippingLabelsHtml, labelView, rememberLabelView, LABEL_LIST } from './shippingLabels.js';
-import { watchList, listHost, keepSideways, keepKeyboard, showAsked } from './listControls.js';
-import { connectionCounts, connectionsListHtml, CONNS_LIST, keysListHtml, KEYS_LIST } from './customerLists.js';   // the API keys card's list (2026-12-07)
+import { watchList, listHost, keepSideways, keepKeyboard, keepTyped, showAsked, focusFirst } from './listControls.js';
+import { connectionCounts, connectionsListHtml, CONNS_LIST, keysListHtml, KEYS_LIST, tagOf } from './customerLists.js';   // the API keys card's list (2026-12-07)
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
@@ -47,12 +47,12 @@ import { cardErrorWords } from '../api/stripeWords.js';
 import { detailsFieldsHtml, typedDetails, detailInputs, checkDetails, keepBillingDetails, markField, splitName } from './billingDetails.js';   // a renewal's billing details, no plan (2026-12-23)
 import { supplierOrderChoices } from './supplierOrderReview.js';
 import { openSupplierOrderReview } from './supplierOrderModal.js';
-import { steady } from './steadyView.js';
+import { steady, showTop, placeOf } from './steadyView.js';
 import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
 import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf, nameDay, renewalStanding, renewalWords } from './domainFamilies.js';
-import { rowShape, innerOf, whenOf, statusOf, cellText, headlineOf } from './dataColumns.js';
-import { mailShort, mailLines } from './rowMail.js';
+import { rowShape, statusOf } from './dataColumns.js';
+import { ROW_VIEWS, rowStanding, rowName, rowsListHtml, rowActsHtml, rowDetailHtml, saidHtml } from './dataRows.js';
 // THE MAIL CARD (2026-11-03): who sends, from which mailer, who is told, who decides, the look of the mail; its own module,
 // painted into #evMail here between Data and Connected accounts and handed this tab's helpers (setMailContext)
 import { setMailContext, resetMail, loadMail, mailHtml, paintMail, mailAction, mailChange, decisionsArrived } from './mailCard.js';
@@ -100,8 +100,8 @@ const ev = { lane: laneChoice(), teamId: '', view: null, files: null, filesTrunc
   // re-typing everything. Secret fields are never kept.
   connDraft: {}, connArm: '',
   printfulAvailable: false, printfulStoreNaming: false, printfulNaming: '',
-  // Remove a row (2026-11-08): the key whose typed-DELETE confirm is open, and the key whose delete is in flight.
-  rowDelArm: '', rowDeleting: '' };
+  // The Data card's open table and the row open in it (noTable, 2026-12-25).
+  data: noTable() };
 let D = null;
 
 // The registration flow's own state (round 3b-2): a quote, the registrant
@@ -209,14 +209,14 @@ export async function renderEnvironment(main, deps) {
   ev.connections = null; ev.connAccess = null; ev.connProviders = []; ev.connNote = ''; ev.connPick = ''; ev.connBusy = false; ev.connResult = ''; ev.connTesting = ''; ev.connDraft = {}; ev.connArm = ''; ev.shipArm = ''; ev.shippingViewId = ''; ev.connUsed = null; ev.rowNote = null; ev.shopifyLabel = ''; ev.shopifyStep = ''; ev.shopifyLink = ''; ev.shopifyLinkId = ''; ev.connSyncing = ''; ev.rowNote = null;
   ev.supplierSearch = newSupplierSearch(); ev.shopifyMode = ''; ev.shopifyModeRequest = null;
   ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = '';
-  ev.tables = null; ev.tablesNote = ''; ev.table = ''; ev.rows = null; ev.rowsAfter = ''; ev.rowsNote = ''; ev.openRow = ''; ev.rowsLoading = false; ev.loadingAll = false; ev.rowsFailed = false; ev.moderating = ''; ev.moderatingTo = '';
+  ev.tables = null; ev.tablesNote = ''; ev.data = noTable();
   ev.decisions = null;
   ev.ai = null; ev.aiNote = ''; ev.aiBusy = false; ev.aiBudget = null; ev.budgetBusy = false; ev.archive = null; ev.archiveNote = ''; ev.archiveStatus = '';
   resetMail(); setMailContext(D, mailContext());
   resetVariables(); setVariablesContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view, connections: () => ev.connProviders });
   resetSharePoint(); setSharePointContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view });
-  resetImport(); setImportContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, profiles: () => documentProfiles(), openTable: (table) => { setOpen('environment:data', true); loadRows(table).then(() => document.getElementById('evData')?.scrollIntoView({ block: 'start' })); } });
-  resetDocuments(); setDocumentsContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, files: () => ev.files, tables: () => ev.tables, reloadTables: () => readTables({ keep: true }).then(() => paintData()), openRow: (table, row) => { setOpen('environment:data', true); loadRows(table).then(() => { if (row && ev.table === table) { ev.openRow = String(row); paintData(); } document.getElementById('evData')?.scrollIntoView({ block: 'start' }); }); } });
+  resetImport(); setImportContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, profiles: () => documentProfiles(), openTable: openData });
+  resetDocuments(); setDocumentsContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, files: () => ev.files, tables: () => ev.tables, reloadTables: () => tablesAgain().then(paintData), openRow: openData });
   ev.domTab = ev.domTab || 'connect'; initCards();
   // A link that names a card (/#account?section=environment&card=connections) opens that card; account.js scrolls to it.
   try {
@@ -550,7 +550,7 @@ async function setLane(lane) {
   ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetImport(); resetSharePoint(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
   ev.supplierSearch = newSupplierSearch(); ev.shopifyStep = ''; ev.shopifyLabel = ''; ev.shopifyLink = ''; ev.shopifyLinkId = '';
   ev.connDraft = {}; ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = ''; ev.connBusy = false; ev.connTesting = ''; ev.connRow = '';
-  ev.tables = null; ev.rows = null; ev.table = ''; ev.rowsAfter = ''; ev.rowsLoading = false; ev.loadingAll = false; ev.rowsNote = '';
+  ev.tables = null; ev.data = noTable();
   ev.sites = null; ev.decisions = null; resetMail(); resetRenew();
   paint();
   if (ev.lane === 'live' || laneReady(ev.view?.tenant)) {
@@ -763,11 +763,20 @@ function summaryHtml(v) {
 import { visualsOf, visualsHtml, UNITS, LOAD_ALL_CAP } from './dataVisuals.js';
 import { policyOf, formOf, tableCanRead, tableCanWrite, readSentence, writeSentence, tableLine, levelOptions, filledBy, formFedSentence, lockWords, refusalWords, policySaveWords, writeLevelOf, writeRaised, raisedWords, closedTableWords, sharedLanesWords } from './dataPolicy.js';
 // who decides each install, as the server says it (the one read below, shared with the Mail card), and the refusal's own words
-import { decisionsOf, mayDecideRow, scopeWords } from './approvalGroups.js';
+import { decisionsOf, mayDecideRow, cannotDecideWords, scopeWords } from './approvalGroups.js';
 
+/* THE OPEN TABLE (2026-12-25): all the card knows of it, in one object made new for each table opened, so an answer to a table
+ * the person has left writes nowhere. rows (null until read), and the key the next page goes on from (after); out: the read that
+ * is out, 'open' its first page, 'more' the next, 'again' as many as are here, 'all' the rest; note: why it was not read, over
+ * the rows, failed when there is nothing of it to show, moreNote at the button that asked for more. row: the key of the row open
+ * in place of the list; apart: that row, when it is not among the rows read; asking: its removal is being asked; place: puts the
+ * list back where the row stood (from: the same for the list of tables). said: what the last press on a row did; sent: the
+ * decision or removal that is out; changed: the rows a press changed while a read of them was out. */
+const PAGE = 50;
+function noTable(table = '') { return { table, rows: null, after: '', out: '', note: '', failed: false, moreNote: '', row: '', apart: null, asking: false, place: null, from: null, said: null, sent: null, changed: new Map() }; }
 /** The listing's entry for the open table (its count, its policy, its canRead/canWrite); null before the listing answers. */
-function currentTable() { return (ev.tables || []).find(t => t.table === ev.table) || null; }
-/** The Visuals view's choices: the period and the field to count by; the field clears when another table opens (loadRows). */
+function currentTable() { return (ev.tables || []).find(t => t.table === ev.data.table) || null; }
+/** The Visuals view's choices: the period and the field to count by; the field clears when another table opens (openTable). */
 function visState() { return ev.vis || (ev.vis = { unit: 'day', field: '' }); }
 /** A read or write the server refused by the table's policy, in words; else the server's own sentence, else the fallback. */
 function dataRefusal(ex, fallback) { return refusalWords(ex?.data?.code, ex?.data, formOf(currentTable())) || ex?.data?.error || D.friendlyError(ex, fallback); }
@@ -791,7 +800,17 @@ async function loadDecisions() {
   if (document.getElementById('evData')) paintData();
 }
 
-function paintData() { bindDataActions(); const h = document.getElementById('evData'); if (h) h.innerHTML = dataHtml(); }
+const dataHost = () => document.getElementById('evData');
+let dataShown = '';   // what the card last drew: its table, its row or its view
+/** Draws the card: what is typed, the keyboard and, where the same table is drawn again, how far it was scrolled sideways stay. */
+function paintData() {
+  bindDataActions();
+  const h = dataHost();
+  if (!h) return;
+  const shows = [ev.data.table, ev.data.row, dataView()].join('\n'), write = () => { h.innerHTML = dataHtml(); };
+  keepKeyboard(h, () => keepTyped(h, () => (shows === dataShown ? keepSideways(h, write) : write())));
+  dataShown = shows;
+}
 /* THE CARD'S OWN LISTENERS (2026-11-03): the Visuals period and field, Load all, and the owner's access choices. Bound once,
  * beside the card, so the section's dispatcher (bindEnvironmentActions) stays one hunk for the parallel Mail card build; the
  * dispatcher lets an action it does not know fall through, so these names never collide with it. */
@@ -803,7 +822,7 @@ function bindDataActions() {
     if (!btn) return;
     const a = btn.dataset.envAction;
     if (a === 'data-unit') { visState().unit = UNITS.includes(btn.dataset.unit) ? btn.dataset.unit : 'day'; paintData(); }
-    else if (a === 'data-load-all') void loadAllRows();
+    else if (a === 'data-load-all') void readRows('all');
   });
   document.addEventListener('change', (e) => {
     const t = e.target;
@@ -847,118 +866,158 @@ async function loadTables() {
   try { want = JSON.parse(sessionStorage.getItem('pragoptics_open_table') || 'null'); sessionStorage.removeItem('pragoptics_open_table'); } catch { want = null; }
   if (want && Object.hasOwn(want, 'environment') &&
       (!want.environment || want.environment !== ev.view?.tenant?.environmentId || want.lane !== LANE || want.area !== ev.lane || ev.resourceTeam !== ev.teamId)) {
-    ev.rowsNote = 'This table belongs to a different environment or work area. Open it from that environment.';
-    D.showError('evError', ev.rowsNote); return;
+    ev.data.note = 'This table belongs to a different environment or work area. Open it from that environment.';
+    D.showError('evError', ev.data.note); return;
   }
   const wanted = want && want.table ? (ev.tables || []).find(t => t.table === want.table) : null;
-  // a table this role cannot read is not opened (it would read as empty): the card says who sees it (2026-11-03, 1.3)
   if (want?.environment && !wanted) {
-    ev.rowsNote = ev.tablesNote || 'This table is unavailable in the selected environment.';
-    D.showError('evError', ev.rowsNote);
-  } else if (wanted && !tableCanRead(wanted)) { ev.rowsNote = closedTableWords(wanted); paintData(); }
-  else if (wanted) {
-    await loadRows(want.table);
-    if (want.row && ev.table === want.table) { ev.openRow = String(want.row); paintData(); }
-    // the person arrived for this row: bring the card to them once it is painted (2026-11-15, Cameron: Open landed on the page and the row sat below the fold)
-    try { document.getElementById('evData')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* the row is open where it is */ }
-  }
+    ev.data.note = ev.tablesNote || 'This table is unavailable in the selected environment.';
+    D.showError('evError', ev.data.note);
+  } else if (wanted) await openData(want.table, want.row);
+  // the page's own Refresh with a table open reads its rows again too
+  else await Promise.all([ev.data.rows && readRows('again'), ev.data.apart && readRow(ev.data.row)]);
 }
-/** The rows of one table, fifty at a time; `more` continues from the last key. `keepView`: the same table read again (Refresh) keeps the Visuals field picked. */
-async function loadRows(table, more = false, { keepView = false } = {}) {
-  if (!table) return;
-  const inScope = captureResourceRead(), current = data => ev.table === table && inScope(data);
-  if (!more) { const same = keepView && ev.table === table; ev.table = table; ev.rows = null; ev.rowsAfter = ''; ev.openRow = ''; ev.policyNote = ''; ev.rowsFailed = false; if (ev.vis && !same) ev.vis.field = ''; }
-  ev.rowsLoading = true; ev.rowsNote = ''; paintData();
-  try {
-    const d = await D.apiFetch(url(`${ENV_URL}/data/${encodeURIComponent(table)}`, { values: 1, limit: 50, after: more ? ev.rowsAfter : '' }));
-    if (!current(d)) return;
-    const items = d.items || [];
-    ev.rows = more ? [...(ev.rows || []), ...items] : items;
-    ev.rowsAfter = d.nextAfter || '';
-  } catch (ex) {
-    if (!current()) return;
-    // a read that failed is not an empty table: the card shows the refusal and never "This table is empty" (rowsFailed)
-    if (!more) { ev.rows = []; ev.rowsFailed = true; }
-    // a table the policy keeps from this role (2026-11-03 D10, TABLE_READ_DENIED) says who may see it, in words
-    ev.rowsNote = ex?.sessionInvalidated ? '' : dataRefusal(ex, 'Could not read that table.');
-  }
-  ev.rowsLoading = false;
+
+/* ---------- the open table's rows ---------- */
+
+const tableUrl = table => `${ENV_URL}/data/${encodeURIComponent(table)}`;
+const rowUrl = (table, key) => `${tableUrl(table)}/${encodeURIComponent(key)}`;
+/**
+ * Reads rows of the open table, one read at a time. The next rows are added to the ones there as they come. A read from the
+ * start takes their place once all of it has come: a Refresh that fails leaves the rows on screen, and what a press changed
+ * meanwhile is newer than what the read holds.
+ */
+async function readRows(how) {
+  const o = ev.data, inScope = captureResourceRead(), mine = d => ev.data === o && inScope(d);
+  if (!o.table || o.out) return;
+  const start = how === 'open' || how === 'again', want = how === 'all' ? LOAD_ALL_CAP : how === 'again' ? Math.max(PAGE, o.rows?.length || 0) : PAGE + (start ? 0 : o.rows.length);
+  Object.assign(o, { out: how, note: '', moreNote: '' });
+  if (start) o.changed.clear();
   paintData();
-}
-/* LOAD ALL (2026-11-03, D9): the Visuals count the rows loaded; this reads the rest in pages of up to 500 (the server's cap)
- * until the table ends or LOAD_ALL_CAP rows are here. One request per page, never beside another read of the rows. */
-async function loadAllRows() {
-  const table = ev.table, inScope = captureResourceRead();
-  if (!table || ev.rowsLoading || !ev.rowsAfter || !ev.rows) return;
-  ev.rowsLoading = true; ev.loadingAll = true; ev.rowsNote = ''; paintData();
+  let rows = start ? [] : o.rows, after = start ? '' : o.after;
   try {
-    while (ev.table === table && ev.rowsAfter && ev.rows.length < LOAD_ALL_CAP) {
-      const d = await D.apiFetch(url(`${ENV_URL}/data/${encodeURIComponent(table)}`, { values: 1, limit: Math.min(500, LOAD_ALL_CAP - ev.rows.length), after: ev.rowsAfter }));
-      if (!inScope(d) || ev.table !== table) return;
-      ev.rows = [...ev.rows, ...(d.items || [])];
-      ev.rowsAfter = d.nextAfter || '';
-    }
+    do {
+      const d = await D.apiFetch(url(tableUrl(o.table), { values: 1, limit: Math.min(500, want - rows.length), after }));
+      if (!mine(d)) return;
+      after = d.nextAfter || '';
+      rows = [...(start ? rows : o.rows), ...(d.items || [])];
+      if (!start) Object.assign(o, { rows, after });
+    } while (after && rows.length < want);
+    if (start) Object.assign(o, { rows: rows.flatMap(r => (o.changed.has(r.key) ? [o.changed.get(r.key)].filter(Boolean) : [r])), after, failed: false });
   } catch (ex) {
-    if (inScope() && ev.table === table) ev.rowsNote = ex?.sessionInvalidated ? '' : dataRefusal(ex, 'Could not read the rest of the rows.');
-  } finally {
-    if (!inScope()) return;
-    ev.loadingAll = false;
-    if (ev.table === table) ev.rowsLoading = false;   // another table opened meanwhile keeps its own read's state
-    paintData();
+    if (!mine()) return;
+    // a table the policy keeps from this role (2026-11-03 D10, TABLE_READ_DENIED) says who may see it, in words
+    const words = ex?.sessionInvalidated ? '' : dataRefusal(ex, start ? 'Could not read that table.' : 'Could not read the next rows.');
+    if (!start) o.moreNote = words;
+    else {
+      o.note = words;
+      // a read that failed is not an empty table: the card shows the refusal and never "This table is empty". The rows of a table this role may no longer read go with it
+      if (!o.rows || ex?.data?.code === 'TABLE_READ_DENIED') Object.assign(o, { rows: [], after: '', failed: true, row: '', apart: null });
+    }
   }
+  o.out = '';
+  paintData();
 }
 /* REFRESH ON AN OPEN TABLE (2026-11-03, the live pass, defect 3: the override switch appeared only after a full reload once
  * the first submission marked the table). The rows AND the listing: one read of GET v1/environment/data beside the rows, so
  * a table a form began to fill since the page loaded (its policy's formFed, set at its first public submission) shows its
- * lock words and, to the owner, the switch; its canRead and canWrite are read again with it. The table stays open and the
- * view stays (Table, Cards or Visuals, and the Visuals field picked). A second press while the listing is out reads it once. */
+ * lock words and, to the owner, the switch; its canRead and canWrite are read again with it. The table stays open, its rows
+ * stay on screen meanwhile and the view stays (Table, Cards or Visuals, and the Visuals field picked). */
 let tablesReading = null;
-async function reloadTable(table) {
-  if (!table) return;
-  if (!tablesReading) tablesReading = readTables({ keep: true }).finally(() => { tablesReading = null; });
-  await Promise.all([tablesReading, loadRows(table, false, { keepView: true })]);
+/** The listing read again under the card; asked for twice at once, it is read once. */
+const tablesAgain = () => (tablesReading ||= readTables({ keep: true }).finally(() => { tablesReading = null; }));
+async function reloadTable() {
+  ev.data.said = null;
+  await Promise.all([tablesAgain(), readRows('again')]);
   paintData();
 }
-function closeTable() { ev.table = ''; ev.rows = null; ev.rowsAfter = ''; ev.openRow = ''; ev.rowsNote = ''; ev.rowsFailed = false; paintData(); }
-function valueText(v) { try { return typeof v === 'string' ? v : JSON.stringify(v, null, 2); } catch { return String(v); } }
-/** A field's name as a label: productId -> Product id, image_alt -> Image alt. */
-function labelOf(k) { const s = String(k).replace(/[_-]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
-function isImageUrl(v, k = '') { return typeof v === 'string' && /^https?:\/\//i.test(v) && (/\.(png|jpe?g|gif|webp|avif|svg)(\?|$)/i.test(v) || /image|photo|thumbnail|picture/i.test(String(k))); }
-function isUrl(v) { return typeof v === 'string' && /^https?:\/\/\S+$/i.test(v) && v.length < 2000; }
-/**
- * A stored value as a card (2026-09-19, Cameron: not JSON). An object is a
- * list of labeled fields; a nested object indents; an array of objects is a
- * small table (a product's variants); an array of plain values is a row of
- * chips; an image address shows the image; an address is a link. Copy still
- * gives the JSON.
- */
-function valueCardHtml(v, depth = 0) {
-  const e = D.escapeHtml;
-  if (v == null || v === '') return '<span class="adm-muted">empty</span>';
-  if (typeof v !== 'object') return isImageUrl(v) ? `<a href="${e(v)}" target="_blank" rel="noopener" aria-label="Open this image in a new tab"><img class="ev-thumb" src="${e(v)}" alt=""></a>` : isUrl(v) ? `<a class="ev-link" href="${e(v)}" target="_blank" rel="noopener">${e(v)}</a>` : `<span class="ev-val-text">${e(String(v))}</span>`;
-  if (Array.isArray(v)) {
-    if (!v.length) return '<span class="adm-muted">none</span>';
-    if (v.every(x => x && typeof x === 'object' && !Array.isArray(x))) {
-      const keys = [...new Set(v.flatMap(x => Object.keys(x)))].filter(k => !/^(id)$/i.test(k) || v.every(x => Object.keys(x).length <= 2)).slice(0, 8);
-      return `<div class="adm-table-scroll ev-sub-table"><table class="adm-table adm-table--wrap ev-table"><thead><tr>${keys.map(k => `<th>${e(labelOf(k))}</th>`).join('')}</tr></thead><tbody>${v.slice(0, 50).map(x => `<tr>${keys.map(k => `<td data-th="${e(labelOf(k))}">${typeof x[k] === 'object' && x[k] !== null ? valueCardHtml(x[k], depth + 1) : e(x[k] == null ? '' : typeof x[k] === 'boolean' ? (x[k] ? 'yes' : 'no') : String(x[k]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${v.length > 50 ? `<p class="adm-muted lic-desc">and ${v.length - 50} more</p>` : ''}`;
-    }
-    return `<span class="ev-chips">${v.slice(0, 40).map(x => `<span class="acct-tag">${e(typeof x === 'object' ? JSON.stringify(x) : String(x))}</span>`).join('')}</span>`;
-  }
-  const entries = Object.entries(v);
-  if (!entries.length) return '<span class="adm-muted">empty</span>';
-  // an image field leads the card
-  const imgKey = entries.find(([k, x]) => isImageUrl(x, k))?.[0];
-  const rows = entries.filter(([k]) => k !== imgKey).map(([k, x]) => `<div class="ev-kv-row"><dt class="ev-kv-k">${e(labelOf(k))}</dt><dd class="ev-kv-v">${typeof x === 'boolean' ? (x ? 'yes' : 'no') : valueCardHtml(x, depth + 1)}</dd></div>`).join('');
-  return `<div class="ev-kv ${depth ? 'is-nested' : ''}">${imgKey ? `<a class="ev-kv-img" href="${e(v[imgKey])}" target="_blank" rel="noopener"><img class="ev-thumb is-lead" src="${e(v[imgKey])}" alt="${e(String(v.imageAlt || v.alt || v.title || ''))}"></a>` : ''}<dl class="ev-kv-list">${rows}</dl></div>`;
+
+/** Opens a table on its first rows; `from` puts the list of tables back where the table stood in it. */
+function openTable(table, from = null) {
+  ev.data = Object.assign(noTable(table), { from }); ev.policyNote = '';
+  if (ev.vis) ev.vis.field = '';
+  const read = readRows('open');
+  showTop(dataHost());
+  focusFirst(dataHost(), ['[data-env-action="data-close"]']);
+  return read;
 }
-/** One line of a value for the row: a string as itself, an object by its title, name or first keys. */
-function valuePeek(v) {
-  if (v == null) return '';
-  if (typeof v !== 'object') return String(v);
-  const pick = ['title', 'name', 'label', 'email', 'id'].find(k => typeof v[k] === 'string' && v[k]);
-  if (pick) return String(v[pick]);
-  const keys = Object.keys(v);
-  return keys.length ? `{ ${keys.slice(0, 4).join(', ')}${keys.length > 4 ? ', …' : ''} }` : '{ }';
+/** The list of tables again, the table that was open standing where it stood. */
+function closeTable() {
+  const { table, from } = ev.data;
+  ev.data = noTable(); paintData();
+  const open = dataHost()?.querySelector(`[data-env-action="data-open"][data-table="${CSS.escape(table)}"]`);
+  if (from && open) from(open.closest('.ev-tbl')); else showTop(dataHost());
+  open?.focus({ preventScroll: true });
+}
+
+/** The row that is open: among the rows read, else the one read by itself. */
+function openedRow() { const o = ev.data; return (o.rows || []).find(r => r.key === o.row) || (o.apart?.key === o.row ? o.apart : null); }
+const shapeOf = o => rowShape(o.rows?.length ? o.rows : [o.apart].filter(Boolean));
+const lineOf = key => dataHost()?.querySelector(`.ev-row[data-row="${CSS.escape(key)}"]`);
+/** A row opened from the list, in place of it: its name and Back come into view, wherever in the list it stood. */
+function openRow(key) {
+  Object.assign(ev.data, { place: placeOf(lineOf(key)), row: key, asking: false, said: null });
+  paintData(); showTop(dataHost());
+  focusFirst(dataHost(), ['[data-env-action="data-row-back"]']);
+}
+/** The list again: the row that was open, or what is said in the place of one now gone, stands where it stood in the window. */
+function showList(said = null) {
+  const o = ev.data, { row: key, place } = o;
+  // an answer about another row, come while this one was open, is said now, under that row
+  Object.assign(o, { row: '', apart: null, asking: false, place: null, said: said || (o.said?.key === key ? null : o.said) });
+  if (!o.rows) { void readRows('open'); return; }   // a link opened the row by itself: its table is read now
+  paintData();
+  const host = dataHost(), at = lineOf(key) || host?.querySelector('[data-row-said]');
+  if (place && at) place(at); else showTop(host);
+  const next = o.rows[o.rows.findIndex(r => r.key === said?.after) + 1];
+  focusFirst(host, [...[key, next?.key].filter(Boolean).map(k => `.ev-row[data-row="${CSS.escape(k)}"] button`), '[data-env-action="data-close"]']);
+}
+
+/** Writes a row where it stands, among the rows read or open by itself; null takes it away. `ours`: a press changed it, so a read that is out holds an older one. */
+function setRow(key, row, { ours = false } = {}) {
+  const o = ev.data;
+  if (ours) o.changed.set(key, row);
+  if (o.rows?.some(r => r.key === key)) o.rows = o.rows.flatMap(r => (r.key !== key ? [r] : row ? [row] : []));
+  else if (o.row === key) o.apart = row;
+}
+/** A row that is no longer in the table: the list takes its place, and says so where it stood. */
+function rowGone(key, said) {
+  const o = ev.data, at = (o.rows || []).findIndex(r => r.key === key), gone = { key, after: at > 0 ? o.rows[at - 1].key : '', ...said };
+  setRow(key, null, { ours: true });
+  if (o.row === key) showList(gone); else { o.said = gone; paintData(); }
+}
+const goneWords = () => ({ bad: true, text: `That row is no longer in ${ev.data.table}.` });
+/** One row as the service has it now, by its key: one a link named, wherever in its table it stands, or one that changed under a press. Answers the words of a read that failed. */
+async function readRow(key) {
+  const o = ev.data, inScope = captureResourceRead(), was = o.changed.get(key);
+  let row = null, failed = null;
+  try { row = await D.apiFetch(url(rowUrl(o.table, key))); } catch (ex) { failed = ex; }
+  if (ev.data !== o || !inScope(row) || o.changed.get(key) !== was) return '';
+  if (failed && failed.status !== 404) return failed.sessionInvalidated ? '' : dataRefusal(failed, 'Could not read that row.');
+  if (row) { setRow(key, row); paintData(); } else rowGone(key, goneWords());
+  return '';
+}
+/**
+ * A table, and in it the row a link named: the one way in for every sender (Approvals, Home, the Mail card, Documents, Import, a
+ * Live Agent's card, the note read as the card loads). The row is read by its key, wherever in the table it stands (until
+ * 2026-12-25 it was looked for among the first fifty, and a link to any other showed the list); rows already read stay for Back.
+ */
+async function openData(table, row = '') {
+  setOpen('environment:data', true);
+  const wanted = (ev.tables || []).find(t => t.table === table);
+  // a table this role cannot read is not opened (it would read as empty): the card says who sees it (2026-11-03, 1.3)
+  const arrive = () => showTop(dataHost(), { within: .2 });
+  if (wanted && !tableCanRead(wanted)) { ev.data = Object.assign(noTable(), { note: closedTableWords(wanted) }); paintData(); arrive(); return; }
+  if (!row) { await openTable(table); arrive(); return; }
+  if (ev.data.table !== table) { ev.data = noTable(table); ev.policyNote = ''; if (ev.vis) ev.vis.field = ''; }
+  const key = String(row);
+  Object.assign(ev.data, { row: key, apart: null, asking: false, place: null, note: '', said: null });
+  paintData(); arrive();
+  focusFirst(dataHost(), ['[data-env-action="data-row-back"]']);
+  const o = ev.data, words = await readRow(key);
+  if (ev.data !== o || o.row !== key) return;
+  if (words) { const said = { key, bad: true, text: words }; if (openedRow()) { o.said = said; paintData(); } else showList(said); }
+  arrive();   // the cards above may have come in meanwhile and pushed this one down
 }
 
 /* The tables as a clean library (2026-10-30), not a raw grid: a table icon, the name, its row count
@@ -991,157 +1050,96 @@ function dataLibraryHtml(tables) {
 
 /* TABLE, CARDS OR VISUALS (2026-11-02, Cameron, on the open breakins table: "it is not showing me the break in unless i
  * click it. its not a table view, its a card view. i want both, with table view as the default"; 2026-11-03 D9: "table +
- * cards + visuals/analytics atop any data, first-class"). The rows are a real grid by default at every width (it scrolls
- * sideways on a phone); Cards stacks each row with its labels; Visuals counts the rows loaded (dataVisuals.js). The choice
- * is kept on this browser. Table and Cards are one renderer (rowsTableHtml); Visuals is its own. */
+ * cards + visuals/analytics atop any data, first-class"). Table and Cards are the panel's one list (dataRows.js), Visuals
+ * counts the rows loaded (dataVisuals.js). The choice is kept on this browser, one for every table. */
 const DATA_VIEW_KEY = 'pragoptics_data_view';
-const DATA_VIEWS = ['table', 'cards', 'visuals'];
-function dataView() { try { const v = localStorage.getItem(DATA_VIEW_KEY); return DATA_VIEWS.includes(v) ? v : 'table'; } catch { return 'table'; } }
-function setDataView(v) { try { localStorage.setItem(DATA_VIEW_KEY, DATA_VIEWS.includes(v) ? v : 'table'); } catch { /* the default then */ } }
-function dataViewToggle() {
-  const v = dataView();
-  const tips = { table: 'Rows as a table', cards: 'Each row as a card', visuals: 'Counts of the rows: by status, by mail, over time, by a field' };
-  const b = (k, label) => `<button class="btn btn-sm ${v === k ? 'is-on' : ''}" type="button" role="tab" aria-selected="${v === k}" data-env-action="data-view" data-view="${k}" data-tip="${tips[k]}">${label}</button>`;
-  return `<div class="ev-view" role="tablist" aria-label="How the rows show">${b('table', 'Table')}${b('cards', 'Cards')}${b('visuals', 'Visuals')}</div>`;
-}
-/** The rows of a table as a table: the submission's own fields as columns, then Status and When; each row is the click. */
-function rowsTableHtml(rows, shape) {
-  const e = D.escapeHtml;
-  const cols = shape.columns;
-  const statusTag = (st) => st ? `<span class="acct-tag ${st === 'approved' ? 'is-verified' : st === 'pending' ? 'is-pending' : st === 'rejected' ? 'is-bad' : ''}">${e(st)}</span>` : '';
-  const th = `${cols.map(c => `<th>${e(c.label)}</th>`).join('')}${shape.plain ? '<th>Value</th>' : ''}${shape.status ? '<th>Status</th>' : ''}${shape.mail ? '<th>Mail</th>' : ''}${shape.when ? '<th>When</th>' : ''}`;
-  const tr = rows.map(r => {
-    const inner = innerOf(r) || {};
-    const cells = cols.map(c => { const txt = cellText(inner[c.key]); return `<td class="cell-ellip" data-th="${e(c.label)}" title="${e(txt)}">${e(txt)}</td>`; }).join('');
-    const plain = shape.plain ? `<td class="cell-ellip" data-th="Value" title="${e(cellText(r.value))}">${e(cellText(r.value))}</td>` : '';
-    // a decided row says when and by whom under its tag (2026-11-03, the approvals test: the Cards view showed "rejected" and nothing else)
-    const status = shape.status ? `<td class="cell-tight" data-th="Status">${statusTag(statusOf(r))}${decidedWords(r.value) ? `<div class="ev-decided adm-muted">${e(decidedWords(r.value))}</div>` : ''}</td>` : '';
-    // the row's mail outcome in a few words (2026-11-02, Cameron: "the rows need status for sent or not, and to user and team")
-    const mail = shape.mail ? `<td class="cell-tight adm-muted" data-th="Mail">${e(mailShort(r.value))}</td>` : '';
-    const when = shape.when ? `<td class="cell-tight adm-muted" data-th="When">${whenOf(r) ? e(D.fmtDate(whenOf(r))) : ''}</td>` : '';
-    return `<tr class="ev-row" data-env-action="data-row" data-key="${e(r.key)}" data-row="${e(r.key)}" tabindex="0" role="button" aria-label="Open ${e(headlineOf(r, shape))}">${cells}${plain}${status}${mail}${when}</tr>`;
-  }).join('');
-  return `<div class="adm-table-scroll ev-label-scroll"><table class="adm-table ev-table ev-rows ${dataView() === 'cards' ? 'adm-table--cards' : 'ev-table-grid'}"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
-}
-/** One row opened: when, status and key on one line, then the whole value as the labeled card, and Copy as JSON. */
-function rowDetailHtml(r, shape) {
-  const e = D.escapeHtml;
-  const st = statusOf(r), when = whenOf(r);
-  const tag = st ? `<span class="acct-tag ${st === 'approved' ? 'is-verified' : st === 'pending' ? 'is-pending' : st === 'rejected' ? 'is-bad' : ''}">${e(st)}</span>` : '';
-  // a submission leads with what the person wrote (its fields); the platform's own record keys (id, install, lane, via,
-  // origin, address) follow under one muted heading, so the read is the message first and the bookkeeping second
-  const inner = innerOf(r);
-  const isSub = inner && inner !== r.value;
-  const rest = isSub ? Object.fromEntries(Object.entries(r.value).filter(([k]) => k !== 'fields' && k !== 'mail' && k !== 'mailHeld')) : null;
-  // what became of the row's mail (rowMail.js): the team's, the submitter's, from which mailer; nothing when the row says nothing
-  const mail = mailLines(r.value);
-  const mailBlock = mail.length ? `<p class="hm-group ev-row-rest">Mail</p><dl class="ev-row-mail">${mail.map(l => `<div><dt>${e(l.label)}</dt><dd>${e(l.text)}${l.at ? ` <span class="adm-muted">${e(D.fmtDate(l.at))}</span>` : ''}</dd></div>`).join('')}</dl>` : '';
-  const value = isSub
-    ? `<div class="ev-value-card">${valueCardHtml(inner)}</div>${mailBlock}<p class="hm-group ev-row-rest">Record</p><div class="ev-value-card is-rest">${valueCardHtml(rest)}</div>`
-    : `<div class="ev-value-card">${valueCardHtml(r.value)}</div>${mailBlock}`;
-  return `
-    <div class="ev-row-detail">
-      <p class="ev-row-meta adm-muted">${when ? `<span>${e(D.fmtDate(when))}</span>` : ''}${tag}${decidedWords(r.value) ? `<span>${e(decidedWords(r.value))}</span>` : ''}<code>${e(r.key)}</code>${r.size != null ? `<span>${e(bytesFmt(r.size))}</span>` : ''}</p>
-      ${value}
-      <div class="act-row">${iconBtn('domain-copy', 'copy', 'Copy as JSON', `data-text="${e(valueText(r.value))}"`)}${moderateButtons(r)}${rowDeleteControl(r)}</div>
-    </div>`;
-}
-/** When and through what a row was decided (2026-11-02, auth/approvals.js decidedBy): "decided Nov 2, 2026 through the mail sent to a@b" / "by c@d" / older rows: "decided Nov 2, 2026". */
-function decidedWords(v) {
-  if (!v || typeof v !== 'object') return '';
-  const at = v.decidedAt || v.moderatedAt;
-  if (!at || !['approved', 'rejected'].includes(String(v.status || ''))) return '';
-  const by = v.decidedBy && typeof v.decidedBy === 'object' ? v.decidedBy : null;
-  const who = !by ? '' : by.via === 'mail' ? ` through the mail sent to ${(Array.isArray(by.to) ? by.to : []).join(', ') || 'the team'}` : by.email ? ` by ${by.email}` : '';
-  return `decided ${D.fmtDate(at)}${who}`;
-}
-/* APPROVE OR REJECT A ROW THAT WAITS (2026-11-02, the mailer plan step 3: "a pending review gets Approve and Reject on its
- * row in your Data card; without it the review flow stops at the team's inbox"). Any table whose rows carry a status of
- * pending gets the two: the row's value is written back with its status and the moment it was decided, which is what a
- * reader-door module shows or hides by (auth/publicDoors.js items). Members who can write see them; nobody else. Who can
- * write is the table's own answer once the listing carries it (2026-11-03 D10, canWrite against the table's write level);
- * before that, the role-level canWrite() as always. A row that names its install is decided through the approvals route,
- * so the server's canDecide for that install answers instead when the lane gives it (2026-11-03, 1.4: the install's own
- * approvers or the scope, never the write level; mayDecideRow). A paused environment (SUSPENDED) hides them whatever the
- * listing says: the server answers the listing's canWrite from the role alone and refuses every write with 409 while paused. */
-function moderateButtons(r) {
-  const e = D.escapeHtml;
-  if (statusOf(r) !== 'pending' || paused() || !mayDecideRow(r.value, ev.decisions, tableCanWrite(currentTable(), canWrite()))) return '';
-  const out = ev.moderating === r.key;
-  return stateLead('data-approve', 'check', 'Approve', { out: out && ev.moderatingTo === 'approved', busyWord: 'Approving…', waiting: out && ev.moderatingTo !== 'approved' ? 'Waiting for the other decision' : '' }, `data-key="${e(r.key)}" data-tip="Show it: the row's status becomes approved"`, 'btn-primary')
-    + stateLead('data-reject', 'x', 'Reject', { out: out && ev.moderatingTo === 'rejected', busyWord: 'Rejecting…', waiting: out && ev.moderatingTo !== 'rejected' ? 'Waiting for the other decision' : '' }, `data-key="${e(r.key)}" data-tip="Keep it out of sight: the row's status becomes rejected"`, 'is-risky');
-}
-/** Write the decision onto the row (the whole value back, its status and moderatedAt set), then read the rows again with the same row open. */
-async function moderateRow(key, status) {
-  const row = (ev.rows || []).find(r => r.key === key);
-  if (!row || !ev.table || ev.moderating) return;
-  const table = ev.table;
-  const v = row.value && typeof row.value === 'object' && !Array.isArray(row.value) ? row.value : null;
-  ev.moderating = key; ev.moderatingTo = status; ev.rowsNote = ''; paintData();
-  try {
-    // THE ONE DECISION (2026-11-02, backend auth/approvals.js): a row the public door wrote carries its install, so the decision
-    // goes through the approvals route (the scope, the row's version, the index, the audit); an older row with no install
-    // falls back to the raw write, which the server guards with the same scope
-    if (v && v.installId) {
-      await D.apiFetch(url(`${ENV_URL}/approvals/${encodeURIComponent(v.installId)}/${encodeURIComponent(key)}`), { method: 'POST', body: body({ decision: status }) });
-    } else {
-      const value = { ...(v || { value: row.value }), status, decidedAt: new Date().toISOString() };
-      await D.apiFetch(url(`${ENV_URL}/data/${encodeURIComponent(table)}/${encodeURIComponent(key)}`), { method: 'PUT', body: body({ value }) });
-    }
-  } catch (ex) {
-    ev.moderating = ''; ev.moderatingTo = '';
-    const code = ex?.data?.code;
-    // TABLE_WRITE_DENIED / TABLE_FORM_FED / TABLE_READ_DENIED (2026-11-03 D10, D11) get the policy's words (dataRefusal)
-    ev.rowsNote = ex?.sessionInvalidated ? ''
-      : code === 'SCOPE_REQUIRED' ? scopeWords(ex.data)
-      : code === 'ALREADY_DECIDED' ? `Already ${ex.data.state || 'decided'}${ex.data.decidedAt ? ` on ${D.fmtDate(ex.data.decidedAt)}` : ''}.`
-      : dataRefusal(ex, `The row could not be marked ${status}.`);
-    paintData();
-    return;
-  }
-  ev.moderating = ''; ev.moderatingTo = '';
-  await loadRows(table);
-  if (ev.table === table) { ev.openRow = key; paintData(); }
-}
+const isView = v => ROW_VIEWS.some(([value]) => value === v);
+function dataView() { try { const v = localStorage.getItem(DATA_VIEW_KEY); return isView(v) ? v : 'table'; } catch { return 'table'; } }
+function setDataView(v) { try { localStorage.setItem(DATA_VIEW_KEY, isView(v) ? v : 'table'); } catch { /* the default then */ } }
 
-/* REMOVE A ROW FOR GOOD (2026-11-08, the Data card showed a row and gave Copy as JSON but no way to remove it). The backend
- * door is built and live on every lane: DELETE v1/environment/data/{table}/{key} (functions/environmentData.js), which
- * meters the owner's storage gauge and honours the form-fed lock — a table a form fills takes a delete only on a row that
- * waits (a refusal) or once the owner allows rewriting; a decided row is refused until then. This control mirrors that, so a
- * click never dead-ends: a locked, decided row is told what to turn on instead of offered a button that would refuse. */
-function rowDeleteControl(r) {
-  const e = D.escapeHtml;
-  const t = currentTable(), pol = policyOf(t);
-  if (paused() || !tableCanWrite(t, canWrite())) return '';
-  const locked = !!(pol && pol.formFed && !pol.studioWrite);
-  if (locked && statusOf(r) !== 'pending') return `<span class="adm-muted ev-del-hint">${e('Locked. Turn on "Let rows be rewritten by hand" on the table to remove a decided row.')}</span>`;
-  if (ev.rowDelArm !== r.key) return iconBtn('data-row-del-arm', 'trash', 'Remove this row', `data-key="${e(r.key)}"`, 'is-risky');
-  const going = ev.rowDeleting === r.key;
-  return `<span class="ev-del-confirm">
-      <input id="evRowDelete" class="acct-input ev-del-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type DELETE" aria-label="Type DELETE to remove this row"${going ? ' disabled' : ''}>
-      ${stateLead('data-row-del-go', 'trash', 'Remove', { out: going, busyWord: 'Removing…' }, `data-key="${e(r.key)}" data-tip="Remove this row for good"`, 'is-risky')}
-      ${iconBtn('data-row-del-cancel', 'x', 'Keep it', '', 'btn-ico')}
-    </span>`;
+/* WHAT A PERSON MAY DO TO A ROW, as the service will answer them.
+ * Approve and Reject on a row that waits (2026-11-02, the mailer plan step 3: "a pending review gets Approve and Reject on its
+ * row in your Data card; without it the review flow stops at the team's inbox"): any table whose rows carry a status of pending
+ * gets the two. A row that names its install is decided through the approvals route, so the server's canDecide for that install
+ * answers when the lane gives it (2026-11-03, 1.4: the install's own approvers or the scope, never the write level;
+ * mayDecideRow); else the table's own canWrite, against its write level (2026-11-03 D10), else the role's.
+ * Remove (2026-11-08) asks for the table's write level. Removing a row that waits is refusing it, which the service allows to
+ * the people who decide it and nobody else; a decided row of a table a form fills stays until the owner allows rewriting.
+ * A paused environment (SUSPENDED) has none of them: every write in it is refused. */
+const REWRITE_WORDS = 'Let rows be rewritten by hand or by the studio';
+function rowRights(row) {
+  const t = currentTable(), pol = policyOf(t), write = tableCanWrite(t, canWrite()), waits = statusOf(row) === 'pending';
+  if (paused()) return { decide: false, remove: false, why: waits ? 'This environment is paused: nothing in it can be changed.' : '' };
+  const decide = waits && mayDecideRow(row.value, ev.decisions, write), stays = !waits && !!(pol && pol.formFed && !pol.studioWrite);
+  const group = waits && !decide ? ev.decisions?.get(String(row.value?.installId || '')) : null;
+  return { decide, remove: write && (waits ? decide : !stays), why: group ? cannotDecideWords(group) : !write || !stays ? '' : myRole() === 'owner' ? `To remove it, turn on “${REWRITE_WORDS}” above the rows.` : 'Only the owner can let this row be removed.' };
 }
-/** Remove one row: the typed word must be DELETE, then DELETE the key; the rows are read again and the list shown (the row is gone). A refusal gets the policy's words (dataRefusal: a form-fed table names the switch to turn on). */
-async function deleteRow(key) {
-  if (ev.rowDeleting) return;
-  const table = ev.table;
-  if (!table || !key) return;
-  const typed = (document.getElementById('evRowDelete')?.value || '').trim();
-  if (typed !== 'DELETE') { ev.rowsNote = 'Type DELETE to remove this row.'; paintData(); document.getElementById('evRowDelete')?.focus(); return; }
-  ev.rowDeleting = key; ev.rowsNote = ''; paintData();
+/**
+ * One change to the row that is open, out and answered: send(row, name) resolves to what is said and the row as it is now, null
+ * when it is gone. The answer is written where the row stands, in the rows read or by itself, and is said at the row's buttons;
+ * under its line in the list when the person has gone back there. A refusal is said there too, and where it says that what
+ * the card knew is old, that is read again: the row, the table's policy, or who decides.
+ */
+async function changeRow(what, send, fallback) {
+  const o = ev.data, row = openedRow(), inScope = captureResourceRead();
+  if (!row || o.sent) return;
+  const { key } = row, name = rowName(row, shapeOf(o)), same = d => ev.data === o && inScope(d);
+  Object.assign(o, { sent: { key, what }, said: null }); paintData();
   try {
-    await D.apiFetch(url(`${ENV_URL}/data/${encodeURIComponent(table)}/${encodeURIComponent(key)}`), { method: 'DELETE' });
+    const [text, next, d] = await send(row, name);
+    if (!same(d)) return;
+    o.sent = null;
+    if (!next) { rowGone(key, { text }); return; }
+    setRow(key, next, { ours: true });
+    o.said = { key, text }; paintData();
   } catch (ex) {
-    ev.rowDeleting = '';
-    ev.rowsNote = ex?.sessionInvalidated ? '' : dataRefusal(ex, 'The row could not be removed.');
+    if (!same()) return;
+    o.sent = null;
+    const data = ex?.data || {}, { code = '', state } = data;
+    if (code === 'ROW_GONE') { rowGone(key, goneWords()); return; }
+    // TABLE_WRITE_DENIED / TABLE_FORM_FED / TABLE_READ_DENIED (2026-11-03 D10, D11) get the policy's words (dataRefusal)
+    o.said = ex?.sessionInvalidated ? null : { key, bad: true, text: code === 'SCOPE_REQUIRED' ? scopeWords(data) : code === 'ALREADY_DECIDED' && state ? `Already ${state}${data.decidedAt ? ` on ${D.fmtDate(data.decidedAt)}` : ''}.` : dataRefusal(ex, fallback) };
+    const old = code === 'ALREADY_DECIDED' || code.startsWith('TABLE_');
+    if (old || code === 'SCOPE_REQUIRED') o.asking = false;
     paintData();
-    return;
+    if (old) await Promise.all([readRow(key), ...(code.startsWith('TABLE_') ? [tablesAgain().then(paintData)] : [])]);
+    else if (code === 'SCOPE_REQUIRED') await loadDecisions();
   }
-  ev.rowDeleting = ''; ev.rowDelArm = ''; ev.openRow = '';
-  await loadRows(table);
-  if (ev.table === table) paintData();
+}
+/** THE ONE DECISION (2026-11-02, backend auth/approvals.js): a row the public door wrote carries its install, so the decision goes
+ * through the approvals route (the scope, the row's version, the index, the audit); an older row with no install falls back to
+ * the raw write of its value with the new status, which the server guards with the same scope. */
+function decideRow(status) {
+  return changeRow(status, async (row, name) => {
+    const v = row.value && typeof row.value === 'object' && !Array.isArray(row.value) ? row.value : { value: row.value }, said = `${name} is ${status}.`;
+    if (v.installId) {
+      const d = await D.apiFetch(url(`${ENV_URL}/approvals/${encodeURIComponent(v.installId)}/${encodeURIComponent(row.key)}`), { method: 'POST', body: body({ decision: status }) });
+      const { decidedAt = new Date().toISOString(), decidedBy } = d.decided || {};
+      return [said, { ...row, size: null, value: { ...v, status, decidedAt, ...(decidedBy ? { decidedBy } : {}) } }, d];
+    }
+    const value = { ...v, status, decidedAt: new Date().toISOString() };
+    const d = await D.apiFetch(url(rowUrl(ev.data.table, row.key)), { method: 'PUT', body: body({ value }) });
+    return [said, { ...row, value, size: d.size ?? null, updatedAt: d.updatedAt || row.updatedAt }, d];
+  }, `The row could not be marked ${status}.`);
+}
+/* REMOVE A ROW FOR GOOD (2026-11-08, the Data card showed a row and gave Copy as JSON but no way to remove it): DELETE
+ * v1/environment/data/{table}/{key}, after the word DELETE is typed under the question. Nothing is read again: the row
+ * leaves the rows that are here. */
+function removeRow() {
+  const o = ev.data;
+  if ((document.getElementById('evRowDelete')?.value || '').trim() !== 'DELETE') {
+    o.said = { key: o.row, bad: true, text: 'Type DELETE in capitals to remove it.' }; paintData();
+    document.getElementById('evRowDelete')?.focus({ preventScroll: true }); return;
+  }
+  return changeRow('removed', async (row, name) => {
+    const d = await D.apiFetch(url(rowUrl(o.table, row.key)), { method: 'DELETE' });
+    return [d.deleted === false ? `${name} was already gone.` : `${name} is removed.`, null, d];
+  }, 'The row could not be removed.');
+}
+/** The question a removal asks, opened or put away; the keyboard on its box, or back on the bin. */
+function askRemoval(on) {
+  Object.assign(ev.data, { asking: on, said: null }); paintData();
+  focusFirst(dataHost(), [on ? '#evRowDelete' : '[data-env-action="data-row-del-arm"]']);
 }
 
 /* WHO SEES IT, WHO CHANGES ROWS, AND THE OVERRIDE (2026-11-03, D10 and D11; Cameron: "you sure you want to do this, it
@@ -1159,9 +1157,9 @@ function accessHtml(t, pol) {
   const pick = (kind, value, label, opts = {}) => `<label class="ev-access-pick"><span>${label}</span><select class="acct-input acct-select ev-access-sel" data-policy-level="${kind}" aria-label="${label}" ${busy ? 'disabled' : ''}>${levelOptions(kind, opts).map(o => `<option value="${o.value}" ${o.value === value ? 'selected' : ''} ${o.disabled ? 'disabled' : ''}>${e(o.label)}</option>`).join('')}</select></label>`;
   const lock = pol.formFed ? `
       <label class="ev-switch" data-tip="${pol.studioWrite ? 'Lock the rows again: decided from Approvals, not rewritten' : 'Allow rows to be rewritten by hand or by the studio'}">
-        <input type="checkbox" role="switch" data-policy-switch="studioWrite" ${pol.studioWrite ? 'checked' : ''} ${busy ? 'disabled' : ''} aria-label="Let rows be rewritten by hand or by the studio">
+        <input type="checkbox" role="switch" data-policy-switch="studioWrite" ${pol.studioWrite ? 'checked' : ''} ${busy ? 'disabled' : ''} aria-label="${REWRITE_WORDS}">
         <span class="ev-switch-track" aria-hidden="true"><span class="ev-switch-thumb"></span></span>
-        <span class="ev-switch-text">${busy === 'studioWrite' ? 'Saving…' : 'Let rows be rewritten by hand or by the studio'}</span>
+        <span class="ev-switch-text">${busy === 'studioWrite' ? 'Saving…' : REWRITE_WORDS}</span>
       </label>
       <p class="acct-card-note ev-note">${e(formFedSentence(form))}</p>` : '';
   return `
@@ -1175,7 +1173,7 @@ function accessHtml(t, pol) {
 }
 /** The owner's choice to the server: PUT v1/environment/data/{table} { read | write | studioWrite }; the listing's entry takes the answer. */
 async function setTablePolicy(patch) {
-  const table = ev.table, t = currentTable();
+  const { table } = ev.data, t = currentTable();
   if (!table || !t || ev.policyBusy || myRole() !== 'owner' || paused()) return;
   ev.policyBusy = Object.keys(patch)[0] || 'policy'; ev.policyNote = ''; paintData();
   try {
@@ -1193,53 +1191,61 @@ async function setTablePolicy(patch) {
 }
 /* VISUALS (2026-11-03, D9): the counts are of the rows loaded and say so in one line; Load all reads the rest, up to LOAD_ALL_CAP. */
 function visualsBlock(rows, t) {
-  const e = D.escapeHtml, vs = visState();
+  const e = D.escapeHtml, vs = visState(), { after, out } = ev.data;
   const v = visualsOf(rows, { unit: vs.unit, field: vs.field });
   vs.field = v.field;   // the pick that holds (the default when nobody picked, or the picked field left the rows)
   const n = rows.length, total = t && t.count != null ? Number(t.count) : null;
-  const line = !ev.rowsAfter ? `Counts of all ${countWord(n, 'row', 'rows')}.`
+  const line = !after ? `Counts of all ${countWord(n, 'row', 'rows')}.`
     : n >= LOAD_ALL_CAP ? `Counts of the first ${n} rows. The rest are not counted here.`
     : `Counts of the ${n} rows loaded${total != null && total > n ? ` of ${total}` : ''}.`;
-  const loadAll = ev.rowsAfter && n < LOAD_ALL_CAP
-    ? stateLead('data-load-all', 'download', 'Load all', { out: !!ev.loadingAll, busyWord: 'Loading…', waiting: ev.rowsLoading && !ev.loadingAll ? 'Wait for the rows being read' : '' }, `data-tip="Read the rest of the rows, up to ${LOAD_ALL_CAP}, and count them too"`)
+  const loadAll = after && n < LOAD_ALL_CAP
+    ? stateLead('data-load-all', 'download', 'Load all', { out: out === 'all', busyWord: 'Loading…', waiting: out ? 'Wait for the rows being read' : '' }, `data-tip="Read the rest of the rows, up to ${LOAD_ALL_CAP}, and count them too"`)
     : '';
-  return `<div class="ev-vis-of"><span class="adm-muted">${e(line)}</span>${loadAll}</div>${visualsHtml(v, { esc: e })}`;
+  return `<div class="ev-vis-of"><span class="adm-muted">${e(line)}</span>${loadAll}</div>${moreNoteHtml()}${visualsHtml(v, { esc: e })}`;
+}
+
+/** The table that is open: who sees it and who changes its rows (accessHtml), then the rows. */
+function openTableHtml() {
+  const e = D.escapeHtml, o = ev.data, { rows, out, said } = o, t = currentTable(), pol = policyOf(t), view = dataView();
+  const wait = out ? 'Wait for the rows being read' : '';
+  // what a press did to a row with no line of its own here (the first one removed, one a link named) is said over the rows
+  const over = said && !rows?.some(r => r.key === said.key || r.key === said.after) ? saidHtml(said) : '';
+  // why the rows, or the list of tables read with them, could not be read: where the rows are, one reason said once
+  const refused = [...new Set([o.note, ev.tablesNote].filter(Boolean))].map(dataNote).join('');
+  const next = () => `<div class="ev-rows-more">${stateLead('data-more', 'chevron', `Next ${PAGE} rows`, { out: out === 'more', busyWord: 'Reading…', waiting: wait })}${moreNoteHtml()}</div>`;
+  return `
+      <div class="ev-data-head">
+        <button class="btn btn-sm ev-btn-ico" type="button" data-env-action="data-close">${ico('chevron')}<span>All tables</span></button>
+        <span class="ev-name-cell">${e(o.table)}</span>
+        <span class="act-row">${stateIcon('data-reload', 'refresh', 'Reload the rows', { out: out === 'open' || out === 'again', busyWord: 'Reading the rows…', waiting: wait })}${studioTableAction(o.table)}</span>
+      </div>${pol ? accessHtml(t, pol) : ''}${refused}${over}${rows == null ? '<p class="acct-loading">Reading rows…</p>' : !rows.length ? (o.failed ? '' : '<p class="acct-empty">This table is empty.</p>')
+    : rowsListHtml({ rows, shape: shapeOf(o), view, visuals: view === 'visuals' ? visualsBlock(rows, t) : '', said: said && { ...said, html: saidHtml(said) }, more: o.after && view !== 'visuals' ? next() : '', fmtDate: D.fmtDate })}`;
+}
+const dataNote = text => `<p class="acct-error ev-data-note">${D.escapeHtml(text)}</p>`;
+const moreNoteHtml = () => (ev.data.moreNote ? `<p class="acct-error" role="alert">${D.escapeHtml(ev.data.moreNote)}</p>` : '');
+/** The row that is open, in place of the list: what it is called and where it stands, then the row (dataRows.js). */
+function openRowHtml() {
+  const e = D.escapeHtml, o = ev.data, row = openedRow();
+  const back = `<button class="btn btn-sm ev-btn-ico" type="button" data-env-action="data-row-back">${ico('chevron')}<span>${e(o.table)}</span></button>`;
+  if (!row) return `<div class="ev-data-head">${back}</div><p class="acct-loading">Reading the row…</p>`;
+  const name = rowName(row, shapeOf(o)), standing = rowStanding(row);
+  const acts = rowActsHtml({ row, name, may: rowRights(row), sent: o.sent, asking: o.asking, said: o.said?.key === row.key ? o.said : null });
+  return `<div class="ev-data-head">${back}<strong class="ev-label-main" data-row-name>${e(name)}</strong>${standing ? tagOf(standing) : ''}</div>${rowDetailHtml({ row, acts, fmtDate: D.fmtDate, bytes: bytesFmt })}`;
 }
 
 function dataHtml() {
-  const e = D.escapeHtml;
-  const tables = ev.tables;
-  const summary = tables == null ? 'loading' : !tables.length ? 'no tables yet' : ev.table ? `${e(ev.table)}${ev.rows && !ev.rowsFailed ? ` · ${countWord(ev.rows.length, 'row', 'rows')}${ev.rowsAfter ? '+' : ''}` : ''}` : countWord(tables.length, 'table', 'tables');
-  let body;
-  if (tables == null) body = '<p class="acct-loading">Loading tables…</p>';
-  else if (!tables.length) body = '<p class="acct-empty">No data yet. The Studio, your site and your API keys write tables here; a connected supplier\'s products land in supplier_products.</p>';
-  else if (!ev.table) body = dataLibraryHtml(tables);
-  else {
-    // THE ROWS AS A TABLE (2026-11-02, Cameron: "our data doesnt show up as tables, its all blobs that have to be expanded
-    // ... opening a table should open the rows so i can click in each to view the submissions"). The columns come from the
-    // rows themselves (dataColumns.js rowShape), the whole row is the click, and a row opens to the submission in place
-    // of the list, with a Back to the rows: tables -> rows -> row.
-    const rows = ev.rows;
-    const shape = rows ? rowShape(rows) : null;
-    const open = rows && ev.openRow ? rows.find(r => r.key === ev.openRow) : null;
-    // who sees it and who changes rows, under the head (accessHtml), once the listing carries the table's policy
-    const t = currentTable(), pol = policyOf(t);
-    const access = (open || !pol ? '' : accessHtml(t, pol)) + studioTableAction(ev.table);
-    const head = `
-      <div class="ev-data-head">
-        <button class="btn btn-sm ev-btn-ico" type="button" data-env-action="${open ? 'data-row-back' : 'data-close'}">${ico('chevron')}<span>${open ? e(ev.table) : 'All tables'}</span></button>
-        <span class="ev-name-cell">${open ? e(headlineOf(open, shape)) : e(ev.table)}</span>
-        ${open ? '' : stateIcon('data-reload', 'refresh', 'Reload the rows', { out: !!ev.rowsLoading && rows == null, busyWord: 'Reading the rows…', waiting: ev.rowsLoading && rows != null ? 'Wait for the next rows being read' : '' }, `data-table="${e(ev.table)}"`)}
-        ${open || !rows || !rows.length ? '' : dataViewToggle()}
-      </div>`;
-    if (open) body = `${head}${rowDetailHtml(open, shape)}`;
-    else if (rows && rows.length && dataView() === 'visuals') body = `${head}${access}${visualsBlock(rows, t)}`;
-    else body = `${head}${access}${rows == null ? '<p class="acct-loading">Reading rows…</p>' : !rows.length ? (ev.rowsFailed ? '' : '<p class="acct-empty">This table is empty.</p>') : rowsTableHtml(rows, shape)}${rows && rows.length && ev.rowsAfter ? `<div class="acct-actions-row ev-note">${stateLead('data-more', 'chevron', 'Next 50 rows', { out: !!ev.rowsLoading, busyWord: 'Reading…' })}</div>` : ''}`;
-  }
+  const e = D.escapeHtml, tables = ev.tables, o = ev.data;
+  const summary = tables == null ? 'loading' : !tables.length ? 'no tables yet' : o.table ? `${e(o.table)}${o.rows && !o.failed ? ` · ${countWord(o.rows.length, 'row', 'rows')}${o.after ? '+' : ''}` : ''}` : countWord(tables.length, 'table', 'tables');
+  // THE ROWS AS A TABLE (2026-11-02, Cameron: "our data doesnt show up as tables, its all blobs that have to be expanded
+  // ... opening a table should open the rows so i can click in each to view the submissions"): tables -> rows -> row, each in
+  // place of the one before, with a way back
+  const body = tables == null ? '<p class="acct-loading">Loading tables…</p>'
+    : !tables.length ? '<p class="acct-empty">No data yet. The Studio, your site and your API keys write tables here; a connected supplier\'s products land in supplier_products.</p>'
+    : !o.table ? dataLibraryHtml(tables) : o.row ? openRowHtml() : openTableHtml();
   return cardHtml({
     key: 'data', icon: 'database', title: 'Data', summary,
     explain: explainLink('environment', 'What the environment holds'),
-    body: `${ev.tablesNote ? `<p class="acct-error">${e(ev.tablesNote)}</p>` : ''}${ev.rowsNote ? `<p class="acct-error">${e(ev.rowsNote)}</p>` : ''}${body}`
+    body: `${o.table && !o.row ? '' : [...new Set([ev.tablesNote, o.note].filter(Boolean))].map(dataNote).join('')}${body}`
   });
 }
 
@@ -5178,23 +5184,10 @@ export function bindEnvironmentActions(deps) {
   // while the Data card is already on the page, opens the table at once (approvals.js dispatches the event beside the note; a page
   // without the card reads the note when the card loads, loadTables)
   document.addEventListener('pragoptics:open-table', (e) => {
-    const want = e.detail || {};
-    const wanted = want.table ? (ev.tables || []).find(t => t.table === want.table) : null;
-    if (!document.getElementById('evData') || !wanted) return;
+    const { table = '', row = '' } = e.detail || {};
+    if (!dataHost() || !(ev.tables || []).some(t => t.table === table)) return;
     try { sessionStorage.removeItem('pragoptics_open_table'); } catch { /* the note was the fallback */ }
-    setOpen('environment:data', true);
-    // a table this role cannot read is not opened (it would read as empty): the card says who sees it (2026-11-03, 1.3)
-    if (!tableCanRead(wanted)) {
-      closeTable(); ev.rowsNote = closedTableWords(wanted); paintData();
-      try { document.getElementById('evData')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* fine */ }
-      return;
-    }
-    loadRows(want.table).then(() => {
-      if (want.row && ev.table === want.table) { ev.openRow = String(want.row); paintData(); }
-    // the person arrived for this row: bring the card to them once it is painted (2026-11-15, Cameron: Open landed on the page and the row sat below the fold)
-    try { document.getElementById('evData')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* the row is open where it is */ }
-      try { document.getElementById('evData')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch { /* fine */ }
-    });
+    void openData(table, row);
   });
 
   document.addEventListener('input', (e) => {
@@ -5223,13 +5216,13 @@ export function bindEnvironmentActions(deps) {
     if (mailAction(a, btn)) return;
     if (a === 'dom-tab') { ev.domTab = btn.dataset.tab || 'connect'; paintDomains(); return; }
     if (a === 'dom-add-toggle') { ev.domAdd = !ev.domAdd; paintDomains(); if (ev.domAdd) document.getElementById('evDomainHost')?.focus(); return; }
-    if (a === 'data-row-back') { ev.openRow = ''; paintData(); return; }
-    if (a === 'data-view') { setDataView(btn.dataset.view || 'table'); paintData(); return; }
-    if (a === 'data-approve') return void moderateRow(btn.dataset.key || '', 'approved');
-    if (a === 'data-reject') return void moderateRow(btn.dataset.key || '', 'rejected');
-    if (a === 'data-row-del-arm') { ev.rowDelArm = btn.dataset.key || ''; ev.rowsNote = ''; paintData(); document.getElementById('evRowDelete')?.focus(); return; }
-    if (a === 'data-row-del-cancel') { ev.rowDelArm = ''; ev.rowsNote = ''; paintData(); return; }
-    if (a === 'data-row-del-go') return void deleteRow(btn.dataset.key || '');
+    if (a === 'data-row-back') return showList();
+    if (a === 'data-view') { setDataView(btn.dataset.value); paintData(); return; }
+    if (a === 'data-approve') return void decideRow('approved');
+    if (a === 'data-reject') return void decideRow('rejected');
+    if (a === 'data-row-del-arm') return askRemoval(true);
+    if (a === 'data-row-del-cancel') return askRemoval(false);
+    if (a === 'data-row-del-go') return void removeRow();
     // the read paints every Refresh as out while it runs (refreshCtl), so a second press finds it disabled
     if (a === 'refresh') { if (btn.disabled || envLoad) return; return void refreshAll(); }
     if (a === 'budget-save') return void saveBudget(btn);
@@ -5282,12 +5275,12 @@ export function bindEnvironmentActions(deps) {
     if (a === 'domain-unserve') return void unserveDomain(btn.dataset.host || '');
     if (a === 'domain-unbind') return void unbindDomain(btn.dataset.host || '', btn);
     if (a === 'domain-copy') return void copyText(btn.dataset.text || '', btn, () => codeBeside(btn));
-    if (a === 'data-open') return void loadRows(btn.dataset.table || '');
+    if (a === 'data-open') return void openTable(btn.dataset.table || '', placeOf(btn.closest('.ev-tbl')));
     // Refresh on the open table reads the listing too (reloadTable): a table a form began to fill shows its lock at once
-    if (a === 'data-reload') return void reloadTable(btn.dataset.table || '');
-    if (a === 'data-close') return void closeTable();
-    if (a === 'data-more') return void loadRows(ev.table, true);
-    if (a === 'data-row') { const k = btn.dataset.key || ''; ev.openRow = ev.openRow === k ? '' : k; paintData(); return; }
+    if (a === 'data-reload') return void reloadTable();
+    if (a === 'data-close') return closeTable();
+    if (a === 'data-more') return void readRows('more');
+    if (a === 'data-row') return openRow(btn.dataset.key || '');
     if (a === 'open-url') { const u = String(btn.dataset.url || ''); if (/^https:\/\//.test(u)) window.open(u, '_blank', 'noopener'); return; }
     if (a === 'domain-link') return void linkDomain(btn);
     if (a === 'domain-unlink') return void unlinkDomain(btn.dataset.host || '', btn);
@@ -5430,7 +5423,6 @@ export function bindEnvironmentActions(deps) {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'evPrintfulStoreName') { e.preventDefault(); void startPrintfulConnect(); }
     if (e.key === 'Enter' && e.target.id.startsWith('evPrintfulName-')) { e.preventDefault(); void savePrintfulName(e.target.id.slice('evPrintfulName-'.length)); }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('tr.ev-row')) { e.preventDefault(); e.target.click(); return; }
     if (e.key === 'Enter' && e.target.id === 'evKeyLabel') { e.preventDefault(); document.querySelector('[data-env-action="key-make"]')?.click(); }
     if (e.key === 'Enter' && e.target.id === 'evShopifyLabel') { e.preventDefault(); document.querySelector('[data-env-action="conn-shopify-continue"]')?.click(); }
     if (e.key === 'Enter' && e.target.id === 'evSupplierQuery') { e.preventDefault(); searchSuppliers(); }

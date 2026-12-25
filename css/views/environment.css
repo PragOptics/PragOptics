@@ -99,7 +99,7 @@
 .ev-label-cards > .ev-label-card .ev-label-card-head { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
 .ev-label-cards > .ev-label-card .ev-label-card-head strong { font-size: .8rem; overflow-wrap: anywhere; }
 .ev-label-cards > .ev-label-card dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 12px; margin: 0 0 16px; }
-.ev-label-cards > .ev-label-card dl > div:last-child { grid-column: 1 / -1; }
+.ev-label-cards > .ev-label-card dl > div:last-child, .ev-label-cards > .ev-label-card dl > .ev-fact-long { grid-column: 1 / -1; }
 .ev-label-cards > .ev-label-card dt { font-size: .7rem; color: var(--muted); margin-bottom: 5px; }
 /* a fact with no space in it (an email address) breaks inside its own column: on the Agents desk the agent's address
    ran over the date beside it and the customer's past the card's edge (2026-12-07) */
@@ -644,12 +644,12 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-tbl-meta { flex: 0 0 auto; font-size: .78rem; color: var(--muted); }
 /* WHO CAN SEE THIS (2026-11-03, D10): a line under the table's name ("Seen by members and above · filled by Reviews on your
    website · not rewritten by hand"); a table this role may not read is named with a lock and nothing to press. */
-.ev-tbl-who { flex: 1 0 100%; margin: -4px 0 0 24px; font-size: .78rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.ev-tbl-who { flex: 1 0 calc(100% - 24px); margin: -4px 0 0 24px; font-size: .78rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 .ev-tbl.is-closed .ev-tbl-name { color: var(--muted); }
 .ev-tbl-who.is-head { margin: 0 0 10px; }
 /* the owner's access block under the open table's head (D10, D11): the two picks on one row, the override switch with its
    sentence under them; on a phone the picks stack */
-.ev-tbl-access { display: grid; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-3); }
+.ev-tbl-access { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-3); }
 .ev-access-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .ev-access-pick { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; min-width: 0; max-width: 100%; }
 .ev-access-sel { min-width: 0; max-width: 100%; font-size: .84rem; }
@@ -661,6 +661,7 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
   .ev-access-row { flex-direction: column; align-items: stretch; }
   .ev-access-pick { justify-content: space-between; }
 }
+@container (max-width: 420px) { .ev-access-pick { flex-direction: column; align-items: stretch; gap: 4px; } }
 .ev-data-head .ev-btn-ico svg { transform: rotate(90deg); }
 .ev-value { margin: 8px 0 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-3); font: .78rem/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; color: var(--ink); }
 
@@ -723,7 +724,7 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-link { overflow-wrap: anywhere; }
 @container (max-width: 640px) {
   .ev-kv { flex-direction: column; }
-  .ev-kv-list { grid-template-columns: 1fr; gap: 2px; }
+  .ev-kv-list { grid-template-columns: 1fr; gap: 2px; align-self: stretch; }   /* a list of lines in it (ev-sub-table) has no width of its own to give */
   .ev-kv-k { padding-top: 6px; }
 }
 /* the environment's rows of actions hold their icons on one line (2026-09-23 polish) */
@@ -859,24 +860,32 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 }
 
 /* 2026-11-02, the Environment tab for humans: folded cards; one container per domain family whose names are lines, not
-   cards; a table's rows as a table whose rows open. */
+   cards. */
 .ev-dom-family { padding-bottom: 8px; }
 .ev-dom-add { margin-top: 10px; }
-.ev-rows tbody tr.ev-row { cursor: pointer; }
-.ev-rows tbody tr.ev-row:hover td, .ev-rows tbody tr.ev-row:focus-visible td { background: color-mix(in srgb, var(--brand-600) 6%, transparent); }
-.ev-rows tbody tr.ev-row:focus-visible { outline: 2px solid var(--brand-600); outline-offset: -2px; }
+/* The rows of a data table (2026-12-25, src/account/dataRows.js): the panel's one list (ev-label above), as a table or as
+   cards, and the whole row is the press that opens it. */
+.ev-row { cursor: pointer; }
+/* what a row is called wraps, wider in a wider frame: held on one line, a single long title in fifty took the window from every other column */
+#accountView .ev-data-rows .ev-label-main { display: block; width: max-content; max-width: clamp(8rem, 38cqi, 26rem); white-space: normal; overflow-wrap: anywhere; }
+/* the panel draws a table's fourth and fifth columns quieter; in a table nobody has seen before they are fields like the others */
+#accountView :is(.ev-data-rows, .ev-sub-table > .adm-table) :is(td:nth-child(4), td:nth-child(5)) { color: inherit; }
+.ev-label-cards > .ev-label-card.ev-row { transition: border-color 160ms ease; }
+.ev-label-cards > .ev-label-card.ev-row dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); grid-auto-flow: row dense; }
+.ev-label-cards > .ev-label-card.ev-row:hover { border-color: var(--brand-600); }
+.ev-rows-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
+.ev-rows-more > .acct-error { margin: 0; }
+#accountView .ev-data-note { margin: 0 0 12px; }
+/* one row opened, in place of the list: its facts, what was written, what may be pressed, then its mail and its record */
 .ev-row-detail { padding-top: 4px; }
 .ev-row-meta { margin: 0 0 6px; font-size: .84rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ev-row-meta code { font-size: .78rem; }
-/* under a decided row's status tag: "decided Nov 3, 2026 by a@b" (2026-11-03); one line in the table (2026-12-22), wrapping only on a card */
-.ev-decided { font-size: .76rem; line-height: 1.3; margin-top: 3px; }
-.adm-table--cards .ev-decided { white-space: normal; overflow-wrap: anywhere; }
+.ev-row-acts { margin: 14px 0 16px; }
+.ev-row-acts > .acct-card-note, .ev-row-acts > .acct-error { margin: 10px 0 0; }
+.ev-row-ask { display: block; margin: 0 0 8px; }
 .ev-row-rest { margin: 12px 0 2px; }
 .ev-value-card.is-rest { opacity: .8; font-size: .92em; }
-/* Remove a row (2026-11-08): the typed-DELETE confirm beside Copy as JSON, and the hint on a locked form-fed table. */
-.ev-del-confirm { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ev-del-in { width: 9rem; max-width: 42vw; }
-.ev-del-hint { font-size: .82rem; max-width: 22rem; line-height: 1.35; }
 
 .ev-dom-family .ev-serve-what { margin: 10px 0 0; }
 .ev-dom-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
@@ -886,21 +895,9 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-dom-need { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 8px; }
 .ev-dom-need .ev-dom-need-h { margin: 0 0 6px; font-size: .9rem; }
 
-/* TABLE OR CARDS on the Data rows (2026-11-02, Cameron: "i want both, with table view as the default"). The grid stays a
-   grid at every width and scrolls sideways inside its frame; Cards stacks each row with its labels at every width, the
-   same look the narrow container gives every other table. */
+/* a small choice in a card's head (the Visuals' Day, Week or Month) */
 .ev-view { margin-left: auto; display: inline-flex; gap: 4px; }
 .ev-view .btn.is-on { background: color-mix(in srgb, var(--brand-600) 14%, transparent); border-color: var(--brand-600); color: var(--card-title); }
-.ev-table-grid th { white-space: nowrap; }
-/* a field is whole up to the table's cap (2026-12-22; it was cut at 260px, which cut an ordinary company name or address) */
-.ev-table-grid td.cell-ellip { max-width: var(--cell-cap); }
-.account .adm-table--cards thead { display: none; }
-.account .adm-table--cards, .account .adm-table--cards tbody, .account .adm-table--cards tr, .account .adm-table--cards td { display: block; width: 100%; box-sizing: border-box; min-width: 0; max-width: 100%; }
-.account .adm-table--cards tr { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 8px 0; background: var(--surface-3); }
-.account .adm-table--cards td { border: 0; padding: 4px 0; white-space: normal; overflow: visible; text-overflow: clip; text-align: left; max-width: none; overflow-wrap: anywhere; }
-.account .adm-table--cards td[data-th]::before { content: attr(data-th); display: block; font-size: .64rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
-.account .adm-table--cards td:empty { display: none; }
-.account .adm-table-scroll:has(> .adm-table--cards) { overflow: visible; border: 0; background: none; }
 
 /* VISUALS on the Data rows (2026-11-03, D9): counts of the rows loaded as thin bars, the count beside each, the longest at
    the track's width; By status and By mail side by side at width, Over time and By field across; one column on a phone.

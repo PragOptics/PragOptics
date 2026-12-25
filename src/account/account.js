@@ -63,6 +63,7 @@ function utcClockToLocal(hhmm, now = new Date()) {
 }
 import { subscriptionReportHtml } from './subscriptionReport.js';
 import { writeClipboard } from '../ui/clipboard.js';
+import { showTop } from './steadyView.js';
 import { cardErrorWords } from '../api/stripeWords.js';
 import { applyTheme, getTheme, applyStarfield, getStarfield, applyNoise, getNoise } from '../runtime/theme.js';
 import { sunSvg, moonSvg, LIGHT_LABEL, DARK_LABEL } from '../components/themeMarks.js';
@@ -5167,11 +5168,11 @@ function bindOnce() {
  *  on Overview; the warranty success screen lands on Registered hardware). */
 /* A card link (2026-09-16): the software's "one button" lands here with
  * { section, card, row } kept in sessionStorage by routeToAccountOnLoad. Once
- * the section has rendered, the card opens, scrolls into view and flashes once;
+ * the section has rendered, the card opens, comes up under the site's bar and flashes once;
  * cards paint after their loads, so this looks for the element for a few
  * seconds and gives up quietly. A named row (the Microsoft row of Connected
  * accounts, from the studio's door) arrives with its card's own list, after
- * the card: it is looked for a while longer and gets the same scroll and flash.
+ * the card: it is looked for a while longer, comes to the middle of the window and gets the same flash.
  * The kept copy survives the panel rewriting the address to the bare section
  * (runtime/bootstrap.js captureAccountReturn keeps it before the rehydrate). */
 // The setup checklist's names (setup.js; the server's link.card) are here too (2026-09-28): a card made by cardHtml is
@@ -5206,7 +5207,6 @@ function consumeOpenCard(sectionId) {
   if (!id) return;
   const row = String(want.row || '');
   const flash = (el) => {
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.classList.add('is-flash');
     setTimeout(() => el.classList.remove('is-flash'), 2600);
   };
@@ -5220,10 +5220,12 @@ function consumeOpenCard(sectionId) {
     const el = (sectionId === 'licensing' ? document.getElementById('card-licensing-wizard') : null) || document.getElementById(id);
     const card = el && (el.matches('.acct-card') ? el : (el.querySelector(':scope > .acct-card') || el.closest('.acct-card') || el));
     if (!card) { if (tries < CARD_TRIES) setTimeout(tick, 250); return; }
-    if (!cardShown) { openCardOf(card); flash(card); cardShown = true; }
+    // the card by its top (2026-12-25): centered while its rows were still being read, it stood far down the window once they
+    // came, and one taller than the window came in past its own name
+    if (!cardShown) { openCardOf(card); showTop(card, { within: .2 }); flash(card); cardShown = true; }
     if (!row) return;
     const r = card.querySelector(`[data-row="${CSS.escape(row)}"]`);
-    if (r) { flash(r); return; }
+    if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'center' }); flash(r); return; }
     if (tries < ROW_TRIES) setTimeout(tick, 250);
   };
   setTimeout(tick, 150);

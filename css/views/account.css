@@ -381,10 +381,10 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 /* the tables written by hand, in the List view: a little more room in a row and a full rule under it. (Until
    2026-12-22 these rules also undid the stacked blocks a narrow panel made of every such table; no table is stacked
    now, at any width, in either view: css/views/admin.css, "A TABLE SCROLLS SIDEWAYS".) */
-#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) td:not([hidden]),
-#accountView[data-card-view="list"] .adm-table--wrap:not(.adm-table--cards) th:not([hidden]) { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-/* a row's buttons keep one line in every table (a table's rows drawn as cards by the person's own choice wrap them) */
-#accountView .adm-table:not(.adm-table--cards) .act-row { display: inline-flex; flex-wrap: nowrap; }
+#accountView[data-card-view="list"] .adm-table--wrap td:not([hidden]),
+#accountView[data-card-view="list"] .adm-table--wrap th:not([hidden]) { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+/* a row's buttons keep one line in every table */
+#accountView .adm-table .act-row { display: inline-flex; flex-wrap: nowrap; }
 @media (max-width: 650px) {
   #accountView[data-card-view="list"] .ev-card-head { grid-template-columns: 26px minmax(0, 1fr) auto 32px; }
   #accountView[data-card-view="list"] .ev-card-title { grid-column: 2; }
