@@ -177,8 +177,10 @@ async function buildsPage(main, D, { operator, id, url, title, none, rowsOf }) {
   const presses = b => {
     const { state } = buildStanding(b);
     if (!buildIdOf(b)) return [];
-    if (operator) return state === 'pending' ? ['diff', 'approve', 'reject', ...(s.reviewEmail ? ['notify-review'] : [])] : state === 'rejected' ? ['diff', 'approve'] : [];
-    return state === 'pending' ? ['diff', 'retract', 'remove'] : state === 'rejected' || state === 'draft' ? [...(state === 'rejected' || b.ready ? ['submit'] : []), 'remove'] : [];
+    // taken off for data it carried: the service refuses to review it or list it as it is (BUILD_CARRIES_DATA), and its reason says what to do instead
+    const held = b.heldFor === 'data';
+    if (operator) return state === 'pending' ? ['diff', 'approve', 'reject', ...(s.reviewEmail ? ['notify-review'] : [])] : state === 'rejected' ? ['diff', ...(held ? [] : ['approve'])] : [];
+    return state === 'pending' ? ['diff', 'retract', 'remove'] : state === 'rejected' || state === 'draft' ? [...(!held && (state === 'rejected' || b.ready) ? ['submit'] : []), 'remove'] : [];
   };
   /** The version on the board that this one takes the place of: the same module of the same builder. */
   const replacedBy = b => (s.rows || []).find(x => x !== b && buildStanding(x).state === 'published' && (operator ? !!b.lineage && x.lineage === b.lineage : !!b.moduleId && x.moduleId === b.moduleId)) || null;

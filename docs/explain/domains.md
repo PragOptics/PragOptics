@@ -24,6 +24,8 @@ Verify | Add that record, then press Verify. The platform reads the record back.
 Put it live | Choose what you published and press Put it live. It opens at the name and its www over HTTPS, with certificates Azure issues and renews.
 ```
 
+A name under a domain whose records PragOptics keeps, like shop.example.com when example.com's are, needs no record from you. Press **Add**: PragOptics writes the record with the domain's others and the name is connected.
+
 ## Where the record goes
 
 At whoever holds your domain's DNS: your registrar, or a DNS service if you moved it. Look for DNS settings, DNS records, or zone editor. Add a record of type TXT with the name and value the card shows. Some registrars want only the part before your domain in the name field; the card's name is the full record name.

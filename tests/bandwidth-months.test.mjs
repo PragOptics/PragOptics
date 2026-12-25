@@ -60,7 +60,7 @@ test('the months are the panel’s list, newest first: each one’s standing, wh
     ['November 2026', 'past allowance', '12.4 GB 2.4 GB past 10 GB', '$0.48 with the plan'],
     ['October 2026', 'within allowance', '6.1 GB of 10 GB', 'None'],
     ['September 2026', 'past allowance', '14.0 GB 4.0 GB past 10 GB', '$0.80 invoiced'],
-    ['August 2026', 'past allowance', '11.0 GB 1.0 GB past 10 GB', '$0.20 carried'],
+    ['August 2026', 'past allowance', '11.0 GB 1.0 GB past 10 GB', '$0.20 on a later invoice'],
     ['July 2026', 'sites paused', '10.0 GB just past 10 GB', 'Not charged'],
     ['June 2026', 'within allowance', 'under 0.1 GB of 10 GB', 'None']
   ]);
@@ -103,6 +103,21 @@ test('a month whose count was reset says so under it, in the table and on its ca
   await page.press(pick('cards')); assert.deepEqual(under(), [said, said]); assert.ok(words(list().querySelector('.ev-label-card')).endsWith(said));
 });
 
+test('a month PragOptics reset says when, and how much of it stopped counting, whether or not it went past its allowance', async () => {
+  const reset = (m, served, allowance, out, at) => ({ ...month(m, served, allowance, { resetAt: out }), resetBytes: out * GB, resetAt: at, waitingCents: 0 });
+  await open([reset('2026-11', 14, 10, 2, '2026-11-14T18:00:00.000Z'), reset('2026-10', 4, 10, 1.5, '2026-10-20T18:00:00.000Z'), reset('2026-09', 4, 10, 0, '2026-09-02T18:00:00.000Z'), { ...month('2026-08', 4, 10), resetBytes: 0, resetAt: null, waitingCents: 0 }]);
+  const said = ['PragOptics reset this month\'s count on November 14, 2026. The 2.0 GB served before that doesn\'t count against the allowance.', 'PragOptics reset this month\'s count on October 20, 2026. The 1.5 GB served before that doesn\'t count against the allowance.', 'PragOptics reset this month\'s count on September 2, 2026.'];
+  assert.deepEqual(list().querySelectorAll('[data-under]').map(words), said);
+  await page.press(pick('cards')); assert.deepEqual(list().querySelectorAll('[data-under]').map(words), said);
+});
+test('a charge that is not billed yet shows its amount and says so; a carried one says which invoice it goes on', async () => {
+  const waits = { ...month('2026-11', 12.4, 10), resetBytes: 0, resetAt: null, waitingCents: 48 };
+  await open([waits, month('2026-08', 11, 10, { billing: 'carried', cents: 20 }), month('2026-07', 12, 10)]);
+  assert.deepEqual(rows().map(r => r[3]), ['$0.48 not charged yet', '$0.20 on a later invoice', 'Not charged']);
+  assert.deepEqual(list().querySelectorAll('.ev-label-main').map(words).filter(w => w.startsWith('$')), ['$0.20'], 'only what was charged stands out');
+  // moved to Free since: the month that waits keeps the column in view
+  await open([waits, month('2026-10', 0.4, 1)], FREE); assert.deepEqual(rows().map(r => r[3]), ['$0.48 not charged yet', 'None']);
+});
 test('a month still being counted is never held against an allowance of nothing', async () => {
   await open([{ month: '2026-11', bytes: 3 * GB, allowanceBytes: 0, overageBytes: 0, chargedCents: 0, billing: '', paused: false }]);
   assert.deepEqual(rows(), [['November 2026', 'being counted', '3.0 GB', '—']]);

@@ -6,7 +6,7 @@
 // reads nothing. The
 // formats and tags are the panel's own and arrive in `h`; the icon buttons are the panel's one copy in cards.js.
 
-import { esc } from '../ui/words.js';
+import { esc, dayHere } from '../ui/words.js';
 import { recordListHtml, listFilter, rowsDrawn } from './recordList.js';
 import { iconBtn, ico } from './cards.js';
 
@@ -75,10 +75,10 @@ export function monthStanding(m) {
   return { state: 'open', word: 'being counted', tone: 'is-quiet' };
 }
 // how a month's charge was billed (backend auth/bandwidthPayg.js); a word this page does not know is left out
-const CHARGED_HOW = { 'invoice-item': 'with the plan', invoice: 'invoiced', carried: 'carried' };
+const CHARGED_HOW = { 'invoice-item': 'with the plan', invoice: 'invoiced', carried: 'on a later invoice' };
 /**
  * rows: the history of that answer, newest first, at least one. free: a Free account is never charged (no pay as you go), so
- * its list has no Charged column, unless a month was charged before the move to Free. h: { month(ym), size(bytes), of(bytes)
+ * its list has no Charged column, unless a month was charged before the move to Free or still waits to be. h: { month(ym), size(bytes), of(bytes)
  * for the allowance, cents }. What went past the allowance stands under what was served, so a charge is in view beside it.
  */
 export function monthsListHtml({ rows, free = false, view = '', h } = {}) {
@@ -86,20 +86,27 @@ export function monthsListHtml({ rows, free = false, view = '', h } = {}) {
   const past = m => figure(m.overageBytes), held = m => figure(m.allowanceBytes), least = 0.05 * 1024 ** 3;   // sizes are shown to a tenth of a GB
   const num = { headCls: 'adm-num', cls: 'ev-label-number adm-num' };
   const against = m => (past(m) >= least ? `${h.size(past(m))} past ${h.of(held(m))}` : past(m) > 0 ? `just past ${h.of(held(m))}` : held(m) > 0 ? `of ${h.of(held(m))}` : '');
-  const charged = m => (figure(m.chargedCents) > 0 ? `<span class="ev-label-main">${esc(h.cents(m.chargedCents))}</span>${sub(CHARGED_HOW[m.billing])}` : monthStanding(m).state === 'open' ? dash : `<span class="adm-muted">${past(m) > 0 ? 'Not charged' : 'None'}</span>`);
-  // more was served than the allowance and what is past it add up to: the month's count was reset
+  const waits = m => figure(m.waitingCents);   // past the allowance with pay as you go on, and not billed yet
+  const charged = m => (figure(m.chargedCents) > 0 ? `<span class="ev-label-main">${esc(h.cents(m.chargedCents))}</span>${sub(CHARGED_HOW[m.billing])}` : waits(m) > 0 ? `${esc(h.cents(waits(m)))}${sub('not charged yet')}` : monthStanding(m).state === 'open' ? dash : `<span class="adm-muted">${past(m) > 0 ? 'Not charged' : 'None'}</span>`);
+  // the platform's reset of a month's count: when, and what it took out. An answer without the day still shows it in its figures:
+  // more was served than the allowance and what is past it add up to
   const uncounted = m => held(m) > 0 && figure(m.bytes) - past(m) - held(m) >= least;
+  const resetWords = m => {
+    const on = dayHere(m.resetAt), out = figure(m.resetBytes);
+    if (!on) return uncounted(m) ? 'Part of this month has not counted against the allowance.' : '';
+    return `PragOptics reset this month's count on ${on}.${out >= least ? ` The ${h.size(out)} served before that doesn't count against the allowance.` : ''}`;
+  };
   return recordListHtml({
     name: MONTHS_LIST, noun: 'months', view,
     columns: [
       { head: 'Month', card: false, cell: m => `<span class="ev-label-main">${esc(h.month(m.month))}</span>` },
       { head: 'Status', card: false, cell: tag },
       { head: 'Served', ...num, cell: m => `${esc(h.size(m.bytes))}${sub(against(m))}` },
-      ...(!free || list.some(m => figure(m.chargedCents) > 0) ? [{ head: 'Charged', ...num, cell: charged }] : [])
+      ...(!free || list.some(m => figure(m.chargedCents) > 0 || waits(m) > 0) ? [{ head: 'Charged', ...num, cell: charged }] : [])
     ],
     groups: [{ key: 'months', heading: '', rows: list }],
     title: m => esc(h.month(m.month)), marks: tag,
-    under: m => [{ kind: 'uncounted', html: uncounted(m) ? '<p class="ev-note">Part of this month has not counted against the allowance.</p>' : '' }]
+    under: m => { const text = resetWords(m); return [{ kind: 'uncounted', html: text ? `<p class="ev-note">${esc(text)}</p>` : '' }]; }
   });
 }
 

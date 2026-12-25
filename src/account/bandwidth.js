@@ -7,7 +7,7 @@
 //   GET  v1/usage/bandwidth          { ok, tier, month, usedBytes, allowanceBytes, percent, level, paused, clearsAt,
 //                                      bySite: [{ site, bytes }], siteSplit, payg: { available, on, capCents, rateCents,
 //                                      accruedCents, canChange }, history: [{ month, bytes, allowanceBytes, overageBytes,
-//                                      chargedCents, billing, paused }] }
+//                                      chargedCents, billing, paused, resetBytes, resetAt, waitingCents }] }
 //   POST v1/account/bandwidth/payg   { on, capCents } -> the same shape; the owner only; Free is refused
 //
 // Pay as you go belongs to the account OWNER and covers every lane and site of theirs. Turning it on can charge money, so

@@ -41,9 +41,15 @@ const TABLES = () => ({
   payroll: { policy: { ...OPEN, read: 'admin', write: 'owner' }, owner: null, rows: new Map([['p-1', { name: 'Sam' }]]) }
 });
 let tables, me, team, phase, asked, broken, wait, deciders;
+// the service of December 25, 2026: 'newest' answers a table by the time its rows came (here the order they were put in), 'key' says a long one by its keys; null is the service before it
+let order, orders;
+/** Each row's version, a new one with every write; someone else writes one. */
+let versions; const version = (table, k) => `W/"${versions.get(`${table}/${k}`) || 1}"`, wrote = (table, k) => versions.set(`${table}/${k}`, (versions.get(`${table}/${k}`) || 1) + 1);
+const elsewhere = (table, k, value) => { tables[table].rows.set(k, value); wrote(table, k); };
+const overVersion = (table, k, seen) => { if (seen && seen !== version(table, k)) throw refusal(409, 'This row changed after it was opened, so nothing was written. Look at it again, then decide.', 'ROW_CHANGED'); };
 const may = (t, how) => RANK[me] >= RANK[t.policy[how]];
 const listing = () => Object.entries(tables).map(([table, t]) => (may(t, 'read') ? { table, updatedAt: '2026-12-03T12:00:00.000Z', policy: { ...t.policy }, owner: t.owner, canRead: true, canWrite: may(t, 'write') } : { table, canRead: false, canWrite: false, needs: t.policy.read }));
-const view = (table, k, value) => ({ table, key: k, size: JSON.stringify(value).length, updatedAt: '2026-12-03T12:00:00.000Z', updatedBy: 'u', etag: 'W/"1"', value: structuredClone(value) });
+const view = (table, k, value) => ({ table, key: k, size: JSON.stringify(value).length, updatedAt: '2026-12-03T12:00:00.000Z', updatedBy: 'u', etag: version(table, k), value: structuredClone(value) });
 const need = (t, how) => { if (!may(t, how)) throw refusal(403, `This table is ${how === 'read' ? 'read' : 'changed'} by a ${t.policy[how]} or above.`, how === 'read' ? 'TABLE_READ_DENIED' : 'TABLE_WRITE_DENIED', { needs: t.policy[how] }); };
 const notPaused = code => { if (phase === 'SUSPENDED') throw refusal(409, 'This environment is paused: everything in it can still be read and downloaded, nothing new can be written.', code); };
 const mayDecide = () => { if (!deciders.includes(me)) throw refusal(403, 'Only the people named to decide for Reviews can do this. The owner names them under Who decides on the Environment tab, Mail.', 'SCOPE_REQUIRED', { scope: 'approve_content' }); };
@@ -55,8 +61,13 @@ async function data(method, table, k, q, body) {
   if (method === 'GET') {
     need(t, 'read');
     if (k) { if (!t.rows.has(k)) throw refusal(404, 'No value at that key.'); return { ok: true, environmentId: team, ...view(table, k, t.rows.get(k)) }; }
+    orders.push(q.get('order'));
+    if (order === 'newest' && q.get('order') === 'newest') {
+      const all = [...t.rows].reverse(), from = q.get('after') ? all.findIndex(([x]) => x === q.get('after')) + 1 : 0, items = all.slice(from, from + Number(q.get('limit')));
+      return { ok: true, environmentId: team, table, order, items: items.map(([x, v]) => view(table, x, v)), nextAfter: from + items.length < all.length ? items.at(-1)[0] : null };
+    }
     const all = [...t.rows].sort(([a], [b]) => (a < b ? -1 : 1)).filter(([x]) => !q.get('after') || x > q.get('after')), items = all.slice(0, Number(q.get('limit')));
-    return { ok: true, environmentId: team, table, items: items.map(([x, v]) => view(table, x, v)), nextAfter: all.length > items.length ? items.at(-1)[0] : null };
+    return { ok: true, ...(order && q.get('order') ? { order } : {}), environmentId: team, table, items: items.map(([x, v]) => view(table, x, v)), nextAfter: all.length > items.length ? items.at(-1)[0] : null };
   }
   notPaused('SUSPENDED'); need(t, 'write');
   const now = t.rows.get(k), locked = t.policy.formFed && !t.policy.studioWrite, after = method === 'PUT' ? body.value : null;
@@ -64,16 +75,17 @@ async function data(method, table, k, q, body) {
   const decision = table === 'reviews' && (after ? now?.status !== after.status : now?.status === 'pending');
   if (decision) mayDecide();
   if (locked && !decision) throw formFed(table, t);
+  overVersion(table, k, body.etag);
   if (method === 'DELETE') return { ok: true, environmentId: team, table, key: k, deleted: t.rows.delete(k), delta: 0 };
-  t.rows.set(k, after);
-  return { ok: true, environmentId: team, table, key: k, size: 77, delta: 0, created: !now, updatedAt: '2026-12-25T06:00:00.000Z' };
+  t.rows.set(k, after); wrote(table, k);
+  return { ok: true, environmentId: team, table, key: k, etag: version(table, k), size: 77, delta: 0, created: !now, updatedAt: '2026-12-25T06:00:00.000Z' };
 }
 function decide(installId, k, { decision }) {
   notPaused('ENV_SUSPENDED'); mayDecide();
   const { rows } = tables.reviews, v = rows.get(k), decidedAt = '2026-12-25T06:00:00.000Z', decidedBy = { via: 'account', email: `${me}@harbor.test`, userId: `u-${me}` };
   if (!v) throw refusal(404, 'That row is gone.', 'ROW_GONE');
   if (v.status !== 'pending') throw refusal(409, `Already ${v.status} on ${v.decidedAt}.`, 'ALREADY_DECIDED', { state: v.status, decidedAt: v.decidedAt, decidedBy: v.decidedBy });
-  rows.set(k, { ...v, status: decision, decidedAt, decidedBy });
+  rows.set(k, { ...v, status: decision, decidedAt, decidedBy }); wrote('reviews', k);
   return { ok: true, environmentId: team, lane: 'live', decided: { installId, name: 'Reviews', table: 'reviews', key: k, status: decision, decidedAt, decidedBy, item: {} } };
 }
 async function answer(method, path, q, body) {
@@ -106,6 +118,7 @@ window.scrollBy = ({ top, behavior }) => { assert.equal(behavior, 'instant'); sc
 const stands = of => { page.places = el => { if (el.matches('header')) return { bottom: 85 }; const top = of(el); return top === undefined ? {} : { top: top - scrolled, bottom: top - scrolled + 40 }; }; };
 beforeEach(() => {
   [tables, me, phase, asked, broken, wait, deciders] = [TABLES(), 'owner', 'READY', [], null, null, ['owner', 'admin']];
+  [order, orders, versions] = [null, [], new Map()];
   team = `env-${Number((team || 'env-0').slice(4)) + 1}`;
   page.places = null; page.byKeys = false; page.focused = null; moves.length = 0; scrolled = 0; localStorage.clear(); sessionStorage.clear();
 });
@@ -385,6 +398,37 @@ test('the next rows come in while a row is decided, and both stay', async () => 
 /* ---------- a row removed ---------- */
 
 const typeDelete = async (text = 'DELETE') => { await page.press(act('data-row-del-arm')); page.type('#evRowDelete', text); };
+test('the newest row stands first, page after page, and one that came in since stands first after a Refresh', async () => {
+  order = 'newest'; await open('reviews');
+  const names = () => trs().map(r => words(r.querySelector('.ev-label-main')));
+  assert.deepEqual(names().slice(0, 2), ['Person 64', 'Person 63']);
+  await page.press(act('data-more')); assert.deepEqual([names().length, names().at(-1)], [64, 'Person 1']);
+  tables.reviews.rows.set(key(65), review(65, 'pending')); await page.press(act('data-reload'));
+  assert.equal(names()[0], 'Person 65'); assert.deepEqual([...new Set(orders)], ['newest'], 'every read asks for it');
+  assert.doesNotMatch(words(card()), /order of their keys/);
+});
+test('a table too long to sort by time says its rows come by their keys; one a form fills does not, its keys follow the time', async () => {
+  order = 'key'; await open('contacts'); assert.match(words(card()), /This table is too long to sort by time, so its rows come in the order of their keys\./);
+  await page.press(act('data-close')); await page.press('#evData [data-env-action="data-open"][data-table="reviews"]'); assert.doesNotMatch(words(card()), /order of their keys/);
+});
+test('a row changed by someone else after it was opened: a decision or a removal over the old one writes nothing, the row is read again, and the next press goes over what is on the screen', async () => {
+  tables.breakins.rows.set('b-1', { title: 'Side door', status: 'pending' }); await open('breakins');
+  await page.press(rowOf('Side door')); elsewhere('breakins', 'b-1', { title: 'Side door, forced', status: 'pending' });
+  await page.press(act('data-approve'));
+  assert.deepEqual(saidAt(), { text: 'This row changed after it was opened, so nothing was written. Look at it again, then decide.', bad: true });
+  assert.deepEqual([nameOpen(), tables.breakins.rows.get('b-1').status], ['Side door, forced', 'pending']);
+  await page.press(act('data-approve')); assert.equal(tables.breakins.rows.get('b-1').status, 'approved');
+  // its own write is no change by someone else
+  elsewhere('breakins', 'b-1', { title: 'Side door, repaired', status: 'approved' });
+  const remove = async () => { await page.press(act('data-row-del-arm')); await page.type('#evRowDelete', 'DELETE'); await page.press(act('data-row-del-go')); };
+  await remove(); assert.equal(saidAt().bad, true); assert.equal(nameOpen(), 'Side door, repaired'); assert.ok(tables.breakins.rows.has('b-1'));
+  await remove(); assert.equal(tables.breakins.rows.has('b-1'), false);
+});
+test('a row this person decided is removed on the next press: the decision is their own, not a change by someone else', async () => {
+  tables.reviews.policy.studioWrite = true; await open('reviews'); await page.press(rowOf('Person 3')); await page.press(act('data-approve')); assert.equal(saidAt().bad, false);
+  await page.press(act('data-row-del-arm')); await page.type('#evRowDelete', 'DELETE'); await page.press(act('data-row-del-go'));
+  assert.equal(tables.reviews.rows.has(key(3)), false);
+});
 test('a row is removed after DELETE is typed; the list stays where it was and says what went', async () => {
   await open('reviews'); scrolled = 500; stands(el => (el.id === 'evData' ? 400 : el.dataset.row === key(3) ? 1200 : el.dataset.rowSaid !== undefined ? 1190 : undefined));
   await page.press(eye(rowOf('Person 3'))); await page.press(act('data-row-del-arm'));

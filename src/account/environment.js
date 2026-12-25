@@ -884,7 +884,7 @@ async function loadTables() {
 const tableUrl = table => `${ENV_URL}/data/${encodeURIComponent(table)}`;
 const rowUrl = (table, key) => `${tableUrl(table)}/${encodeURIComponent(key)}`;
 /**
- * Reads rows of the open table, one read at a time. The next rows are added to the ones there as they come. A read from the
+ * Reads rows of the open table, the newest first, one read at a time (byKey: the service said it is too long to sort by time). The next rows are added to the ones there as they come. A read from the
  * start takes their place once all of it has come: a Refresh that fails leaves the rows on screen, and what a press changed
  * meanwhile is newer than what the read holds.
  */
@@ -898,8 +898,9 @@ async function readRows(how) {
   let rows = start ? [] : o.rows, after = start ? '' : o.after;
   try {
     do {
-      const d = await D.apiFetch(url(tableUrl(o.table), { values: 1, limit: Math.min(500, want - rows.length), after }));
+      const d = await D.apiFetch(url(tableUrl(o.table), { values: 1, order: 'newest', limit: Math.min(500, want - rows.length), after }));
       if (!mine(d)) return;
+      o.byKey = d.order === 'key';
       after = d.nextAfter || '';
       rows = [...(start ? rows : o.rows), ...(d.items || [])];
       if (!start) Object.assign(o, { rows, after });
@@ -1100,7 +1101,7 @@ async function changeRow(what, send, fallback) {
     if (code === 'ROW_GONE') { rowGone(key, goneWords()); return; }
     // TABLE_WRITE_DENIED / TABLE_FORM_FED / TABLE_READ_DENIED (2026-11-03 D10, D11) get the policy's words (dataRefusal)
     o.said = ex?.sessionInvalidated ? null : { key, bad: true, text: code === 'SCOPE_REQUIRED' ? scopeWords(data) : code === 'ALREADY_DECIDED' && state ? `Already ${state}${data.decidedAt ? ` on ${D.fmtDate(data.decidedAt)}` : ''}.` : dataRefusal(ex, fallback) };
-    const old = code === 'ALREADY_DECIDED' || code.startsWith('TABLE_');
+    const old = code === 'ALREADY_DECIDED' || code === 'ROW_CHANGED' || code.startsWith('TABLE_');
     if (old || code === 'SCOPE_REQUIRED') o.asking = false;
     paintData();
     if (old) await Promise.all([readRow(key), ...(code.startsWith('TABLE_') ? [tablesAgain().then(paintData)] : [])]);
@@ -1109,18 +1110,19 @@ async function changeRow(what, send, fallback) {
 }
 /** THE ONE DECISION (2026-11-02, backend auth/approvals.js): a row the public door wrote carries its install, so the decision goes
  * through the approvals route (the scope, the row's version, the index, the audit); an older row with no install falls back to
- * the raw write of its value with the new status, which the server guards with the same scope. */
+ * the raw write of its value with the new status, which the server guards with the same scope and, by the version sent with it
+ * (etag, 2026-12-25), refuses when the row is not the one on the screen any more (ROW_CHANGED). */
 function decideRow(status) {
   return changeRow(status, async (row, name) => {
     const v = row.value && typeof row.value === 'object' && !Array.isArray(row.value) ? row.value : { value: row.value }, said = `${name} is ${status}.`;
     if (v.installId) {
       const d = await D.apiFetch(url(`${ENV_URL}/approvals/${encodeURIComponent(v.installId)}/${encodeURIComponent(row.key)}`), { method: 'POST', body: body({ decision: status }) });
       const { decidedAt = new Date().toISOString(), decidedBy } = d.decided || {};
-      return [said, { ...row, size: null, value: { ...v, status, decidedAt, ...(decidedBy ? { decidedBy } : {}) } }, d];
+      return [said, { ...row, size: null, etag: null, value: { ...v, status, decidedAt, ...(decidedBy ? { decidedBy } : {}) } }, d];
     }
     const value = { ...v, status, decidedAt: new Date().toISOString() };
-    const d = await D.apiFetch(url(rowUrl(ev.data.table, row.key)), { method: 'PUT', body: body({ value }) });
-    return [said, { ...row, value, size: d.size ?? null, updatedAt: d.updatedAt || row.updatedAt }, d];
+    const d = await D.apiFetch(url(rowUrl(ev.data.table, row.key)), { method: 'PUT', body: body({ value, etag: row.etag }) });
+    return [said, { ...row, value, size: d.size ?? null, etag: d.etag || null, updatedAt: d.updatedAt || row.updatedAt }, d];
   }, `The row could not be marked ${status}.`);
 }
 /* REMOVE A ROW FOR GOOD (2026-11-08, the Data card showed a row and gave Copy as JSON but no way to remove it): DELETE
@@ -1133,7 +1135,7 @@ function removeRow() {
     document.getElementById('evRowDelete')?.focus({ preventScroll: true }); return;
   }
   return changeRow('removed', async (row, name) => {
-    const d = await D.apiFetch(url(rowUrl(o.table, row.key)), { method: 'DELETE' });
+    const d = await D.apiFetch(url(rowUrl(o.table, row.key)), { method: 'DELETE', body: body({ etag: row.etag }) });
     return [d.deleted === false ? `${name} was already gone.` : `${name} is removed.`, null, d];
   }, 'The row could not be removed.');
 }
@@ -1213,6 +1215,7 @@ function openTableHtml() {
   const over = said && !rows?.some(r => r.key === said.key || r.key === said.after) ? saidHtml(said) : '';
   // why the rows, or the list of tables read with them, could not be read: where the rows are, one reason said once
   const refused = [...new Set([o.note, ev.tablesNote].filter(Boolean))].map(dataNote).join('');
+  const byKey = o.byKey && !pol?.formFed && view !== 'visuals' ? '<p class="acct-card-note ev-note">This table is too long to sort by time, so its rows come in the order of their keys.</p>' : '';
   const next = () => `<div class="ev-rows-more">${stateLead('data-more', 'chevron', `Next ${PAGE} rows`, { out: out === 'more', busyWord: 'Reading…', waiting: wait })}${moreNoteHtml()}</div>`;
   return `
       <div class="ev-data-head">
@@ -1220,7 +1223,7 @@ function openTableHtml() {
         <span class="ev-name-cell">${e(o.table)}</span>
         <span class="act-row">${stateIcon('data-reload', 'refresh', 'Reload the rows', { out: out === 'open' || out === 'again', busyWord: 'Reading the rows…', waiting: wait })}${studioTableAction(o.table)}</span>
       </div>${pol ? accessHtml(t, pol) : ''}${refused}${over}${rows == null ? '<p class="acct-loading">Reading rows…</p>' : !rows.length ? (o.failed ? '' : '<p class="acct-empty">This table is empty.</p>')
-    : rowsListHtml({ rows, shape: shapeOf(o), view, visuals: view === 'visuals' ? visualsBlock(rows, t) : '', said: said && { ...said, html: saidHtml(said) }, more: o.after && view !== 'visuals' ? next() : '', fmtDate: D.fmtDate })}`;
+    : rowsListHtml({ rows, shape: shapeOf(o), view, visuals: view === 'visuals' ? visualsBlock(rows, t) : '', said: said && { ...said, html: saidHtml(said) }, more: `${byKey}${o.after && view !== 'visuals' ? next() : ''}`, fmtDate: D.fmtDate })}`;
 }
 const dataNote = text => `<p class="acct-error ev-data-note">${D.escapeHtml(text)}</p>`;
 const moreNoteHtml = () => (ev.data.moreNote ? `<p class="acct-error" role="alert">${D.escapeHtml(ev.data.moreNote)}</p>` : '');
@@ -1710,7 +1713,14 @@ function serveControl(d, { live: liveHosts = null } = {}) {
 /** Who manages this name's DNS: the customer (connect), a linked registrar account (link), or the platform's own account (register). */
 const dnsManagedBy = d => d.dns?.managed || (d.registrar ? 'platform' : 'self');
 /** Records the platform writes with no move under way: a name held at Spaceship that already answers from Spaceship, a name bought through Azure. They are shown and changed like a moved name's (2026-12-22; such a name had no records view). */
-const keepsRecords = d => !d.hosted && !d.registrar?.facts?.missing && dnsManagedBy(d) === 'platform' && ['spaceship', 'azure'].includes(String(d.dns?.provider || ''));
+const keepsRecords = d => !d.hosted && !d.registrar?.facts?.missing && dnsManagedBy(d) === 'platform' && ['spaceship', 'azure'].includes(String(d.dns?.provider || '')) && !d.dns?.under;
+/** A domain whose records PragOptics writes and answers with: a name under it is connected by the press that adds it (the service's keptBy, 2026-12-25). */
+const writesUnder = d => String(d.status || '').toUpperCase() === 'VERIFIED' && !d.dns?.under && dnsManagedBy(d) === 'platform' && (!d.hosted || String(d.hosted.phase || '').toUpperCase() === 'MANAGED');
+/** What a name still waits for when its record is written with those of the domain it is under (dns.under): nobody copies it anywhere. */
+function underWaits(d) {
+  const e = D.escapeHtml, lost = String(d.status || '').toUpperCase() === 'FAILED';
+  return `<b>${e(d.host)}</b> ${lost ? 'has lost its record. PragOptics writes it' : 'is not verified yet. PragOptics writes its record'} with the others of ${e(d.dns.under)}: press Verify to do it now, or leave it, the platform tries every day.`;
+}
 /** A name's records under the worded button that opens and folds them (an icon alone read as nothing), the same on every kind of name. The whole team reads them, as the service lets it; the list itself says who changes them. */
 function recordsHtml(d) {
   const shown = domRecs.shown(d.host);
@@ -1761,7 +1771,7 @@ function domainHtml(d, { live = null } = {}) {
   if (d.hosted) {
     body = hostedBodyHtml(d);
   } else if (!verified) {
-    body = linked ? `
+    body = d.dns?.under ? `<p class="ev-serve-what">${underWaits(d)}</p>` : linked ? `
       <p class="acct-card-note ev-dom-note">${conn ? `The platform wrote the proof record at ${e(prov)} through ${via}. DNS needs a moment to show it; press Verify, or leave it, the platform checks daily.` : 'The registrar account this name was linked through was removed. Link the name again, or add the record below yourself and press Verify.'}${d.status === 'FAILED' ? ' The record was found before and is missing now.' : ''}</p>
       ${conn ? '' : recordHtml('The verification record', d.verifyRecord)}
       ${d.lastCheckedAt ? `<p class="acct-card-note ev-dom-note"><span class="adm-muted">Last checked ${e(D.fmtDate(d.lastCheckedAt))}.</span> ${e(d.lastCheckError || '')}</p>` : ''}` : `
@@ -1872,14 +1882,20 @@ function domainFamilyHtml(fam) {
   const two = (host, k, icon, tip, sure) => ev.domArm === `${k}:${host}`
     ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-${k}" data-host="${e(host)}" aria-label="${e(sure)} Press again to confirm.">${ico(icon)}<span>${e(sure)}</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-ico')}`
     : iconBtn(`domain-${k}`, icon, tip, `data-host="${e(host)}"`, 'is-risky');
-  // what a name still needs, shown for that name only
+  // what a name still needs, shown for that name only. Each one that is verified and not live takes a website, as a name alone
+  // does (2026-12-25: until then only beside one that was live already); an address and its www go live together, and are asked once.
+  // Every name but the domain itself is taken off by itself: one that is verified the moment it is added is as easily a typing mistake
+  const asked = new Map();
   const needs = manage ? fam.rows.map(r => {
     const verified = String(r.status || '').toUpperCase() === 'VERIFIED';
     // a head whose DNS is on its way here says its own steps below; its proof is written with its records
     if (!verified && r.hosted && r.hosted.phase !== 'MANAGED') return '';
-    if (!verified) return `<div class="ev-dom-need"><p class="ev-dom-need-h"><b>${e(r.host)}</b> ${r.hosted ? 'is not verified yet. The platform wrote its record with the others here: press Verify, or leave it, the platform checks daily' : `needs its record where you manage the domain's DNS${String(r.status || '').toUpperCase() === 'FAILED' ? '; it was found before and is missing now' : ''}`}.</p>${r.verifyRecord && !r.hosted ? recordHtml('The verification record', r.verifyRecord) : ''}<div class="act-row">${stateLead('domain-verify', 'checkCircle', 'Verify', { out: ev.checking === r.host, busyWord: 'Checking…' }, `data-host="${e(r.host)}" data-tip="Look for the TXT record now"`, 'btn-primary')}${r !== p ? two(r.host, 'remove', 'trash', `Remove ${r.host} from this domain`, 'Remove this name?') : ''}</div></div>`;
-    if (live.length && !isLive(r) && !r.hosted && !r.cname) return `<div class="ev-dom-need"><p class="ev-dom-need-h"><b>${e(r.host)}</b> is verified and not live yet.</p>${serveControl(r, { live })}</div>`;
-    return '';
+    if (!verified) return `<div class="ev-dom-need"><p class="ev-dom-need-h">${r.dns?.under && !r.hosted ? underWaits(r) : `<b>${e(r.host)}</b> ${r.hosted ? 'is not verified yet. The platform wrote its record with the others here: press Verify, or leave it, the platform checks daily' : `needs its record where you manage the domain's DNS${String(r.status || '').toUpperCase() === 'FAILED' ? '; it was found before and is missing now' : ''}`}.`}</p>${r.verifyRecord && !r.hosted && !r.dns?.under ? recordHtml('The verification record', r.verifyRecord) : ''}<div class="act-row">${stateLead('domain-verify', 'checkCircle', 'Verify', { out: ev.checking === r.host, busyWord: 'Checking…' }, `data-host="${e(r.host)}" data-tip="Look for the TXT record now"`, 'btn-primary')}${r !== p ? two(r.host, 'remove', 'trash', `Remove ${r.host} from this domain`, 'Remove this name?') : ''}</div></div>`;
+    if (isLive(r) || domainUseOf(r) === 'studio') return '';
+    const off = r !== p ? two(r.host, 'remove', 'trash', `Remove ${r.host} from this domain`, 'Remove this name?') : '', beside = asked.get(normHost(r.host));
+    if (beside) return `<div class="ev-dom-need"><p class="ev-dom-need-h"><b>${e(r.host)}</b> goes live with <b>${e(beside)}</b>.</p>${off ? `<div class="act-row">${off}</div>` : ''}</div>`;
+    for (const n of goesLiveAt(r.host)) asked.set(normHost(n), r.host);
+    return `<div class="ev-dom-need"><p class="ev-dom-need-h"><b>${e(r.host)}</b> is verified and not live yet.</p><div class="act-row">${serveControl(r, { live })}${off}</div></div>`;
   }).join('') : '';
   const source = shared ? `<p class="acct-card-note ev-dom-note">Source: <a href="${e(shared)}" target="_blank" rel="noopener">${e(hostOnly(shared))}</a>. This is where the platform publishes and stores the site.</p>` : '';
   // the head name's registration and renewal (2026-12-24): until then a held name with another name under it showed neither
@@ -2041,6 +2057,7 @@ function domainsHtml() {
   const regs = [...ownRow, ...listed];
   const inFlight = regs.some(r => r.status !== 'FAILED');
   const summary = rows == null ? 'loading' : !rows.length && !regs.length ? 'none yet' : `${rows.length ? `${countWord(familiesOf(rows).length, 'domain', 'domains')}${rows.length !== familiesOf(rows).length ? ` · ${countWord(rows.length, 'name', 'names')}` : ''}${limit ? ` of ${limit}` : ''}` : ''}${rows.length && regs.length ? ' · ' : ''}${regs.length ? countWord(regs.length, 'registering', 'registering') : ''}`;
+  const keeper = (rows || []).find(writesUnder);
   const list = rows == null ? '<p class="acct-loading">Loading domains…</p>'
     : !rows.length ? (regs.length ? '' : `<p class="acct-empty">No domain yet.</p>`)
     : `<div class="ev-domains">${familiesOf(rows).map(domainFamilyHtml).join('')}</div>`;
@@ -2094,7 +2111,7 @@ function domainsHtml() {
           <input class="acct-input" type="text" id="evDomainHost" maxlength="253" placeholder="example.com" autocomplete="off" spellcheck="false" autocapitalize="off" ${full ? 'disabled' : ''} />
           ${leadBtn('domain-add', 'plus', 'Add', full ? 'disabled' : '', 'btn-primary')}
         </div>
-        <p class="acct-card-note ev-dom-door">Enter the domain you own, like example.com. We give you one TXT record to add at your registrar; nothing else changes. Then press Verify. When you put a website live on it, www goes live with it.${full ? ' This plan is full: remove one to add another, or move up a plan.' : ''}</p>`;
+        <p class="acct-card-note ev-dom-door">Enter the domain you own, like example.com. We give you one TXT record to add at your registrar; nothing else changes. Then press Verify. When you put a website live on it, www goes live with it.${keeper ? ` A name under ${e(keeper.host)}, like shop.${e(keeper.host)}, needs no record from you: PragOptics writes it.` : ''}${full ? ' This plan is full: remove one to add another, or move up a plan.' : ''}</p>`;
       else if (ev.domTab === 'link') inner = linkDoorHtml(full);
       else if (ev.domTab === 'dns') inner = dnsDoorHtml(full);
       door = `${waysBar}${inner}`;
@@ -2114,7 +2131,7 @@ function domainsHtml() {
       ${chooser}
       ${door}
       <p class="acct-error" id="evDomainError" hidden></p>
-      ${ev.domainNote ? `<p class="acct-card-note">${e(ev.domainNote)}</p>` : ''}`
+      ${ev.domainNote ? `<p class="acct-card-note ev-dom-said" role="status">${e(ev.domainNote)}</p>` : ''}`
   });
 }
 
@@ -3524,8 +3541,10 @@ async function addDomain(btn) {
   if (btn.disabled) return;
   const done = busy(btn, 'Connecting…');
   try {
-    await post(`${ENV_URL}/domains`, { host });
-    ev.domainNote = '';
+    const r = await post(`${ENV_URL}/domains`, { host });
+    // under a domain whose records PragOptics writes the press did all of it, or says what was in its way; anywhere else the card shows the record to add
+    ev.domainNote = r.domain?.dns?.under ? r.note || '' : '';
+    if (ev.domainNote) ev.domAdd = false;
     await loadDomains();
   } catch (ex) {
     D.showError('evDomainError', errText(ex, 'That domain could not be connected.'));
@@ -3534,7 +3553,7 @@ async function addDomain(btn) {
 
 async function verifyDomain(host) {
   D.showError('evDomainError', '');
-  ev.checking = host; paintDomains();
+  ev.checking = host; ev.domainNote = ''; paintDomains();
   try {
     const r = await post(`${ENV_URL}/domains/verify`, { host });
     ev.checking = '';
@@ -3635,7 +3654,7 @@ async function removeDomain(host, btn = null) {
   if (ev.domArm !== `remove:${host}`) return armDomain(`remove:${host}`);
   disarmDomain();
   if (btn?.disabled) return;
-  D.showError('evDomainError', '');
+  D.showError('evDomainError', ''); ev.domainNote = '';
   const done = busy(btn, 'Removing…');
   try { await post(`${ENV_URL}/domains/remove`, { host }); await loadDomains(); }
   catch (ex) { paintDomains(); D.showError('evDomainError', errText(ex, 'Could not remove that domain.')); }
@@ -5186,7 +5205,7 @@ export function bindEnvironmentActions(deps) {
     const a = btn.dataset.envAction;
     if (mailAction(a, btn)) return;
     if (a === 'dom-tab') { ev.domTab = btn.dataset.tab || 'connect'; paintDomains(); return; }
-    if (a === 'dom-add-toggle') { ev.domAdd = !ev.domAdd; paintDomains(); if (ev.domAdd) document.getElementById('evDomainHost')?.focus(); return; }
+    if (a === 'dom-add-toggle') { ev.domAdd = !ev.domAdd; if (ev.domAdd) ev.domainNote = ''; paintDomains(); if (ev.domAdd) document.getElementById('evDomainHost')?.focus(); return; }
     if (a === 'data-row-back') return showList();
     if (a === 'data-view') { setDataView(btn.dataset.value); paintData(); return; }
     if (a === 'data-approve') return void decideRow('approved');

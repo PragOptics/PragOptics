@@ -50,7 +50,7 @@ const CHANGED = 'This build changed while you were reviewing it. Refresh the Bui
 let builds, me, sent, reads, broken, hold, reviewEmail, mailed;
 const catalogRow = b => {
   const row = { buildId: b.buildId, name: b.name, summary: b.summary, type: b.type, moduleId: b.moduleId, version: b.version, status: b.status, handle: b.handle, publishedAt: b.publishedAt, installs: b.installs, assistantReady: b.manifest.actions.length > 0 };
-  return b.publisherUserId !== me.userId ? row : { ...row, mine: true, ready: b.ready, reason: b.reason, revision: b.revision, size: b.size, settingsCount: b.manifest.settings.length, createdAt: b.createdAt, updatedAt: b.updatedAt };
+  return b.publisherUserId !== me.userId ? row : { ...row, mine: true, ready: b.ready, reason: b.reason, heldFor: b.heldFor || '', revision: b.revision, size: b.size, settingsCount: b.manifest.settings.length, createdAt: b.createdAt, updatedAt: b.updatedAt };
 };
 function publish(b) {
   b.lineage ||= `${b.moduleId}|${b.publisherUserId}`;
@@ -214,6 +214,13 @@ test('what may be pressed follows where the build stands, on both pages', async 
   assert.match(words(main()), /No id v1\.0/); assert.equal(page.all('#acctMain [data-build-action]').length, 0, 'nor on one whose id cannot be sent');
 });
 
+test('a build taken off for data it carried is offered neither to review nor to the board, which the service refuses; its reason says what to do instead', async () => {
+  const why = 'This build carried data of its own (rows in Orders). Take it out, then publish it again as a new build.', held = id => Object.assign(builds.find(b => b.buildId === id), { status: 'rejected', reason: why, heldFor: 'data', ready: true });
+  held('pricelstx'); held('quote140x');
+  await mine(); assert.equal(lines('pricelstx').some(l => l.querySelector('[data-build-action="submit"]')), false); assert.deepEqual(icons('pricelstx'), ['remove']); assert.equal(under('pricelstx', 'reason'), `Reason: ${why}`);
+  assert.doesNotMatch(lines('pricelstx').map(words).join(' '), /sends the same files again/);
+  await queue(); assert.deepEqual(icons('quote140x'), ['diff']);
+});
 test('a sent-back build says why under its row, to the operator and to its builder; an unfinished one says what to do', async () => {
   await queue(); assert.equal(under('breaklogx', 'reason'), `Reason: ${REASON}`);
   assert.ok(!words(main()).includes('This sends the same files'), 'that is for its builder');

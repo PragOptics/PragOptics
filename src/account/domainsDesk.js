@@ -58,6 +58,7 @@ const zoneRecs = domainRecords({
 export function recordsWords(d) {
   const m = d.dns?.managed, p = String(d.dns?.provider || '').toLowerCase();
   const at = p === 'spaceship' ? 'Spaceship' : p === 'azure' ? 'Azure DNS' : p === 'godaddy' ? 'GoDaddy' : p === 'cloudflare' ? 'Cloudflare' : p;
+  if (m === 'platform' && d.dns.under) return `PragOptics, with the records of ${d.dns.under}`;
   if (m === 'platform') return `PragOptics, at ${at || 'its DNS host'}`;
   if (m === 'connection') return `PragOptics, in their ${at || 'registrar'} account`;
   return 'The customer, at their own DNS host';
