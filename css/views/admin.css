@@ -294,23 +294,36 @@ th.adm-num { text-align: right; }
 .adm-table .adm-rowline,
 .adm-table tbody td[colspan] > :is(div, p, form, section, ul, ol, label, details) { position: sticky; left: 12px; box-sizing: border-box; width: calc(100cqi - 26px); max-width: 100%; white-space: normal; }
 /* THE ACTIONS STAY IN VIEW when the table scrolls sideways (his list standard of 2026-12-07, first on the Shippo label
-   list, now every table). A table that fits keeps the column's see-through fill, so it looks like the rest of the
-   table; a table that really scrolls gets a solid column, so the text passing under it never shows through the
-   buttons ("TRACKING" read through "ACTIONS", 2026-12-07). The scroller says it can scroll through a scroll timeline,
-   which exists only while there is overflow; a browser without one keeps the frosted fill. */
-#accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { position: sticky; right: 0; z-index: 1; background: linear-gradient(var(--surface-2), var(--surface-2)), var(--ev-pin-base, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: -7px 0 9px -9px var(--ink); }
-/* a heading is drawn at 85% (the rule for every heading above); pinned, that let the headings passing under it show
-   through ("LABEL" and "NET" read faintly through ACTIONS on the orders ledger, seen 2026-12-22): the pinned one is solid */
-#accountView .adm-table th.ev-actions-head { opacity: 1; }
-@keyframes admTableScrolls { from, to { --ev-pin-base: var(--bg-deep); } }
+   list, now every table). In a table that fits, the column is drawn as the rest of its row: the row's own ground, the
+   heading's and the hover's own tint, nothing of its own (until 2026-12-24 it had a fill, and stood as a block, near black
+   in the dark and white in the light). A table that really scrolls puts a solid ground and an edge under the same tints,
+   so the text passing under it never shows through the buttons ("TRACKING" read through "ACTIONS", 2026-12-07): the color its
+   card has on screen (tokens.css --card-ground, and --card-fill where the card has a fill of its own), so it still reads as its row. The
+   scroller says it can scroll through a scroll timeline, which exists only while there is overflow. */
+#accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { --ev-pin-tint: transparent; position: sticky; right: 0; z-index: 1; background: linear-gradient(var(--ev-pin-tint), var(--ev-pin-tint)), linear-gradient(var(--ev-pin-fill, transparent), var(--ev-pin-fill, transparent)), var(--ev-pin-base, transparent); box-shadow: -7px 0 9px -9px var(--ev-pin-edge, transparent); }
+/* a heading is drawn at 85% (the rule for every heading above); pinned over others, that let the headings passing under it show
+   through ("LABEL" and "NET" read faintly through ACTIONS on the orders ledger, seen 2026-12-22): there it is solid */
+#accountView .adm-table th.ev-actions-head { --ev-pin-tint: color-mix(in srgb, var(--ink) 3%, transparent); opacity: var(--ev-pin-head, .85); }
+#accountView .adm-table tbody tr:hover td.ev-actions-cell { --ev-pin-tint: color-mix(in srgb, var(--brand-purp-solid) 6%, transparent); }
+@keyframes admTableScrolls { from, to { --ev-pin-base: var(--card-ground); --ev-pin-fill: var(--card-fill, transparent); --ev-pin-edge: var(--ink); --ev-pin-head: 1; } }
 @supports (animation-timeline: scroll()) {
   .adm-table-scroll { animation: admTableScrolls linear both; animation-timeline: scroll(self inline); }
 }
-/* on a narrow screen a table always scrolls: the column is solid either way */
-@media (max-width: 760px) { #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { background: var(--bg-deep); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-/* a frame too narrow to share (a phone, a half-width card): the actions scroll with the other columns */
+/* a browser without scroll timelines cannot tell which tables scroll: the column keeps a frosted fill, and on a narrow screen,
+   where nearly all of them do, a solid one */
+@supports not (animation-timeline: scroll()) {
+  .adm-table-scroll { --ev-pin-fill: var(--surface-2); --ev-pin-edge: var(--ink); --ev-pin-head: 1; }
+  #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  @media (max-width: 760px) { .adm-table-scroll { --ev-pin-base: var(--card-ground); --ev-pin-fill: var(--card-fill, transparent); } }
+}
+/* a frame too narrow to share (a phone, a half-width card): the actions scroll with the other columns. The panel's one list has
+   icons alone in that column (its worded buttons stand on the line under the row), so its column stays down to 30rem: at 36rem
+   the pencil and the bin of a domain's records stood out of sight in a 561px frame (seen 2026-12-24) */
 @container tframe (max-width: 36rem) {
-  #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { position: static; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  #accountView .adm-table:not(.ev-label-table) th.ev-actions-head, #accountView .adm-table:not(.ev-label-table) td.ev-actions-cell { position: static; --ev-pin-base: transparent; --ev-pin-fill: transparent; --ev-pin-edge: transparent; --ev-pin-head: .85; }
+}
+@container tframe (max-width: 30rem) {
+  #accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell { position: static; --ev-pin-base: transparent; --ev-pin-fill: transparent; --ev-pin-edge: transparent; --ev-pin-head: .85; }
 }
 /* a row's worded buttons do not go in that column: they stand on the line under the row (recordList.js `under`). In it, three of
    them covered 71% of a 628px frame (Connected accounts, measured 2026-12-22). */

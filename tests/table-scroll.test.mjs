@@ -36,14 +36,14 @@ test('no rule lets the cells of a table wrap', () => {
   // a rule that names a table, its rows or its cells and sets white-space to normal: only a line across the table
   // (colspan, a row line), a table the person chose to see as cards, or a card of the list may
   const allowed = /\[colspan\]|adm-rowline|ev-subrow|ev-row-note|adm-table--cards|ev-label-cards|ev-label-card\b/;
-  const wraps = rulesFor(/\.adm-table|\.ev-label-table|\.ev-table\b|\.nt-table|\.bw-hist|\.ev-budget|\.ev-rec-table|\.ev-rows/)
+  const wraps = rulesFor(/\.adm-table|\.ev-label-table|\.ev-table\b|\.nt-table|\.bw-hist|\.ev-budget|\.ev-rows/)
     .filter(r => says(r, 'white-space', '(normal|pre-wrap|pre-line)') && !each(r.selector).every(s => allowed.test(s)));
   assert.deepEqual(wraps.map(r => `${r.sheet}: ${r.selector}`), []);
   assert.equal(RULES.some(r => /adm-table--wrap tbody td$/.test(r.selector) && says(r, 'white-space', 'normal')), false, 'adm-table--wrap wraps nothing');
 });
 
 test('no rule turns a table into stacked blocks or cards by width, hides a column, or fixes a squeezed layout', () => {
-  const tableParts = /(\.adm-table(--wrap)?|\.ev-label-table|\.ev-table|\.nt-table|\.bw-hist|\.ev-rec-table)\b[^,]*\b(thead|tbody|tr|td|th)\b|\.adm-table--wrap\s*$|\.adm-table--wrap\s*,/;
+  const tableParts = /(\.adm-table(--wrap)?|\.ev-label-table|\.ev-table|\.nt-table|\.bw-hist)\b[^,]*\b(thead|tbody|tr|td|th)\b|\.adm-table--wrap\s*$|\.adm-table--wrap\s*,/;
   const byChoice = /adm-table--cards/;   // the Data rows' own Table or Cards control (2026-11-02, "i want both")
   const restyled = RULES.filter(r => tableParts.test(r.selector) && !each(r.selector).every(s => byChoice.test(s)) && says(r, 'display', '(block|grid|flex|none|contents)'));
   assert.deepEqual(restyled.map(r => `${r.sheet}: ${r.selector} { ${r.body.slice(0, 60)} }`), []);
@@ -55,12 +55,25 @@ test('no rule turns a table into stacked blocks or cards by width, hides a colum
 test('the actions column stays in view in every table of the panel, and scrolls with the rest only in a narrow frame', () => {
   const pin = RULES.find(r => /#accountView \.adm-table th\.ev-actions-head/.test(r.selector) && /#accountView \.adm-table td\.ev-actions-cell/.test(r.selector) && says(r, 'position', 'sticky'));
   assert.ok(pin && says(pin, 'right', '0'), 'pinned to the right edge of the frame');
-  // the pinned heading is solid: a heading's 85% let the headings scrolling under it show through
-  assert.ok(RULES.some(r => r.selector === '#accountView .adm-table th.ev-actions-head' && says(r, 'opacity', '1')), 'the pinned heading is not see-through');
+  // 2026-12-24: in a table that fits, the column has nothing of its own: the heading's and the hover's tints are the row's
+  const head = RULES.find(r => r.selector === '#accountView .adm-table th.ev-actions-head'), hover = RULES.find(r => r.selector === '#accountView .adm-table tbody tr:hover td.ev-actions-cell');
+  const tintOf = r => /--ev-pin-tint:\s*([^;]+);/.exec(r.body)[1].trim(), fillOf = selector => RULES.filter(r => r.selector === selector).map(r => /(?:^|;)\s*background:\s*([^;]+);/.exec(r.body)?.[1].trim()).find(Boolean);
+  assert.equal(tintOf(pin), 'transparent'); assert.equal(tintOf(head), fillOf('.adm-table thead th')); assert.equal(tintOf(hover), fillOf('.adm-table tbody tr:hover td'));
+  assert.equal(/background:([^;]+);/.exec(pin.body)[1].replace(/var\(--ev-pin-tint\)|var\(--ev-pin-(fill|base), transparent\)|linear-gradient|[(),\s]/g, ''), '', 'the tint, and what a scrolling table puts under it');
+  assert.match(pin.body, /box-shadow:[^;]+var\(--ev-pin-edge, transparent\)/); assert.match(head.body, /opacity: var\(--ev-pin-head, \.85\)/);
+  // a table that scrolls: solid, with its edge, and the heading no longer see-through (a heading's 85% let the headings under it show)
   const admin = noComments(read('css/views/admin.css'));
-  assert.match(admin, /@container tframe \(max-width: 36rem\)\s*\{\s*#accountView \.adm-table th\.ev-actions-head, #accountView \.adm-table td\.ev-actions-cell \{ position: static;/);
-  // that is the only exception: worded buttons stand on the line under their row, never in this column (2026-12-24)
-  assert.equal((admin.match(/ev-actions-cell \{ position: static;/g) || []).length, 1);
+  const scrolls = /@keyframes admTableScrolls \{ from, to \{([^}]+)\}/.exec(admin)[1];
+  for (const part of [/--ev-pin-base: var\(--card-ground\)/, /--ev-pin-fill: var\(--card-fill, transparent\)/, /--ev-pin-edge: var\(--ink\)/, /--ev-pin-head: 1;/]) assert.match(scrolls, part);
+  assert.match(admin, /@supports \(animation-timeline: scroll\(\)\) \{\s*\.adm-table-scroll \{ animation: admTableScrolls linear both; animation-timeline: scroll\(self inline\); \}/);
+  assert.match(admin, /@supports not \(animation-timeline: scroll\(\)\) \{\s*\.adm-table-scroll \{ --ev-pin-fill: var\(--surface-2\); --ev-pin-edge: var\(--ink\); --ev-pin-head: 1; \}/, 'a browser that cannot tell keeps a fill');
+  // the only exceptions: a frame of 36rem for a table written by hand, of 30rem for the panel's one list, whose column holds icons alone
+  const still = [...admin.matchAll(/@container tframe \(max-width: (\d+)rem\)\s*\{\s*([^{}]+?)\s*\{ position: static;([^}]*)\}/g)].map(m => [m[1], m[2], m[3]]);
+  assert.deepEqual(still.map(s => s.slice(0, 2)), [
+    ['36', '#accountView .adm-table:not(.ev-label-table) th.ev-actions-head, #accountView .adm-table:not(.ev-label-table) td.ev-actions-cell'],
+    ['30', '#accountView .adm-table th.ev-actions-head, #accountView .adm-table td.ev-actions-cell']]);
+  for (const s of still) for (const part of ['base', 'fill', 'edge']) assert.match(s[2], new RegExp(`--ev-pin-${part}: transparent;`));
+  assert.equal((admin.match(/ev-actions-cell \{ position: static;/g) || []).length, 2);
 });
 
 // 2026-12-24: "a code is one line in a table" also held on a row's own line, so a supplier's link ran past its box and its Copy

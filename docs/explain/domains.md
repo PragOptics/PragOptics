@@ -68,7 +68,7 @@ Going live costs nothing. Its visitors count against your plan's monthly bandwid
 
 ## Let PragOptics run it, step by step
 
-Type the domain and press **Manage its DNS here**. The platform looks the domain up, copies every record it can find (its own lookups, the DNS host's scan, a zone file you paste, names you add with **Add**), and shows you the copy as rows: Website, Email, Verification, Other. Nothing has changed for the domain at this point. Each row can be changed or removed and **Add a record** adds one, so the copy is right before anything is switched.
+Type the domain and press **Manage its DNS here**. The platform looks the domain up, copies every record it can find (its own lookups, the DNS host's scan, a zone file you paste, names you add with **Add**), and shows you the copy, grouped as Website, Email, Verification and Other. Nothing has changed for the domain at this point. Each record can be changed or removed and **Add a record** adds one, so the copy is right before anything is switched.
 
 When you press **Switch to PragOptics**, the platform points the domain at the DNS it runs. For a name registered through PragOptics at Spaceship, attached from PragOptics's Spaceship account, or held in a Spaceship account you connected, it sets the nameservers itself. Otherwise it shows you the lines to paste where your registrar says nameservers, and you press **I did it**. The card reads Checking until the internet answers from the new nameservers: usually minutes, sometimes a day, and up to two days for a name whose records are kept in Spaceship's DNS. Everything keeps working while you wait; **Check now** looks again. Then it reads DNS managed here, and email, your website and your software's address are set from the card from then on. The domain itself stays where you bought it; nothing is transferred and nothing is charged.
 
@@ -78,11 +78,13 @@ Press **Hand DNS back** to undo a move. The platform refuses while the domain st
 
 ## Changing a domain's records
 
-When a domain's records are kept by the platform (after a move, for a domain registered here, or for one attached with its DNS at Spaceship), the card lists them with **Show the records**. **Add a record** opens a form: the kind (A, AAAA, CNAME, MX, TXT, SRV, CAA or NS), the name, the value, and how long resolvers may keep it. The pencil on a row changes that record and the trash removes it.
+When a domain's records are kept by the platform (after a move, for a domain registered here, or for one attached with its DNS at Spaceship), the card lists them with **Show the records**, on a domain with other names under it too. They are grouped by what they are for, Website, Email, Verification and Other, with a filter for each group and a choice of List or Cards. Everyone on the team can read them; the owner, an admin, a developer or a Live Agent working for the environment changes them.
 
-The platform checks a record before it is written and says in words what is wrong and in which field: an A record without an IPv4 address, a CNAME on a name that carries other records, a record that is already there. After each change it reads the record back from the DNS host and says so if the host did not take it.
+**Add a record** opens a form: the kind (A, AAAA, CNAME, MX, TXT, SRV, CAA or NS), the name, the value, and how long resolvers may keep it. The pencil on a record opens the same form under that record, and the trash asks there before it removes it. What happened is said under the record too.
 
-A record your email, your website or a verification depends on is changed or removed only on a second press, after the card says what it carries. The record that proves the domain is yours cannot be changed here; it shows a lock. A domain whose records are in your own registrar account (a linked registrar) is changed there.
+The platform checks a record before it is written and says in words what is wrong and in which field: an A record without an IPv4 address, a CNAME on a name that carries other records, a record that is already there. After each change it reads the record back from the DNS host and says so if the host did not take it. The turning arrows beside **Add a record** read the list again.
+
+Before a record your email, your website or a verification depends on is changed, the card names what would change and what the record carries, and asks once. The record that proves the domain is yours cannot be changed here; it shows a lock. A domain whose records are in your own registrar account (a linked registrar) is changed there.
 
 ## Linking your registrar
 

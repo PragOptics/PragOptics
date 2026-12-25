@@ -302,7 +302,7 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 
 /* domains */
 .ev-domains { display: grid; gap: 10px; margin-top: 12px; }
-.ev-dom { border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: 10px 12px; background: var(--surface-3); }
+.ev-dom { --card-fill: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: 10px 12px; background: var(--card-fill); }
 .ev-dom-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ev-dom-host { font-weight: 700; color: var(--card-title); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .9rem; overflow-wrap: anywhere; }
 .ev-dom-when { color: var(--muted); font-size: .84rem; }
@@ -319,6 +319,7 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 .ev-record dd { margin: 0; min-width: 0; }
 .ev-record code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .82rem; overflow-wrap: anywhere; color: var(--card-title); }
 .ev-dom-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.ev-dom > .ev-dom-actions + p { margin-top: 10px; }
 .ev-dom-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
 .ev-dom-row .acct-input { flex: 1 1 260px; min-width: 0; }
 .ev-dom-link .acct-select { flex: 0 1 240px; min-width: 0; }
@@ -327,9 +328,6 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 .ev-dom-ns { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .ev-dom-ns li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ev-dom-ns code { font-size: .95rem; }
-.ev-dom-recs { margin-top: 10px; }
-.ev-dom-recs code { font-size: .8rem; }
-.ev-dom-recs .adm-table td.cell-ellip { max-width: var(--value-cap); }
 .ev-dom-more { margin-top: 10px; }
 .ev-dom-more summary { cursor: pointer; font-size: .9rem; color: var(--muted); }
 .ev-dom-zonefile, .ev-dom-names { width: 100%; margin-top: 8px; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .82rem; }
@@ -1038,32 +1036,34 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-var-rename, .ev-var-del { margin-top: 0; }
 @media (max-width: 560px) { .ev-var-row { padding: 10px; } .ev-var-controls .btn { flex: 1 1 auto; } }
 
-/* A DOMAIN'S RECORDS, ONE AT A TIME (2026-12-22, src/account/dnsRecordsView.js): the table's actions, the form, and the
-   question asked once before a record something depends on is changed or removed. Every field a kind can need is in the
-   form; the rules at the end show the ones for the kind chosen, so no script runs on the choice. */
-/* The records table is the panel's table (css/views/admin.css, "A TABLE SCROLLS SIDEWAYS"): a record is one line, the
-   table takes the width its names and values need, its frame scrolls sideways and the row's buttons stay pinned in
-   view. A value is whole up to the table's value cap (a long key is cut past it; it is whole in its tip and in the
-   form). The first version of this table, written the same morning, fixed its column widths, cut every value and hid
-   the Row column at middle widths; Cameron's words that day (PO-0168) removed all of that. */
-.ev-rec-table td.ev-rec-c-value { max-width: var(--value-cap); overflow: hidden; text-overflow: ellipsis; }
-.ev-rec-table tr.is-editing > td { background: color-mix(in srgb, var(--brand-purp) 9%, transparent); }
+/* A DOMAIN'S RECORDS (2026-12-22, src/account/dnsRecordsView.js; the panel's one list since 2026-12-24, PO-0044). The list wears
+   the lists' own styles (ev-label above); here are the lines over it and the form. The form that adds a record stands
+   above the list in a box of its own; the one that changes a record opens on the line under that record and wears the line.
+   Every field a kind can need is in the form; the rules at the end show the ones for the kind chosen, so no script runs on
+   the choice. The fields wrap by the room the form has, not the window's: on a card or a phone each has its own line.
+   .ev-rec-form and .ev-rec-ask also box the copy form and the switch question on the platform owner's Domains page. */
+.ev-recs { margin-top: 10px; }
+.ev-recs > .ev-dom-note { margin-top: 0; }
+.ev-recs > [data-said] { margin: 10px 0 0; }
+/* Add a record stays lit while its form is open, as an icon does (buttons.css .btn-ico.is-on) */
+.ev-rec-bar .btn-lead.is-on { color: var(--brand-600); border-color: var(--brand-600); background: color-mix(in srgb, var(--brand-600) 12%, var(--surface-2)); }
+/* a value in the question before a change is as large as the sentence it stands in */
+.ev-recs .ev-conn-needs .ev-code { display: inline; font-size: 1em; letter-spacing: 0; word-break: normal; color: var(--card-title, var(--ink)); }
 .ev-rec-lock { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; color: var(--muted); }
 .ev-rec-form, .ev-rec-ask { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--surface-3); }
+.ev-subrow > .ev-rec-form, .ev-label-card-under > .ev-rec-form { margin: 0; padding: 4px 0 10px; border: 0; background: none; }
 .ev-rec-ask { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 .ev-rec-ask p { margin: 0; font-size: .92rem; line-height: 1.5; max-width: 76ch; }
 .ev-rec-form-h { margin: 0 0 10px; font-weight: 700; font-size: .92rem; }
-.ev-rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 12px; align-items: end; }
-.ev-rec-f { display: grid; gap: 4px; min-width: 0; font-size: .8rem; color: var(--muted); }
+.ev-rec-grid { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+.ev-rec-f { display: grid; gap: 4px; flex: 1 1 140px; max-width: 240px; min-width: 0; font-size: .8rem; color: var(--muted); }
 .ev-rec-f .acct-input { width: 100%; min-width: 0; box-sizing: border-box; }
-.ev-rec-f-name, .ev-rec-f-content, .ev-rec-f-target { grid-column: span 2; }
+.ev-rec-f-name, .ev-rec-f-content, .ev-rec-f-target { flex: 2 1 250px; max-width: none; }
 .ev-rec-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ev-rec-name .acct-input { flex: 1 1 110px; min-width: 90px; }
 .ev-rec-suffix { flex: 0 1 auto; max-width: 62%; color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-rec-hint { margin: 10px 0 0; }
 .ev-rec-hint > span { display: none; }
-.ev-rec-done { color: var(--text); }
-@media (max-width: 520px) { .ev-rec-f-name, .ev-rec-f-content, .ev-rec-f-target { grid-column: auto; } }
 .ev-rec-f-priority, .ev-rec-f-weight, .ev-rec-f-port, .ev-rec-f-target, .ev-rec-f-flag, .ev-rec-f-tag { display: none; }
 .ev-rec-form:has(select[name="type"] option[value="MX"]:checked) .ev-rec-f-priority,
 .ev-rec-form:has(select[name="type"] option[value="SRV"]:checked) :is(.ev-rec-f-priority, .ev-rec-f-weight, .ev-rec-f-port, .ev-rec-f-target),
@@ -1076,7 +1076,8 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-rec-form:has(select[name="type"] option[value="TXT"]:checked) .ev-rec-hint > [data-kind="TXT"],
 .ev-rec-form:has(select[name="type"] option[value="SRV"]:checked) .ev-rec-hint > [data-kind="SRV"],
 .ev-rec-form:has(select[name="type"] option[value="CAA"]:checked) .ev-rec-hint > [data-kind="CAA"],
-.ev-rec-form:has(select[name="type"] option[value="NS"]:checked) .ev-rec-hint > [data-kind="NS"] { display: inline; }
+.ev-rec-form:has(select[name="type"] option[value="NS"]:checked) .ev-rec-hint > [data-kind="NS"],
+.ev-rec-form:has(select[name="type"] option[value="PTR"]:checked) .ev-rec-hint > [data-kind="PTR"] { display: inline; }
 
 /* THE PLATFORM OWNER'S DOMAINS DESK (2026-12-22, src/account/domainsDesk.js): the platform's own names, each with its facts,
    its steps and its records, above the list of every environment's domains (the panel's one list, recordList.js). */

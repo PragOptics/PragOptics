@@ -14,7 +14,7 @@
 // css/views/admin.css, "A TABLE SCROLLS SIDEWAYS").
 
 import { esc } from '../ui/words.js';
-import { rememberListView, rememberListFilter, toggleAllRows, FIRST_ROWS } from './recordList.js';
+import { rememberListView, rememberListFilter, toggleAllRows, viewName, FIRST_ROWS } from './recordList.js';
 
 const painters = new Map();   // list name -> () => void
 let bound = false;
@@ -30,6 +30,8 @@ function bind() {
     e.preventDefault?.();
     if (action === 'view') rememberListView(name, value); else if (action === 'filter') rememberListFilter(name, value); else if (action === 'rows') toggleAllRows(name, value); else return;
     painters.get(name)();
+    // the lists that share this choice (every domain's records) are drawn as it says too
+    if (action === 'view') for (const [other, paint] of painters) if (other !== name && viewName(other) === viewName(name)) paint();
     // the pressed control was redrawn: the keyboard goes back to the same one
     try {
       const again = document.querySelector(`[data-list="${CSS.escape(name)}"][data-list-action="${CSS.escape(action)}"][data-value="${CSS.escape(value)}"]`);

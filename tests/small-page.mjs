@@ -25,8 +25,8 @@ function compound(text) {
     else if ((m = /^[a-zA-Z][\w-]*/.exec(rest))) { const t = m[0].toUpperCase(); tests.push(el => el.tagName === t); }
     else if ((m = /^#([\w-]+)/.exec(rest))) { const v = m[1]; tests.push(el => el.id === v); }
     else if ((m = /^\.([\w-]+)/.exec(rest))) { const v = m[1]; tests.push(el => el.classList.contains(v)); }
-    else if ((m = /^\[([\w-]+)(?:([\^$*]?)=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/.exec(rest))) {
-      const [, name, how, a, b, c] = m, v = a ?? b ?? c;
+    else if ((m = /^\[([\w-]+)(?:([\^$*]?)=(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\]]*)))?\]/.exec(rest))) {
+      const [, name, how, a, b, c] = m, v = a?.replace(/\\(.)/g, '$1') ?? b ?? c;
       tests.push(el => { const got = el.getAttribute(name); if (got == null) return false; if (v === undefined) return true; return how === '^' ? got.startsWith(v) : how === '$' ? got.endsWith(v) : how === '*' ? got.includes(v) : got === v; });
     }
     else if ((m = /^:not\(([^()]*)\)/.exec(rest))) { const not = list(m[1]); tests.push((el, scope) => !not.some(s => fits(el, s, scope))); }
@@ -42,8 +42,8 @@ function compound(text) {
 function list(selector) {
   if (parsed.has(selector)) return parsed.get(selector);
   // apart at the commas, then at the combinators, never inside a quoted value or a bracket
-  const pieces = selector.match(/(?:"[^"]*"|'[^']*'|\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]|\([^()]*\)|[^,"'[(])+/g) || [];
-  const out = pieces.map(p => (p.trim().match(/\s*[>+~]\s*|\s+|(?:\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]|\([^()]*\)|[^\s>+~[(])+/g) || []).map(t => (/^\s*[>+~]\s*$/.test(t) ? t.trim() : /^\s+$/.test(t) ? ' ' : compound(t))));
+  const pieces = selector.match(/(?:"(?:[^"\\]|\\.)*"|'[^']*'|\[(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\]"'])*\]|\([^()]*\)|[^,"'[(])+/g) || [];
+  const out = pieces.map(p => (p.trim().match(/\s*[>+~]\s*|\s+|(?:\[(?:"(?:[^"\\]|\\.)*"|'[^']*'|[^\]"'])*\]|\([^()]*\)|[^\s>+~[(])+/g) || []).map(t => (/^\s*[>+~]\s*$/.test(t) ? t.trim() : /^\s+$/.test(t) ? ' ' : compound(t))));
   parsed.set(selector, out);
   return out;
 }
@@ -116,6 +116,9 @@ class El {
   place(at, nodes) { for (const n of nodes) { n.remove?.(); n.parentElement = this; } this.childNodes.splice(at, 0, ...nodes); }
   append(...nodes) { this.place(this.childNodes.length, nodes); } appendChild(n) { this.append(n); return n; }
   after(...nodes) { this.parentElement.place(this.parentElement.childNodes.indexOf(this) + 1, nodes); }
+  replaceWith(...nodes) { const p = this.parentElement, at = p.childNodes.indexOf(this); this.remove(); p.place(at, nodes); }
+  /** What a <template> holds: its own children, which is all a page here asks of it. */
+  get content() { return this.tagName === 'TEMPLATE' ? this : undefined; }
   before(...nodes) { this.parentElement.place(this.parentElement.childNodes.indexOf(this), nodes); }
   contains(n) { for (let p = n; p; p = p.parentElement) if (p === this) return true; return false; }
   matches(selector) { return list(selector).some(s => fits(this, s, this)); }
@@ -171,7 +174,7 @@ export function smallPage(html = '') {
     return e;
   };
   Object.assign(globalThis, {
-    document: page.document, localStorage: storage(), sessionStorage: storage(), CSS: { escape: String },
+    document: page.document, localStorage: storage(), sessionStorage: storage(), CSS: { escape: s => String(s).replace(/["\\]/g, '\\$&') },
     window: { innerHeight: 900, innerWidth: 1200, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {}, location: { hash: '', search: '', pathname: '/', href: 'https://pragoptics.test/' } },
     requestAnimationFrame: f => setTimeout(f, 0)
   });

@@ -26,15 +26,15 @@ import { esc } from '../ui/words.js';
 import { iconBtn, leadBtn, stateLead, stateIcon } from './cards.js';
 import { recordListHtml, listFilter } from './recordList.js';
 import { nameDay, renewalStanding } from './domainFamilies.js';
-import { listHost } from './listControls.js';
-import { recordsHtml, readForm, readFormValues, recordOf, formValues } from './dnsRecordsView.js';
+import { listHost, keepSideways, keepKeyboard } from './listControls.js';
+import { domainRecords } from './dnsRecordsView.js';
 
 const URL = `${PRAG_API_BASE}/admin/domains`;
 export const DOMAINS_LIST = 'admin-domains';
 
 let D = null;   // deps from account.js: apiFetch, escapeHtml, friendlyError, fmtDate
-/** The desk's state. zone[z] holds what a press on that name is doing; recs/recSt are its records table's. */
-const dd = { loading: true, error: '', zones: [], platformError: '', domains: [], next: '', more: false, seq: 0, zone: {}, recs: {}, recSt: {}, rowBusy: {}, rowNote: {} };
+/** The desk's state. zone[z] holds what a press on that name is doing. */
+const dd = { loading: true, error: '', zones: [], platformError: '', domains: [], next: '', more: false, seq: 0, zone: {}, rowBusy: {}, rowNote: {} };
 
 const A = (name) => ({ dd: name });
 const when = (iso) => (iso ? esc(D.fmtDate ? D.fmtDate(iso) : iso) : '');
@@ -42,9 +42,15 @@ const muted = (t) => `<span class="adm-muted">${esc(t)}</span>`;
 const tag = (t, cls = '') => `<span class="acct-tag ${cls}">${esc(t)}</span>`;
 const sub = (t) => (t ? `<span class="ev-label-sub">${esc(t)}</span>` : '');
 const zs = (z) => (dd.zone[z] = dd.zone[z] || { busy: '', note: '', error: '', missing: [], copyOpen: false, file: '', names: '', ask: null });
-const rs = (z) => (dd.recSt[z] = dd.recSt[z] || { form: null, ask: null, busy: '', busyI: -1, error: '', field: '', note: '' });
 const errText = (ex, fallback) => (ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, fallback)));
 const post = (path, payload) => D.apiFetch(`${URL}${path}`, { method: 'POST', body: JSON.stringify(payload) });
+/** The records of the platform's own names: the same list as a customer's card (dnsRecordsView.js), which answers its own presses. */
+const zoneRecs = domainRecords({
+  id: 'desk', errText,
+  send: (zone, step, change) => post(`/platform/record-${step}`, { zone, ...change }),
+  read: zone => post('/platform/records', { zone }),
+  changed: () => void reloadZones().then(paint)   // the name's history carries the step
+});
 
 /* ---------- the words ---------- */
 
@@ -155,7 +161,7 @@ function zoneHtml(z) {
   const out = (k) => s.busy === k;
   const waiting = s.busy ? 'Wait for the request that is out' : '';
   const w = (k) => (s.busy && !out(k) ? waiting : '');
-  const shown = !!dd.recs[name];
+  const shown = zoneRecs.shown(name);
   const onSpaceship = z.answersFromSpaceship === true;
   // the platform switched it and has not switched it back since: the buttons go by what the platform did as well as by
   // where the name is now, so Switch and Switch back never stand side by side (seen in the local run 2026-12-22)
@@ -190,7 +196,7 @@ function zoneHtml(z) {
       ${s.error ? `<p class="adm-error" role="alert">${esc(s.error)}</p>${missing}` : ''}
       ${s.note ? `<p class="adm-note dd-done" role="status">${esc(s.note)}</p>` : ''}
       ${ask}${copyBox}
-      ${shown ? recordsHtml({ host: name, data: dd.recs[name], st: rs(name), A: (a) => A(`rec-${a}`) }) : ''}
+      ${zoneRecs.html(name)}
       ${historyHtml(z)}
     </article>`;
 }
@@ -243,8 +249,10 @@ function listHtml() {
 
 function paint() {
   const p = document.getElementById('ddPlatform'), l = document.getElementById('ddList');
-  if (p) p.innerHTML = dd.loading && !dd.zones.length ? '<p class="adm-note">Loading…</p>' : platformHtml();
-  if (l) l.innerHTML = dd.loading && !dd.domains.length ? '<p class="adm-note">Loading…</p>' : listHost(DOMAINS_LIST, listHtml);
+  // drawn again as it was: its tables where they were scrolled sideways, the keyboard where it was
+  const draw = (el, html) => { if (el) keepSideways(el, () => keepKeyboard(el, () => { el.innerHTML = html(); })); };
+  draw(p, () => (dd.loading && !dd.zones.length ? '<p class="adm-note">Loading…</p>' : platformHtml()));
+  draw(l, () => (dd.loading && !dd.domains.length ? '<p class="adm-note">Loading…</p>' : listHost(DOMAINS_LIST, listHtml)));
   const er = document.getElementById('ddError');
   if (er) { er.hidden = !dd.error; er.textContent = dd.error; }
 }
@@ -257,7 +265,7 @@ async function load({ more = false } = {}) {
     if (seq !== dd.seq) return;
     dd.domains = more ? [...dd.domains, ...(d.domains || [])] : (d.domains || []);
     dd.next = String(d.next || '');
-    if (!more) { dd.zones = d.platform?.zones || []; dd.platformError = d.platform?.error || ''; }
+    if (!more) { dd.zones = d.platform?.zones || []; dd.platformError = d.platform?.error || ''; zoneRecs.again(); }
   } catch (ex) {
     if (seq !== dd.seq) return;
     dd.error = ex?.status === 404 ? 'The Domains desk is not on this lane yet. Deploy the backend that carries it, then reload.' : errText(ex, 'Could not read the domains.');
@@ -279,8 +287,8 @@ async function zoneStep(zone, step, payload = {}) {
     const r = await post(`/platform/${step}`, { zone, ...payload });
     s.ask = null;
     if (step === 'facts') { const z = dd.zones.find(x => x.zone === zone); if (z) { z.facts = r.facts; z.factsAt = r.facts?.readAt || z.factsAt; } s.note = 'Read from Spaceship just now.'; }
-    else if (step === 'records') dd.recs[zone] = r;
-    else if (step === 'copy') { dd.recs[zone] = r; s.copyOpen = false; s.file = ''; s.names = ''; s.note = r.note || ''; s.missing = r.missing || []; if (s.missing.length) s.error = `${s.missing.length} record${s.missing.length === 1 ? '' : 's'} could not be copied:`; await reloadZones(); }
+    else if (step === 'records') zoneRecs.show(zone, r);
+    else if (step === 'copy') { zoneRecs.show(zone, r); s.copyOpen = false; s.file = ''; s.names = ''; s.note = r.note || ''; s.missing = r.missing || []; if (s.missing.length) s.error = `${s.missing.length} record${s.missing.length === 1 ? '' : 's'} could not be copied:`; await reloadZones(); }
     else { s.note = r.note || ''; await reloadZones(); }
   } catch (ex) {
     const code = ex?.data?.code || '';
@@ -288,54 +296,6 @@ async function zoneStep(zone, step, payload = {}) {
     else { s.ask = null; s.error = errText(ex, 'That could not be done.'); s.missing = Array.isArray(ex?.data?.missing) ? ex.data.missing : []; }
   }
   s.busy = ''; paint();
-}
-async function recStep(zone, name, btn) {
-  const data = dd.recs[zone];
-  if (!data) return;
-  const st = rs(zone);
-  const i = btn.dataset.i === undefined ? -1 : Number(btn.dataset.i);
-  const row = i >= 0 ? (data.records || [])[i] : null;
-  const clear = () => { st.error = ''; st.field = ''; st.note = ''; };
-  const askWords = (verb) => `This record carries ${row.carries}. ${verb === 'remove' ? 'Removing' : 'Changing'} it can take that down${data.live === false ? ' once this copy answers for the domain' : ''}.`;
-  if (name === 'add') { clear(); st.ask = null; st.form = { mode: 'add', v: formValues(null, data.limits) }; return paint(); }
-  if (name === 'change') { if (!row) return; clear(); st.ask = null; st.form = { mode: 'change', i, v: formValues(row, data.limits) }; return paint(); }
-  if (name === 'form-close') { clear(); st.form = null; return paint(); }
-  if (name === 'ask-close') { st.ask = null; return paint(); }
-  if (name === 'remove') {
-    if (!row) return;
-    clear(); st.form = null;
-    st.ask = { verb: 'remove', i, was: recordOf(row), words: row.carries ? askWords('remove') : `Remove ${row.type} ${row.label === '@' ? zone : row.label}?` };
-    return paint();
-  }
-  let step = '', verb = '', payload = null;
-  if (name === 'add-save') {
-    const rec = readForm(document, zone); if (!rec) return;
-    st.form.v = readFormValues(document, zone) || st.form.v;
-    step = 'record-add'; verb = 'add'; payload = { record: rec };
-  } else if (name === 'change-save') {
-    const rec = readForm(document, zone); if (!rec || !row) return;
-    st.form.v = readFormValues(document, zone) || st.form.v;
-    if (row.carries) { clear(); st.ask = { verb: 'change', i, was: recordOf(row), record: rec, words: askWords('change') }; return paint(); }
-    step = 'record-change'; verb = 'change'; payload = { was: recordOf(row), record: rec };
-  } else if (name === 'change-confirm' && st.ask) { step = 'record-change'; verb = 'change'; payload = { was: st.ask.was, record: st.ask.record, confirm: true }; }
-  else if (name === 'remove-confirm' && st.ask) { step = 'record-remove'; verb = 'remove'; payload = { record: st.ask.was, confirm: true }; }
-  else return;
-  clear(); st.busy = verb; st.busyI = i; paint();
-  try {
-    const r = await post(`/platform/${step}`, { zone, ...payload });
-    dd.recs[zone] = r; st.form = null; st.ask = null; st.note = r.note || '';
-  } catch (ex) {
-    const code = ex?.data?.code || '';
-    if (code === 'CONFIRM_NEEDED' && verb !== 'add') st.ask = { verb, i, was: payload.was || payload.record, record: payload.record, words: ex.data.error };
-    else {
-      st.error = errText(ex, 'That record could not be saved.'); st.field = ex?.data?.field || '';
-      st.ask = null;
-      if (code === 'RECORD_GONE') { st.form = null; try { dd.recs[zone] = await post('/platform/records', { zone }); } catch { /* the words above stand */ } }
-    }
-  }
-  st.busy = ''; st.busyI = -1;
-  paint();
-  if (verb) reloadZones().then(paint);   // the name's history carries the step
 }
 async function rowFacts(environmentId, host) {
   const key = `${environmentId}|${host}`;
@@ -365,10 +325,9 @@ function bindOnce() {
     if (a === 'refresh') return void load();
     if (a === 'more') return void load({ more: true });
     if (a === 'row-facts') return void rowFacts(btn.dataset.env || '', btn.dataset.host || '');
-    if (a.startsWith('rec-')) return void recStep(zone, a.slice(4), btn);
     const s = zs(zone);
     if (a === 'facts') return void zoneStep(zone, 'facts');
-    if (a === 'records') { if (dd.recs[zone]) { delete dd.recs[zone]; return paint(); } return void zoneStep(zone, 'records'); }
+    if (a === 'records') { if (zoneRecs.shown(zone)) { zoneRecs.hide(zone); return paint(); } return void zoneStep(zone, 'records'); }
     if (a === 'copy-open') { s.copyOpen = true; s.error = ''; s.note = ''; return paint(); }
     if (a === 'copy-close') { s.copyOpen = false; return paint(); }
     if (a === 'copy') return void zoneStep(zone, 'copy', { zoneFile: s.file, names: s.names.split(/\r?\n/).map(x => x.trim()).filter(Boolean) });

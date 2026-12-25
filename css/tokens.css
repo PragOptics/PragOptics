@@ -40,6 +40,7 @@
       --media-ground:#05070d;              /* the tile behind product media */
       --surface-2:rgba(0,0,0,.28);         /* card fill on the dark ground */
       --surface-3:rgba(0,0,0,.2);          /* row / list fill */
+      --card-ground:#0a0e11;               /* what the account's cards come to over the page, as one solid color: for what has text passing under it (measured on screen 2026-12-24) */
       --surface-deep:rgba(12,16,26,.66);   /* toggle and chip chrome */
       --shade:#000;                        /* base of every shadow and mask */
       --panel-deep-a:#0b0f19;              /* product modal and cart drawer chrome */
@@ -174,6 +175,7 @@
       --media-ground:#ebe6f7;
       --surface-2:rgba(255,255,255,.72);
       --surface-3:rgba(255,255,255,.55);
+      --card-ground:#f6f4fc;
       --surface-deep:rgba(255,255,255,.86);
       --shade:rgba(30,20,64,.42);                                    /* shadows and masks, softened on white */
       --panel-deep-a:#ffffff;

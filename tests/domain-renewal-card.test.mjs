@@ -187,7 +187,7 @@ test('a name Spaceship no longer lists says so and offers Remove: no renewal, no
   assert.equal(textOf(drawn({ facts: { missing: true } }, {}, { role: 'member' }).html), 'This domain is no longer at Spaceship under PragOptics, so it is not renewed here.');
   assert.match(drawn({}).transfer, /transfer/); assert.equal(drawn({}, {}, { role: 'admin' }).transfer, '', 'only its owner and the Live Agent transfer a name out');
   assert.match(source, /d\.registrar\.provider === 'spaceship' && !d\.registrar\.facts\?\.missing \? '' : /, 'and Remove is on the row only then');
-  assert.match(source, /d\.registrar\?\.facts\?\.missing \? '<span class="acct-tag is-bad">no longer held here<\/span>'/); assert.match(source, /const ownRecords = !d\.hosted && !d\.registrar\?\.facts\?\.missing && dnsm === 'platform'/, 'nor records the platform no longer holds');
+  assert.match(source, /d\.registrar\?\.facts\?\.missing \? '<span class="acct-tag is-bad">no longer held here<\/span>'/); assert.match(source, /const keepsRecords = d => !d\.hosted && !d\.registrar\?\.facts\?\.missing && dnsManagedBy\(d\) === 'platform'/, 'nor records the platform no longer holds');
 });
 
 test('a name with other names under it is one card, and that card carries the renewal too', () => {

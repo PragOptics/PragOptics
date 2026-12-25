@@ -26,17 +26,19 @@
 import { esc } from '../ui/words.js';
 
 const VIEW_KEY = 'pragoptics_list_view_v1:';
+/** What the List or Cards choice is remembered under. Lists drawn once per thing (a domain's records: "dns-records:example.com") share one choice: the name before the colon. */
+export const viewName = name => String(name).split(':')[0];
 /** The view a list is drawn in, from the choice stored for it (here, or under the list's own key): Cards only when the person chose Cards; the table otherwise, at every width. */
 export function viewFor(stored) { return stored === 'cards' ? 'cards' : 'list'; }
 /** The List or Cards one list is drawn in (by its name): the remembered choice; until the person chooses, the table. */
 export function listView(name) {
   let stored = null;
-  try { stored = localStorage.getItem(VIEW_KEY + name); } catch { /* no storage: the table */ }
+  try { stored = localStorage.getItem(VIEW_KEY + viewName(name)); } catch { /* no storage: the table */ }
   return viewFor(stored);
 }
 export function rememberListView(name, view) {
   if (!['list', 'cards'].includes(view)) return;
-  try { localStorage.setItem(VIEW_KEY + name, view); } catch { /* the choice lasts for this paint only */ }
+  try { localStorage.setItem(VIEW_KEY + viewName(name), view); } catch { /* the choice lasts for this paint only */ }
 }
 
 // A named list's chosen filter, kept for this page only: the next sign-in opens every list on its first state again.
