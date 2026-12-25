@@ -36,7 +36,8 @@ import { projectsCard } from './home.js';
 import { sessionVersion } from './sessionPrivacy.js';
 import { openShipmentTracking, closeShipmentTracking, trackingWords } from './shippingTracking.js';
 import { shippingLabelsHtml, labelView, rememberLabelView, LABEL_LIST } from './shippingLabels.js';
-import { watchList } from './listControls.js';
+import { watchList, listHost, keepSideways, showAsked } from './listControls.js';
+import { keysListHtml, KEYS_LIST } from './customerLists.js';   // the API keys card's list (2026-12-07)
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
@@ -421,16 +422,18 @@ async function loadDomains(projects) {
   paintMail();   // the Mail card's look-per-site block reads the sites this read brought
 }
 
-async function loadKeys() {
+async function loadKeys(fresh = false) {
+  ev.keysError = '';
   if (!canWrite()) { ev.keys = []; paintKeys(); return; }
   try {
     const d = await D.apiFetch(url(`${ENV_URL}/keys`));
     ev.keys = d.keys || [];
   } catch (ex) {
+    // said where the list goes: until 2026-12-24 the redraw wiped these words and a failed read stood there as "No keys yet."
     ev.keys = [];
-    D.showError('evKeyError', ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, 'Could not list the keys.')));
+    ev.keysError = ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, 'Could not list the keys.'));
   }
-  paintKeys();
+  paintKeys(fresh);
 }
 
 async function loadConnections() {
@@ -591,7 +594,13 @@ function paintDomains() {
     } catch { /* the box comes back on the next repaint */ }
   }
 }
-function paintKeys() { const h = document.getElementById('evKeys'); if (h) h.innerHTML = keysHtml(); }
+/** The whole card. What is typed and ticked for the next key outlives a redraw (a revoke in the list under it); a key just made starts it over. */
+function paintKeys(fresh = false) {
+  const h = document.getElementById('evKeys'), at = id => document.getElementById(id); if (!h) return;
+  const was = !fresh && at('evKeyLabel') ? { label: at('evKeyLabel').value, read: at('evScopeRead').checked, write: at('evScopeWrite').checked } : null;
+  h.innerHTML = keysHtml();
+  if (was && at('evKeyLabel')) { at('evKeyLabel').value = was.label; at('evScopeRead').checked = was.read; at('evScopeWrite').checked = was.write; }
+}
 /* The Connected accounts table is a table at every width (Cameron, 2026-12-22: "you are not making it a scrollable
  * table"). From 2026-12-21 evening it was measured after each paint and drawn as cards when it was wider than its frame
  * (PO-0161, PO-0163; fitConnections). That measuring is gone: the table keeps its columns and scrolls sideways with its
@@ -1647,7 +1656,7 @@ function serveCostLine() {
 function unserveBtn(d) {
   const e = D.escapeHtml;
   return ev.domArm === `unserve:${d.host}`
-    ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-unserve" data-host="${e(d.host)}" aria-label="Take it off ${e(d.host)}? Press again to confirm." data-tip="Press again to confirm">${ico('x')}<span>Take it off ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
+    ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-unserve" data-host="${e(d.host)}" aria-label="Take it off ${e(d.host)}? Press again to confirm.">${ico('x')}<span>Take it off ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
     : iconBtn('domain-unserve', 'x', 'Take it off this domain (it stays published at its own address)', `data-host="${e(d.host)}"`, 'is-risky');
 }
 function serveControl(d, { live: liveHosts = null } = {}) {
@@ -1733,7 +1742,7 @@ function domainHtml(d, { live = null } = {}) {
   const armed = (k) => ev.domArm === `${k}:${d.host}`;
   // the panel's armed look (cards.js armed()), kept by this card's own state: the icon opens into its question
   const twoStep = (k, icon, tip, sure) => armed(k)
-    ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-${k}" data-host="${e(d.host)}" aria-label="${e(sure)} Press again to confirm." data-tip="Press again to confirm">${ico(icon)}<span>${e(sure)}</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
+    ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-${k}" data-host="${e(d.host)}" aria-label="${e(sure)} Press again to confirm.">${ico(icon)}<span>${e(sure)}</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
     : iconBtn(`domain-${k}`, icon, tip, `data-host="${e(d.host)}"`, 'is-risky');
   // Who manages this name's DNS: the customer (connect), a linked registrar
   // account (link), or the platform's own account (register).
@@ -1821,7 +1830,7 @@ function domainHtml(d, { live = null } = {}) {
         })() : ''}
         ${verified && use !== 'studio' ? serveControl(d, { live }) : ''}
         ${verified && hosted && use === 'none' ? (armed('studio')
-          ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-studio" data-host="${e(d.host)}" aria-label="Open the Studio at ${e(d.host)}? Press again to confirm." data-tip="Press again to confirm">${ico('link')}<span>Open the Studio at ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
+          ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-studio" data-host="${e(d.host)}" aria-label="Open the Studio at ${e(d.host)}? Press again to confirm.">${ico('link')}<span>Open the Studio at ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
           : iconBtn('domain-studio', 'link', 'Open the Studio at this domain instead', `data-host="${e(d.host)}"`)) : ''}
         ${d.registrar && d.registrar.provider === 'spaceship' && !d.registrar.facts?.missing && dnsm === 'self' && !d.hosted ? stateLead('domain-dns-start', 'globe', 'Manage its DNS here', { out: ev.dnsBusy === d.host && ev.dnsAct === 'start', busyWord: 'Copying its records…' }, `data-host="${e(d.host)}" data-tip="Copy this domain’s records into Spaceship, then switch"`, 'btn-primary') : ''}
         ${reg.transfer}
@@ -1870,7 +1879,7 @@ function domainFamilyHtml(fam) {
   const list = `<ul class="ev-dom-list" aria-label="The names of ${e(fam.host)}">${fam.rows.map(r => `<li><code>${e(r.host)}</code><span class="ev-dom-state">${e(stateWord(r))}</span></li>`).join('')}</ul>`;
   // the two-step a risky press takes (the same look as a single name's): the icon, then its question
   const two = (host, k, icon, tip, sure) => ev.domArm === `${k}:${host}`
-    ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-${k}" data-host="${e(host)}" aria-label="${e(sure)} Press again to confirm." data-tip="Press again to confirm">${ico(icon)}<span>${e(sure)}</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-ico')}`
+    ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-${k}" data-host="${e(host)}" aria-label="${e(sure)} Press again to confirm.">${ico(icon)}<span>${e(sure)}</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-ico')}`
     : iconBtn(`domain-${k}`, icon, tip, `data-host="${e(host)}"`, 'is-risky');
   // what a name still needs, shown for that name only
   const needs = manage ? fam.rows.map(r => {
@@ -2982,38 +2991,14 @@ function archiveHtml() {
 }
 
 function keysHtml() {
-  const e = D.escapeHtml;
-  const me = ev.view?.membership || {};
   if (!canWrite()) {
     return cardHtml({ key: 'keys', icon: 'key', title: 'API keys', summary: 'seat members only', explain: explainLink('keys', 'How keys work'),
       body: `<p class="acct-card-note">Keys are made by seat members for the programs they run. As a viewer you use what the team publishes.</p>` });
   }
   const rows = ev.keys;
   const active = (rows || []).filter(k => k.status === 'ACTIVE');
-  const summary = rows == null ? 'loading' : !active.length ? 'none yet' : countWord(active.length, 'active key', 'active keys');
-  const list = rows == null ? '<p class="acct-loading">Loading keys…</p>'
-    : !rows.length ? `<p class="acct-empty">No keys yet.</p>`
-    : `
-      <div class="adm-table-scroll ev-label-scroll">
-        <table class="adm-table adm-table--wrap ev-table">
-          <thead><tr><th>Label</th><th>Key</th><th>Scopes</th><th>Made by</th><th>Last used</th><th>Status</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>
-          <tbody>
-            ${rows.map(k => {
-              const mine = k.createdBy && k.createdBy === me.userId;
-              const revocable = k.status === 'ACTIVE' && (mine || canManageKeys());
-              return `
-              <tr class="${k.status === 'ACTIVE' ? '' : 'ev-muted-row'}">
-                <td class="cell-ellip" data-th="Label" title="${e(k.label)}">${e(k.label || 'Unlabelled')}</td>
-                <td class="cell-tight" data-th="Key"><code class="ev-prefix">${e(k.prefix)}_…</code></td>
-                <td class="cell-tight" data-th="Scopes">${(k.scopes || []).map(s => `<span class="acct-tag">${e(s)}</span>`).join(' ')}</td>
-                <td class="cell-ellip adm-cell-email" data-th="Made by" title="${e(k.createdByEmail)}">${e(k.createdByEmail || '')}${mine ? ' <span class="adm-muted">(you)</span>' : ''}</td>
-                <td class="cell-tight adm-muted" data-th="Last used">${k.lastUsedAt ? e(D.fmtDate(k.lastUsedAt)) : 'never'}</td>
-                <td class="cell-tight" data-th="Status"><span class="acct-tag ${k.status === 'ACTIVE' ? 'is-verified' : ''}">${e(String(k.status).toLowerCase())}</span></td>
-                <td class="cell-tight ev-actions-cell">${revocable ? `${ev.keyArm === k.keyId ? `<span class="act-row"><button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="key-revoke" data-key="${e(k.keyId)}" data-label="${e(k.label || k.prefix)}" aria-label="Revoke? Every call with it stops. Press again to confirm." data-tip="Every call with it stops on the next request">${ico('trash')}<span>Revoke?</span></button>${iconBtn('key-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}</span>` : iconBtn('key-revoke', 'trash', 'Revoke this key', `data-key="${e(k.keyId)}" data-label="${e(k.label || k.prefix)}"`, 'is-risky')}` : ''}</td>
-              </tr>`; }).join('')}
-          </tbody>
-        </table>
-      </div>`;
+  const failed = rows != null && ev.keysError ? ev.keysError : '';
+  const summary = rows == null ? 'loading' : failed ? 'could not be read' : !active.length ? 'none yet' : countWord(active.length, 'active key', 'active keys');
   return cardHtml({
     key: 'keys', icon: 'key', title: 'API keys', summary, explain: explainLink('keys', 'How keys work'),
     body: `
@@ -3028,9 +3013,16 @@ function keysHtml() {
       <p class="acct-card-note ev-dom-door">A key lets a program use this environment's data and files as you, up to ten keys each. Keys for other services, like OpenAI or Stripe, go under Environment variables.</p>
       <p class="acct-error" id="evKeyError" hidden></p>
       ${ev.madeKey ? madeKeyHtml(ev.madeKey) : ''}
-      ${list}`
+      ${failed ? `<p class="acct-error">${D.escapeHtml(failed)}</p>` : listHost(KEYS_LIST, keyRowsHtml)}`
   });
 }
+
+/** The keys in the panel's shared list (customerLists.js): Active, Revoked or All with counts, List or Cards. */
+function keyRowsHtml() { return keysListHtml({ keys: ev.keys, me: ev.view?.membership?.userId || '', canManage: canManageKeys(), armed: ev.keyArm, h: { fmtDate: D.fmtDate } }); }
+/** The list alone, from the keys already read: a label being typed above it, and the boxes ticked beside it, stay as they are. */
+function paintKeyRows() { const h = document.querySelector(`[data-list-host="${KEYS_LIST}"]`); if (!h) { paintKeys(); return; } keepSideways(h, () => { h.innerHTML = keyRowsHtml(); }); showAsked(h); }
+/** Puts the keyboard back on the button that replaced the one just pressed. */
+function focusKeyButton(action, keyId = '') { try { document.querySelector(`[data-list-host="${KEYS_LIST}"] [data-env-action="${action}"]${keyId ? `[data-key="${CSS.escape(keyId)}"]` : ''}`)?.focus({ preventScroll: true }); } catch { /* focus is a courtesy */ } }
 
 function madeKeyHtml(k) {
   const e = D.escapeHtml;
@@ -3151,7 +3143,7 @@ function shippingHtml() {
 // the label list's own controls (listControls.js): this is how it is redrawn after a press on its filter or its view.
 // The card draws from its own state, so the view is read again first (the stored choice, labelView).
 watchList(LABEL_LIST, () => { if (ev.ship) ev.ship.labelView = labelView(); paintShipping(); });
-function paintShipping() { const h = document.getElementById('evShipping'); if (h) h.innerHTML = shippingHtml(); }
+function paintShipping() { const h = document.getElementById('evShipping'); if (h) keepSideways(h, () => { h.innerHTML = shippingHtml(); }); }
 function shipNote(text, err = false) { const s = shipState(); s.note = text || ''; s.noteErr = !!err; }
 
 async function loadShippingLabels(more = false) {
@@ -3318,7 +3310,7 @@ async function trackShippingLabel(transactionId) {
 // which Shippo rejects -- so a label would refund yet the row read "could not refund" and raised an attention.
 let shipArmTimer = null;
 function armShipRefund(transactionId) {
-  ev.shipArm = transactionId; shipNote(''); paintShipping();
+  ev.shipArm = transactionId; shipNote(''); paintShipping(); showAsked(document.getElementById('evShipping'));
   clearTimeout(shipArmTimer);
   shipArmTimer = setTimeout(() => { if (ev.shipArm === transactionId) { ev.shipArm = ''; paintShipping(); } }, 6000);
 }
@@ -3422,7 +3414,7 @@ async function makeKey(btn) {
   const done = busy(btn, 'Making the key…');
   try {
     ev.madeKey = await post(`${ENV_URL}/keys`, { label, scopes });
-    await loadKeys();
+    await loadKeys(true);
     const input = document.getElementById('evMadeKey');
     if (input) { input.focus(); input.select(); }
   } catch (ex) {
@@ -3473,9 +3465,9 @@ let keyArmTimer = null;
 async function revokeKey(keyId, label, btn = null) {
   // First click arms the row, the second within six seconds revokes; no native dialog.
   if (ev.keyArm !== keyId) {
-    ev.keyArm = keyId; paintKeys();
+    ev.keyArm = keyId; paintKeyRows(); focusKeyButton('key-revoke', keyId);
     clearTimeout(keyArmTimer);
-    keyArmTimer = setTimeout(() => { if (ev.keyArm === keyId) { ev.keyArm = ''; paintKeys(); } }, 6000);
+    keyArmTimer = setTimeout(() => { if (ev.keyArm === keyId) { ev.keyArm = ''; paintKeyRows(); } }, 6000);
     return;
   }
   clearTimeout(keyArmTimer); ev.keyArm = '';
@@ -5269,7 +5261,7 @@ export function bindEnvironmentActions(deps) {
     if (a === 'key-make') return void makeKey(btn);
     if (a === 'key-copy') return void copyKey(btn);
     if (a === 'key-revoke') return void revokeKey(btn.dataset.key || '', btn.dataset.label || 'this key', btn);
-    if (a === 'key-arm-cancel') { clearTimeout(keyArmTimer); ev.keyArm = ''; paintKeys(); return; }
+    if (a === 'key-arm-cancel') { const was = ev.keyArm; clearTimeout(keyArmTimer); ev.keyArm = ''; paintKeyRows(); focusKeyButton('key-revoke', was); return; }
     if (a === 'domain-add') return void addDomain(btn);
     if (a === 'domain-verify') return void verifyDomain(btn.dataset.host || '');
     if (a === 'domain-remove') return void removeDomain(btn.dataset.host || '', btn);

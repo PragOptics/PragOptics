@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 // the page, as far as the list controls touch it: one click listener, and the pressed control found by closest()
 const store = new Map();
@@ -10,7 +11,7 @@ globalThis.document = { addEventListener: (name, fn) => { if (name === 'click') 
 globalThis.CSS = { escape: s => String(s) };
 const press = (list, action, value) => onClick({ target: { closest: sel => sel === '[data-list-action]' ? { dataset: { list, listAction: action, value } } : null }, preventDefault() {} });
 
-const { listHost, watchList } = await import('../src/account/listControls.js');
+const { listHost, watchList, keepSideways, showAsked } = await import('../src/account/listControls.js');
 const { listView, listFilter } = await import('../src/account/recordList.js');
 
 test('a list drawn in its own host is redrawn there when its view or filter is pressed, with the choice remembered', () => {
@@ -36,4 +37,24 @@ test('a desk that paints itself is called instead; a press on a list nobody watc
 });
 test('a host name is escaped where it is written', () => {
   assert.doesNotMatch(listHost('a"b', () => ''), /data-list-host="a"b"/);
+});
+
+// 2026-12-24, in the local run at the width Cameron works at: the first press on Revoke redrew the keys from the table's
+// left edge, and "Revoke?" and Keep it, in the last column, were out of sight.
+test('a repaint leaves each table where it was scrolled sideways, and a press that asks again shows its question', () => {
+  const drawn = () => [{ scrollLeft: 0 }, { scrollLeft: 0 }]; let frames = drawn(); frames[1].scrollLeft = 640; const before = frames;
+  const root = { querySelectorAll: sel => (sel === '.adm-table-scroll' ? frames : []) };
+  keepSideways(root, () => { frames = drawn(); });
+  assert.notEqual(frames, before, 'the tables were drawn again'); assert.deepEqual(frames.map(f => f.scrollLeft), [0, 640]);
+  let painted = 0; keepSideways(null, () => { painted++; }); assert.equal(painted, 1, 'the paint always happens');
+  const seen = []; const cell = { scrollIntoView: o => seen.push(o) }, asked = { closest: sel => (sel === 'td' ? cell : null), scrollIntoView: () => seen.push('the button') };
+  showAsked({ querySelector: sel => (sel === '.is-armed' ? asked : null) });
+  assert.deepEqual(seen, [{ block: 'nearest', inline: 'nearest' }], 'the whole cell, so Keep it is in view too');
+  showAsked({ querySelector: () => ({ closest: () => null, scrollIntoView: () => seen.push('the button') }) }); assert.equal(seen.at(-1), 'the button', 'on a card there is no cell');
+  assert.doesNotThrow(() => { showAsked(null); showAsked({ querySelector: () => null }); });
+});
+test('no button that is asking again carries a bubble: the pointer is on it, and the bubble covered Keep it (Cameron, 2026-12-07)', () => {
+  const dir = new URL('../src/account/', import.meta.url); let found = 0;
+  for (const name of fs.readdirSync(dir).filter(n => n.endsWith('.js'))) for (const tag of fs.readFileSync(new URL(name, dir), 'utf8').match(/<button[^>]*is-armed[^>]*>/g) || []) { found++; assert.doesNotMatch(tag, /data-tip/, name + ': ' + tag); }
+  assert.ok(found >= 8, 'the asking buttons were found: ' + found);
 });

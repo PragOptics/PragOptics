@@ -47,7 +47,7 @@ export function shippingLabelsHtml({ labels, tracking = {}, filter = 'active', v
     const track = canTrack && (label.storedOnly ? label.canUseHistoricalActions === true : !!label.trackingNumber);
     const refund = canRefund && (label.storedOnly ? label.canUseHistoricalActions === true : label.status === 'SUCCESS');
     const refundButton = armed === label.transactionId
-      ? `<button class="btn btn-sm btn-ico is-armed" type="button" ${attr}="ship-refund" ${id} aria-label="Refund? Press again to confirm." data-tip="Press again to confirm">${ico('trash')}<span>Refund?</span></button>${iconBtn(act('ship-refund-cancel'), 'x', 'Keep it', '', 'btn-arm-cancel')}`
+      ? `<button class="btn btn-sm btn-ico is-armed" type="button" ${attr}="ship-refund" ${id} aria-label="Refund? Press again to confirm.">${ico('trash')}<span>Refund?</span></button>${iconBtn(act('ship-refund-cancel'), 'x', 'Keep it', '', 'btn-arm-cancel')}`
       : iconBtn(act('ship-refund'), 'trash', 'Refund this label', id, 'is-risky');
     return `<span class="act-row">${track ? iconBtn(act('ship-track'), 'search', 'Check tracking', id) : ''}${canOpen && label.transactionId ? iconBtn(act('ship-label-open'), 'external', 'Open the label PDF', id) : ''}${links ? links(label) : ''}${refund ? refundButton : ''}</span>`;
   };

@@ -302,10 +302,11 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 .acct-notify-name { font-weight: 600; color: var(--ink); }
 .acct-notify-detail { font-size: .8rem; line-height: 1.4; }
 .acct-notify-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
-/* a channel as a toggle chip (2026-09-23 polish): the checkbox underneath, the chip shows on or off */
+/* a channel as a toggle chip (2026-09-23 polish): the checkbox underneath, the chip shows on or off; the small button's
+   corners (2026-12-24: it was a pill, and only a switch's track may be one) */
 .acct-chip {
   position: relative; display: inline-flex; align-items: center; gap: 6px;
-  height: 30px; padding: 0 12px 0 10px; border-radius: var(--radius-pill);
+  height: 30px; padding: 0 12px 0 10px; border-radius: var(--radius-btn-sm);
   border: 1px solid var(--border); background: color-mix(in srgb, var(--ink) 3%, transparent);
   color: var(--muted); font-size: .8rem; font-weight: 700; cursor: pointer; user-select: none;
   transition: background 140ms ease, border-color 140ms ease, color 140ms ease;

@@ -1,12 +1,13 @@
 // src/account/customerLists.js
 //
 // THE CUSTOMERS' LISTS (2026-12-07, Cameron: every table at the look of the Shippo label list, on both layers; this is
-// the layer a customer and their team see). A person's purchases from PragOptics, and the grouping of a team's people,
-// drawn with the panel's shared list (recordList.js). This file draws; it reads nothing. The formats and tags are the
-// panel's own and arrive in `h`.
+// the layer a customer and their team see). A person's purchases from PragOptics, the grouping of a team's people, and
+// an environment's API keys, drawn with the panel's shared list (recordList.js). This file draws; it reads nothing. The
+// formats and tags are the panel's own and arrive in `h`; the icon buttons are the panel's one copy in cards.js.
 
 import { esc } from '../ui/words.js';
-import { recordListHtml } from './recordList.js';
+import { recordListHtml, listFilter } from './recordList.js';
+import { iconBtn, ico } from './cards.js';
 
 const dash = '<span class="adm-muted">—</span>';
 const sub = text => (text ? `<span class="ev-label-sub">${esc(text)}</span>` : '');
@@ -61,4 +62,54 @@ export function memberGroups(members) {
   const list = Array.isArray(members) ? members : [];
   const suspended = m => String(m?.status || '').toUpperCase() === 'SUSPENDED';
   return [{ key: 'active', heading: 'Active', rows: list.filter(m => !suspended(m)) }, { key: 'suspended', heading: 'Suspended', rows: list.filter(suspended) }].filter(g => g.rows.length);
+}
+
+/* ---------- Environment: API keys ---------- */
+
+/** The Environment section's API keys, by name, for the panel's list controls (listControls.js). */
+export const KEYS_LIST = 'env-keys';
+/**
+ * The keys by standing: active, then revoked. The service refuses a call with any key whose status is not ACTIVE
+ * (apiKeyStore.js verify), so a status this page does not know is listed with the revoked keys, never as active.
+ */
+export function keyGroups(keys) {
+  const list = Array.isArray(keys) ? keys : [];
+  const active = k => String(k?.status || '').toUpperCase() === 'ACTIVE';
+  return [{ key: 'active', heading: 'Active keys', rows: list.filter(active), empty: 'No active keys.' }, { key: 'revoked', heading: 'Revoked keys', rows: list.filter(k => !active(k)), empty: 'No revoked keys.' }];
+}
+/**
+ * keys: GET /environment/keys (null while it loads); me: the signed-in member's userId; canManage: the member may revoke
+ * anyone's key (an owner or admin), otherwise only their own; armed: the keyId whose Revoke was pressed once and asks
+ * again; h: { fmtDate }. The revoke controls are the Environment section's own data-env-action names.
+ */
+export function keysListHtml({ keys, me = '', canManage = false, armed = '', filter = '', view = '', h } = {}) {
+  if (keys == null) return recordListHtml({ loading: 'Loading keys…' });
+  const list = Array.isArray(keys) ? keys : [];
+  if (!list.length) return '<p class="acct-empty">No keys yet.</p>';
+  const [active, revoked] = keyGroups(list);
+  const asked = filter || listFilter(KEYS_LIST, 'active'), chosen = ['active', 'revoked', 'all'].includes(asked) ? asked : 'active';
+  const mine = k => !!k.createdBy && k.createdBy === me;
+  const actions = k => {
+    if (!(String(k.status || '').toUpperCase() === 'ACTIVE' && (mine(k) || canManage))) return '<span class="act-row"></span>';
+    const id = `data-key="${esc(k.keyId)}" data-label="${esc(k.label || k.prefix)}"`;
+    // no tip on the pressed button: the pointer is on it the moment it changes, and a bubble there covers Keep it (cards.js armed())
+    return armed === k.keyId
+      ? `<span class="act-row"><button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="key-revoke" ${id} aria-label="Revoke? Every call with it stops. Press again to confirm.">${ico('trash')}<span>Revoke?</span></button>${iconBtn('key-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}</span>`
+      : `<span class="act-row">${iconBtn('key-revoke', 'trash', 'Revoke this key: every call with it stops', id, 'is-risky')}</span>`;
+  };
+  const label = k => esc(k.label || 'Unlabelled');
+  return recordListHtml({
+    name: KEYS_LIST, noun: 'keys', view,
+    filters: [{ value: 'active', text: 'Active', count: active.rows.length }, { value: 'revoked', text: 'Revoked', count: revoked.rows.length }, { value: 'all', text: 'All', count: list.length }], filter: chosen,
+    columns: [
+      { head: 'Label', card: false, clip: true, tip: k => k.label || 'Unlabelled', cell: k => `<span class="ev-label-main">${label(k)}</span>` },
+      { head: 'Key', cell: k => `<code class="ev-prefix">${esc(k.prefix)}_…</code>` },
+      { head: 'Scopes', cell: k => (k.scopes || []).map(s => `<span class="acct-tag">${esc(s)}</span>`).join(' ') || dash },
+      { head: 'Made by', clip: true, tip: k => k.createdByEmail || '', cell: k => (k.createdByEmail || mine(k) ? `${esc(k.createdByEmail || '')}${mine(k) ? ' <span class="adm-muted">(you)</span>' : ''}` : dash) },
+      { head: 'Last used', cls: 'adm-muted', cell: k => (k.lastUsedAt ? esc(h.fmtDate(k.lastUsedAt)) : 'never') }
+    ],
+    groups: chosen === 'all' ? [active, revoked] : chosen === 'revoked' ? [revoked] : [active],
+    title: label, marks: k => (String(k.status || '').toUpperCase() === 'ACTIVE' ? '<span class="acct-tag is-verified">active</span>' : `<span class="acct-tag">${esc(String(k.status || 'revoked').toLowerCase())}</span>`),
+    actions
+  });
 }

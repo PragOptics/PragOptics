@@ -38,6 +38,23 @@ function bind() {
 export function watchList(name, repaint) { painters.set(name, repaint); bind(); }
 
 /**
+ * Repaints a piece of the page and leaves its tables where they were scrolled sideways (2026-12-24: at the width Cameron
+ * works at, the first press on Revoke redrew the table from its left edge, and the question it asked was out of sight).
+ * For a repaint that draws the same tables again; a press on a filter or on List or Cards starts from the left.
+ */
+export function keepSideways(root, paint) {
+  const frames = () => [...(root?.querySelectorAll?.('.adm-table-scroll') || [])];
+  const at = frames().map(f => f.scrollLeft);
+  paint();
+  frames().forEach((f, i) => { if (at[i]) f.scrollLeft = at[i]; });
+}
+/** After a press that asks again: the question and Keep it are brought into view, however narrow the table's frame is. */
+export function showAsked(root) {
+  const asked = root?.querySelector?.('.is-armed');
+  try { (asked?.closest('td') || asked)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* where it is drawn is not worth a failure */ }
+}
+
+/**
  * The list inside its own host element, for a list that sits in a larger piece of markup: build() returns the list's
  * HTML (recordListHtml with the same name) and is called again, into that host, on each press.
  */

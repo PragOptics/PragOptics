@@ -316,8 +316,6 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Connect | Change | Saves or sends something for the person; the page says what happened. |
 | Save or Set up the archive | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Archive now | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
-| Revoke? Every call with it stops. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
-| Revoke this key | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Make a key | Sign-in | Signing in, passwords, codes and keys. The person does it; an assistant never handles them. |
 | Buy this label | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Attach | Change | Saves or sends something for the person; the page says what happened. |
@@ -340,6 +338,8 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Another field | Change | Saves or sends something for the person; the page says what happened. |
 | Save or Make the profile | Change | Saves or sends something for the person; the page says what happened. |
 | Remove this field | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Revoke? Every call with it stops. Press again to confirm. | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Revoke this key: every call with it stops | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Pay as you go | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Save the cap | Change | Saves or sends something for the person; the page says what happened. |
 | Ask for a reset | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
