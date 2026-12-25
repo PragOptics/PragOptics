@@ -100,6 +100,13 @@ test("the Overview's card: each mail tenant's last 24 hours against its stop, wh
   assert.doesNotMatch(html + none, /border-radius:\s*999/);
 });
 
+test('where the DMARC reports arrive is said once the platform says so, and escaped', () => {
+  const card = (reports) => mailTenantsCardHtml({ tenants: [{ kind: 'notify', n: 1, name: 'Notify', domain: 'notify.pragoptics.com', ready: true, reports: '' }, { kind: 'platform', n: 1, name: 'Platform mail', sender: 'x', ready: true, reports }], old: {} }, { statCard: () => '', e });
+  assert.match(card('dmarc@mail.pragoptics.com'), /<p class="adm-note">DMARC reports arrive at dmarc@mail\.pragoptics\.com: each mail company's daily list of who sent email as pragoptics\.com, and whether it passed\.<\/p>/);
+  assert.match(card('<b>'), /arrive at &lt;b&gt;:/);
+  for (const none of ['', undefined]) assert.doesNotMatch(card(none), /DMARC reports/);
+});
+
 test('on dev the card is what dev itself sends from Platform mail: no Notify to create, no old mailbox, and a tenant Microsoft did not name says dev sends nothing', () => {
   const statCard = (v, l, h, tone) => `[${v}|${l}|${h}|${tone || ''}]`;
   const dev = mailTenantsCardHtml({ dev: true, tenants: [{ kind: 'platform', n: 1, name: 'Platform mail', sender: 'no-reply@mail.pragoptics.com', stop: 100, minute: 10, last24: 7, ready: true }], old: {} }, { statCard, e });

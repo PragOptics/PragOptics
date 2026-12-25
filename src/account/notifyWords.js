@@ -137,7 +137,9 @@ export function mailTenantsCardHtml(d, { statCard, e }) {
     const hint = f.ready ? `Sending from ${from}, ${limit}.` : `Not sending yet: ${f.state}. ${from}, ${limit}.`;
     return statCard(f.last24 == null ? '?' : `${f.last24} of ${f.stop}`, `${f.name}: last 24 hours`, hint, f.ready ? '' : 'amber');
   }).join('');
-  return `<div class="adm-card">${head}${grid(cards + waits)}${oldLine}</div>`;
+  const reports = String((list.find(f => f.reports) || {}).reports || '');
+  const reportsLine = reports ? `<p class="adm-note">DMARC reports arrive at ${e(reports)}: each mail company's daily list of who sent email as pragoptics.com, and whether it passed.</p>` : '';
+  return `<div class="adm-card">${head}${grid(cards + waits)}${reportsLine}${oldLine}</div>`;
 }
 
 /**
