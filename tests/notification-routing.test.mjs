@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
+import { routingListHtml } from '../src/account/routingList.js';
 const source = fs.readFileSync(new URL('../src/account/account.js', import.meta.url), 'utf8');
 function desk(owner = true) {
   const ev = { key: 'security.vault_audit', label: 'Credential-storage incident', detail: 'Reason, impact and action', ownerManaged: true, ownerRequired: true, canManage: owner };
   const ctx = vm.createContext({
-    ntState: { audiences: ['admin', 'developer', 'platform-owner', 'security-desk', 'viewer'], customRoles: [{ key: 'security-desk', label: 'Security desk' }], members: [], routes: { [ev.key]: { roles: ['platform-owner', 'security-desk'], userIds: [], email: true, sms: false, ownerApproved: true } } },
+    routingListHtml, ROUTING_LIST: 'notify-routing', ntState: { events: [ev], audiences: ['admin', 'developer', 'platform-owner', 'security-desk', 'viewer'], customRoles: [{ key: 'security-desk', label: 'Security desk' }], members: [], routes: { [ev.key]: { roles: ['platform-owner', 'security-desk'], userIds: [], email: true, sms: false, ownerApproved: true } } },
     escapeHtml: x => String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
     roleLabel: x => x, isOwner: () => owner, ico: () => '', paintNotify() {}, ntNotice: { roles: [] }, cache: {}
   });
@@ -15,8 +16,8 @@ function desk(owner = true) {
   return { ctx, ev };
 }
 test('the owner gets additional platform team roles, a mandatory owner email and no customer audience', () => {
-  const { ctx, ev } = desk();
-  const html = ctx.ntRowHtml(ev);
+  const { ctx } = desk();
+  const html = ctx.ntRoutingHtml();
   assert.match(html, /Platform owner · always included/);
   assert.match(html, /Email · required/);
   assert.match(html, /data-nt-role="security.vault_audit\|security-desk" checked/);
@@ -25,8 +26,8 @@ test('the owner gets additional platform team roles, a mandatory owner email and
   assert.match(html, /Operator access is granted separately/);
 });
 test('non-owner operators see the owner-managed setting without editable recipients or a send button', () => {
-  const { ctx, ev } = desk(false);
-  const html = ctx.ntRowHtml(ev);
+  const { ctx } = desk(false);
+  const html = ctx.ntRoutingHtml();
   assert.match(html, /managed by a platform owner/);
   assert.ok([...html.matchAll(/<input[^>]+>/g)].every(([input]) => input.includes('disabled')));
   assert.doesNotMatch(html, /data-nt-test=/);

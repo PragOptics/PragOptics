@@ -52,6 +52,7 @@ import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplier
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
 import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf, nameDay, renewalStanding, renewalWords } from './domainFamilies.js';
 import { rowShape, statusOf } from './dataColumns.js';
+import { modelsListHtml, budgetListHtml, MODELS_LIST, BUDGET_LIST } from './aiLists.js';   // the AI card's two lists (2026-12-25)
 import { ROW_VIEWS, rowStanding, rowName, rowsListHtml, rowActsHtml, rowDetailHtml, saidHtml } from './dataRows.js';
 // THE MAIL CARD (2026-11-03): who sends, from which mailer, who is told, who decides, the look of the mail; its own module,
 // painted into #evMail here between Data and Connected accounts and handed this tab's helpers (setMailContext)
@@ -211,7 +212,7 @@ export async function renderEnvironment(main, deps) {
   ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = '';
   ev.tables = null; ev.tablesNote = ''; ev.data = noTable();
   ev.decisions = null;
-  ev.ai = null; ev.aiNote = ''; ev.aiBusy = false; ev.aiBudget = null; ev.budgetBusy = false; ev.archive = null; ev.archiveNote = ''; ev.archiveStatus = '';
+  ev.ai = null; ev.aiNote = ''; ev.aiBusy = false; ev.aiBudget = null; ev.budgetBusy = false; ev.budgetSaid = null; ev.archive = null; ev.archiveNote = ''; ev.archiveStatus = '';
   resetMail(); setMailContext(D, mailContext());
   resetVariables(); setVariablesContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view, connections: () => ev.connProviders });
   resetSharePoint(); setSharePointContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view });
@@ -1257,7 +1258,7 @@ function dataHtml() {
 const AI_LANE = 'live';
 export async function renderAi(main, deps) {
   D = deps;
-  ev.ai = null; ev.aiNote = ''; ev.aiBusy = false; ev.aiBudget = null; ev.budgetBusy = false; ev.archive = null; ev.archiveNote = ''; ev.archiveStatus = '';
+  ev.ai = null; ev.aiNote = ''; ev.aiBusy = false; ev.aiBudget = null; ev.budgetBusy = false; ev.budgetSaid = null; ev.archive = null; ev.archiveNote = ''; ev.archiveStatus = '';
   resetAgents(); setAgentsContext(D, { url, body, myRole, lane: () => AI_LANE, view: () => ev.view });
   initCards(); setOpen('environment:ai', true);   // the tab's one card is the page: always open here, whatever the Environment tab remembered
   main.innerHTML = `
@@ -1281,6 +1282,7 @@ async function loadAi() {
     ev.aiNote = ex?.status === 404 ? 'AI is not on this lane yet.' : (ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, 'Could not read the AI state.')));
   }
   // the AI budget desk (2026-09-21): where this lane's AI spend goes, one row per install that asks; older lanes carry no route
+  ev.budgetSaid = null;
   if (ev.ai) { try { ev.aiBudget = await D.apiFetch(url(`${ENV_URL}/ai/budget`, {}, AI_LANE)); } catch (ex) { ev.aiBudget = null; } } else ev.aiBudget = null;
   paintAi();
 }
@@ -1290,31 +1292,12 @@ async function loadAi() {
 function budgetHtml(manage) {
   const e = D.escapeHtml, b = ev.aiBudget;
   if (!b) return '';
-  const rows = b.installs || [], own = b.own, lanes = b.lanes || [];
-  const laneSel = (r) => manage ? `<select class="acct-input ev-budget-in" data-budget-field="lane" aria-label="Model lane">${lanes.map(l => `<option value="${e(l.lane)}"${l.lane === r.lane ? ' selected' : ''}>${e(cap(l.lane))} · ${e(l.model)}${(l.priceCents ?? l.exchangeCents) != null ? ` · ${e(cents(l.priceCents ?? l.exchangeCents))}` : ''}</option>`).join('')}</select>` : `${e(cap(r.lane))}<br><span class="adm-muted lic-desc">${e(r.model)}</span>`;
-  const effortSel = (r) => manage ? `<select class="acct-input ev-budget-in" data-budget-field="effort" aria-label="Effort">${(b.efforts || []).map(x => `<option value="${e(x)}"${x === r.effort ? ' selected' : ''}>${e(cap(x))}</option>`).join('')}</select>` : e(cap(r.effort));
-  const num = (r, field, val, min) => manage ? `<input class="acct-input ev-budget-in ev-budget-num" type="number" min="${min}" step="1" data-budget-field="${field}" value="${e(String(val))}">` : e(String(val));
-  const body = rows.length ? rows.map(r => `
-    <tr data-budget-row="${e(r.installId)}">
-      <td data-th="Assistant"><span class="lic-name">${e(r.name)}</span><br><span class="adm-muted lic-desc">${e(r.module)}</span></td>
-      <td data-th="Model">${laneSel(r)}</td>
-      <td data-th="Effort">${effortSel(r)}</td>
-      <td class="adm-num" data-th="Answers a month">${num(r, 'cap_month', r.capMonth, 1)}</td>
-      ${own ? '' : `<td class="adm-num" data-th="Share">${num(r, 'share_cents', r.shareCents, 0)}<span class="adm-muted"> ¢</span></td>`}
-      <td class="adm-num cell-tight" data-th="Buys">${e(String(r.projectedAnswers))}${r.limitedBy === 'share' ? ' <span class="acct-tag" title="The share at this model’s price, under the answer cap">by share</span>' : ''}</td>
-      <td class="adm-num cell-tight" data-th="This month">${e(String(r.answers))}${own ? '' : ` · ${e(dollars(r.spentCents))}`}</td>
-    </tr>`).join('') : `<tr><td colspan="${own ? 6 : 7}"><p class="acct-empty adm-rowline">No assistant is installed on this lane yet. Install one from the Studio and its row appears here.</p></td></tr>`;
-  const studio = b.studio ? `<tr class="ev-budget-studio"><td data-th="Assistant"><span class="lic-name">The Studio</span><br><span class="adm-muted lic-desc">your own building, the rest of the credit</span></td><td data-th="Model" class="adm-muted">any</td><td data-th="Effort" class="adm-muted">picked per call</td><td class="adm-num" data-th="Answers a month">&nbsp;</td><td class="adm-num" data-th="Share">${e(String(Math.round(b.studio.remainderCents)))}<span class="adm-muted"> ¢</span></td><td class="adm-num cell-tight" data-th="Buys">&nbsp;</td><td class="adm-num cell-tight" data-th="This month">${e(dollars(b.studio.spentCents))}</td></tr>` : '';
+  const rows = b.installs || [], own = b.own, said = ev.budgetSaid;
   return `
     <h4 class="acct-card-sub">Where this lane's AI spend goes</h4>
-    <div class="adm-table-scroll ev-label-scroll">
-      <table class="adm-table adm-table--wrap ev-table ev-budget">
-        <thead><tr><th>Assistant</th><th>Model</th><th>Effort</th><th class="adm-num">Answers a month</th>${own ? '' : '<th class="adm-num">Share</th>'}<th class="adm-num">Buys</th><th class="adm-num">This month</th></tr></thead>
-        <tbody>${body}${studio}</tbody>
-      </table>
-    </div>
+    ${listHost(BUDGET_LIST, () => budgetListHtml({ budget: ev.aiBudget, manage, busy: ev.budgetBusy, h: { cap, cents, dollars } }))}
     <p class="acct-card-note ev-note">${own ? `Every row answers through your <b>${e(own.label || own.provider)}</b> connection on your own account, so only the answer caps hold here.` : `A share is the cents of this month's credit an assistant may spend; Buys is what that share affords at its model and effort, under its answer cap. Shares add up to at most the credit; what is left is the Studio's. ${b.unallocatedCents != null ? `Unallocated now: ${e(dollars(b.unallocatedCents))}.` : ''}`} Each row's monthly cap is also the door's stop, and its share is a second one.</p>
-    ${manage && rows.length ? `<div class="ev-actions">${leadBtn('budget-save', 'check', ev.budgetBusy ? 'Saving…' : 'Save the rows', ev.budgetBusy ? 'disabled' : '', 'btn-primary')}<span class="ev-status" id="evBudgetStatus" aria-live="polite"></span></div>` : ''}`;
+    ${manage && rows.length ? `<div class="ev-actions">${leadBtn('budget-save', 'check', ev.budgetBusy ? 'Saving…' : 'Save the rows', ev.budgetBusy ? 'disabled' : '', 'btn-primary')}<span class="ev-status" id="evBudgetStatus" aria-live="polite">${said && !said.bad ? e(said.text) : ''}</span></div>${said?.bad ? `<p class="acct-error" role="alert">${e(said.text)}</p>` : ''}` : ''}`;
 }
 async function saveBudget(btn) {
   if (ev.budgetBusy) return;
@@ -1323,9 +1306,13 @@ async function saveBudget(btn) {
     tr.querySelectorAll('[data-budget-field]').forEach(el => { out[el.dataset.budgetField] = el.value; });
     return out;
   });
-  ev.budgetBusy = true; paintAi(); D.showError('evAiError', '');
-  try { ev.aiBudget = await D.apiFetch(url(`${ENV_URL}/ai/budget`, {}, AI_LANE), { method: 'PUT', body: body({ installs }, AI_LANE) }); ev.budgetBusy = false; paintAi(); const s = document.getElementById('evBudgetStatus'); if (s) s.textContent = 'Saved.'; }
-  catch (ex) { ev.budgetBusy = false; paintAi(); D.showError('evAiError', errText(ex, 'Could not save the rows.')); }
+  // what was typed stands while it is saved and after a refusal, which is said by the button it was pressed on; an answer draws what the service kept
+  const host = document.getElementById('evAi'), kept = () => keepSideways(host, () => keepTyped(host, () => keepKeyboard(host, paintAi)));
+  ev.budgetBusy = true; ev.budgetSaid = null; kept();
+  try {
+    const saved = await D.apiFetch(url(`${ENV_URL}/ai/budget`, {}, AI_LANE), { method: 'PUT', body: body({ installs }, AI_LANE) });
+    Object.assign(ev, { aiBudget: saved, budgetBusy: false, budgetSaid: { text: 'Saved.' } }); keepSideways(host, () => keepKeyboard(host, paintAi));
+  } catch (ex) { Object.assign(ev, { budgetBusy: false, budgetSaid: { text: errText(ex, 'Could not save the rows.'), bad: true } }); kept(); }
 }
 function cents(n) { const v = Number(n || 0); return v >= 100 ? `$${(v / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `${v % 1 ? v.toFixed(2) : v}¢`; }
 function dollars(n) { const c = Number(n || 0); return c > 0 && c < 1 ? `${c.toFixed(2)}¢` : `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
@@ -1388,23 +1375,7 @@ function aiHtml() {
       <p class="acct-card-note ev-note">${taste ? (taste.used ? `This month's ${e(String(taste.callLimit))} free calls are used. ` : `${e(String(Math.max(0, taste.callLimit - taste.calls)))} of ${e(String(taste.callLimit))} free calls left this month. `) : ''}Platform credit is prepaid and never expires. Each answer is priced at the model's rate plus the platform's margin and comes off the balance. This month: ${e(String(month.calls || 0))} answers, ${e(dollars(month.usedCents || 0))}.</p>
       ${isOwner ? `<div class="ev-actions">${leadBtn('ai-topup', 'activity', 'Add AI credit', '', 'btn-primary')}</div>` : ''}
       ${(a.lanes || []).length ? `
-      <div class="adm-table-scroll ev-label-scroll">
-        <table class="adm-table adm-table--wrap ev-table">
-          <thead><tr><th>Model</th><th>Runs</th><th class="adm-num">Per answer</th><th class="adm-num">Spent</th></tr></thead>
-          <tbody>
-            ${a.lanes.map(l => { const t = (a.byLane || {})[l.lane] || {};
-              // on platform credit only the platform's runs and charges show: the own account's share of the model is kept
-              // apart by the meter (2026-12-17: 15 own Google calls had shown as runs of the platform's fast model)
-              const s = onOwn ? t : { calls: Math.max(0, (t.calls || 0) - (t.ownCalls || 0)), spendMicro: Math.max(0, (t.spendMicro || 0) - (t.ownMicro || 0)) }; return `
-              <tr>
-                <td data-th="Model"><span class="lic-name">${e(cap(l.lane))}</span>${l.lane === a.defaultLane ? ' <span class="acct-tag is-primary">default</span>' : ''}<br><span class="adm-muted lic-desc">${e(l.model)}</span></td>
-                <td class="cell-tight" data-th="Runs">${e(String(s.calls || 0))}</td>
-                <td class="adm-num cell-tight" data-th="Per answer">${perAnswer(l)}</td>
-                <td class="adm-num cell-tight" data-th="Spent">${e(dollars((s.spendMicro || 0) / 10000))}</td>
-              </tr>`; }).join('')}
-          </tbody>
-        </table>
-      </div>
+      ${listHost(MODELS_LIST, () => modelsListHtml({ lanes: a.lanes, byLane: a.byLane || {}, defaultLane: a.defaultLane, onOwn, h: { cap, dollars, perAnswer } }))}
       <p class="acct-card-note ev-note">Per answer is a typical question and answer, about 2,000 words in and 400 out. Spent is the platform credit charged${onOwn ? ', plus your own account\'s use at the provider\'s rate (an estimate)' : ', which is what comes off your balance'}. The Studio picks the model for each call.</p>` : ''}
       <p class="acct-card-note ev-note">Answers come only from this environment's knowledge files and installed modules. AI can be wrong: check anything that matters.</p>
       ${budgetHtml(manage)}`}`;

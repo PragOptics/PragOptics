@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { routingListHtml } from '../src/account/routingList.js';
 const source = fs.readFileSync(new URL('../src/account/needsAttentionDesk.js', import.meta.url), 'utf8');
 const e = x => String(x).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const it = { id: 'incident', kind: 'vault.audit', data: { affectedEnvironments: [{ id: 'env-1', name: '<script>bad()</script>' }] } };
@@ -21,11 +22,8 @@ test('the customer-notice action sends only environment id and confirmed impact,
   assert.equal(input(it, 'review'), null);
 });
 test('private security routing is visibly fixed and only the platform owner gets its internal test control', () => {
-  const account = fs.readFileSync(new URL('../src/account/account.js', import.meta.url), 'utf8');
-  const fragment = account.slice(account.indexOf('function ntRowHtml('), account.indexOf('\nfunction ntRolesCardHtml('));
-  let owner = true;
-  const render = vm.runInNewContext(fragment + '; ntRowHtml', { ntState: { routes: {} }, escapeHtml: e, isOwner: () => owner, ico: () => '' });
+  const render = owner => routingListHtml({ events: [event], routes: {}, owner, sms: false, h: { checks: () => '<input type="checkbox">', audiences: [], person: id => id } });
   const event = { key: 'security.vault_audit', label: 'Credential-storage incident', detail: 'Private', ownerOnly: true };
-  let html = render(event); assert.match(html, /Email · required/); assert.match(html, /data-nt-test/); assert.doesNotMatch(html, /checkbox/);
-  owner = false; html = render(event); assert.match(html, /Owner-managed/); assert.doesNotMatch(html, /data-nt-test/);
+  let html = render(true); assert.match(html, /Email · required/); assert.match(html, /data-nt-test/); assert.doesNotMatch(html, /checkbox/);
+  html = render(false); assert.match(html, /Owner-managed/); assert.doesNotMatch(html, /data-nt-test/);
 });

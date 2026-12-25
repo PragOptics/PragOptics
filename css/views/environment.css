@@ -738,7 +738,7 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
    Effort and Share fields of "Where this lane's AI spend goes" could not be set): at width 100% with min-width 0 the list
    table squeezed the Model and Effort lists to 49px, 1px of it for the text, and Share to 36px */
 .ev-budget select.ev-budget-in { width: auto; min-width: max-content; }
-.ev-budget .ev-budget-num { width: 7rem; min-width: 7rem; }
+.ev-budget .ev-budget-num { width: 7rem; min-width: 7rem; text-align: right; }
 /* the operator's Pax8 card (2026-09-23) */
 .p8-report { margin-top: 12px; }
 .p8-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
@@ -867,9 +867,10 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
    cards, and the whole row is the press that opens it. */
 .ev-row { cursor: pointer; }
 /* what a row is called wraps, wider in a wider frame: held on one line, a single long title in fifty took the window from every other column */
-#accountView .ev-data-rows .ev-label-main { display: block; width: max-content; max-width: clamp(8rem, 38cqi, 26rem); white-space: normal; overflow-wrap: anywhere; }
+#accountView :is(.ev-data-rows .ev-label-main, .ev-label-main.ev-lines, .ev-label-sub.ev-lines) { display: block; width: max-content; max-width: var(--lines, clamp(8rem, 38cqi, 26rem)); white-space: normal; overflow-wrap: anywhere; }
 /* the panel draws a table's fourth and fifth columns quieter; in a table nobody has seen before they are fields like the others */
-#accountView :is(.ev-data-rows, .ev-sub-table > .adm-table) :is(td:nth-child(4), td:nth-child(5)) { color: inherit; }
+#accountView :is(.ev-data-rows, .ev-ai-list, .ev-sub-table > .adm-table) :is(td:nth-child(4), td:nth-child(5)) { color: inherit; }
+#evAi .ev-note + .ev-actions { margin-top: 12px; }
 .ev-label-cards > .ev-label-card.ev-row { transition: border-color 160ms ease; }
 .ev-label-cards > .ev-label-card.ev-row dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); grid-auto-flow: row dense; }
 .ev-label-cards > .ev-label-card.ev-row:hover { border-color: var(--brand-600); }

@@ -36,7 +36,8 @@ import { renderDomainsDesk } from './domainsDesk.js';   // the platform owner's 
 import { adminAiDeskHtml } from './adminAiDesk.js';
 import { adminOrdersHtml } from './adminOrders.js';           // the shop orders ledger, grouped by what each order needs next (2026-12-07)
 import { listView, rememberListView } from './recordList.js';
-import { listHost, watchList } from './listControls.js';   // a named list's own filter and List or Cards, answered once for the panel
+import { listHost, watchList, keepSideways, keepKeyboard } from './listControls.js';   // a named list's own filter and List or Cards, answered once for the panel
+import { routingListHtml, ROUTING_LIST } from './routingList.js';   // who hears about what, on the Notifications desk (2026-12-25)
 import { myOrdersHtml } from './customerLists.js';          // a person's purchases, grouped by where each stands (2026-12-07)
 import { adminUsersHtml, USERS_LIST, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml } from './platformLists.js';   // the platform desks' tables on the shared list (2026-12-07)
 import { createAdminShipping } from './adminShipping.js';   // the shop orders desk's labels and print queue, drawn as a customer's Shipping card draws theirs (2026-12-07)
@@ -3633,41 +3634,15 @@ function ntAudienceChecks(attrName, key, selected, list = ntAudiences(), disable
     </label>`).join('')}</div>`;
 }
 
-function ntRowHtml(ev) {
-  const r = ntState.routes[ev.key] || { roles: ['admin'], userIds: [], email: true, sms: false };
-  if (ev.ownerManaged && ev.ownerRequired) return `<tr data-nt-row="${escapeHtml(ev.key)}">
-    <td><strong>${escapeHtml(ev.label)}</strong><div class="adm-muted nt-detail" title="${escapeHtml(ev.detail)}">${escapeHtml(ev.detail)}</div></td>
-    <td><strong>Platform owner · always included</strong><div class="adm-muted">Additional team roles${isOwner() && ev.canManage !== false ? '' : ' · managed by a platform owner'}:</div>
-      ${ntAudienceChecks('data-nt-role', ev.key, r.roles || [], ntAudiences().filter(a => a !== 'platform-owner'), !isOwner() || ev.canManage === false)}
-      ${(r.userIds || []).length ? `<div class="adm-muted">Named teammates: ${r.userIds.map(id => escapeHtml(ntMember(id)?.email || id)).join(', ')}</div>` : ''}
-      <div class="adm-muted">Receives email only. Operator access is granted separately.</div></td>
-    <td>Email · required</td>
-    <td class="cell-tight ev-actions-cell">${isOwner() && ev.canManage !== false ? `<button class="btn btn-sm btn-ico" type="button" data-nt-test="${escapeHtml(ev.key)}" aria-label="Send a labelled internal routing test">${ico('send')}</button>` : 'Owner-managed'}</td>
-  </tr>`;
-  if (ev.ownerOnly) return `<tr data-nt-row="${escapeHtml(ev.key)}">
-    <td><strong>${escapeHtml(ev.label)}</strong><div class="adm-muted nt-detail" title="${escapeHtml(ev.detail)}">${escapeHtml(ev.detail)}</div></td>
-    <td><strong>Platform owner</strong><div class="adm-muted">Verified owner flag and current primary email. Fixed security routing.</div></td>
-    <td>Email · required</td>
-    <td class="cell-tight ev-actions-cell">${isOwner() ? `<button class="btn btn-sm btn-ico" type="button" data-nt-test="${escapeHtml(ev.key)}" aria-label="Send a labelled internal owner-routing test">${ico('send')}</button>` : 'Owner-managed'}</td>
-  </tr>`;
-  const smsTitle = ntState.smsConfigured ? 'Also text the recipients whose mobile number is verified' : 'Text messages are not switched on for this platform';
-  return `
-    <tr data-nt-row="${escapeHtml(ev.key)}">
-      <td>
-        <strong>${escapeHtml(ev.label)}</strong>
-        <div class="adm-muted nt-detail" title="${escapeHtml(ev.detail)}">${escapeHtml(ev.detail)}</div>
-        <div class="adm-muted nt-group">${escapeHtml(ev.group)}${ev.configured ? '' : ' · default'}</div>
-      </td>
-      <td>${ntAudienceChecks('data-nt-role', ev.key, r.roles || [])}</td>
-      <td>
-        <label class="um-check"><input type="checkbox" data-nt-ch="${escapeHtml(ev.key)}|email" ${r.email !== false ? 'checked' : ''}> Email</label>
-        <label class="um-check ${ntState.smsConfigured ? '' : 'is-locked'}" title="${smsTitle}">
-          <input type="checkbox" data-nt-ch="${escapeHtml(ev.key)}|sms" ${r.sms ? 'checked' : ''} ${ntState.smsConfigured ? '' : 'disabled'}> Text</label>
-      </td>
-      <td class="cell-tight ev-actions-cell">
-        <button class="btn btn-sm btn-ico" type="button" data-nt-test="${escapeHtml(ev.key)}" data-tip="Sends a test through the SAVED routing for this event" aria-label="Send a test through the saved routing">${ico('send')}</button>
-      </td>
-    </tr>`;
+let ntSaid = null;                     // the answer to the last test, or one that is out: { key, text, bad, out }, said under its row
+function ntRoutingHtml() {
+  return routingListHtml({ events: ntState.events, routes: ntState.routes, owner: isOwner(), sms: !!ntState.smsConfigured, said: ntSaid,
+    h: { checks: ntAudienceChecks, audiences: ntAudiences(), person: id => ntMember(id)?.email || id } });
+}
+/** The routing list alone, drawn again where it stands. What is ticked is in ntState from the moment it is ticked. */
+function paintRouting() {
+  const host = document.querySelector(`[data-list-host="${ROUTING_LIST}"]`);
+  if (host) keepSideways(host, () => keepKeyboard(host, () => { host.innerHTML = ntRoutingHtml(); }));
 }
 
 function ntRolesCardHtml() {
@@ -3694,17 +3669,11 @@ function ntBodyHtml() {
     ${ntRolesCardHtml()}
     <div class="adm-card">
       <h3 class="adm-card-h">Who hears about what ${explainLink('notify-routing', 'How this works')}</h3>
-      <div class="adm-table-scroll ev-label-scroll">
-        <table class="adm-table adm-table--wrap nt-table">
-          <thead><tr><th>Event</th><th>Roles</th><th>Channels</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>
-          <tbody>${ntState.events.map(ntRowHtml).join('')}</tbody>
-        </table>
-      </div>
+      ${listHost(ROUTING_LIST, ntRoutingHtml)}
       <div class="adm-actions-row">
         <button class="btn btn-sm btn-lead btn-primary" type="button" data-adm-action="nt-save" data-tip="Saves every row above in one change">${ico('check')}<span>Save routing</span></button>
         <span class="muted nt-result" id="ntSaved">${escapeHtml(saved)}</span>
       </div>
-      <p class="muted nt-result" id="ntTestResult" hidden></p>
     </div>
     <div class="adm-card">
       <h3 class="adm-card-h">Send a notice ${explainLink('broadcast', 'How this works')}</h3>
@@ -3852,22 +3821,14 @@ async function ntSave(btn) {
 
 async function ntTest(btn) {
   const event = btn.dataset.ntTest;
-  const out = document.getElementById('ntTestResult');
-  const orig = btnLabel(btn);
-  btn.disabled = true; btnLabel(btn, 'Sending…');
+  if (ntSaid?.out) return;
+  const say = (said) => { ntSaid = { key: event, ...said }; paintRouting(); };
+  say({ text: 'Sending the test…', out: true });
   try {
     const res = await apiFetch(ADMIN_NOTIFY_TEST_URL, { method: 'POST', body: JSON.stringify({ event }) });
-    const label = ntState.events.find(e => e.key === event)?.label || event;
-    if (out) {
-      out.hidden = false;
-      out.textContent = res.sent
-        ? `Test for "${label}" sent: ${wentWords(res)}`
-        : `Test for "${label}" was not sent (${res.reason || 'no recipient'}). Check the saved routing and that the accounts are active.`;
-    }
+    say(res.sent ? { text: `Test sent: ${wentWords(res)}` } : { text: `The test was not sent (${res.reason || 'no recipient'}). Check the saved routing and that the accounts are active.`, bad: true });
   } catch (ex) {
-    if (out) { out.hidden = false; out.textContent = friendlyError(ex, 'The test could not be sent.'); }
-  } finally {
-    btn.disabled = false; btnLabel(btn, orig);
+    say({ text: friendlyError(ex, 'The test could not be sent.'), bad: true });
   }
 }
 

@@ -785,8 +785,12 @@ select.adm-select option, select.adm-input option {
 .nt-table td { vertical-align: top; }
 /* what an event is: one line under its name, whole up to the table's cap and cut past it (its whole text is its tip).
    It had a 26rem box and no cut, so in a table whose cells are one line it ran out of its cell (2026-12-22). */
-.nt-detail { font-size: .78rem; line-height: 1.4; max-width: var(--cell-cap, 26rem); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
-.nt-table .nt-auds { display: flex; flex-wrap: nowrap; gap: 4px 12px; }
+/* who hears about what (routingList.js, 2026-12-25): what a notice is (ev-lines) and who gets it go on to further lines in
+   their columns, so a row's ticks and its test stay in one view */
+.nt-table { --lines: clamp(9rem, 26cqi, 26rem); }
+#accountView .nt-who { width: max-content; max-width: clamp(10.5rem, 30cqi, 26rem); white-space: normal; }
+.nt-table .nt-auds { gap: 4px 12px; }
+.nt-channels { display: grid; gap: 4px; justify-items: start; }
 .nt-group { font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; margin-top: 4px; }
 .nt-auds { display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .nt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }

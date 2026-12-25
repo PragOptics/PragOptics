@@ -71,7 +71,7 @@ test('the desk draws the card from its own read, and the team’s Test says whic
   assert.match(src, /import \{ renderCustomerEmails, wentWords \} from '\.\/customerEmails\.js';/);
   assert.match(src, /<div id="ntBody">[\s\S]{0,80}<div id="ceHost"><\/div>\s*<div id="agNoticeHost"><\/div>/);
   assert.match(src, /await refreshNotify\(\);\s*renderCustomerEmails\(document\.getElementById\('ceHost'\), \{ apiFetch, escapeHtml, friendlyError \}, ntState\.customerEmails\);/);
-  assert.match(src, /\`Test for "\$\{label\}" sent: \$\{wentWords\(res\)\}\`/);
+  assert.match(src, /say\(res\.sent \? \{ text: `Test sent: \$\{wentWords\(res\)\}` \}/);
   assert.match(read('docs/explain/notify-routing.md'), /\*\*Customer emails\*\*[\s\S]*waits its turn and goes by itself, sign-in codes first/);
   assert.match(read('docs/explain/broadcast.md'), /goes out at a steady pace, after every email that is one person's/);
   assert.match(read('docs/explain/needs-attention.md'), /only wait their turn are shown without an email/);
