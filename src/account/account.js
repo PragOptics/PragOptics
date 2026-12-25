@@ -5184,7 +5184,7 @@ const CARD_IDS = {
   profile: { name: 'card-profile-name', passkeys: 'acctPasskeyList', password: 'acctPasswordError', phone: 'acctPhoneState', email: 'acctAliasList' },
   team: { members: 'card-team-members', invite: 'card-team-invite' },
   // mailers (2026-11-03): the Mailers card (licensingExchange.js, key exchange), where New mailer lives; the Mail card's "No mailer yet" link lands here
-  licensing: { account: 'card-licensing-account', tenant: 'card-licensing-tenant', agreement: 'card-licensing-agreement', mail: 'card-licensing-mailboxes', mailboxes: 'card-licensing-mailboxes', mailers: 'card-licensing-exchange' }
+  licensing: { account: 'card-licensing-account', tenant: 'card-licensing-tenant', agreement: 'card-licensing-agreement', mail: 'card-licensing-mailboxes', mailboxes: 'card-licensing-mailboxes', mailers: 'card-licensing-exchange', requests: 'card-licensing-requests' }
 };
 /** Keep a card for its section to open once it has painted (the same note a card link in the address leaves). */
 function keepOpenCard(section, card) {

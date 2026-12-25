@@ -20,7 +20,7 @@
 // A quote is { kind: "new"|"seats"|"fewer", subtotalCents, taxCents, totalCents, perPeriodCents, prorationDate?,
 // periodEnd?, quantity, from?, at?, taxed } (auth/licenseOrders.js quoteAdd and quoteSeats).
 
-import { LIC_URL, REQ_URL, lc, st, url, cardHtml, countWord, cents, dayWord, sentence, perms, call, send, reqLead, errHtml, noteHtml, setNote, withLink, licName } from './licensingShared.js';
+import { LIC_URL, REQ_URL, lc, st, url, cardHtml, countWord, cents, dayWord, sentence, perms, call, send, reqLead, errHtml, noteHtml, setNote, saidAtRow, withLink, licName } from './licensingShared.js';
 
 /** The server takes a quote's proration date for 15 minutes; the tab asks again after 10, so a press is never refused for it. */
 export const QUOTE_FRESH_MS = 10 * 60 * 1000;
@@ -76,9 +76,9 @@ function seatParts(q, term) {
   return { now: `${amountWords(q)} for ${esc(added)} from today${to ? ` to ${esc(to)}` : ''}`, then: `From then, ${esc(thenWords(q.perPeriodCents, term))}.` };
 }
 /** Under a license's row (and the add box's own sentence for a license held on that plan): what more license seats charge now and after (money plan item 2). */
-export function seatChargeWords(q, term) {
+export function seatChargeWords(q, term, { lead = 'Charged now' } = {}) {
   const p = seatParts(q, term);
-  return `Charged now: ${p.now}. ${p.then}`;
+  return `${lead}: ${p.now}. ${p.then}`;
 }
 
 /* ---------- the plan's term (decision 38) ---------- */
@@ -174,6 +174,7 @@ async function payOwed() {
   if (!v?.canPayOwed || lc.busy) return;
   await send('pay-owed', 'Paying…', async () => {
     const d = await call(`${LIC_URL}/debt/pay`, 'POST', {});
+    saidAtRow('licenses', '');   // paying what is owed is about no one license: said at the top of the card
     setNote('licenses', d?.nothing || !Number(d?.totalCents) ? 'Nothing is owed any more.' : `Paid ${cents(d.totalCents)}. New licenses and more license seats can be added again.`);
     await st.load();
   }, { errKey: 'owed', fallback: 'The payment could not be made.', codes: moneyCodes('owed') });

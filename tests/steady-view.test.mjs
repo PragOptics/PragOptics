@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { steady } from '../src/account/steadyView.js';
-import { keepSideways } from '../src/account/listControls.js';
+import { keepSideways, keepKeyboard } from '../src/account/listControls.js';
 
 // 2026-12-21 evening, on live (PO-0163): the Environment page's Projects section arrived late and opened above everything
 // else; the rows under it moved about 330px and a press aimed at one of them missed. (The same evening the Connected
@@ -52,7 +52,7 @@ test('Connected accounts is painted as its table and nothing marks its frame, ho
     classList: { add: c => classes.add(c), remove: c => classes.delete(c), toggle: (c, on) => { on ? classes.add(c) : classes.delete(c); } } };
   const host = { innerHTML: '', nextElementSibling: null };
   const document = { getElementById: id => id === 'evConnections' ? host : null, querySelector: sel => /#evConnections/.test(sel) ? frame : null };
-  const context = { document, steady, keepSideways, connectionsHtml: () => '<table>', ResizeObserver: function () { throw new Error('nothing watches the frame'); } };
+  const context = { document, steady, keepSideways, keepKeyboard, connectionsHtml: () => '<table>', ResizeObserver: function () { throw new Error('nothing watches the frame'); } };
   const paint = vm.runInNewContext(slice('function paintConnections()', '\nfunction paintArchive()') + '; paintConnections', context);
   paint();
   assert.equal(host.innerHTML, '<table>');

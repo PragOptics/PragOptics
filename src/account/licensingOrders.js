@@ -26,8 +26,10 @@
 // licensing.js paints these cards and routes clicks here through orderAction.
 
 import { explainLink } from '../components/explainer.js';
-import { iconBtn, armed, btnLabel } from './cards.js';
-import { LIC_URL, lc, st, cardHtml, countWord, money, cents, dayWord, sentence, cap, TERM_NAMES, STATUS_WORDS, loadOffers, billWord, commitWord, ruleWords, licName, perms, me, call, send, sayError, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, withLink, showsLicensing, forgetMarks, stepWord, stepGate, agreementStands, saveAccountName } from './licensingShared.js';
+import { iconBtn, leadBtn, armed, disarm, btnLabel } from './cards.js';
+import { listHost } from './listControls.js';
+import { LICENSES_LIST, licensesListHtml, licensesShown } from './customerLists.js';
+import { LIC_URL, lc, st, cardHtml, countWord, money, cents, dayWord, sentence, cap, TERM_NAMES, STATUS_WORDS, loadOffers, billWord, commitWord, ruleWords, licName, perms, me, call, send, sayError, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, withLink, showsLicensing, forgetMarks, stepWord, stepGate, agreementStands, saveAccountName, openUnderRow, openerIcon, askedUnder, saidAtRow, saidUnder, saidOnTop } from './licensingShared.js';
 import { ask, lineRequestHtml } from './licensingRequests.js';
 import { quoteNew, quoteSeats, fresh, moved, moneyCodes, addChargeWords, addGoLabel, seatChargeWords, planTermLine, notForPlanLine } from './licensingMoney.js';
 
@@ -144,14 +146,30 @@ async function acceptAgreement() {
 
 /* ---------- the licenses the team bought ---------- */
 
-/** The state's colour: settled, waiting, or something the customer should read. */
-function stateClass(l) {
-  if (l.status === 'ACTIVE') return 'is-verified';
-  if (l.status === 'FAILED' || l.delayed || (l.status === 'ENDING' && ['unpaid', 'provider', 'closed'].includes(l.endedFor))) return 'is-bad';
-  if (l.status === 'CANCELED') return 'is-quiet';
-  return 'is-pending';
-}
 function statusOf(l) { return sentence(l.statusText || STATUS_WORDS[l.status] || String(l.status || '').toLowerCase()); }
+/**
+ * Where a bought license stands, said once (2026-12-24): its group in the list, the word and the colour of its tag, and the
+ * service's own sentence where that says more than the word, for the line under its row. A status this page does not know is
+ * never shown as active, and an ending whose day has come is with the past licenses, whatever its row still says.
+ */
+export function licenseStanding(l) {
+  const s = String(l?.status || ''), full = statusOf(l || {}), over = l?.endedFor === 'closed' || Date.parse(l?.cancelAt || '') <= Date.now();
+  // the tag has said its word: a sentence that opens with the same word ("Active.", "Being set up. This usually ...") goes on after it
+  const say = (state, word, tone, why = full) => ({ state, word, tone, why: why.toLowerCase().startsWith(`${word}.`) ? why.slice(word.length + 1).trim() : why });
+  if (s === 'ACTIVE') {
+    // the test lane's note is the page's own banner while it stands there
+    const on = say('active', 'active', 'is-verified'), banner = lc.view?.lane?.test ? sentence(lc.view.lane.note) : '';
+    return on.why === banner ? { ...on, why: '' } : on;
+  }
+  if (s === 'ENDING') {
+    const word = l.endedFor === 'unpaid' ? 'payment failed' : l.endedFor === 'provider' ? 'cancelled at Microsoft' : over ? 'ended' : 'ending';
+    return say(over ? 'past' : 'ending', word, ['unpaid', 'provider', 'closed'].includes(l.endedFor) ? 'is-bad' : over ? 'is-quiet' : 'is-pending');
+  }
+  if (s === 'CANCELED') return say('past', 'ended', 'is-quiet');
+  if (s === 'FAILED') return say('past', 'not completed', 'is-bad');
+  if (l?.delayed) return say('setup', 'delayed', 'is-bad');
+  return say('setup', { CHARGING: 'charging', PAID: 'ordering', ORDERED: 'being set up' }[s] || s.toLowerCase() || 'not known', 'is-pending');
+}
 
 /** The people on the team who can hold a bought license: a seat, active, not holding this one. */
 function takersFor(l) {
@@ -159,21 +177,52 @@ function takersFor(l) {
   return (lc.view.seats || []).filter(s => s.status === 'ACTIVE' && !held.has(String(s.userId)));
 }
 
-function holdersCell(l, p, e) {
-  const hs = l.holders || [];
-  const list = hs.map(h => `<span class="lic-holder"><span class="ev-code">${e(h.email || h.userId)}</span>${p.canAssign && CHANGEABLE.concat('ENDING').includes(l.status) ? reqIcon(`unhold:${l.id}:${h.userId}`, { lic: 'holder-take' }, 'userMinus', `Take ${licName(l.productName)} back from ${h.email || 'this person'}`, 'Taking it back…', `data-line="${e(l.id)}" data-user="${e(h.userId)}"`, 'is-risky') : ''}</span>`).join('');
-  const free = Number(l.free || 0);
-  const takers = takersFor(l);
-  const give = p.canAssign && CHANGEABLE.includes(l.status) && free > 0 && takers.length ? `
-    <span class="lic-give">
-      <select class="acct-input" id="licGive-${e(l.id)}" data-keep aria-label="Give a license seat of ${e(licName(l.productName))} to">
+// a license held by more people than this names the first ones and opens the rest on a press
+const HOLDERS_SHOWN = 8;
+/** The people who can be given one of its free license seats now, by someone who gives licenses out. */
+function canGive(l, p) { return p.canAssign && CHANGEABLE.includes(l.status) && Number(l.free || 0) > 0 ? takersFor(l) : []; }
+/** Who has a license, each with Take back for a person who may; and the free license seats, with Give. */
+function peopleHtml(l, p, e) {
+  const hs = l.holders || [], may = p.canAssign && [...CHANGEABLE, 'ENDING'].includes(l.status);
+  const all = !!lc.allHolders[l.id], shown = all ? hs : hs.slice(0, HOLDERS_SHOWN);
+  const people = shown.map(h => `<span class="lic-holder"><span>${e(h.email || h.userId)}</span>${may ? reqIcon(`unhold:${l.id}:${h.userId}`, { lic: 'holder-take' }, 'userMinus', `Take ${licName(l.productName)} back from ${h.email || 'this person'}`, 'Taking it back…', `data-line="${e(l.id)}" data-user="${e(h.userId)}"`, 'is-risky') : ''}</span>`).join('');
+  const more = hs.length > HOLDERS_SHOWN ? leadBtn({ lic: 'holders-all' }, 'users', all ? 'Show fewer' : `Show all ${hs.length} people`, `data-line="${e(l.id)}" aria-expanded="${all}"`) : '';
+  const takers = canGive(l, p);
+  const give = takers.length ? `
+    <span class="act-row lic-give">
+      <select class="acct-input" id="licGive-${e(l.id)}" data-keep aria-label="Give a license seat of ${e(licName(l.productName))} to" ${lc.busy ? 'disabled' : ''}>
+        <option value="">Choose a person</option>
         ${takers.map(s => `<option value="${e(s.userId)}" ${kept(`licGive-${l.id}`, '') === s.userId ? 'selected' : ''}>${e(s.email)}</option>`).join('')}
       </select>
-      ${reqIcon(`hold:${l.id}`, { lic: 'holder-give' }, 'userPlus', 'Give this license seat to the person chosen', 'Giving it…', `data-line="${e(l.id)}"`, 'btn-primary')}
+      ${reqLead(`hold:${l.id}`, { lic: 'holder-give' }, 'userPlus', 'Give', 'Giving it…', `data-line="${e(l.id)}" data-tip="Give a license seat to the person chosen"`)}
     </span>` : '';
-  const freeWord = CHANGEABLE.includes(l.status) ? `<span class="adm-muted">${e(free ? `${countWord(free, 'license seat', 'license seats')} not given yet` : 'every license seat is given')}</span>` : '';
-  // nothing held and nothing to give (an ending or a past license): the cell stays empty, and on a phone its label goes
-  return list || freeWord || give ? `<div class="lic-holders">${list}${freeWord}${give}</div>` : '';
+  return `<div class="lic-line is-asking"><span class="lic-line-h">Given to</span><div class="lic-line-in">${people || '<span class="adm-muted">nobody yet</span>'}${more}${give}</div></div>`;
+}
+
+/** The license seats, changed or asked for where the row stands; the exact charge a first press read is said beside it. */
+function seatsHtml(l, p, e) {
+  if (!CHANGEABLE.includes(l.status) || !(p.canBuy || p.canRequest)) return '';
+  const id = `licQty-${l.id}`, name = licName(l.productName), line = `data-line="${e(l.id)}"`;
+  const go = p.canBuy
+    ? reqLead(`seats:${l.id}`, { lic: 'seats' }, 'check', 'Change', 'Saving the license seats…', line)
+    : reqLead(`askseats:${l.id}`, { lic: 'ask-seats' }, 'send', 'Ask the owner', 'Sending…', line);
+  return `<div class="lic-line is-asking"><label class="lic-line-h" for="${e(id)}">License seats</label><div class="lic-line-in"><input class="acct-input lic-qty" type="number" min="1" max="500" inputmode="numeric" id="${e(id)}" data-keep value="${e(String(kept(id, l.quantity)))}" aria-label="${e(p.canBuy ? `License seats of ${name}` : `License seats to ask for on ${name}`)}" ${lc.busy ? 'disabled' : ''}><span class="act-row">${go}</span></div></div><p class="lic-charge">${seatsSay(l, p)}</p>`;
+}
+/** The sentence under that box (money plan item 2): the exact charge once it was read for the number in the box, said before the second press. */
+function seatsSay(l, p) {
+  if (!p.canBuy) return 'The owner is asked, and you are emailed the answer.';
+  const sq = lc.seatQuote[l.id];
+  // the question on the button lapses after a few seconds and this stays: it never reads as a charge that was made
+  return sq?.q?.kind === 'seats' && Number(kept(`licQty-${l.id}`, l.quantity)) === Number(sq.qty) ? seatChargeWords(sq.q, l.billingTerm, { lead: 'Charged now when you confirm' })
+    : 'More are charged now, for the rest of the period. Fewer start on Microsoft\'s renewal date and are billed until then.';
+}
+/** Another number typed in that box: the question about the old number goes, and the sentence is about the one in the box. */
+export function seatsTyped(e) {
+  const box = e.target, l = box?.id?.startsWith?.('licQty-') ? lineOf(box.id.slice('licQty-'.length)) : null;
+  const says = l && box.closest('.lic-line')?.parentElement?.querySelector('.lic-charge');
+  if (!says) return;
+  disarm();
+  says.innerHTML = seatsSay(l, perms());
 }
 
 /**
@@ -204,80 +253,76 @@ function currentEnd(iso, months) {
 }
 
 /**
- * Licensing L5b and money plan item 3 (2026-09-24): the End button's tip names the date an ending pressed now takes
- * (the server's endsIfEndedAt, the same arithmetic the ending uses): a commitment longer than the billing period runs,
- * and is billed, to its end, whatever the distributor says of ending early; otherwise the end of what was paid for.
+ * Licensing L5b and money plan item 3 (2026-09-24): when an ending pressed now takes effect (the server's endsIfEndedAt,
+ * the same arithmetic the ending uses): a commitment longer than the billing period runs, and is billed, to its end,
+ * whatever the distributor says of ending early; otherwise the end of what was paid for. Said by the End button's tip and
+ * by the question it asks.
  */
-function endTip(l) {
+function endWhen(l) {
   const on = dayWord(l.endsIfEndedAt);
   const committed = Number(l.commitmentMonths || 0) > ({ Monthly: 1, Annual: 12, '2-Year': 24, '3-Year': 36 }[l.billingTerm] || 1);
-  if (!on) return 'End it at the end of what was paid for, or of its commitment when it has one. It is billed and usable until then; nothing is refunded.';
-  if (committed) return `End it on ${on}, the end of its commitment; it is billed and usable until then. Nothing is refunded.`;
-  return `End it on ${on}, the end of what was paid for; it is billed and usable until then. Nothing is refunded.`;
+  if (!on) return 'at the end of what was paid for, or of its commitment when it has one';
+  return `on ${on}, the end of ${committed ? 'its commitment' : 'what was paid for'}`;
 }
 
-function rowHtml(l, p, e) {
-  const name = licName(l.productName);
-  const pw = pendingWords(l);
-  const pending = pw ? `<span class="lic-state is-pending">${e(pw.state)}</span><span class="lic-hint-inline">${e(pw.hint)}</span>` : '';
-  const commitEnd = Number(l.commitmentMonths || 0) > 1 ? currentEnd(l.commitmentEndsAt, Number(l.commitmentMonths)) : '';
-  const commit = commitEnd ? `<span class="lic-hint-inline">The commitment runs to ${e(dayWord(commitEnd))}</span>` : '';
-  // decision 37(11): a new Microsoft list price waiting for this license's renewal, in the server's words
-  const newPrice = l.priceText ? `<span class="lic-hint-inline lic-price-next">${e(l.priceText)}</span>` : '';
-  const price = `${e(cents(l.listCents))} a license seat <span class="adm-muted">${e(TERM_NAMES[l.billingTerm] || '')}</span><span class="lic-hint-inline">${e(l.termWord || '')}</span>${commit}${newPrice}`;
-  // money plan item 2: the exact charge read for more license seats on this row, said under it before the second press
-  const sq = lc.seatQuote[l.id];
-  const seatNote = sq && sq.q?.kind === 'seats' && Number(kept(`licQty-${l.id}`, l.quantity)) === Number(sq.qty) ? `<span class="lic-hint-inline lic-charge">${seatChargeWords(sq.q, l.billingTerm)}</span>` : '';
-  const status = `<span class="lic-state ${stateClass(l)}">${e(statusOf(l))}</span>${seatNote}${lineRequestHtml(l.id)}`;
-  let acts = '';
-  const qty = (label) => `<input class="acct-input lic-qty" type="number" min="1" max="500" inputmode="numeric" id="licQty-${e(l.id)}" data-keep value="${e(String(kept(`licQty-${l.id}`, l.quantity)))}" aria-label="${e(label)}" ${lc.busy ? 'disabled' : ''}>`;
-  if (p.canBuy && CHANGEABLE.includes(l.status)) {
-    acts = `
-      <span class="lic-acts">
-        ${qty(`License seats of ${name}`)}
-        ${reqIcon(`seats:${l.id}`, { lic: 'seats' }, 'check', 'Set the license seats: more are charged now; fewer from the renewal date, billed until then', 'Saving the license seats…', `data-line="${e(l.id)}"`, 'btn-primary')}
-        ${reqIcon(`end:${l.id}`, { lic: 'end' }, 'calendarX', endTip(l), 'Ending…', `data-line="${e(l.id)}"`, 'is-risky')}
-      </span>`;
-  } else if (p.canBuy && l.status === 'ENDING' && l.canKeep) {
-    acts = `<span class="lic-acts">${reqLead(`keep:${l.id}`, { lic: 'keep' }, 'undo', 'Keep it', 'Keeping…', `data-line="${e(l.id)}" data-tip="Take the ending back; it is billed and renews as before"`)}</span>`;
-  } else if (p.canRequest && CHANGEABLE.includes(l.status)) {
-    acts = `
-      <span class="lic-acts">
-        ${qty(`License seats to ask for on ${name}`)}
-        ${reqIcon(`askseats:${l.id}`, { lic: 'ask-seats' }, 'send', 'Ask the owner for this many license seats', 'Sending…', `data-line="${e(l.id)}"`, 'btn-primary')}
-        ${reqIcon(`askend:${l.id}`, { lic: 'ask-end' }, 'calendarX', 'Ask the owner to end it', 'Sending…', `data-line="${e(l.id)}"`)}
-      </span>`;
-  }
-  return `
-    <tr>
-      <td data-th="License"><span class="lic-name">${e(name)}</span>${l.sku ? `<br><span class="ev-code lic-sku">${e(l.sku)}</span>` : ''}</td>
-      <td class="lic-seats-cell" data-th="License seats"><span class="lic-count">${e(String(l.quantity))}</span>${pending}</td>
-      <td data-th="Price">${price}</td>
-      <td data-th="Status">${status}</td>
-      <td data-th="Given to">${holdersCell(l, p, e)}</td>
-      <td class="lic-acts-cell ev-actions-cell" data-th="">${acts}</td>
-    </tr>`;
+/** The price of one license seat; under it how it is billed, and how long its commitment runs. */
+function priceHtml(l, e) {
+  const until = Number(l.commitmentMonths || 0) > 1 ? currentEnd(l.commitmentEndsAt, Number(l.commitmentMonths)) : '';
+  const how = [l.termWord, until ? `commitment to ${dayWord(until)}` : ''].filter(Boolean).join(' · ');
+  return `${e(cents(l.listCents))} <span class="adm-muted">a license seat ${e(TERM_NAMES[l.billingTerm] || '')}</span>${how ? `<span class="ev-label-sub">${e(how)}</span>` : ''}`;
+}
+/**
+ * A license's icons: who has it (for everyone, once somebody does), its license seats, and End. Each opens under the row, one
+ * at a time, and the same press closes it: a list of forty licenses stays a list. Nothing for a license nobody can act on.
+ */
+function licenseActions(l, p, e) {
+  const change = CHANGEABLE.includes(l.status) && (p.canBuy || p.canRequest), name = licName(l.productName);
+  const open = (what, icon, label, cls = '') => openerIcon(what, l.id, reqIcon(`open-${what}:${l.id}`, { lic: `open-${what}` }, icon, label, '', `data-line="${e(l.id)}"`, cls));
+  const people = stillOn(l) && ((l.holders || []).length || canGive(l, p).length);
+  return `${people ? open('people', 'users', canGive(l, p).length ? `Give ${name} to a person, or see who has it` : `Who has ${name}`) : ''}${change ? open('seats', 'edit', p.canBuy ? 'Change its license seats' : 'Ask the owner for more or fewer license seats') : ''}${change && p.canBuy ? open('end', 'calendarX', `End it ${endWhen(l)}`, 'is-risky') : ''}${change && !p.canBuy ? reqIcon(`askend:${l.id}`, { lic: 'ask-end' }, 'calendarX', 'Ask the owner to end it', 'Sending…', `data-line="${e(l.id)}"`) : ''}`;
+}
+function stillOn(l) { return licenseStanding(l).state !== 'past'; }
+/** What stands under a license: where it stands in a sentence, what its renewal brings, what was asked; then what its icon opened, and what the last press did. */
+function underLicense(l, p, e) {
+  const pw = pendingWords(l), line = `data-line="${e(l.id)}"`, says = (html) => (html ? `<div class="ev-conn-needs">${html}</div>` : '');
+  const keep = p.canBuy && l.status === 'ENDING' && l.canKeep ? `<span class="act-row">${reqLead(`keep:${l.id}`, { lic: 'keep' }, 'undo', 'Keep it', 'Keeping…', `${line} data-tip="Take the ending back; it is billed and renews as before"`)}</span>` : '';
+  const asking = p.canBuy && CHANGEABLE.includes(l.status) && askedUnder('end', l.id);
+  return [
+    { kind: 'says', html: `${says(e(licenseStanding(l).why))}${keep}` },
+    // decision 37(11): a new Microsoft list price waiting for this license's renewal, in the server's words
+    { kind: 'renewal', html: `${pw ? says(`<strong>${e(pw.state)}.</strong> ${e(pw.hint)}`) : ''}${says(e(l.priceText || ''))}` },
+    { kind: 'request', html: says(lineRequestHtml(l.id)) },
+    { kind: 'seats', html: askedUnder('seats', l.id) ? seatsHtml(l, p, e) : '' },
+    { kind: 'people', html: askedUnder('people', l.id) && stillOn(l) ? peopleHtml(l, p, e) : '' },
+    { kind: 'end', html: asking ? `<div class="ev-conn-needs">End <strong>${e(licName(l.productName))}</strong> ${e(endWhen(l))}? It is billed and usable until then; nothing is refunded.</div><span class="act-row is-asking">${reqLead(`end:${l.id}`, { lic: 'end' }, 'calendarX', 'End it', 'Ending…', line, 'is-danger')}${reqLead('asking-no', { lic: 'asking-no' }, 'x', 'Keep it', '')}</span>` : '' },
+    // what the last press on this license did stands under it, never at the top of a long list
+    { kind: 'note', html: saidUnder('licenses', l.id) }
+  ];
+}
+
+/** The included mailbox is not a bought license: it is on the Mailboxes card. */
+function boughtLicenses() { return (lc.view?.licenses || []).filter(l => !l.included); }
+function licensesRowsHtml() {
+  const e = st.D.escapeHtml, p = perms(), stateOf = l => licenseStanding(l).state;
+  return licensesListHtml({ rows: boughtLicenses(), stateOf, h: {
+    name: l => licName(l.productName),
+    status: l => { const s = licenseStanding(l); return `<span class="acct-tag ${s.tone}">${e(s.word)}</span>`; },
+    price: l => priceHtml(l, e), actions: l => licenseActions(l, p, e), under: l => underLicense(l, p, e)
+  } });
 }
 
 export function licensesHtml() {
-  const e = st.D.escapeHtml, v = lc.view, p = perms();
+  const e = st.D.escapeHtml, v = lc.view;
   if (!showsLicensing() || !v.account) return '';
-  // the included mailbox is not a bought license: it is on the Mailboxes card
-  const bought = (v.licenses || []).filter(l => !l.included);
-  const rows = bought.filter(l => l.status !== 'CANCELED' && l.status !== 'FAILED');
-  const past = bought.filter(l => l.status === 'CANCELED' || l.status === 'FAILED');
-  const seats = rows.reduce((n, l) => n + (Number(l.quantity) || 0), 0);
-  const summary = rows.length ? `${countWord(seats, 'license seat', 'license seats')} across ${countWord(rows.length, 'license', 'licenses')}` : 'none yet';
-  const head = '<thead><tr><th>License</th><th>License seats</th><th>Price</th><th>Status</th><th>Given to</th><th class="ev-actions-head"><span class="sr-only">Actions</span></th></tr></thead>';
-  const table = !rows.length ? `<p class="acct-empty">No licenses bought yet.${canAdd() ? ' Add one from the Licenses list below.' : ''}</p>` : `
-      <div class="adm-table-scroll ev-label-scroll">
-        <table class="adm-table adm-table--wrap ev-table lic-table">${head}<tbody>${rows.map(l => rowHtml(l, p, e)).join('')}</tbody></table>
-      </div>`;
-  const history = past.length ? `<details class="lic-past"><summary>${e(countWord(past.length, 'past license', 'past licenses'))}</summary><div class="adm-table-scroll ev-label-scroll"><table class="adm-table adm-table--wrap ev-table lic-table">${head}<tbody>${past.map(l => rowHtml(l, p, e)).join('')}</tbody></table></div></details>` : '';
+  const bought = boughtLicenses(), stateOf = l => licenseStanding(l).state, now = bought.filter(l => stateOf(l) !== 'past');
+  const seats = now.reduce((n, l) => n + (Number(l.quantity) || 0), 0);
+  const summary = now.length ? `${countWord(seats, 'license seat', 'license seats')} across ${countWord(now.length, 'license', 'licenses')}` : 'none yet';
+  const list = bought.length ? listHost(LICENSES_LIST, licensesRowsHtml) : `<p class="acct-empty">No licenses bought yet.${canAdd() ? ' Add one from the Licenses list below.' : ''}</p>`;
+  const said = saidOnTop('licenses', licensesShown(bought, stateOf).map(l => l.id));
   return cardHtml({
     key: 'licenses', icon: 'layers', title: 'Your licenses', summary: e(summary),
     explain: explainLink('licensing', 'How a license is billed'),
-    body: `${noteHtml('licenses')}${errHtml('licenses')}${table}${history}<p class="acct-card-note ev-note">More license seats are charged now, for the rest of the current period, and apply now. Fewer license seats take effect on Microsoft's renewal date for the license, shown on it; you pay for them until then. An ending takes effect at the end of what was paid for, or at the end of its commitment when it has one; it is billed and usable until then. Each license renews on the day it was bought. ${lc.view?.salesTax === false ? '' : 'Sales tax is added to every charge. '}Nothing is refunded.</p>`
+    body: `${said}${list}<p class="acct-card-note ev-note">More license seats are charged now, for the rest of the current period, and apply now. Fewer license seats take effect on Microsoft's renewal date for the license, shown on it; you pay for them until then. An ending takes effect at the end of what was paid for, or at the end of its commitment when it has one; it is billed and usable until then. Each license renews on the day it was bought. ${lc.view?.salesTax === false ? '' : 'Sales tax is added to every charge. '}Nothing is refunded.</p>`
   });
 }
 
@@ -481,6 +526,7 @@ async function confirmAdd() {
     const l = d.license || {};
     const n = licName(l.productName || prod.name);
     const paid = ` Your card was charged ${cents(q.totalCents)}.`;
+    saidAtRow('licenses', '');   // a license just bought is said at the top of the card
     setNote('licenses', d.note ? sentence(d.note)
       : l.status === 'ACTIVE' ? `${n} is active: ${countWord(l.quantity, 'license seat', 'license seats')}.${paid}${l.validatedOnly ? ' Test lane: nothing is ordered at Microsoft.' : ''}`
       : `${n} is ordered: ${countWord(l.quantity, 'license seat', 'license seats')}.${paid} This list shows it active once Microsoft has it.`);
@@ -538,7 +584,7 @@ async function putSeats(l, qty, q) {
   await send(`seats:${id}`, 'Saving the license seats…', async () => {
     const d = await call(`${LIC_URL}/licenses/${encodeURIComponent(id)}`, 'PUT', { quantity: qty, ...(q ? { expectedTotalCents: q.totalCents, prorationDate: q.prorationDate } : {}) });
     const r = d.license || {};
-    forget(`licQty-${id}`); delete lc.seatQuote[id];
+    forget(`licQty-${id}`); delete lc.seatQuote[id]; lc.asking = null;
     const pw = pendingWords(r);
     setNote('licenses', pw
       ? `${n}: ${pw.state}. ${pw.hint}`
@@ -554,12 +600,10 @@ async function putSeats(l, qty, q) {
 async function endLicense(btn) {
   const id = btn.dataset.line || '', l = lineOf(id);
   if (!l || lc.busy) return;
-  // L5b: the question names the day it ends, the same day the tip gives
-  const on = dayWord(l.endsIfEndedAt);
-  if (!armed(btn, on ? `End it on ${on}?` : 'End it?')) return;
   const n = licName(l.productName);
   await send(`end:${id}`, 'Ending…', async () => {
     const d = await call(`${LIC_URL}/licenses/${encodeURIComponent(id)}`, 'DELETE');
+    lc.asking = null;
     setNote('licenses', `${n} ends on ${dayWord(d.license?.cancelAt) || 'its renewal date'}. It is billed and usable until then; nothing is refunded.`);
     await forgetMarks();
     await st.load();
@@ -587,7 +631,7 @@ async function askSeats(btn) {
   if (!Number.isFinite(qty) || qty < 1 || qty > 500) { lc.err.licenses = 'License seats are a whole number from 1 to 500.'; st.paint(); return; }
   if (qty === cur) { lc.err.licenses = `${licName(l.productName)} has ${countWord(cur, 'license seat', 'license seats')} now. Change the number, then ask.`; st.paint(); return; }
   const ok = await ask(`askseats:${id}`, 'Sending…', 'license.seats', { lineId: id, quantity: qty }, 'licenses', 'licenses', `Change ${licName(l.productName)} to ${countWord(qty, 'license seat', 'license seats')}`);
-  if (ok) { forget(`licQty-${id}`); st.paint(); }
+  if (ok) { forget(`licQty-${id}`); lc.asking = null; st.paint(); }
 }
 async function askEnd(btn) {
   const id = btn.dataset.line || '', l = lineOf(id);
@@ -621,15 +665,20 @@ async function takeHolder(btn) {
   }, { errKey: 'licenses', fallback: 'The license could not be taken back.' });
 }
 
+// a press on a license: what it did, or why it was refused, is said under that license's row
+const ON_A_LICENSE = ['open-seats', 'open-people', 'open-end', 'seats', 'end', 'keep', 'ask-seats', 'ask-end', 'holder-give', 'holder-take'];
 /** Handles a data-lic-action this module owns; false when it is not one of them. */
 export function orderAction(a, btn) {
+  if (ON_A_LICENSE.includes(a) && !lc.busy) saidAtRow('licenses', btn.dataset.line || '');
   if (a === 'mca-accept') { acceptAgreement(); return true; }
   if (a === 'mca-name') { saveMcaName(); return true; }
   if (a === 'add-open') { openAdd(btn); return true; }
   if (a === 'add-cancel') { lc.add = null; lc.err.add = ''; st.paint(); return true; }
   if (a === 'add-confirm') { confirmAdd(); return true; }
   if (a === 'seats') { setSeats(btn); return true; }
+  if (a.startsWith('open-')) { openUnderRow(a.slice(5), btn.dataset.line || '', btn); return true; }
   if (a === 'end') { endLicense(btn); return true; }
+  if (a === 'holders-all') { const id = btn.dataset.line || ''; lc.allHolders[id] = !lc.allHolders[id]; st.paint(); return true; }
   if (a === 'keep') { keepLicense(btn); return true; }
   if (a === 'ask-seats') { askSeats(btn); return true; }
   if (a === 'ask-end') { askEnd(btn); return true; }
@@ -637,6 +686,17 @@ export function orderAction(a, btn) {
   if (a === 'holder-take') { takeHolder(btn); return true; }
   return false;
 }
+/**
+ * Enter in a license's number box presses the button beside it once: it works out the charge, or asks the owner. It never
+ * confirms a charge (that press is made on the button that says the amount), and a key held down counts once.
+ */
+export function seatsEnter(e) {
+  if (e.key !== 'Enter' || !/^licQty-/.test(e.target?.id || '')) return;
+  e.preventDefault();
+  const btn = e.target.closest('.lic-line-in')?.querySelector('[data-lic-action]');
+  if (btn && !e.repeat && btn.dataset.armed !== '1') btn.click();
+}
+
 /**
  * The add box's plan or license-seat count changed (each key typed, a plan picked): the charge sentence and the
  * button's word follow in place, never through a repaint, so the button always says what a press charges and the

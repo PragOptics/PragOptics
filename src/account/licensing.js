@@ -32,9 +32,11 @@
 
 import { tierName, tierBadge } from '../components/tierCopy.js';
 import { explainLink } from '../components/explainer.js';
-import { ico, leadBtn, armed, initCards } from './cards.js';
-import { LIC_URL, lc, st, url, cardHtml, countWord, cap, dayWord, sentence, perms, isOperator, me, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, keepInput, withLink, cardLink, showsLicensing, stepWord, stepGate, tenantNamed, heroHtml } from './licensingShared.js';
-import { agreementHtml, licensesHtml, orderAction, orderChange } from './licensingOrders.js';
+import { ico, leadBtn, initCards } from './cards.js';
+import { listHost, keepSideways, keepKeyboard } from './listControls.js';
+import { MAILBOXES_LIST, mailboxesListHtml, mailboxesShown, mailboxGroups } from './customerLists.js';
+import { LIC_URL, lc, st, url, cardHtml, countWord, cap, dayWord, sentence, perms, isOperator, me, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, keepInput, withLink, cardLink, showsLicensing, stepWord, stepGate, tenantNamed, heroHtml, openUnderRow, closeUnderRow, openerIcon, askedUnder, saidAtRow, saidUnder, saidOnTop, showAnswers } from './licensingShared.js';
+import { agreementHtml, licensesHtml, orderAction, orderChange, seatsEnter, seatsTyped } from './licensingOrders.js';
 import { catalogHtml, catalogAction, catalogInput } from './licensingCatalog.js';
 import { billingHtml, billingAction } from './licensingBilling.js';
 import { pax8Html, pax8Action } from './licensingPax8.js';
@@ -62,7 +64,7 @@ function watchSetup(waiting) {
 
 export async function renderLicensing(main, deps) {
   st.D = deps; st.paint = paint; st.load = load;
-  Object.assign(lc, { view: null, reqs: null, canDecide: false, busy: '', busyWord: '', draft: {}, err: {}, links: {}, notes: {}, add: null, needPhone: false, tnMode: '', tnEdit: false, bizEdit: false, acctConfirm: '', declining: '', bill: null, p8: null, loadMsg: '', seatQuote: {}, reqQuote: {}, wizMode: '' });
+  Object.assign(lc, { view: null, reqs: null, canDecide: false, busy: '', busyWord: '', draft: {}, err: {}, links: {}, notes: {}, add: null, needPhone: false, tnMode: '', tnEdit: false, bizEdit: false, acctConfirm: '', declining: '', bill: null, p8: null, loadMsg: '', seatQuote: {}, reqQuote: {}, wizMode: '', asking: null, saidAt: {}, saidShown: {}, allHolders: {} });
   clearTimeout(setup.timer); Object.assign(setup, { since: 0, timer: 0, slow: false, stage: '' });
   resetTenant();
   resetExchange();
@@ -116,9 +118,14 @@ async function load() {
   paint();
 }
 
+/** Draws the tab again from what was read: each table where it was scrolled sideways, the keyboard where it was, and what the last press did in view. */
 function paint() {
   const host = document.getElementById('licBody');
   if (!host) return;
+  keepSideways(host, () => keepKeyboard(host, () => draw(host)));
+  showAnswers(host);
+}
+function draw(host) {
   if (!lc.view) { host.innerHTML = lc.loadMsg ? `<p class="acct-empty">${st.D.escapeHtml(lc.loadMsg)}</p>` : '<p class="acct-loading">Loading…</p>'; return; }
   // THE GUIDED WIZARD (2026-10-03): the six steps show as three things the customer does. Phase 1 is one card and one
   // button (licensingWizard.js) up to the first mail order; then the sign-in and connect cards (the one human step);
@@ -395,8 +402,10 @@ function mailStateHtml(v, p) {
   const e = st.D.escapeHtml, m = v.mail || { state: 'off', text: '' };
   const CLS = { ordering: 'is-pending', delayed: 'is-bad', on: 'is-verified', ending: 'is-pending' };
   if (CLS[m.state]) {
-    // "On." alone says little: mail is on, and the test lane's line stays when the server adds it
-    const text = m.state === 'on' ? `Mail is on.${String(m.text || '').replace(/^On\.?\s*/, ' ').replace(/^\s+$/, '')}` : sentence(m.text);
+    // "On." alone is what the tag above says already; what the server adds to it (the test lane's line) stays
+    const more = String(m.text || '').replace(/^On\.?\s*/, '').trim();
+    if (m.state === 'on' && !more) return '';
+    const text = m.state === 'on' ? `Mail is on. ${more}` : sentence(m.text);
     return `<div class="lic-mail-on"><span class="lic-state ${CLS[m.state]}">${e(text.trim())}</span></div>`;
   }
   // off: never turned on, refused (its reason), or cancelled (decision 10: "Your mail order was cancelled: ...")
@@ -424,57 +433,71 @@ function mailStateHtml(v, p) {
 }
 
 /**
- * One team seat's mailbox in Part 1's words (decision 11): waiting for the tenant at most; the address once it exists.
- * Licensing L1 (2026-09-24): a bought license stands in for the included mailbox only when it has one of its own
- * (Exchange Online Plan 1, say, by Microsoft's skuId: the server's `mailbox: "yes"`); Copilot or Visio sit beside
- * whatever the included mailbox shows, and a license not known yet is not treated as a mailbox.
+ * Where one team seat's mailbox stands, said once (2026-12-24): its group in the list, the word and the colour of its tag,
+ * and the words beside it; the card's count comes from the same answer. Licensing L1 (2026-09-24): a bought license stands in
+ * for the included mailbox only when it has one of its own (Exchange Online Plan 1, say, by Microsoft's skuId: the server's
+ * `mailbox: "yes"`); Copilot or Visio sit beside whatever the included mailbox shows, and a license not known yet is not
+ * treated as a mailbox. Whether Microsoft has made the mailbox of a bought license is not something the server says: its tag
+ * is quiet, and one whose license is still being set up is not ready yet.
  */
-function seatMailCell(s, p, mailOn, e) {
-  const self = !!me().userId && String(s.userId) === me().userId;
-  const bought = (s.licenses || []).map(x => `<span class="lic-tag">${e(x.productName)}</span>`).join('');
-  if (s.included && s.mailbox) {
-    const mb = s.mailbox;
-    const cls = mb.state === 'ready' ? 'is-verified' : mb.state === 'failed' ? 'is-bad' : 'is-pending';
-    const text = mb.state === 'ready' && mb.address ? `<span class="ev-code">${e(mb.address)}</span>` : e(mb.text || 'Waiting for your Microsoft tenant');
-    const take = p.canAssign && s.role !== 'owner' && (s.role !== 'admin' || p.isOwner)
-      ? reqIcon(`seat:${s.userId}`, { lic: 'seat-release' }, 'userMinus', `Take back ${s.email}'s mailbox`, 'Taking the mailbox back…', `data-user="${e(s.userId)}"`, 'is-risky') : '';
-    return `<div class="lic-seat-mail"><span class="lic-state ${cls}">${text}</span>${take}</div>${bought}`;
+export function mailboxStanding(s) {
+  const own = (s.licenses || []).find(x => x.mailbox === 'yes'), mb = s.included ? s.mailbox : null;
+  if (mb && mb.state === 'ready') return { state: 'with', word: 'ready', tone: 'is-verified', words: mb.address || mb.text || '' };
+  if (mb && mb.state === 'failed') return { state: 'waiting', word: 'not made', tone: 'is-bad', words: mb.text || 'Not made yet.' };
+  if (mb) return { state: 'waiting', word: 'waiting', tone: 'is-pending', words: mb.text || 'Waiting for your Microsoft tenant' };
+  if (own) {
+    const line = (lc.view?.licenses || []).find(l => l.id === own.lineId);
+    return line?.status === 'ORDERED' ? { state: 'waiting', word: 'waiting', tone: 'is-pending', words: `Comes with ${own.productName}, which is being set up` } : { state: 'with', word: 'with a license', tone: '', words: `Comes with ${own.productName}` };
   }
-  // a license with its own mailbox: the person's mailbox comes with it (pending until Microsoft has made it)
-  const withBox = (s.licenses || []).find(x => x.mailbox === 'yes');
-  if (withBox) return `<div class="lic-seat-mail">${bought}<span class="lic-state is-pending">${e(`Mailbox with ${withBox.productName}`)}</span></div>`;
-  const asked = pendingMailbox(s.userId);
-  if (asked) return `<span class="lic-state is-pending">${e(p.isOwner ? 'Asked for: approve it in Requests for you' : self ? 'Sent to the owner for approval' : 'Asked for, waiting for the owner')}</span>${bought}`;
-  if (mailOn && p.canAssign && s.status === 'ACTIVE') return `<div class="lic-seat-mail">${reqIcon(`seat:${s.userId}`, { lic: 'seat-give' }, 'mail', `Give ${s.email} their included mailbox; nothing is charged`, 'Giving the mailbox…', `data-user="${e(s.userId)}"`, 'btn-primary')}${bought}</div>`;
-  if (self && p.canAskForMailbox && !p.canAssign) return `<div class="lic-seat-mail">${reqLead('askmail', { lic: 'ask-mailbox' }, 'send', 'Ask for my mailbox', 'Sending…', '', 'btn-primary')}${bought}</div>`;
-  return `<div class="lic-seat-mail"><span class="adm-muted">${e(mailOn ? 'No mailbox yet' : 'No mailbox')}</span>${bought}</div>`;
+  if (pendingMailbox(s.userId)) return { state: 'without', word: 'asked for', tone: 'is-pending', words: '' };
+  return { state: 'without', word: 'none', tone: 'is-quiet', words: '' };
+}
+const isMe = s => !!me().userId && String(s.userId) === me().userId;
+/** The one icon on a team seat: give the included mailbox, or take it back (which asks under the row); '' when there is neither. */
+function seatActions(s, p, mailOn, e) {
+  const row = `data-user="${e(s.userId)}"`;
+  let act = '';
+  if (s.included && s.mailbox) {
+    if (s.role !== 'owner' && (s.role !== 'admin' || p.isOwner)) act = openerIcon('take-mailbox', String(s.userId), reqIcon(`askseat:${s.userId}`, { lic: 'seat-release' }, 'userMinus', `Take back ${s.email}'s mailbox`, 'Taking the mailbox back…', row, 'is-risky'));
+  } else if (mailOn && s.status === 'ACTIVE' && !(s.licenses || []).some(x => x.mailbox === 'yes') && !pendingMailbox(s.userId)) {
+    act = reqIcon(`seat:${s.userId}`, { lic: 'seat-give' }, 'mail', `Give ${s.email} their included mailbox; nothing is charged`, 'Giving the mailbox…', row, 'btn-primary');
+  }
+  return act;
+}
+function underSeat(s, p, e) {
+  const asking = p.canAssign && s.included && askedUnder('take-mailbox', String(s.userId)), asked = mailboxStanding(s).word === 'asked for';
+  return [
+    { kind: 'request', html: asked ? `<div class="ev-conn-needs"><p>${p.isOwner ? `<strong>${e(s.email)}</strong> asked for a mailbox. ${cardLink('licensing', 'requests', 'Answer it in Requests for you')}` : 'Asked for a mailbox. It waits for the owner\'s approval.'}</p></div>` : '' },
+    { kind: 'take', html: asking ? `<div class="ev-conn-needs">Take back <strong>${e(s.email)}</strong>'s mailbox? Microsoft keeps its mail for 30 days, then deletes it.</div><span class="act-row is-asking">${reqLead(`seat:${s.userId}`, { lic: 'seat-release-go' }, 'userMinus', 'Take it back', 'Taking the mailbox back…', `data-user="${e(s.userId)}"`, 'is-danger')}${reqLead('asking-no', { lic: 'asking-no' }, 'x', 'Leave it', '')}</span>` : '' },
+    // what the last press on this person did stands under them, never at the top of a long list
+    { kind: 'note', html: saidUnder('mailboxes', String(s.userId)) }
+  ];
+}
+/** The team seats, the person looking first so their own row leads its group. */
+function mailSeats() {
+  return [...(lc.view?.seats || [])].sort((a, b) => isMe(b) - isMe(a));
+}
+function seatsListHtml() {
+  const e = st.D.escapeHtml, p = perms(), mailOn = !!includedLive();
+  return mailboxesListHtml({ rows: mailSeats(), stateOf: s => mailboxStanding(s).state, h: {
+    person: s => e(s.email),
+    role: s => `<span class="ev-label-sub">${e([cap(s.role), isMe(s) ? 'you' : '', s.status === 'SUSPENDED' ? 'suspended' : ''].filter(Boolean).join(' · '))}</span>`,
+    status: s => { const w = mailboxStanding(s); return `<span class="acct-tag ${w.tone}">${e(w.word)}</span>`; },
+    box: s => { const w = mailboxStanding(s); return w.words ? (w.tone === 'is-verified' ? e(w.words) : `<span class="adm-muted">${e(w.words)}</span>`) : '<span class="adm-muted">—</span>'; },
+    licenses: s => (s.licenses || []).map(x => `<span class="lic-each">${e(x.productName)}</span>`).join(''),
+    actions: s => (p.canAssign ? seatActions(s, p, mailOn, e) : ''), under: s => underSeat(s, p, e)
+  } });
 }
 
-function mailboxesHtml() {
+export function mailboxesHtml() {
   const e = st.D.escapeHtml, v = lc.view, p = perms();
   // step 4 of the owner's six: the card stands before the account too, folded, its button waiting on step 1
   if (!showsLicensing()) return '';
-  // the person looking first, so their own mailbox (or Ask for my mailbox) is the first row on a phone
-  const mine = me().userId;
-  const seats = [...(v.seats || [])].sort((a, b) => (String(b.userId) === mine) - (String(a.userId) === mine));
-  const mailOn = !!includedLive();
-  const table = !seats.length ? '<p class="acct-empty">No team seats yet. Invite people on Team; each team seat can have a mailbox.</p>' : `
-      <div class="adm-table-scroll ev-label-scroll">
-        <table class="adm-table adm-table--wrap ev-table lic-table">
-          <thead><tr><th>Person</th><th>Role</th><th>Mailbox</th></tr></thead>
-          <tbody>
-            ${seats.map(s => `
-              <tr>
-                <td class="cell-ellip" data-th="Person" title="${e(s.email)}">${e(s.email)}${String(s.userId) === me().userId ? ' <span class="adm-muted">(you)</span>' : ''}${s.status === 'SUSPENDED' ? ' <span class="acct-tag is-pending">suspended</span>' : ''}</td>
-                <td class="cell-tight" data-th="Role">${e(cap(s.role))}</td>
-                <td data-th="Mailbox">${seatMailCell(s, p, mailOn, e)}</td>
-              </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>`;
+  const seats = mailSeats(), table = !seats.length ? '<p class="acct-empty">No team seats yet. Invite people on Team; each team seat can have a mailbox.</p>' : listHost(MAILBOXES_LIST, seatsListHtml);
   const state = MAIL_WORDS[v.mail?.state] || 'mail off';
-  const withBox = seats.filter(s => s.included).length;
-  const counts = `${withBox} of ${countWord(seats.length, 'team seat', 'team seats')} with a mailbox`;
+  // the count is the list's own: a seat whose mailbox is not there yet is not counted as having one
+  const [waiting, withBox] = mailboxGroups(seats, s => mailboxStanding(s).state).map(g => g.rows.length);
+  const counts = `${withBox} of ${countWord(seats.length, 'team seat', 'team seats')} with a mailbox${waiting ? `, ${waiting} not ready yet` : ''}`;
   // one count and a noun on the line; the hero's sentence carries the reason (the licensing account) when there is one
   const summary = v.account ? `${state} · ${counts}` : counts;
   // no step number: the six-step numbering is gone with the three-phase wizard (2026-10-05, Cameron: "step 4 of 6" under My
@@ -482,8 +505,10 @@ function mailboxesHtml() {
   const folded = tenantConnected() && seats.length <= 1;
   // the hero (2026-11-02): the count, the mail state as a tag, one sentence; the state's own controls and the seats under it
   const stateTag = `<span class="acct-tag ${v.mail?.state === 'on' ? 'is-verified' : v.mail?.state === 'ordering' || v.mail?.state === 'ending' ? 'is-pending' : v.mail?.state === 'delayed' ? 'is-bad' : ''}">${e(state)}</span>`;
+  // a person with no mailbox who may ask for one asks here, at the top, however long the team's list is
+  const own = seats.find(isMe), asks = own && p.canAskForMailbox && !p.canAssign && mailboxStanding(own).word === 'none';
   const hero = heroHtml({
-    title: e(counts), tags: stateTag,
+    title: e(counts), tags: stateTag, actions: asks ? reqLead('askmail', { lic: 'ask-mailbox' }, 'send', 'Ask for my mailbox', 'Sending…', '', 'btn-primary') : '',
     line: v.account ? 'Each team seat can have one mailbox, included with your plan: Exchange Online Kiosk, 2 GB, for Outlook on the web and the Outlook phone apps.' : 'Each team seat can have one mailbox, included with your plan, once your licensing account exists.'
   });
   return cardHtml({
@@ -492,7 +517,7 @@ function mailboxesHtml() {
     body: `
       ${hero}
       ${mailStateHtml(v, p)}
-      ${noteHtml('mailboxes')}${errHtml('mailboxes')}
+      ${saidOnTop('mailboxes', mailboxesShown(seats, s => mailboxStanding(s).state).map(s => String(s.userId)))}
       ${table}
       <p class="lic-hint">A mailbox ends when it is taken back, when its seat ends, or when the person becomes a viewer; Microsoft keeps its mail for 30 days after that, then deletes it. The desktop Outlook app needs a license with it.</p>`
   });
@@ -500,7 +525,7 @@ function mailboxesHtml() {
 
 async function enrollMail() {
   if (stepGate(lc.view, 3)) return;   // the button is disabled with the reason under it; nothing is sent
-  setNote('mailboxes', '');
+  saidAtRow('mailboxes', '');
   await send('enroll', 'Turning on…', async () => {
     let d;
     try { d = await call(`${LIC_URL}/enroll`); }
@@ -526,12 +551,11 @@ async function seatMail(btn, give) {
   const userId = btn.dataset.user || '';
   const s = (lc.view?.seats || []).find(x => String(x.userId) === userId);
   if (!s || lc.busy) return;
-  // taking one back asks first: the person loses the mailbox
-  if (!give && !armed(btn, 'Take it back?')) return;
-  setNote('mailboxes', '');
+  saidAtRow('mailboxes', userId);
   await send(`seat:${userId}`, give ? 'Giving the mailbox…' : 'Taking the mailbox back…', async () => {
     await call(`${LIC_URL}/mailboxes/${encodeURIComponent(userId)}`, give ? 'POST' : 'DELETE');
-    setNote('mailboxes', give ? `A mailbox is given to ${s.email}. It waits for your Microsoft tenant; nothing is charged.` : `${s.email}'s mailbox is taken back.`);
+    if (!give) lc.asking = null;
+    setNote('mailboxes', give ? `A mailbox is given to ${s.email}. Nothing is charged.` : `${s.email}'s mailbox is taken back.`);
     await st.load();
   }, {
     errKey: 'mailboxes', fallback: give ? 'The mailbox could not be given.' : 'The mailbox could not be taken back.',
@@ -560,8 +584,11 @@ export function bindLicensingActions(deps) {
     if (a === 'biz-save') return void renameBusiness();
     if (a === 'mail-enroll') return void enrollMail();
     if (a === 'seat-give') return void seatMail(btn, true);
-    if (a === 'seat-release') return void seatMail(btn, false);
-    if (a === 'ask-mailbox') return void ask('askmail', 'Sending…', 'mailbox.request', {}, 'mailboxes', 'mailboxes', 'A mailbox for you');
+    // taking one back asks first, under the row: the person loses the mailbox
+    if (a === 'seat-release') return void openUnderRow('take-mailbox', btn.dataset.user || '', btn);
+    if (a === 'seat-release-go') return void seatMail(btn, false);
+    if (a === 'asking-no') { closeUnderRow(); return; }
+    if (a === 'ask-mailbox') { saidAtRow('mailboxes', ''); return void ask('askmail', 'Sending…', 'mailbox.request', {}, 'mailboxes', 'mailboxes', 'A mailbox for you'); }
     if (requestsAction(a, btn)) return;
     if (moneyAction(a, btn)) return;
     if (catalogAction(a, btn)) return;
@@ -573,6 +600,7 @@ export function bindLicensingActions(deps) {
   });
   // what is typed in the tab is remembered as it is typed, so a repaint never wipes it
   const remember = (e) => { if (e.target?.closest?.('#licBody')) keepInput(e); };
+  document.addEventListener('keydown', seatsEnter);
   document.addEventListener('change', (e) => { remember(e); orderChange(e); catalogInput(e); });
-  document.addEventListener('input', (e) => { remember(e); if (e.target && e.target.id === 'licCatQ') catalogInput(e); if (e.target && e.target.id === 'licAddQty') orderChange(e); });
+  document.addEventListener('input', (e) => { remember(e); seatsTyped(e); if (e.target && e.target.id === 'licCatQ') catalogInput(e); if (e.target && e.target.id === 'licAddQty') orderChange(e); });
 }

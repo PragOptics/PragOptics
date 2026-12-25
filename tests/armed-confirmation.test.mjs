@@ -16,6 +16,10 @@ test('only a second press confirms and timeout restores the original action',asy
  const b=button();assert.equal(armed(b,'End this support request?'),false);assert.equal(armed(b,'End this support request?'),true);assert.equal(b.dataset.armed,undefined);
  assert.equal(armed(b,'End this support request?',{ms:10}),false);await new Promise(resolve=>setTimeout(resolve,25));assert.equal(b.dataset.armed,undefined);assert.equal(b.innerHTML,'Withdraw request');assert.equal(armed(b,'End this support request?'),false);disarm();
 });
+test('the second press confirms the question that was asked: when it would do something else by now, it asks that',()=>{
+ const b=button();assert.equal(armed(b,'Add 2? Charge $324.75'),false);assert.equal(armed(b,'Lower to 3?'),false,'another number was typed meanwhile');
+ assert.equal(b.dataset.armed,'1');assert.match(b.innerHTML,/Lower to 3\?/);assert.equal(armed(b,'Lower to 3?'),true);assert.equal(b.innerHTML,'Withdraw request');
+});
 test('an armed button shows no floating tip over the controls beside it; the tip on screen closes when it arms and when it goes back',()=>{
  globalThis.__tipsClosed=0;const b=button();b.setAttribute('data-tip','Buys the shipping label');
  assert.equal(armed(b,'Confirm: buy label'),false);

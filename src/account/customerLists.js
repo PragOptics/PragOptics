@@ -12,6 +12,8 @@ import { iconBtn, ico } from './cards.js';
 
 const dash = '<span class="adm-muted">—</span>';
 const sub = text => (text ? `<span class="ev-label-sub">${esc(text)}</span>` : '');
+/** A group with its rows' icons (icons(row) is '' where there is none to press): a group where no row has one has no actions column. */
+const withIcons = (group, icons) => ({ ...group, actions: group.rows.some(r => icons(r)) ? r => `<span class="act-row">${icons(r)}</span>` : null });
 
 /* ---------- Shop purchases: what the person bought from PragOptics ---------- */
 
@@ -154,5 +156,87 @@ export function connectionsListHtml({ rows, stateOf, filter = '', view = '', h }
     title: name, marks: h.status, actions: h.actions, under: h.under,
     rowCls: c => (stateOf(c) === 'off' ? 'ev-muted-row' : ''),
     rowAttrs: c => `data-row="${esc(c.provider)}"`   // another card's link opens this card at the account's row
+  });
+}
+
+/* ---------- Licensing: the licenses a team bought ---------- */
+
+/** The Licensing section's bought licenses, by name, for the panel's list controls. */
+export const LICENSES_LIST = 'lic-licenses';
+const LICENSE_STATES = [['setup', 'Being set up'], ['active', 'Active'], ['ending', 'Ending'], ['past', 'Past']];
+/** The licenses by where each stands (stateOf is the page's one answer, licenseStanding(l).state). */
+export function licenseGroups(rows, stateOf) {
+  const list = Array.isArray(rows) ? rows : [];
+  return LICENSE_STATES.map(([key, heading]) => ({ key, heading, rows: list.filter(l => stateOf(l) === key) }));
+}
+/** The filter the list stands on: the one chosen, else the licenses held now; with none held now, everything. */
+function licenseFilter(groups, filter = '') {
+  const past = groups.find(g => g.key === 'past').rows.length, now = groups.some(g => g.key !== 'past' && g.rows.length);
+  const asked = filter || listFilter(LICENSES_LIST, '');
+  return !past ? 'now' : ['now', 'past', 'all'].includes(asked) ? asked : now ? 'now' : 'all';
+}
+const licenseGroupsShown = (groups, chosen) => groups.filter(g => chosen === 'all' || (g.key === 'past') === (chosen === 'past'));
+/** The licenses in view under the filter as it stands: a press on one that is not in view is answered at the top of the card. */
+export function licensesShown(rows, stateOf, filter = '') {
+  const groups = licenseGroups(rows, stateOf);
+  return licenseGroupsShown(groups, licenseFilter(groups, filter)).flatMap(g => g.rows);
+}
+/**
+ * rows: the bought licenses of GET /environment/licensing, at least one. h is the page's own: name(l), and for a license its
+ * status and price (already escaped), the icons a person may press on it (none: '', and a group where no license has one has
+ * no actions column), and under (what stands under it, recordList.js). The filter is there once a license is past: before that
+ * everything is in view.
+ */
+export function licensesListHtml({ rows, stateOf, filter = '', view = '', h } = {}) {
+  const groups = licenseGroups(rows, stateOf), chosen = licenseFilter(groups, filter), count = key => licenseGroupsShown(groups, key).reduce((n, g) => n + g.rows.length, 0);
+  const shown = licenseGroupsShown(groups, chosen).filter(g => g.rows.length).map(g => withIcons(g, h.actions));
+  const given = l => (stateOf(l) === 'past' ? dash : `${(l.holders || []).length} of ${esc(String(l.quantity))}`);
+  return recordListHtml({
+    name: LICENSES_LIST, noun: 'licenses', view,
+    filters: groups.find(g => g.key === 'past').rows.length ? [['now', 'Current'], ['past', 'Past'], ['all', 'All']].map(([value, text]) => ({ value, text, count: count(value) })) : null, filter: chosen,
+    columns: [
+      { head: 'License', clip: true, tip: h.name, cell: l => `<span class="ev-label-main">${esc(h.name(l))}</span>${sub(l.sku)}`, cardLabel: 'SKU', cardCell: l => esc(l.sku) || dash },
+      { head: 'Status', card: false, cell: h.status },
+      { head: 'License seats', cls: 'ev-label-number', cell: l => esc(String(l.quantity)) },
+      { head: 'Given to', cls: 'ev-label-number', cell: given },
+      { head: 'Price', cls: 'ev-label-fill', cell: h.price }
+    ],
+    groups: shown.length ? shown : [{ key: 'none', heading: '', rows: [], empty: chosen === 'past' ? 'No past licenses.' : 'No license is held now.' }],
+    title: l => esc(h.name(l)), marks: h.status, under: h.under,
+    rowCls: l => (stateOf(l) === 'past' ? 'ev-muted-row' : '')
+  });
+}
+
+/* ---------- Licensing: the mailbox of each team seat ---------- */
+
+export const MAILBOXES_LIST = 'lic-mailboxes';
+// [state, heading]; where a team seat stands is licensing.js mailboxStanding(s).state
+const MAILBOX_STATES = [['waiting', 'Not ready yet'], ['with', 'With a mailbox'], ['without', 'No mailbox']];
+export function mailboxGroups(rows, stateOf) {
+  const list = Array.isArray(rows) ? rows : [];
+  return MAILBOX_STATES.map(([key, heading]) => ({ key, heading, rows: list.filter(s => stateOf(s) === key), empty: 'No team seat is in this state now.' }));
+}
+function mailboxFilter(filter = '') { const asked = filter || listFilter(MAILBOXES_LIST, 'all'); return MAILBOX_STATES.some(s => s[0] === asked) ? asked : 'all'; }
+/** The team seats in view under the filter as it stands: a press on one that is not in view is answered at the top of the card. */
+export function mailboxesShown(rows, stateOf, filter = '') { const chosen = mailboxFilter(filter); return (Array.isArray(rows) ? rows : []).filter(s => chosen === 'all' || stateOf(s) === chosen); }
+/**
+ * rows: the team seats of GET /environment/licensing, at least one, the person looking first. h: person(s) and its quieter
+ * line, status, box (the address, or why there is none yet) and licenses (all already escaped), the icon a person may press
+ * on it (none: '') and under. The list opens on every team seat, the ones that are not ready first.
+ */
+export function mailboxesListHtml({ rows, stateOf, filter = '', view = '', h } = {}) {
+  const list = Array.isArray(rows) ? rows : [], groups = mailboxGroups(list, stateOf), chosen = mailboxFilter(filter);
+  const held = list.some(s => (s.licenses || []).length);
+  return recordListHtml({
+    name: MAILBOXES_LIST, noun: 'team seats', view,
+    filters: [...groups.filter(g => g.rows.length || g.key === chosen).map(g => ({ value: g.key, text: g.heading, count: g.rows.length })), { value: 'all', text: 'All', count: list.length }], filter: chosen,
+    columns: [
+      { head: 'Person', clip: true, tip: s => s.email, cell: s => `<span class="ev-label-main">${h.person(s)}</span>${h.role(s)}`, cardLabel: 'Role', cardCell: h.role },
+      { head: 'Status', card: false, cell: h.status },
+      { head: 'Mailbox', cls: held ? '' : 'ev-label-fill', cell: h.box },
+      ...(held ? [{ head: 'Licenses', cls: 'ev-label-fill', cell: s => h.licenses(s) || dash }] : [])
+    ],
+    groups: (chosen === 'all' ? groups.filter(g => g.rows.length) : groups.filter(g => g.key === chosen)).map(g => withIcons(g, h.actions)),
+    title: h.person, marks: h.status, under: h.under
   });
 }

@@ -353,9 +353,11 @@ export function disarm() {
   if (c && c.hasAttribute('data-arm-cancel')) c.remove();
 }
 export function armed(btn, word, { keep = 'Keep it', ms = 6000 } = {}) {
-  if (btn.dataset.armed === '1' && armedBtn === btn) { disarm(); return true; }
+  // the second press answers the question that was asked: when it would do something else by now (another number typed, a
+  // new amount), it asks that instead
+  if (btn.dataset.armed === '1' && armedBtn === btn && btn._armWord === word) { disarm(); return true; }
   disarm();
-  armedBtn = btn; btn.dataset.armed = '1';
+  armedBtn = btn; btn._armWord = word; btn.dataset.armed = '1';
   btn._armHtml = btn.innerHTML; btn._armTip = btn.getAttribute('data-tip'); btn._armLabel = btn.getAttribute('aria-label');
   const svg = btn.querySelector('svg');
   // an icon-only button is square, so the question inside it would wrap one letter per line and hide the button (seen on the

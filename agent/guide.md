@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 834 controls in 82 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 835 controls in 82 template files.
 
 ## What an assistant never does on its own
 
@@ -428,7 +428,7 @@ Who: Members and above; viewers never see it. How it works: [docs/explain/licens
 | Close or Set the look of …'s mail | Change | Saves or sends something for the person; the page says what happened. |
 | Save the look | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: admin.microsoft.com; Back to the website's look; Change the name; Close; Close without adding; Copy …; Copy my sign-in and open Microsoft; Copy the record; Copy your address; Go to your domain step; I have kept it: hide it; Keep it as it is; Keep it waiting; Keep my look; Microsoft Customer Agreement; Not now; open the site; Preview again or Show a preview; Profile; Read again; See the plans; Show … more; the Licensing tab, Mailers.
+Controls that only show or open something: admin.microsoft.com; Back to the website's look; Change the name; Close; Close without adding; Copy …; Copy my sign-in and open Microsoft; Copy the record; Copy your address; Go to your domain step; I have kept it: hide it; Keep it as it is; Keep it waiting; Keep my look; Microsoft Customer Agreement; Not now; open the site; Preview again or Show a preview; Profile; Read again; See the plans; Show … more; Show fewer or Show all … people; the Licensing tab, Mailers.
 
 ### Live Agents (bringing a real person in, and the agents' desk)
 

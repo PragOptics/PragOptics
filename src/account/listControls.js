@@ -44,9 +44,39 @@ export function watchList(name, repaint) { painters.set(name, repaint); bind(); 
  */
 export function keepSideways(root, paint) {
   const frames = () => [...(root?.querySelectorAll?.('.adm-table-scroll') || [])];
-  const at = frames().map(f => f.scrollLeft);
+  // a table is found again by its list and its group, so one that came or went leaves the others' places right; a table with
+  // no name of its own is found by its place among those
+  const places = () => { let n = 0; return frames().map(f => { const list = f.closest?.('[data-list]')?.dataset?.list; return [list ? `${list} ${f.closest('.ev-label-group')?.getAttribute('aria-label') || ''}` : `#${n++}`, f]; }); };
+  const at = new Map(places().map(([k, f]) => [k, f.scrollLeft]));
   paint();
-  frames().forEach((f, i) => { if (at[i]) f.scrollLeft = at[i]; });
+  for (const [k, f] of places()) if (at.get(k)) f.scrollLeft = at.get(k);
+}
+const keyboardAt = new WeakMap();   // a piece of the page -> the control its keyboard goes back to, while a request has that control disabled
+const isField = el => !!el?.matches?.('input, select, textarea');
+/** A selector for the same control in the next drawing: by its id, else by the data attributes it acts by. */
+function sameControl(el) {
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  const by = [...(el.attributes || [])].filter(a => a.name.startsWith('data-') && !['data-tip', 'data-armed'].includes(a.name));
+  return by.length ? by.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : '';
+}
+/**
+ * Repaints a piece of the page and leaves the keyboard where it was: in the same field, after what is typed there, or, for a
+ * person who moves with the keys, on the same button (2026-12-24: Enter in a number box drew the tab again, and the next digit
+ * went nowhere). A control that a request has disabled gets it back at the paint that enables it, unless the person has moved on.
+ */
+export function keepKeyboard(root, paint) {
+  const at = typeof document === 'undefined' ? null : document.activeElement, inside = at && at !== root && !!root?.contains?.(at);
+  const back = inside ? (isField(at) || at.matches?.(':focus-visible') ? sameControl(at) : '') : !at || at === document.body ? keyboardAt.get(root) || '' : '';
+  const caret = inside && typeof at.selectionStart === 'number' ? [at.selectionStart, at.selectionEnd] : null;
+  paint();
+  if (root) keyboardAt.delete(root);
+  const el = back ? root.querySelector(back) : null;
+  if (!el) return;
+  if (el.disabled) { keyboardAt.set(root, back); return; }
+  el.focus({ preventScroll: true });
+  if (caret) { try { el.setSelectionRange(...caret); } catch { /* a field with no caret of its own */ } }
+  // a number box tells nobody where its caret is: after what is typed
+  else if (isField(el) && el.type === 'number') { const typed = el.value; el.value = ''; el.value = typed; }
 }
 /** Repaints a piece of the page and leaves what is typed or picked in its named fields (a quantity, an email address) as it was. */
 export function keepTyped(root, paint) {
@@ -55,10 +85,24 @@ export function keepTyped(root, paint) {
   paint();
   for (const f of fields()) if (was.has(f.id)) { if (typeof was.get(f.id) === 'boolean') f.checked = was.get(f.id); else if (f.value !== was.get(f.id)) f.value = was.get(f.id); }
 }
-/** After a press that asks again: the question and Keep it are brought into view, however narrow the table's frame is. */
+/** After a press that asks again: the question and Keep it are brought into view, however narrow the table's frame is (on the button itself, or on a line under the row). */
 export function showAsked(root) {
-  const asked = root?.querySelector?.('.is-armed');
-  try { (asked?.closest('td') || asked)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* where it is drawn is not worth a failure */ }
+  const asked = root?.querySelector?.('.is-armed, .is-asking');
+  // a line under a row is pinned in the frame already: its cell is as wide as the whole table and would drag the frame along
+  try { (asked?.closest('.ev-subrow') || asked?.closest('td') || asked)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* where it is drawn is not worth a failure */ }
+}
+
+/**
+ * What a press did is said under its row, and by then the row can stand in another group, out of sight (a mailbox just given, a
+ * license that ended): the answer is brought to the middle of the window, clear of the site's fixed header. One that is in
+ * view stays where it is.
+ */
+export function showSaid(el) {
+  if (!el?.getBoundingClientRect) return;
+  const r = el.getBoundingClientRect(), top = document.querySelector('header')?.getBoundingClientRect?.().bottom || 0;
+  if (r.top >= top && r.bottom <= window.innerHeight) return;
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  try { (el.closest?.('.ev-subrow') || el).scrollIntoView({ block: 'center', inline: 'nearest', behavior: still ? 'auto' : 'smooth' }); } catch { /* it is said where it stands */ }
 }
 
 /**

@@ -15,7 +15,7 @@
 //
 // licensing.js reads the list with the tab, paints this card and routes its clicks here.
 
-import { REQ_URL, lc, st, url, cardHtml, countWord, cents, dayWord, sentence, perms, call, send, reqLead, errHtml, noteHtml, setNote, kept, forget, showsLicensing, forgetMarks } from './licensingShared.js';
+import { REQ_URL, lc, st, url, cardHtml, countWord, cents, dayWord, sentence, perms, call, send, reqLead, errHtml, noteHtml, setNote, kept, forget, showsLicensing, forgetMarks, cardLink } from './licensingShared.js';
 import { iconBtn, armed } from './cards.js';
 import { quoteRequest, fresh, moved, amountWords, moneyCodes } from './licensingMoney.js';
 import { explainLink } from '../components/explainer.js';
@@ -248,6 +248,8 @@ export async function ask(key, word, kind, payload, errKey, noteKey, what, codes
     const d = await call(REQ_URL, 'POST', { kind, payload });
     setNote(noteKey, d?.duplicate ? `You asked for this already. It is waiting for the owner: ${sentence(d.request?.summary || what)}` : `Sent to the owner for approval: ${sentence(d?.request?.summary || what)} You are emailed the answer.`);
     await st.load();
+    // a license's own row says what waits for the owner (lineRequestHtml), so it is not said a second time under it
+    if (!d?.duplicate && payload.lineId && lineRequestHtml(payload.lineId)) setNote(noteKey, '');
   }, {
     errKey, fallback: 'The request could not be sent.',
     codes: {
@@ -269,10 +271,11 @@ export function requestsAction(a, btn) {
   return false;
 }
 
-/** What a line's waiting request says on the licenses list, for the person who asked or the owner. */
+/** What a license's waiting request says under its row, for the person who asked or the owner. */
 export function lineRequestHtml(lineId) {
   const e = st.D.escapeHtml, p = perms();
   const rs = pendingRequests().filter(r => (r.kind === 'license.seats' || r.kind === 'license.end') && String(r.payload?.lineId || '') === String(lineId));
   if (!rs.length) return '';
-  return rs.map(r => `<span class="lic-state is-pending">${e(p.isOwner ? `${r.requestedBy?.email || 'Someone'} asked: ${KIND_WORDS[r.kind].toLowerCase()}, see Requests for you` : `Sent to the owner for approval: ${KIND_WORDS[r.kind].toLowerCase()}`)}</span>`).join('');
+  const what = r => (r.kind === 'license.end' ? 'to end it' : `for ${countWord(Number(r.payload?.quantity) || 0, 'license seat', 'license seats')}`);
+  return rs.map(r => `<p>${p.isOwner ? `<strong>${e(r.requestedBy?.email || 'Someone')}</strong> asked ${e(what(r))}. ${cardLink('licensing', 'requests', 'Answer it in Requests for you')}` : `Asked ${e(what(r))}. It waits for the owner's approval, and you are emailed the answer.`}</p>`).join('');
 }

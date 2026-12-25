@@ -16,6 +16,7 @@
 
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { cardHtml as sharedCard, stateLead, stateIcon, waitingWord } from './cards.js';
+import { showAsked, showSaid } from './listControls.js';
 import { esc, countWord, money, cents, dayWord } from '../ui/words.js';
 // the platform's formatters (src/ui/words.js), handed on to the tab's modules from here as before
 export { countWord, money, cents, dayWord };
@@ -35,7 +36,10 @@ export const lc = {
   prices: {}, requires: {}, add: null, needPhone: false, tnMode: '', tnEdit: false, bizEdit: false, acctConfirm: '', declining: '', bill: null, p8: null, cat: null, loadMsg: '',
   // the money plan (2026-09-24): the offers a license has on other terms than the plan's (decision 38), and the exact
   // charge read for a license-seat change and for a waiting request (licensingMoney.js)
-  notForPlan: {}, seatQuote: {}, reqQuote: {}
+  notForPlan: {}, seatQuote: {}, reqQuote: {},
+  // the two lists (2026-12-24): what is open under a row, the row each card's last answer is said under, and the
+  // licenses whose people are all shown
+  asking: null, saidAt: {}, saidShown: {}, allHolders: {}
 };
 /** The deps the panel hands in (apiFetch, escapeHtml, showError, friendlyError, fmtDate, cachedPing) and the section's paint and load. */
 export const st = { D: null, paint: () => {}, load: async () => {} };
@@ -140,7 +144,7 @@ export function errHtml(key) {
   const m = lc.err[key];
   if (!m) return '';
   const l = lc.links[key];
-  return `<p class="acct-error" role="alert">${esc(m)}${l ? ` <a href="#account?section=${esc(l.section)}" data-acct-section="${esc(l.section)}">${esc(l.label)}</a>` : ''}</p>`;
+  return `<p data-said="${esc(key)}" class="acct-error" role="alert">${esc(m)}${l ? ` <a href="#account?section=${esc(l.section)}" data-acct-section="${esc(l.section)}">${esc(l.label)}</a>` : ''}</p>`;
 }
 /** A code's sentence that also links to the panel section that fixes it. */
 export function withLink(key, section, label, text) { return () => { lc.links[key] = { section, label }; return text; }; }
@@ -196,8 +200,49 @@ export function heroHtml({ lead = '', title = '', tags = '', line = '', actions 
   return `<div class="lic-hero ${cls}">${lead ? `<div class="lic-hero-lead">${lead}</div>` : ''}<div class="lic-hero-main"><p class="lic-hero-t">${title}${tags ? ` <span class="lic-hero-tags">${tags}</span>` : ''}</p>${line ? `<p class="lic-hero-d">${line}</p>` : ''}</div>${actions ? `<div class="lic-hero-acts">${actions}</div>` : ''}</div>`;
 }
 /** A card's note (what the last action did), painted inside the card; `bad` marks one that did not go as asked. */
-export function noteHtml(key) { const n = lc.notes[key]; return n?.text ? `<p class="acct-card-note ev-note ${n.bad ? 'is-bad' : ''}" role="status">${esc(n.text)}</p>` : ''; }
+export function noteHtml(key) { const n = lc.notes[key]; return n?.text ? `<p data-said="${esc(key)}" class="acct-card-note ev-note ${n.bad ? 'is-bad' : ''}" role="status">${esc(n.text)}</p>` : ''; }
 export function setNote(key, text, bad = false) { lc.notes[key] = text ? { text, bad } : null; }
+
+/* ---------- under a row of a list (2026-12-24) ---------- */
+
+/** A press that opens something under its row (a question, the license seats, the people): one at a time on the tab; the same press again closes it. */
+export function openUnderRow(what, id, btn) {
+  if (askedUnder(what, id)) { closeUnderRow(); return; }
+  // the pressed icon is redrawn: it is found again by its action and its row
+  const { licAction, line, user } = btn.dataset, own = `[data-lic-action="${CSS.escape(licAction)}"]${line ? `[data-line="${CSS.escape(line)}"]` : ''}${user ? `[data-user="${CSS.escape(user)}"]` : ''}`;
+  lc.asking = { what, id, own };
+  st.paint();
+  const body = document.getElementById('licBody');
+  showAsked(body);
+  // the keyboard lands in what opened: in a question on the answer that changes nothing, in a form on its field, else on the icon
+  for (const at of ['.is-asking [data-lic-action="asking-no"]', '.is-asking input, .is-asking select', own]) { const el = body?.querySelector(at); if (el) { el.focus({ preventScroll: true }); return; } }
+}
+/** What is open under a row goes away, and the keyboard is back on the icon that opened it. */
+export function closeUnderRow() {
+  const own = lc.asking?.own;
+  lc.asking = null; st.paint();
+  if (own) document.getElementById('licBody')?.querySelector(own)?.focus({ preventScroll: true });
+}
+export function askedUnder(what, id) { return lc.asking?.what === what && lc.asking.id === id; }
+/** The icon that opens it (reqIcon's markup): while it is open it reads as pressed, and has no bubble (the pointer is on it, and a bubble covers what it opened). */
+export function openerIcon(what, id, html) {
+  const on = askedUnder(what, id), out = html.replace('<button class="', `<button aria-expanded="${on}" class="${on ? 'is-on ' : ''}`);
+  return on ? out.replace(/ data-tip="[^"]*"/, '') : out;
+}
+/** The next answer on the card `key` is said under the row `id` ('' for the top of the card); what was said before goes. */
+export function saidAtRow(key, id) { lc.saidAt[key] = id; lc.saidShown[key] = false; lc.notes[key] = null; lc.err[key] = ''; lc.links[key] = null; }
+/** After a paint: a row's answer that is on the page for the first time is brought into view (listControls.js showSaid). */
+export function showAnswers(host) {
+  for (const key of Object.keys(lc.saidAt)) {
+    if (!lc.saidAt[key] || lc.saidShown[key] || !(lc.notes[key]?.text || lc.err[key])) continue;
+    lc.saidShown[key] = true;
+    showSaid(host.querySelector(`[data-said="${key}"]`));
+  }
+}
+/** What the last press on this row did, or why it was refused. */
+export function saidUnder(key, id) { return id && lc.saidAt[key] === id ? `${noteHtml(key)}${errHtml(key)}` : ''; }
+/** The same at the top of the card, for a press that was on no row, or on one that is not in view (`shown`: the ids that are). */
+export function saidOnTop(key, shown) { return shown.includes(lc.saidAt[key]) ? '' : `${noteHtml(key)}${errHtml(key)}`; }
 
 /* ---------- what was typed stays ---------- */
 

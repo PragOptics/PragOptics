@@ -213,6 +213,8 @@
 }
 .btn.btn-ico .ev-ico { width: 16px; height: 16px; }
 .btn.btn-ico:hover { color: var(--brand-600); transform: translateY(-1px); }
+/* an icon whose form or question is open under its row stays lit until it is closed */
+.btn.btn-ico.is-on { color: var(--brand-600); border-color: var(--brand-600); background: color-mix(in srgb, var(--brand-600) 12%, var(--surface-2)); }
 .btn.btn-lead { display: inline-flex; align-items: center; gap: 7px; }
 .btn.btn-lead .ev-ico, .btn.btn-lead > svg { width: 15px; height: 15px; flex: none; }
 .btn.btn-lead > span { min-width: 0; }
@@ -241,7 +243,7 @@
   border-color: color-mix(in srgb, var(--danger) 65%, transparent);
   background: color-mix(in srgb, var(--danger) 18%, transparent);
 }
-.btn.btn-ico.is-risky:hover {
+.btn.btn-ico.is-risky:hover, .btn.btn-ico.is-risky.is-on {
   color: var(--danger-text);
   border-color: color-mix(in srgb, var(--danger) 55%, transparent);
   background: color-mix(in srgb, var(--danger) 12%, transparent);

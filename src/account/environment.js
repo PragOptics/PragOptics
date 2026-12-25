@@ -36,7 +36,7 @@ import { projectsCard } from './home.js';
 import { sessionVersion } from './sessionPrivacy.js';
 import { openShipmentTracking, closeShipmentTracking, trackingWords } from './shippingTracking.js';
 import { shippingLabelsHtml, labelView, rememberLabelView, LABEL_LIST } from './shippingLabels.js';
-import { watchList, listHost, keepSideways, showAsked } from './listControls.js';
+import { watchList, listHost, keepSideways, keepKeyboard, showAsked } from './listControls.js';
 import { connectionCounts, connectionsListHtml, CONNS_LIST, keysListHtml, KEYS_LIST } from './customerLists.js';   // the API keys card's list (2026-12-07)
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
@@ -605,7 +605,7 @@ function paintKeys(fresh = false) {
  * table"). From 2026-12-21 evening it was measured after each paint and drawn as cards when it was wider than its frame
  * (PO-0161, PO-0163; fitConnections). That measuring is gone: the table keeps its columns and scrolls sideways with its
  * actions pinned in view (css/views/admin.css, "A TABLE SCROLLS SIDEWAYS"). */
-function paintConnections() { const h = document.getElementById('evConnections'); if (h) keepSideways(h, () => { h.innerHTML = connectionsHtml(); }); }
+function paintConnections() { const h = document.getElementById('evConnections'); if (h) keepSideways(h, () => keepKeyboard(h, () => { h.innerHTML = connectionsHtml(); })); }
 function paintArchive() { const h = document.getElementById('evArchive'); if (h) h.innerHTML = archiveHtml(); }
 /* THE ARCHIVE (2026-11-10, Cameron: "external archiving ... integral to the platform"; "data is data ... it should be able to
  * come into pragoptics, and out of. simple"): ONE read of GET v1/environment/archive: the settings, the last run, the GitHub

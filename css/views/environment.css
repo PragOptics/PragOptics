@@ -506,11 +506,9 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .lic-name { font-weight: 600; }
 .lic-desc { font-size: .8rem; }
 .lic-price { white-space: nowrap; }
-.lic-table td { vertical-align: top; }
-/* the add box under the catalog, the seat controls on a row, past licenses folded away (2026-09-22) */
+/* the add box under the catalog, the license-seats box on a license's own line, past requests folded away (2026-09-22) */
 .lic-add { margin: 14px 0 6px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--brand-600) 5%, transparent); }
 .lic-add .acct-card-h { margin: 0; }
-.lic-acts { display: inline-flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
 .lic-qty { width: 72px; flex: none; padding: 6px 8px; }
 .lic-past { margin-top: 12px; }
 .lic-past summary { cursor: pointer; font-size: .84rem; color: var(--muted); }
@@ -568,7 +566,6 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .lic-more { margin-top: 10px; justify-content: center; }
 .lic-enroll { display: grid; gap: 8px; margin-bottom: 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--brand-600) 35%, var(--border)); border-radius: 12px; }
 .lic-enroll .acct-card-note, .lic-enroll .acct-actions-row { margin: 0; }
-.lic-seat-mail { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 /* the operator's licensing charges: each subscription, its items, a charge with no license in red */
 .lic-bill { display: grid; gap: 10px; margin: 10px 0; }
 .lic-bill-sub { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
@@ -582,20 +579,25 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 }
 .lic-bill-item.is-orphan { background: color-mix(in srgb, #d0342c 8%, transparent); }
 
-/* the licenses held (2026-12-22): a cell is a stack of lines (the license seats and what is pending, the price and its
-   term, a state and the charge read for it), each line whole on one line; the columns take the width those lines need
-   and the frame scrolls sideways. The widths that squeezed them, and the phone rule that wrapped the buttons, are gone. */
-.lic-table .lic-state { white-space: nowrap; overflow-wrap: normal; }
-/* a mailbox and its button, a person and the Take back button, the Give list and its button: each on one line, at the
-   width its words need (the Give list could shrink to nothing: its field took what the column left, and the column
-   was squeezed) */
-.lic-table .lic-seat-mail, .lic-table .lic-holder { flex-wrap: nowrap; max-width: none; min-width: max-content; }
-/* who holds a license: the list keeps the width of its longest line (its one column could shrink to nothing, and the
-   names then ran out of the cell, over the pinned buttons and past the table's edge: seen 2026-12-22) */
-.lic-table .lic-holders { grid-template-columns: max-content; min-width: max-content; }
-.lic-table .lic-give { width: auto; max-width: none; }
-.lic-table .lic-give .acct-input { flex: 0 0 auto; width: auto; min-width: max-content; }
-.lic-table .lic-sku { overflow-wrap: normal; }
+/* the licenses held and the mailboxes (2026-12-24): the panel's one list. What a license offers to a person who may change it
+   stands on lines of its own under the row: its license seats, and the people it is given to. A line wraps inside the frame;
+   a person and their Take back stay together, and a long email wraps before it runs out. */
+.lic-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; padding: 2px 0 8px; font-size: .86em; white-space: normal; }
+.lic-line-h { flex: 0 0 6.5rem; font-weight: 600; color: var(--muted); }
+.lic-line-in { flex: 1 1 14rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.ev-label-card-under > .lic-line { font-size: inherit; }
+.lic-holder { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.lic-holder .btn, .lic-give .btn { flex: none; }
+#accountView .ev-labels .lic-line .lic-give { flex-wrap: nowrap; max-width: 100%; min-width: 0; }
+.lic-give .acct-input { flex: 0 1 auto; width: auto; min-width: 0; max-width: 24rem; text-overflow: ellipsis; }
+.lic-charge { margin: 0 0 10px; font-size: .86em; white-space: normal; max-width: 80ch; color: var(--muted); }
+.lic-charge strong { color: var(--card-title, var(--ink)); }
+/* what a press did, said on the line under its row, in that line's own size */
+.ev-subrow > .ev-note { margin: 0; padding: 6px 0 8px; font-size: .86em; max-width: 80ch; }
+.ev-subrow > .acct-error { margin: 6px 0 8px; font-size: .86em; width: fit-content; max-width: 80ch; }
+.ev-label-card-under > .ev-note, .ev-label-card-under > .acct-error { margin: 0; font-size: inherit; }
+.lic-each { display: block; }
+.lic-each + .lic-each { margin-top: 3px; }
 @media (max-width: 640px) {
   .lic-cat-selects { grid-template-columns: 1fr 1fr; }
   .lic-add .ev-reg-form { grid-template-columns: 1fr 1fr; }
@@ -771,11 +773,6 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 /* the product-name tag keeps its sentence face too (a license name is a proper noun, not a state) */
 .lic-tag { font-size: .72rem; font-weight: 600; letter-spacing: .02em; text-transform: none; padding: 2px 8px; }
 .lic-state .ev-code { color: inherit; }
-.lic-table .lic-state { display: flex; width: fit-content; }
-.lic-table .lic-state + .lic-state, .lic-count + .lic-state { margin-top: 6px; }
-.lic-hint-inline { display: block; margin-top: 4px; font-size: .78rem; line-height: 1.4; color: var(--muted); }
-.lic-count { display: block; font-weight: 700; font-size: 1rem; color: var(--card-title, var(--ink)); }
-.lic-sku { font-size: .74rem; color: var(--muted); overflow-wrap: anywhere; }
 .lic-links { display: block; font-size: .84rem; }
 .lic-mail-on { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
 
@@ -803,13 +800,6 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .lic-tn-form .acct-label { margin: 0 0 4px; }
 .lic-suffix.is-bad { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
 /* .lic-field-err: the one red error line, .acct-error in account.css (2026-10-05) */
-
-/* who holds a bought license (MINE M10) */
-.lic-holders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: start; min-width: 0; }
-.lic-holder { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
-.lic-holder .ev-code { font-size: .8rem; overflow-wrap: anywhere; }
-.lic-give { display: flex; gap: 6px; align-items: center; width: 100%; max-width: 22rem; }
-.lic-give .acct-input { flex: 1 1 0; width: auto; min-width: 0; }
 
 /* the owner's requests and each person's own (decision 4) */
 .lic-reqs { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
