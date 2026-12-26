@@ -98,6 +98,21 @@ test('the switch asks once more, sends one request, and says what it did; back a
   assert.equal(words(said()), 'Switched back. Within a minute, every email of the platform goes through Microsoft.');
 });
 
+test("on dev the switch speaks of dev's own email, never of the platform's", async () => {
+  await open(view('ready', { can: true, dev: true, account: YES }));
+  answers = [ON({ dev: true })]; page.press(btn('on')); page.press(btn('on')); await page.settle();
+  assert.equal(words(said()), "Switched. Within a minute, all of dev's email goes through Amazon.");
+  answers = [view('ready', { can: true, dev: true, account: YES })]; page.press(btn('off')); page.press(btn('off')); await page.settle();
+  assert.equal(words(said()), "Switched back. Within a minute, all of dev's email goes through Microsoft.");
+  assert.doesNotMatch(words(host()), /every email of the platform/);
+});
+
+test('what went out a minute ago is not called nothing: Amazon counts bounces and reports some minutes later', () => {
+  const none = { ...FIGURES, days: [], sent: 0, bounced: 0, reported: 0, refused: 0, bouncedRate: 0, reportedRate: 0 };
+  assert.ok(amazonCardHtml(ON({ figures: none, sent24: 3 }), { statCard }).includes('[0%|Bounced, last two weeks|Amazon has not counted the latest ones yet. It wants this under 2%.|]'));
+  assert.ok(amazonCardHtml(ON({ figures: none, sent24: 0 }), { statCard }).includes('[0%|Bounced, last two weeks|Nothing has gone out yet. Amazon wants this under 2%.|]'));
+});
+
 test('Email it again sends that address, the row goes, and it is said; a refusal is said in the server’s words and the button is ready again', async () => {
   await open(ON());
   answers = [Object.assign(new Error('Amazon did not take that just now. Nothing was changed; try again in a minute.'), { status: 502 })];

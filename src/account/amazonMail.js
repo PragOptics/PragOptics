@@ -46,7 +46,7 @@ export function standing(a) {
 function tiles(a, statCard) {
   const acct = a.account, f = a.figures, line = a.lines || {}, few = Number(a.fewest) || 0, sent = Number(a.sent24) || 0, n = (a.stopped || []).length;
   const rate = (label, r, count, most) => (!f ? statCard('?', label, 'Could not be read just now.', '')
-    : statCard(pct(r), label, `${f.sent ? `${num(count)} of ${num(f.sent)}.` : 'Nothing has gone out yet.'} Amazon wants this under ${pct(most)}.`, f.sent >= few && r >= most / 2 ? 'amber' : ''));
+    : statCard(pct(r), label, `${f.sent ? `${num(count)} of ${num(f.sent)}. Amazon` : sent ? 'Amazon has not counted the latest ones yet. It' : 'Nothing has gone out yet. Amazon'} wants this under ${pct(most)}.`, f.sent >= few && r >= most / 2 ? 'amber' : ''));
   return [
     statCard(acct.day < 0 ? num(sent) : `${num(sent)} of ${num(acct.day)}`, 'Sent in the last 24 hours', `${acct.day < 0 ? 'Amazon sets no limit for a day.' : "Amazon's limit for a day."} It takes ${num(acct.second)} a second.`, acct.day > 0 && sent >= 0.7 * acct.day ? 'amber' : ''),
     rate('Bounced, last two weeks', f?.bouncedRate, f?.bounced, line.bounced),
@@ -82,8 +82,9 @@ export function amazonCardHtml(a, { statCard, said = '' }) {
     ${asOf ? `<p class="adm-note">${esc(asOf)}</p>` : ''}</div>`;
 }
 
+const allMail = a => (a.dev ? "all of dev's email" : 'every email of the platform');
 const ASKS = { on: 'Send it all through Amazon?', off: 'Send it all through Microsoft?', again: 'Email it again?' };
-const DID = { on: () => 'Switched. Within a minute, every email of the platform goes through Amazon.', off: () => 'Switched back. Within a minute, every email of the platform goes through Microsoft.', again: address => `${address} is emailed again from now on.` };
+const DID = { on: (_, a) => `Switched. Within a minute, ${allMail(a)} goes through Amazon.`, off: (_, a) => `Switched back. Within a minute, ${allMail(a)} goes through Microsoft.`, again: address => `${address} is emailed again from now on.` };
 
 /** Reads and draws it into `host`, and answers its presses. A lane without the route, or anybody but the platform owner, sees nothing. */
 export async function loadAmazonMail(host, { apiFetch, url, statCard, friendlyError }) {
@@ -100,7 +101,7 @@ export async function loadAmazonMail(host, { apiFetch, url, statCard, friendlyEr
     const done = busy(btn, action === 'again' ? 'Asking Amazon…' : 'Switching…');
     try {
       const r = await apiFetch(url, { method: 'POST', body: JSON.stringify(action === 'again' ? { action, address } : { action }) });
-      draw(r.amazon, DID[action](address));
+      draw(r.amazon, DID[action](address, r.amazon));
     } catch (ex) {
       done();
       const line = host.querySelector('[data-amz-said]');
