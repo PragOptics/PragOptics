@@ -52,7 +52,7 @@ function tiles(a, statCard) {
   return [
     statCard(acct.day < 0 ? num(sent) : `${num(sent)} of ${num(acct.day)}`, 'Sent in the last 24 hours', `${acct.day < 0 ? 'Amazon sets no limit for a day.' : "Amazon's limit for a day."} It takes ${num(acct.second)} a second.`, acct.day > 0 && sent >= 0.7 * acct.day ? 'amber' : ''),
     ar && ar.sent ? statCard(pct(ar.delivered / ar.sent), 'Delivered, last two weeks', `${num(ar.delivered)} of ${num(ar.sent)} that Amazon keeps track of.${ar.later ? ` ${num(ar.later)} did not get through for now.` : ''}`, '')
-      : statCard('?', 'Delivered, last two weeks', 'Amazon has not counted any yet. It does so a few minutes after an email.', ''),
+      : statCard('?', 'Delivered, last two weeks', a.arrivedNote ? `Amazon did not answer that just now: ${a.arrivedNote}.` : 'Amazon has not counted any yet. It does so a few minutes after an email.', ''),
     rate('Bounced, last two weeks', f?.bouncedRate, f?.bounced, line.bounced),
     rate('Reported as spam, last two weeks', f?.reportedRate, f?.reported, line.reported),
     !acct.production ? statCard('0', 'Addresses not emailed', 'Amazon names the ones that bounce or report spam once it has said yes to your request.', '')

@@ -155,6 +155,8 @@ test('how many arrived has its own figure, from Amazon’s own count; none count
   assert.ok(card(ON({ arrived: { sent: 100, delivered: 98, later: 1, since: '2026-12-27' } })).includes('[98%|Delivered, last two weeks|98 of 100 that Amazon keeps track of. 1 did not get through for now.|]'));
   assert.ok(card(ON({ arrived: { sent: 60, delivered: 60, later: 0, since: '2026-12-27' } })).includes('[100%|Delivered, last two weeks|60 of 60 that Amazon keeps track of.|]'));
   assert.ok(card(ON()).includes('[?|Delivered, last two weeks|Amazon has not counted any yet. It does so a few minutes after an email.|]'));
+  assert.ok(card(ON({ arrivedNote: 'EndDate is not valid' })).includes('[?|Delivered, last two weeks|Amazon did not answer that just now: EndDate is not valid.|]'), 'a refused question is not called a count of none');
+  assert.ok(card(ON({ arrivedNote: 'EndDate is not valid', arrived: { sent: 60, delivered: 60, later: 0, since: '2026-12-27' } })).includes('[100%|Delivered, last two weeks|60 of 60 that Amazon keeps track of.|]'), 'the last count stays');
 });
 
 test('an email that did not get through for now is named with the other side’s words, apart from the addresses that are not emailed any more, and has nothing to press', async () => {
