@@ -851,6 +851,14 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .lic-dom-act { margin-left: auto; display: inline-flex; gap: 6px; }
 .lic-txt { margin-top: 8px; min-width: 0; }
 .lic-plan { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 4%, transparent); min-width: 0; }
+/* a domain on its way from another organization (2026-12-26): its words, the address each person keeps, its presses */
+.lic-move { display: grid; gap: 10px; justify-items: stretch; }
+.lic-move > * { margin: 0; }
+.lic-move > .lic-k { margin: 2px 0 -5px; overflow-wrap: anywhere; }
+[data-card^="licensing:move:"] .ev-list-host + .acct-card-note, [data-card^="licensing:move:"] .ev-list-host + .lic-plan { margin-top: 14px; }
+[data-card^="licensing:move:"] .lic-plan + .acct-actions-row { margin-top: 14px; }
+.lic-move .acct-card-note { margin-bottom: 0; }
+[data-card^="licensing:move:"] .lic-hero + .acct-card-note, [data-card^="licensing:move:"] .lic-hero + .lic-hint, [data-card^="licensing:move:"] .lic-hero + .acct-actions-row { margin-top: 12px; }
 .lic-plan-list { margin: 4px 0 8px; padding-left: 18px; display: grid; gap: 4px; }
 .lic-plan-list li { overflow-wrap: anywhere; }
 .lic-plan-list .lic-hint { margin: 2px 0 0; }

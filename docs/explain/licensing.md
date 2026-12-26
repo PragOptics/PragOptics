@@ -41,6 +41,18 @@ Each domain you verified on the Domains tab can join your tenant here. Add to te
 
 Switching a domain's mail to Microsoft is its own step. Switch mail to Microsoft first shows exactly what changes: the mail records written, an existing sender record merged rather than doubled, and where the domain's mail goes today. Then you confirm. Where the DNS is managed elsewhere, the records are shown for you to add, and I have added them records the switch once Microsoft's mail server answers for the domain. Mail already in the old mailboxes stays there until it is moved.
 
+## A domain that is in another Microsoft organization
+
+Microsoft keeps a domain in one organization at a time. When you add a domain that is still in another one, its row on the tenant card says so. If that organization is on PragOptics too, the row names it and you can ask for the domain with its mail: write for each person the address they have now, so everyone keeps it, and press **Ask for it with its mail**. The other side gets an email. Nothing changes until it lets the domain go, and you can take the ask back until then. Once the other side has looked, the row also lists what is still yours to do, such as a mailbox that has nobody waiting for it.
+
+If that organization is not on PragOptics, its administrator removes the domain there: Microsoft 365 admin center, Settings, Domains. Then look again on the row.
+
+If your organization is the one that holds the domain, a card at the top of this tab says who asks for it. **See what moves** reads both organizations and lists every mailbox on the domain with how much it holds, what stays with you, and what has to be done before it can move, with whose it is to do. **Let it go** asks twice. The move then starts by itself once the domain's DNS has been in its new place for two days, at the time the card names. **Start now** starts it at once and says what that risks, and **Not yet** takes your press back until it has started.
+
+While the domain moves, an email sent to it waits at the server that sent it and arrives afterwards. The mailboxes are made in the new organization under the same addresses, the domain is made ready for mail there, and then its mail is opened again, usually within a few hours. After that, everything in the old mailboxes is copied over by itself: every folder with its emails, calendar, contacts, tasks and notes. Both sides read how far it is. If Microsoft does not let the domain go, everything goes back as it was and both sides are told why.
+
+The old accounts stay in the old organization with everything in them, under that organization's own name. Nothing in them is deleted. When everything has been copied and nobody needs them any more, that organization takes their licenses off in the Microsoft 365 admin center. A password is never copied: each person gets their first password for the new mailbox on their own **My mailbox** card.
+
 ## Your own mailbox
 
 Once your seat has a mailbox and the tenant is connected, a card of your own, My mailbox, shows your address and where it stands. If a new Microsoft account was made for you, your first password waits there for you alone: Show my first password shows it once and deletes it, so keep it somewhere safe. Microsoft asks you to choose your own password the first time you sign in at outlook.office.com. Nobody at PragOptics, and no administrator on your team, can see or set your password; if you lose it, Reset my password sets a new first password that waits on the same card, once.

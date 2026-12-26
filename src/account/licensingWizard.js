@@ -18,6 +18,7 @@
 
 import { leadBtn, ico } from './cards.js';
 import { LIC_URL, lc, st, cardHtml, call, send, perms, reqLead, errHtml, noteHtml, setNote, kept, forget, sentence, tenantNamed, agreementStands, saveAccountName } from './licensingShared.js';
+import { onItsWay } from './licensingMove.js';
 
 const MCA_URL = 'https://www.microsoft.com/licensing/docs/customeragreement';
 const WEBSITE_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
@@ -105,9 +106,13 @@ export function phase3Lead(v) {
   // the lead tells the truth of the moment (2026-10-05, the final walk): right after the approval the owner's mailbox and
   // administrator account are still being made, by this read on the server or the next; the page keeps reading until ready
   const making = stillMaking();
+  // no domain of theirs is ready for mail yet, so no mailbox is being made: the service says what it waits for (2026-12-26)
+  const waits = making && (!broughtTenant(v) || onItsWay()) ? String(lc.tn?.mine?.plannedWait || '') : '';
   // a tenant the business brought has no platform-made administrator account and no mailbox order yet: the lead says what
   // the tenant card below now does for it, instead of promising a first password that was never made
-  const note = broughtTenant(v)
+  const note = waits
+    ? `Your tenant is connected. ${st.D.escapeHtml(waits)}`
+    : broughtTenant(v)
     ? 'Your tenant is connected. Add your domain to it and switch its mail on the tenant card; make your mailers on the Mailers card; licenses and mailboxes for your people come from the cards after it.'
     : making
     ? 'Your tenant is connected. Your mailbox and your own administrator account are being made now, a minute or two; this page updates itself when they are ready.'

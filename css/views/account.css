@@ -635,6 +635,7 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 
 /* The three-phase rail (Set up, Approve, Ready) and the friendly leads above Phases 2 and 3. */
 .lic-rail { display: flex; align-items: center; margin: 2px 0 20px; padding: 0; list-style: none; }
+.acct-card + .lic-rail { margin-top: 20px; }   /* under a card that leads the tab (a domain somebody asks for) */
 .lic-rail-step { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .82rem; }
 .lic-rail-step:not(:last-child) { flex: 1; }
 .lic-rail-step:not(:last-child)::after { content: ''; flex: 1; height: 2px; min-width: 14px; margin-left: 10px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 14%, transparent); }

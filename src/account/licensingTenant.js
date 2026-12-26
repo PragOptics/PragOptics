@@ -51,6 +51,7 @@ import { mailReadyHtml, seatWaitWords } from './notifyWords.js';   // PO-0106: a
 import { iconBtn, leadBtn, ico, copyButton, armed } from './cards.js';
 import { LIC_URL, lc, st, url, cardHtml, perms, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, sentence, showsLicensing, dayHere, countWord, stepWord, stepNo, STEPS, stepGate, tenantNamed, heroHtml } from './licensingShared.js';
 import { listWords, familiesOf } from './domainFamilies.js';
+import { loadMoves, moveRow, onItsWay } from './licensingMove.js';   // a domain in another Microsoft organization, moved with its mail
 import { explainLink } from '../components/explainer.js';
 
 const SIGNIN_RULE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -125,7 +126,7 @@ export async function loadTenantStatus(v) {
   // a tenant the business brought is named and connected with no licensing account (2026-10-26), so the read waits only
   // on the tenant being named
   if (!(m.tenantId || m.domainPrefix)) { lc.tn = null; return; }
-  try { lc.tn = await st.D.apiFetch(url(`${LIC_URL}/tenant`)); lc.tnErr = ''; }
+  try { [lc.tn] = await Promise.all([st.D.apiFetch(url(`${LIC_URL}/tenant`)), loadMoves()]); lc.tnErr = ''; }
   catch (ex) {
     lc.tn = null;
     lc.tnErr = ex?.status === 404 && !ex?.data?.code ? '' : (ex?.data?.error || st.D.friendlyError(ex, 'Your Microsoft tenant could not be read right now.'));
@@ -185,7 +186,7 @@ export function tenantConnectedHtml() {
   const of = (h) => inT.find(x => x.host === h) || null;
   // the sentence speaks of each domain family's head (bridgesindust.com, not its www: the Environment tab's family rule, domainFamilies.js)
   const heads = familyHeads(hosts);
-  const parts = heads.map(h => { const d = of(h); return !d ? `${h} is not in your tenant yet` : d.state !== 'verified' ? `${h} waits for Microsoft to see its record` : d.mailAt ? `${h} carries its mail at Microsoft since ${dayHere(d.mailAt)}` : `${h} is in your tenant; PragOptics has not switched its mail yet`; });
+  const parts = heads.map(h => { const d = of(h), mv = moveRow(h, d, false); return mv && !mv.ordinary ? `${h} is ${mv.state}` : !d ? `${h} is not in your tenant yet` : d.state !== 'verified' ? `${h} waits for Microsoft to see its record` : d.mailAt ? `${h} carries its mail at Microsoft since ${dayHere(d.mailAt)}` : `${h} is in your tenant; PragOptics has not switched its mail yet`; });
   const line = parts.length ? sentence(listWords(parts)) : 'No verified domain yet: connect one on the Environment tab and it can join your tenant here.';
   const again = canDomains() && !p.readOnly && t.writes !== false ? reqLead('tn-connect', { lic: 'tn-connect' }, 'external', 'Approve again', 'Opening Microsoft…') : '';
   const inner = connectionHtml(m, p, { hero: true, again });
@@ -194,7 +195,7 @@ export function tenantConnectedHtml() {
   const todo = heads.some(h => { const d = of(h); return !d || d.state !== 'verified' || !d.mailAt; });
   const hero = heroHtml({ title: e(t.orgName || t.tenantId), tags: t.consentAt ? `<span class="ev-dom-when">connected ${e(dayHere(t.consentAt))}</span>` : '', line: e(line) });
   return cardHtml({
-    key: 'tenant-connected', icon: 'building', title: 'Your Microsoft tenant', summary: `${e(t.orgName || t.tenantId || '')} · connected`, open: todo,
+    key: 'tenant-connected', icon: 'building', title: 'Your Microsoft tenant', summary: `${e(t.orgName || t.tenantId || '')} · connected`, open: todo, startOpen: onItsWay(),   // a domain in another organization is asked for on this card
     explain: explainLink('licensing', 'What your tenant card does'),
     body: `${noteHtml('tenant')}${errHtml('tenant')}${hero}${inner}`
   });
@@ -348,7 +349,8 @@ function domainsHtml(t) {
   // head a plain line, as the Environment tab's family draws its names (2026-11-02)
   const rows = familyHeads(hosts).map(host => {
     const d = inTenant.find(x => x.host === host) || null;
-    const plan = lc.tnPlan[host] || null;
+    const plan = lc.tnPlan[host] || null, mv = moveRow(host, d, can);
+    if (mv && !mv.ordinary) return `<li><div class="lic-dom-line"><code>${e(host)}</code><span class="ev-dom-state">${e(mv.state)}</span>${mv.actions ? `<span class="lic-dom-act">${mv.actions}</span>` : ''}</div>${mv.block}</li>`;
     let state, actions = '', ready = '';
     if (!d) {
       state = 'not in your tenant';
@@ -372,7 +374,7 @@ function domainsHtml(t) {
         <div class="lic-pw-row"><input class="acct-input ev-code" id="licTxt-${e(host)}" type="text" readonly value="${e(d.txt.value)}" autocomplete="off" spellcheck="false">${iconBtn({ lic: 'tn-dom-copy' }, 'copy', 'Copy the record', `data-host="${e(host)}"`)}</div>
       </div>` : '';
     const why = d && d.why && d.state !== 'verified' ? `<p class="lic-hint">${e(sentence(d.why))}</p>` : '';
-    return `<li><div class="lic-dom-line"><code>${e(host)}</code><span class="ev-dom-state">${e(state)}</span>${actions ? `<span class="lic-dom-act">${actions}</span>` : ''}</div>${why}${txt}${ready}${plan ? planHtml(host, plan, t) : ''}</li>`;
+    return `<li><div class="lic-dom-line"><code>${e(host)}</code><span class="ev-dom-state">${e(state)}</span>${actions ? `<span class="lic-dom-act">${actions}</span>` : ''}</div>${why}${txt}${ready}${mv ? mv.block : ''}${plan ? planHtml(host, plan, t) : ''}</li>`;
   }).join('');
   return `${head}${errHtml('tenant-domains')}<ul class="ev-dom-list lic-dom-lines">${rows}</ul>`;
 }
@@ -449,7 +451,7 @@ async function domainAction(btn, what) {
   await send(key, what === 'add' ? 'Adding…' : 'Checking…', async () => {
     const d = what === 'add' ? await call(`${LIC_URL}/tenant/domains`, 'POST', { host }) : await call(`${LIC_URL}/tenant/domains/${encodeURIComponent(host)}/verify`, 'POST');
     const dom = d?.domain || {};
-    setNote('tenant', dom.state === 'verified' ? `${host} is in your tenant and verified.` : dom.planned ? sentence(dom.planned) : dom.written ? `${host} is added. Microsoft's record was written for you; Microsoft usually sees it within the hour. Check again then.` : `${host} is added. Add the TXT record shown, then Check again.`);
+    setNote('tenant', dom.state === 'elsewhere' ? `${host} is in another Microsoft organization${dom.holder ? ` (${dom.holder})` : ''}. What to do is under its name below.` : dom.state === 'verified' ? `${host} is in your tenant and verified.` : dom.planned ? sentence(dom.planned) : dom.written ? `${host} is added. Microsoft's record was written for you; Microsoft usually sees it within the hour. Check again then.` : `${host} is added. Add the TXT record shown, then Check again.`);
     await st.load();
   }, { errKey: 'tenant-domains', fallback: what === 'add' ? 'The domain could not be added.' : 'The domain could not be checked.', codes: { ...LANE_CODES, DOMAIN_NOT_VERIFIED: 'Verify the domain on the Domains tab first.', DOMAIN_NOT_ADDED: 'Add the domain to your tenant first.' } });
 }
@@ -519,7 +521,7 @@ export function myMailboxHtml() {
   const STATE = { ready: ['is-verified', 'Ready'], waiting: ['is-pending', 'Waiting for Microsoft\'s license'], 'waiting-license': ['is-pending', 'Waiting for Microsoft\'s license'], failed: ['is-bad', 'Not made yet. We are looking into it.'], planned: ['is-pending', 'Waiting'], domain: ['is-pending', 'Waiting for your domain to be ready for mail'] };
   // connected but not yet synced (the first read after Microsoft's redirect, 2026-10-05): the mailbox is being made by that very
   // read or the next; never "waiting for your tenant" once the tenant is there
-  const [cls, word] = !mine.connected ? ['is-pending', 'Waiting for your Microsoft tenant'] : STATE[mine.state] || ['is-pending', 'Being made now. This card updates itself when it is ready.'];
+  const [cls, word] = !mine.connected ? ['is-pending', 'Waiting for your Microsoft tenant'] : STATE[mine.state] || (mine.plannedWait ? STATE.domain : null) || ['is-pending', 'Being made now. This card updates itself when it is ready.'];
   // the address with its own Copy (2026-10-05, Cameron: "a copy button svg for it and the whole 9 yards"); copyButton says
   // Copied on the button, or selects the text when the clipboard is refused, so nobody retypes an address
   const address = mine.address

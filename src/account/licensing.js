@@ -40,6 +40,7 @@ import { agreementHtml, licensesHtml, orderAction, orderChange, seatsEnter, seat
 import { catalogHtml, catalogAction, catalogInput } from './licensingCatalog.js';
 import { billingHtml, billingAction } from './licensingBilling.js';
 import { pax8Html, pax8Action } from './licensingPax8.js';
+import { askedForHtml, moveAction, onItsWay } from './licensingMove.js';
 import { tenantHtml, tenantAction, resetTenant, reopenTenant, loadTenantStatus, myMailboxHtml, connectHtml, tenantConnectedHtml } from './licensingTenant.js';
 import { requestsHtml, requestsAction, loadRequests, pendingMailbox, ask } from './licensingRequests.js';
 import { exchangeHtml, exchangeAction, loadExchange, resetExchange } from './licensingExchange.js';
@@ -96,7 +97,7 @@ async function load() {
     // (the on-demand seat sync) or by the next; until the card reads ready the page keeps reading on the same timer, so it
     // never sits on the state from before the approval
     const mine = lc.tn?.mine;
-    const awaitingMailbox = !!(mine && mine.seat && mine.connected && mine.state !== 'ready' && mine.state !== 'failed');
+    const awaitingMailbox = !!(mine && mine.seat && mine.connected && mine.state !== 'ready' && mine.state !== 'failed') && !onItsWay();
     // 2026-10-05 (+final3): the setup checklist above this tab keeps its answer for thirty seconds and re-reads only after a
     // write, but the tenant lands, connects and the mailbox is made by reads; on +final3 the header still said "9 of 10,
     // Next: Your Microsoft sign-in" over a Ready mailbox. When a re-read moves the stage, the checklist is told to read again.
@@ -147,7 +148,7 @@ function draw(host) {
   // a tenant the business brought skipped the wizard, so without this the owner met a disabled Turn on mail and an Add
   // that both pointed at a licensing-account card that was not on the page (2026-11-02): the account card stands here,
   // folded, without a step number, until the account exists
-  else if (tenantConnected()) cards = `${phaseRail(setupDone() ? 'done' : 'manage')}${phase3Lead(lc.view)}${tenantConnectedHtml()}${!lc.view.account && perms().isOwner ? accountHtml({ step: false }) : ''}${myMailboxHtml()}${mailboxesHtml()}${exchangeHtml()}${licensesHtml()}${catalogHtml()}`;
+  else if (tenantConnected()) cards = `${askedForHtml()}${phaseRail(setupDone() ? 'done' : 'manage')}${phase3Lead(lc.view)}${tenantConnectedHtml()}${!lc.view.account && perms().isOwner ? accountHtml({ step: false }) : ''}${myMailboxHtml()}${mailboxesHtml()}${exchangeHtml()}${licensesHtml()}${catalogHtml()}`;
   // not connected and not eligible: the old account card carries the plan upsell
   // the connect card follows the tenant card as soon as the tenant is named and not yet connected: the one human step
   // (sign in at Microsoft, approve PragOptics) is open to whoever can connect (the owner, the agent, a granted role)
@@ -594,7 +595,7 @@ export function bindLicensingActions(deps) {
     if (catalogAction(a, btn)) return;
     if (billingAction(a, btn)) return;
     if (pax8Action(a, btn)) return;
-    if (tenantAction(a, btn)) return;
+    if (moveAction(a, btn) || tenantAction(a, btn)) return;
     if (exchangeAction(a, btn)) return;
     orderAction(a, btn);
   });
