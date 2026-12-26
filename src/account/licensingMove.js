@@ -46,13 +46,15 @@ export const onItsWay = () => (lc.tn?.tenant?.domains || []).some(d => d.state =
 const nameId = userId => `licMoveName-${String(userId).replace(/[^\w-]/g, '')}`;
 /** The seats whose mailbox is not made yet: each keeps the address it has now, so it is asked for. */
 const seatsToName = () => (lc.view?.seats || []).filter(s => (s.included && !s.mailbox?.address) || (s.licenses || []).some(l => l.mailbox === 'yes' && l.on === false && !l.address));
+/** What stands in a person's box: the name that is saved for the mailbox, else the one they sign in with, to be written over. */
+const nameNow = s => s.mailName || String(s.email || '').split('@')[0];
 function namesHtml(host) {
   const seats = seatsToName();
   if (!seats.length) return p('Turn on mail and give each person their mailbox first, on this tab: everyone keeps the address they have now.', 'lic-hint');
   return `<p class="lic-hint">Everyone keeps the address they have now. Write it for each person:</p>${seats.map(s => {
     const id = nameId(s.userId);
     return `<label class="lic-k" for="${id}">${esc(s.email)}</label>
-      <div class="lic-suffix"><input class="acct-input" id="${id}" type="text" data-keep value="${esc(kept(id, String(s.email || '').split('@')[0]))}" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="off"><span>@${esc(host)}</span></div>`;
+      <div class="lic-suffix"><input class="acct-input" id="${id}" type="text" data-keep value="${esc(kept(id, nameNow(s)))}" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="off"><span>@${esc(host)}</span></div>`;
   }).join('')}`;
 }
 /** What was in the old mailboxes, as far as it has come, for the side that reads it. */
@@ -115,6 +117,7 @@ function lookHtml(m, look) {
   ].filter(g => g.rows.length);
   return `${groups.length ? listHost('move-mailboxes', () => recordListHtml({ name: 'move-mailboxes', noun: 'mailboxes', title: r => esc(r.address || r.name), groups })) : ''}
     ${!boxes.length ? p('No mailbox is on it. The domain moves by itself.') : p('What is in a mailbox moves: its emails, calendar, contacts, tasks and notes. Its settings do not: rules, signatures, automatic replies and who a calendar is shared with are set again in the new one. The items are Microsoft\'s own count, hidden entries of its own included; the copy counts what you see in the folders, so its number is lower.')}
+    ${boxes.length ? p('Anything in your organization that sends email as one of these addresses, such as a Power Automate flow or a printer, can no longer do so once the domain has left. Give it another sender before then.') : ''}
     ${inTheWay ? `<div class="lic-plan"><p class="acct-card-note">Before it can move:</p><ul class="lic-plan-list">${inTheWay}</ul></div>` : p(starts)}
     ${goodToKnow(look.notes)}`;
 }
@@ -173,7 +176,7 @@ export function moveAction(a, btn) {
   if (!host || lc.busy) return true;
   if (a === 'mv-ask') {
     const people = {};
-    for (const s of seatsToName()) { const id = nameId(s.userId), name = String(kept(id, String(s.email || '').split('@')[0])).trim().toLowerCase().replace(/@.*$/, ''); if (name) people[`${name}@${host}`] = s.userId; }
+    for (const s of seatsToName()) { const id = nameId(s.userId), name = String(kept(id, nameNow(s))).trim().toLowerCase().replace(/@.*$/, ''); if (name) people[`${name}@${host}`] = s.userId; }
     const again = mine(host, 'to')?.step === 'asked';
     press(host, 'ask', again ? 'Saving…' : 'Asking…', { action: 'ask', people }, again ? 'The addresses could not be saved.' : 'It could not be asked for.', again ? 'The addresses are saved.' : `You asked for ${host}.`);
   } else if (a === 'mv-withdraw') { if (armed(btn, 'Take it back?', { keep: 'Keep asking' })) press(host, 'back', 'Taking it back…', { action: 'withdraw' }, 'It could not be taken back.', 'You took it back. Nothing was changed.');

@@ -212,3 +212,15 @@ test('THE THIRD CHECK SAYS THE SAME TO EVERYBODY: "Ready" is checked once the ow
   }
   await open({ seats: [] }); assert.equal(as({ isOwner: false }, { seat: false }), true, 'nobody has a mailbox to wait for');
 });
+
+test('THE BOX SHOWS THE ADDRESS THAT IS SAVED, also after the page was loaded again: a press on Save the addresses never puts the sign-in name in its place', async () => {
+  const seat = { userId: 'u-1', email: 'riley@gmail.test', role: 'owner', included: true, mailName: 'dee.brown', mailbox: { state: 'waiting-tenant', address: '' } };
+  await open({ domains: [away()], moves: [move('to', 'asked')], seats: [seat], answer: () => ({ move: move('to', 'asked') }) });
+  assert.equal(attr(tags('input').find(t => attr(t, 'id') === 'licMoveName-u-1'), 'value'), 'dee.brown');
+  await press('mv-ask'); assert.deepEqual(sent.find(c => c.method === 'POST').body.people, { [`dee.brown@${H}`]: 'u-1' });
+});
+
+test('before the holder lets a domain go it reads that whatever sends as its addresses stops: a flow, a printer; a domain without a mailbox says nothing of it', async () => {
+  const says = /Anything in your organization that sends email as one of these addresses, such as a Power Automate flow or a printer, can no longer do so once the domain has left\. Give it another sender before then\./;
+  for (const [mailboxes, said] of [[LOOK().mailboxes, true], [[], false]]) { await open({ moves: [move('from', 'asked')], answer: () => ({ move: LOOK({ mailboxes }) }) }); await press('mv-look'); assert.equal(says.test(words(shown)), said); }
+});
