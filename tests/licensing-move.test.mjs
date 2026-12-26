@@ -123,11 +123,11 @@ test('the business reads where the move stands at every step, and what was held 
 });
 
 test('the holder: a card on top says who asks; everything that moves and what stays is read first; letting it go is asked twice', async () => {
-  await open({ moves: [move('from', 'asked')], answer: c => (c.method === 'GET' ? { move: LOOK({ startAt: '2099-12-28T16:14:00Z' }) } : { move: move('from', 'waiting', { startAt: '2099-12-28T16:14:00Z', can: { startNow: true, notYet: true } }) }) });
+  await open({ moves: [move('from', 'asked')], answer: c => (c.method === 'GET' ? { move: LOOK({ startAt: '2099-12-28T16:14:00Z', settledAt: '2099-12-28T16:14:00Z' }) } : { move: move('from', 'waiting', { startAt: '2099-12-28T16:14:00Z', settledAt: '2099-12-28T16:14:00Z', can: { startNow: true, notYet: true } }) }) });
   assert.ok(shown.indexOf('Harbor Outfitters asks for') < shown.indexOf('Your Microsoft tenant'), 'on top'); assert.match(shown, /is-open[^>]* data-card="licensing:move:harbor\.test" data-open="1" data-start-open="1"/, 'and open by itself'); assert.equal(button('mv-letgo'), null, 'nothing is let go unseen');
   await press('mv-look'); const w = words(shown);
   assert.match(w, /What moves, with everything in it 2 .*dee@harbor\.test A person's mailbox 858 MB, 4,200 items nothing else .*support@harbor\.test Shared mailbox 1 MB, 1 item help@harbor\.test/); assert.match(w, /What stays with you 1 .*team@harbor\.test A group\. It stays where it is, with its people and files\./);
-  assert.match(w, /it starts by itself on December 28, 2099 at 10:14 AM Central\. Its DNS has been in the new place for two days then, so no email sent on the old way comes back to its sender\./);
+  assert.match(w, /it starts by itself on December 28, 2099 at 10:14 AM Central, late in the evening, when the fewest emails are written\. Its DNS has been in the new place for two days then, so no email sent on the old way comes back to its sender\./);
   await press('mv-letgo'); assert.equal(sent.filter(c => c.method === 'POST').length, 0, 'the first press asks'); await press('mv-letgo');
   assert.deepEqual(sent.at(-1), { method: 'POST', path: `/tenant/moves/${H}`, body: { action: 'letgo' } }); assert.match(words(shown), /Harbor Outfitters sees on its own page that you let it go\./); assert.equal(lc.saidAt[`move:${H}`], H); assert.match(words(shown), /You let it go\. It starts by itself on December 28, 2099 at 10:14 AM Central\./);
   assert.match(words(shown), /You can start it now\. What that risks: an email from a mail server that still uses the old DNS comes back to its sender\. By December 28, 2099 at 10:14 AM Central no server does any more\./);
@@ -150,6 +150,16 @@ test('the holder may say no, take a press back before it has started, and reads 
   page.set([move('from', 'copying', { openedAt: '2026-12-28T20:00:00Z', copiedAt: '2026-12-28T22:00:00Z', copied: 5059, refused: 1 })]); await press('mv-again');
   assert.match(words(shown), /Everything in its mailboxes was copied to Harbor Outfitters by December 28, 2026 at 4:00 PM Central: 5,059 emails and other items\. 1 item could not be copied and is still in your organization\..*take their licenses off in the Microsoft 365 admin center\./);
   await open({ moves: [move('from', 'done', { openedAt: 'x', copiedAt: 'x', doneAt: new Date(Date.now() - 31 * 86400000).toISOString() })] }); assert.equal(askedForHtml(), '', 'a month later the card is gone');
+});
+
+test('a move that waits for the late evening alone says so, and names no risk; one whose DNS is still young says what starting now risks, and until when', async () => {
+  const when = '2099-12-29T04:00:00Z', settledAt = '2099-12-28T16:14:00Z', can = { startNow: true, notYet: true };
+  await open({ moves: [move('from', 'asked')], answer: () => ({ move: LOOK({ startAt: when, settledAt: '' }) }) }); await press('mv-look');
+  assert.match(words(shown), /it starts by itself on December 28, 2099 at 10:00 PM Central, late in the evening, when the fewest emails are written\. (?!Its DNS)/);
+  await open({ moves: [move('from', 'waiting', { startAt: when, settledAt: null, can })] }); assert.match(words(shown), /You can start it now\. It only waits for the evening, when the fewest emails are written\./); assert.doesNotMatch(words(shown), /risks/);
+  await open({ moves: [move('from', 'waiting', { startAt: when, settledAt, can })] }); assert.match(words(shown), /What that risks: an email from a mail server that still uses the old DNS comes back to its sender\. By December 28, 2099 at 10:14 AM Central no server does any more\./);
+  // no mailbox on it: nobody's email waits, so no evening is waited for
+  await open({ moves: [move('from', 'asked')], answer: () => ({ move: LOOK({ startAt: when, settledAt, mailboxes: [] }) }) }); await press('mv-look'); assert.match(words(shown), /it starts by itself on December 28, 2099 at 10:00 PM Central\. Its DNS has been/);
 });
 
 test('who opens a shared mailbox is in the list of what moves, with who stays behind; what a mailbox of the plan may not do is said on both sides', async () => {

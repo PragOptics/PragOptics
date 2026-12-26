@@ -106,7 +106,7 @@ function lookHtml(m, look) {
   const address = { head: 'Address', card: false, clip: true, tip: r => r.address, cell: r => `<span class="ev-label-main">${esc(r.address || r.name)}</span>` };
   const inTheWay = (look.blocks || []).map(b => `<li>${b.side === 'from' ? '' : `<strong>For ${esc(m.other)}:</strong> `}${esc(b.words)}</li>`).join('');
   const starts = look.startAt && Date.parse(look.startAt) - Date.now() > 10 * 60000
-    ? `Once you let it go, it starts by itself on ${timeWords(look.startAt)}. Its DNS has been in the new place for two days then, so no email sent on the old way comes back to its sender.`
+    ? `Once you let it go, it starts by itself on ${timeWords(look.startAt)}${boxes.length ? ', late in the evening, when the fewest emails are written' : ''}.${look.settledAt ? ' Its DNS has been in the new place for two days then, so no email sent on the old way comes back to its sender.' : ''}`
     : 'Once you let it go, it starts within a few minutes.';
   // one list, two groups with columns of their own: the List and Cards switch stands there once
   const groups = [
@@ -131,7 +131,7 @@ function cardOf(m) {
     open = m.step !== 'declined'; if (!open) brief = 'you said no'; else if (m.step === 'stopped') brief = 'stopped, nothing changed';
   } else if (m.step === 'waiting') {
     brief = 'let go'; line = can.startNow ? `You let it go. It starts by itself on ${timeWords(m.startAt)}.` : m.trying ? `You let it go. PragOptics tries ${m.other}'s organization first, and the move starts by itself as soon as that is through.` : 'You let it go. It starts within a few minutes.';
-    body = `${p(sentence(m.why), 'lic-hint')}${can.startNow ? p(`You can start it now. What that risks: an email from a mail server that still uses the old DNS comes back to its sender. By ${timeWords(m.startAt)} no server does any more.`, 'lic-hint') : ''}`;
+    body = `${p(sentence(m.why), 'lic-hint')}${can.startNow ? p(m.settledAt ? `You can start it now. What that risks: an email from a mail server that still uses the old DNS comes back to its sender. By ${timeWords(m.settledAt)} no server does any more.` : 'You can start it now. It only waits for the evening, when the fewest emails are written.', 'lic-hint') : ''}`;
     actions = `${can.startNow ? btn('now', 'mv-now', 'play', 'Start now', 'Starting…') : ''}${can.notYet ? btn('notyet', 'mv-notyet', 'undo', 'Not yet', 'Taking it back…') : ''}`;
   } else if (MOVING.includes(m.step)) {
     brief = 'on its way'; line = m.words; body = `${p(sentence(m.why), 'lic-hint')}${m.holdAt ? p(`Email to it has been waiting at its senders since ${timeWords(m.holdAt)}. None of it is lost.`, 'lic-hint') : ''}`;
