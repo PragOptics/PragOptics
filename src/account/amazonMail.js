@@ -2,15 +2,16 @@
 //
 // AMAZON ON THE PLATFORM OWNER'S OVERVIEW (PO-0186; Cameron, 2026-12-25: "the overview that i would have to go to amazon for, from
 // my own platform admin"). What Amazon's email service says of the platform's own email, asked when the page opens
-// (GET v1/admin/amazon-mail): where it stands, how many went out against Amazon's own limit, how many bounced or were reported
-// as spam against what Amazon allows, the last two weeks by day, and each address that is not emailed any more with the reason.
-// And the owner's presses: the switch between Amazon and Microsoft, and Email it again. The server judges every one of them
+// (GET v1/admin/amazon-mail): where it stands, how many went out against Amazon's own limit, how many arrived, how many bounced or
+// were reported as spam against what Amazon allows, the last two weeks by day, each address that is not emailed any more with
+// the reason, and who an email did not get through to for now. And the owner's presses: the switch between Amazon and Microsoft,
+// Email it again, and an address typed in, which shows what became of each email to it. The server judges every one of them
 // (backend auth/platformAmazon.js); this draws its answer and says what a press did.
 
 import { esc } from '../ui/words.js';
 import { iconBtn, leadBtn, armed, busy, ico } from './cards.js';
 import { recordListHtml } from './recordList.js';
-import { listHost, keepSideways, showSaid } from './listControls.js';
+import { listHost, keepSideways, keepTyped, showSaid } from './listControls.js';
 import { timeWords } from './notifyWords.js';
 
 const NUM = 'ev-label-number adm-num';   // a figure column on the panel's shared list
@@ -47,8 +48,11 @@ function tiles(a, statCard) {
   const acct = a.account, f = a.figures, line = a.lines || {}, few = Number(a.fewest) || 0, sent = Number(a.sent24) || 0, n = (a.stopped || []).length;
   const rate = (label, r, count, most) => (!f ? statCard('?', label, 'Could not be read just now.', '')
     : statCard(pct(r), label, `${f.sent ? `${num(count)} of ${num(f.sent)}. Amazon` : sent ? 'Amazon has not counted the latest ones yet. It' : 'Nothing has gone out yet. Amazon'} wants this under ${pct(most)}.`, f.sent >= few && r >= most / 2 ? 'amber' : ''));
+  const ar = a.arrived;
   return [
     statCard(acct.day < 0 ? num(sent) : `${num(sent)} of ${num(acct.day)}`, 'Sent in the last 24 hours', `${acct.day < 0 ? 'Amazon sets no limit for a day.' : "Amazon's limit for a day."} It takes ${num(acct.second)} a second.`, acct.day > 0 && sent >= 0.7 * acct.day ? 'amber' : ''),
+    ar && ar.sent ? statCard(pct(ar.delivered / ar.sent), 'Delivered, last two weeks', `${num(ar.delivered)} of ${num(ar.sent)} that Amazon keeps track of.${ar.later ? ` ${num(ar.later)} did not get through for now.` : ''}`, '')
+      : statCard('?', 'Delivered, last two weeks', 'Amazon has not counted any yet. It does so a few minutes after an email.', ''),
     rate('Bounced, last two weeks', f?.bouncedRate, f?.bounced, line.bounced),
     rate('Reported as spam, last two weeks', f?.reportedRate, f?.reported, line.reported),
     !acct.production ? statCard('0', 'Addresses not emailed', 'Amazon names the ones that bounce or report spam once it has said yes to your request.', '')
@@ -65,9 +69,32 @@ const stoppedHtml = rows => recordListHtml({ name: 'amazon-stopped', noun: 'addr
   columns: [{ head: 'Address', card: false, clip: true, tip: r => r.address, cell: r => `<span class="ev-label-main">${esc(r.address)}</span>` },
     { head: 'Why', wide: () => true, cell: r => esc(r.why) },
     { head: 'Since', cell: r => esc(timeWords(r.at)) }],
-  under: r => [{ kind: 'words', html: r.words ? `<p class="ev-note">Their mail service said: ${esc(r.words)}</p>` : '' }],
+  under: r => [{ kind: 'words', html: saidBy(r) }],
   actions: r => iconBtn({ amz: 'again' }, 'send', `Email ${r.address} again`, `data-address="${esc(r.address)}"`),
   groups: [{ key: 'stopped', heading: 'Addresses the platform does not email any more', rows }] });
+
+const saidBy = r => (r.words ? `<p class="ev-note">Their mail service said: ${esc(r.words)}</p>` : '');
+const laterHtml = rows => recordListHtml({ name: 'amazon-later', noun: 'emails', title: r => esc(r.address),
+  columns: [{ head: 'Address', card: false, clip: true, tip: r => r.address, cell: r => `<span class="ev-label-main">${esc(r.address)}</span>` }, { head: 'When', cell: r => esc(timeWords(r.at)) }],
+  under: r => [{ kind: 'words', html: saidBy(r) }], groups: [{ key: 'later', heading: 'Did not get through for now. The next email to them still goes', rows }] });
+
+/** What became of one email, in words. */
+export function became(m) {
+  if (m.state === 'arrived') return `Arrived${m.company ? ` at ${m.company}` : ''} on ${timeWords(m.when)}.`;
+  return { gone: 'Did not arrive: their mail service says it cannot deliver to this address.', later: 'Did not get through for now.', delayed: 'On its way. Their mail service is putting it off, and Amazon keeps trying.',
+    reported: 'Arrived, and they reported it as spam.', refused: 'Amazon refused it.', sent: 'On its way.' }[m.state] || 'Amazon has no details of it. They come a few minutes after an email.';
+}
+function foundHtml(f) {
+  const held = f.stopped ? `<p>The platform does not email this address any more. ${esc(f.stopped)}</p>` : '';
+  if (!f.total) return `${held}<p class="adm-empty">Nothing went to ${esc(f.address)} through Amazon in the last 30 days.</p>`;
+  const many = f.total > f.emails.length ? `The newest ${num(f.emails.length)} of ${num(f.total)}` : `${num(f.total)} ${f.total === 1 ? 'email' : 'emails'}`;
+  return `${held}<p class="adm-note">${esc(many)} to ${esc(f.address)} in the last 30 days.</p>${listHost('amazon-found', () => recordListHtml({ name: 'amazon-found', noun: 'emails', title: m => esc(m.subject || 'An email'),
+    columns: [{ head: 'Sent', cell: m => esc(timeWords(m.at)) }, { head: 'What happened', wide: () => true, cell: m => `<span class="ev-label-main">${esc(became(m))}</span>` }, { head: 'Subject', card: false, cell: m => esc(m.subject) }],
+    under: m => [{ kind: 'words', html: saidBy(m) }], groups: [{ key: 'found', rows: f.emails }] }))}`;
+}
+const findHtml = () => `<h4 class="adm-card-h">What happened to somebody's email</h4><p class="adm-note">Type an address. It shows the newest emails the platform sent there through Amazon in the last 30 days: arrived, or not and why.</p>
+  <div class="adm-actions-row"><input class="adm-input" type="email" id="amzFindWho" placeholder="name@company.com" aria-label="Email address to look up" autocomplete="off" spellcheck="false">${leadBtn({ amz: 'find' }, 'search', 'Look it up')}</div>
+  <div data-amz-found role="status"></div>`;
 
 /** The card. `said` is what the last press did. */
 export function amazonCardHtml(a, { statCard, said = '' }) {
@@ -78,8 +105,8 @@ export function amazonCardHtml(a, { statCard, said = '' }) {
     <p data-amz-standing>${esc(standing(a))}</p>
     ${a.account ? `<div class="adm-stat-grid">${tiles(a, statCard)}</div>` : ''}
     ${press || link ? `<div class="adm-actions-row">${press}${link}</div>` : ''}<p role="status" data-amz-said${said ? '' : ' hidden'}>${esc(said)}</p>
-    ${a.stopped?.length ? listHost('amazon-stopped', () => stoppedHtml(a.stopped)) : ''}${a.figures?.days?.length ? listHost('amazon-days', () => daysHtml(a.figures.days)) : ''}
-    ${asOf ? `<p class="adm-note">${esc(asOf)}</p>` : ''}</div>`;
+    ${a.stopped?.length ? listHost('amazon-stopped', () => stoppedHtml(a.stopped)) : ''}${a.later?.length ? listHost('amazon-later', () => laterHtml(a.later)) : ''}${a.figures?.days?.length ? listHost('amazon-days', () => daysHtml(a.figures.days)) : ''}
+    ${asOf ? `<p class="adm-note">${esc(asOf)}</p>` : ''}${a.account?.production ? findHtml() : ''}</div>`;
 }
 
 const allMail = a => (a.dev ? "all of dev's email" : 'every email of the platform');
@@ -89,14 +116,28 @@ const DID = { on: (_, a) => `Switched. Within a minute, ${allMail(a)} goes throu
 /** Reads and draws it into `host`, and answers its presses. A lane without the route, or anybody but the platform owner, sees nothing. */
 export async function loadAmazonMail(host, { apiFetch, url, statCard, friendlyError }) {
   if (!host) return;
-  const draw = (a, said) => { keepSideways(host, () => { host.innerHTML = amazonCardHtml(a, { statCard, said }); }); if (said) showSaid(host.querySelector('[data-amz-said]')); };
+  const draw = (a, said) => { keepSideways(host, () => keepTyped(host, () => { host.innerHTML = amazonCardHtml(a, { statCard, said }); })); if (said) showSaid(host.querySelector('[data-amz-said]')); };
   const plain = text => `<div class="adm-card"><h3 class="adm-card-h">Amazon</h3>${text}</div>`;
   host.innerHTML = plain('<p class="acct-loading">Asking Amazon…</p>');
+  /** What became of the emails to the address in the box; Amazon answers about one a second. */
+  async function look(btn) {
+    const out = host.querySelector('[data-amz-found]'), who = String(host.querySelector('#amzFindWho')?.value || '').trim();
+    if (!who.includes('@')) { out.innerHTML = '<p>Type an email address first.</p>'; return; }
+    const done = busy(btn, 'Asking Amazon…');
+    try { out.innerHTML = foundHtml((await apiFetch(url, { method: 'POST', body: JSON.stringify({ action: 'find', address: who }) })).found); }
+    catch (ex) { out.innerHTML = `<p class="acct-error">${esc(friendlyError(ex, 'Amazon did not answer just now. Try again in a minute.'))}</p>`; }
+    finally { done(); }
+  }
+  host.addEventListener('keydown', ev => {
+    const btn = ev.key === 'Enter' && ev.target?.id === 'amzFindWho' ? host.querySelector('[data-amz-action="find"]') : null;
+    if (btn && !btn.disabled) { ev.preventDefault(); look(btn); }
+  });
   host.addEventListener('click', async ev => {
     const btn = ev.target.closest?.('[data-amz-action]');
     if (!btn || btn.disabled) return;
     ev.preventDefault();
     const action = btn.dataset.amzAction, address = btn.dataset.address || '';
+    if (action === 'find') return void look(btn);
     if (!armed(btn, ASKS[action], { keep: 'Not now' })) return;
     const done = busy(btn, action === 'again' ? 'Asking Amazon…' : 'Switching…');
     try {

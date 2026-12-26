@@ -17,7 +17,7 @@ const FIGURES = { readAt: '2026-12-29T21:00:00.000Z', days: [{ day: '2026-12-29'
 const GONE = { address: 'gone@example.com', reason: 'bounced', at: '2026-12-29T20:05:00.000Z', words: 'smtp; 550 5.1.1 no such person', why: 'Their mail service says it cannot deliver to this address.' };
 const ANGRY = { address: 'angry@example.com', reason: 'reported', at: '2026-12-28T15:00:00.000Z', words: '', why: "They reported one of the platform's emails as spam." };
 const view = (step, more = {}) => ({ step, on: false, onAt: '', can: false, dev: false, account: BOX, domain: { verified: true }, sent24: (more.account || BOX).sent24, figures: { ...FIGURES, days: [], sent: 0, bounced: 0, reported: 0, refused: 0, bouncedRate: 0, reportedRate: 0 },
-  lines: { bounced: 0.02, reported: 0.001 }, fewest: 200, stopped: [], stoppedMore: false, stoppedUnread: false, readAt: '2026-12-29T21:05:00.000Z', readNote: '', downWhy: '', ...more });
+  lines: { bounced: 0.02, reported: 0.001 }, fewest: 200, arrived: null, later: [], stopped: [], stoppedMore: false, stoppedUnread: false, readAt: '2026-12-29T21:05:00.000Z', readNote: '', downWhy: '', ...more });
 const ON = (more = {}) => view('on', { on: true, can: true, onAt: '2026-12-29T21:10:00.000Z', account: YES, figures: FIGURES, stopped: [GONE, ANGRY], ...more });
 const words = el => { const read = n => (n.childNodes ? ` ${n.childNodes.map(read).join('')} ` : n.textContent); return read(el).replace(/\s+/g, ' ').trim(); };
 
@@ -26,7 +26,7 @@ const host = () => page.one('#host');
 async function open(first) {
   page.one('main').innerHTML = '<div id="host"></div>';
   answers = [first]; sent = [];
-  await loadAmazonMail(host(), { url: '/admin/amazon-mail', statCard, friendlyError: (e, f) => e.message || f, apiFetch: async (url, how) => { sent.push([url, how?.method || 'GET', how?.body ? JSON.parse(how.body) : null]); const a = answers.shift(); if (a instanceof Error) throw a; return { amazon: a }; } });
+  await loadAmazonMail(host(), { url: '/admin/amazon-mail', statCard, friendlyError: (e, f) => e.message || f, apiFetch: async (url, how) => { sent.push([url, how?.method || 'GET', how?.body ? JSON.parse(how.body) : null]); const a = answers.shift(); if (a instanceof Error) throw a; return a?.found ? a : { amazon: a }; } });
   await page.settle();
 }
 const btn = (action) => host().querySelector(`[data-amz-action="${action}"]`), said = () => host().querySelector('[data-amz-said]');
@@ -148,4 +148,40 @@ test('on the desk its item is named for people, and Send through Amazon asks onc
   assert.deepEqual([posts, page.words(press())], [[], 'Send it all through Amazon?']);
   await page.press(press());
   assert.equal(posts.length, 1); assert.match(posts[0][0], /\/i-1\/actions\/on$/);
+});
+
+test('how many arrived has its own figure, from Amazon’s own count; none counted yet is a question mark, never a zero', () => {
+  const card = a => amazonCardHtml(a, { statCard });
+  assert.ok(card(ON({ arrived: { sent: 100, delivered: 98, later: 1, since: '2026-12-27' } })).includes('[98%|Delivered, last two weeks|98 of 100 that Amazon keeps track of. 1 did not get through for now.|]'));
+  assert.ok(card(ON({ arrived: { sent: 60, delivered: 60, later: 0, since: '2026-12-27' } })).includes('[100%|Delivered, last two weeks|60 of 60 that Amazon keeps track of.|]'));
+  assert.ok(card(ON()).includes('[?|Delivered, last two weeks|Amazon has not counted any yet. It does so a few minutes after an email.|]'));
+});
+
+test('an email that did not get through for now is named with the other side’s words, apart from the addresses that are not emailed any more, and has nothing to press', async () => {
+  await open(ON({ later: [{ address: 'full@example.com', at: '2026-12-29T20:05:00.000Z', words: 'smtp; 452 4.2.2 <b>mailbox full</b>' }] }));
+  const list = host().querySelector('[data-list-host="amazon-later"]');
+  assert.match(words(list), /Did not get through for now/); assert.match(words(list), /full@example\.com December 29, 2026 at 2:05 PM Central/); assert.match(words(list), /Their mail service said: smtp; 452 4\.2\.2 <b>mailbox full<\/b>/);
+  assert.equal(list.querySelectorAll('[data-amz-action]').length, 0);
+  assert.doesNotMatch(list.innerHTML, /<b>/);
+  assert.doesNotMatch(words(host().querySelector('[data-list-host="amazon-stopped"]')), /full@/);
+});
+
+test('an address typed in shows what became of each email to it; nothing typed asks for one; none sent says so; and the box works with Enter', async () => {
+  await open(ON());
+  const box = () => host().querySelector('#amzFindWho'), found = () => words(host().querySelector('[data-amz-found]'));
+  await page.press(btn('find')); assert.equal(sent.length, 1); assert.equal(found(), 'Type an email address first.');
+  const row = (state, more = {}) => ({ at: '2026-12-29T20:00:00.000Z', subject: 'PragOptics verification code', company: 'Gmail', state, when: '2026-12-29T20:00:02.000Z', words: '', ...more });
+  answers = [{ found: { address: 'dee@example.com', total: 9, stopped: '', emails: [row('arrived'), row('gone', { words: 'smtp; 550 <i>no such person</i>', company: '' }), row('later', { words: 'smtp; 452 mailbox full' }), row('delayed'), row('unknown', { subject: '', company: '' })] } }];
+  page.type(box(), ' Dee@Example.com '); await page.press(btn('find'));
+  assert.deepEqual(sent.at(-1), ['/admin/amazon-mail', 'POST', { action: 'find', address: 'Dee@Example.com' }]);
+  for (const say of ['Arrived at Gmail on December 29, 2026 at 2:00 PM Central.', 'Did not arrive: their mail service says it cannot deliver to this address.', 'Their mail service said: smtp; 550 <i>no such person</i>', 'Did not get through for now.', 'On its way. Their mail service is putting it off, and Amazon keeps trying.', 'Amazon has no details of it. They come a few minutes after an email.', 'PragOptics verification code', 'The newest 5 of 9 to dee@example.com in the last 30 days.']) assert.ok(found().includes(say), say + '\n' + found());
+  assert.doesNotMatch(host().querySelector('[data-amz-found]').innerHTML, /<i>/);
+  assert.equal(box().value, ' Dee@Example.com ');
+  answers = [{ found: { address: 'nobody@example.com', total: 0, stopped: '', emails: [] } }];
+  page.type(box(), 'nobody@example.com'); box().focus(); await page.key('Enter');
+  assert.equal(found(), 'Nothing went to nobody@example.com through Amazon in the last 30 days.');
+  answers = [{ found: { address: 'gone@example.com', total: 1, stopped: GONE.why, emails: [row('gone')] } }];
+  page.type(box(), 'gone@example.com'); await page.press(btn('find')); assert.ok(found().includes('The platform does not email this address any more. ' + GONE.why));
+  answers = [Object.assign(new Error('Amazon did not take that just now.'), { status: 502 })];
+  page.type(box(), 'a@example.com'); await page.press(btn('find')); assert.equal(found(), 'Amazon did not take that just now.'); assert.equal(btn('find').disabled, false);
 });
