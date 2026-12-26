@@ -114,7 +114,7 @@ function lookHtml(m, look) {
     { key: 'stays', heading: 'What stays with you', rows: stays, columns: [address, { head: 'Why', wide: () => true, cell: r => esc(r.why) }] }
   ].filter(g => g.rows.length);
   return `${groups.length ? listHost('move-mailboxes', () => recordListHtml({ name: 'move-mailboxes', noun: 'mailboxes', title: r => esc(r.address || r.name), groups })) : ''}
-    ${!boxes.length ? p('No mailbox is on it. The domain moves by itself.') : ''}
+    ${!boxes.length ? p('No mailbox is on it. The domain moves by itself.') : p('What is in a mailbox moves: its emails, calendar, contacts, tasks and notes. Its settings do not: rules, signatures, automatic replies and who a calendar is shared with are set again in the new one.')}
     ${inTheWay ? `<div class="lic-plan"><p class="acct-card-note">Before it can move:</p><ul class="lic-plan-list">${inTheWay}</ul></div>` : p(starts)}
     ${goodToKnow(look.notes)}`;
 }
