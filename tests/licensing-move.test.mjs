@@ -152,6 +152,16 @@ test('the holder may say no, take a press back before it has started, and reads 
   await open({ moves: [move('from', 'done', { openedAt: 'x', copiedAt: 'x', doneAt: new Date(Date.now() - 31 * 86400000).toISOString() })] }); assert.equal(askedForHtml(), '', 'a month later the card is gone');
 });
 
+test('while the new organization is tried with a test name, both sides read that nothing has changed yet, and it is never said to start within minutes', async () => {
+  const why = 'PragOptics tries the new organization with a test name first (pragoptics-check.harbor.test). Its Exchange does not list the name yet. Nothing changes for the domain until then, and its mail arrives as before.';
+  await open({ moves: [move('from', 'waiting', { startAt: '2025-12-26T16:00:00Z', trying: true, why })] });
+  assert.match(words(shown), /You let it go\. PragOptics tries Harbor Outfitters's organization first, and the move starts by itself as soon as that is through\. PragOptics tries the new organization with a test name first/); assert.doesNotMatch(words(shown), /within a few minutes/); assert.ok(button('mv-notyet'));
+  await open({ domains: [away()], moves: [move('to', 'waiting', { startAt: '2025-12-26T16:00:00Z', trying: true, why })] });
+  assert.match(words(shown), /let go, not started yet .*Bridges Industrial has let it go\. PragOptics tries your organization first, and the move starts by itself as soon as that is through\./); assert.doesNotMatch(words(shown), /starts by itself on/); assert.ok(button('mv-withdraw'));
+  // a start that is still ahead stays the time that is said
+  await open({ moves: [move('from', 'waiting', { startAt: '2099-12-28T16:14:00Z', trying: true, why, can: { startNow: true, notYet: true } })] }); assert.match(words(shown), /It starts by itself on December 28, 2099/); assert.match(words(shown), /Its Exchange does not list the name yet/);
+});
+
 test('somebody whose role may not move domains reads it all and has nothing to press', async () => {
   await open({ domains: [away()], can: false }); assert.match(words(shown), /The owner, or a role with Connect your Microsoft tenant and set up its mail, can ask for it\./); assert.equal(button('mv-ask'), null);
 });

@@ -75,7 +75,7 @@ export function moveRow(host, d, can) {
   const askBtn = (label, cls = 'btn-primary', busy = 'Asking…') => (can ? reqLead(`mv-ask:${host}`, { lic: 'mv-ask' }, 'mail', label, busy, forHost(host), cls) : '');
   const box = (...x) => `<div class="lic-plan lic-move">${noteHtml(errKey(host))}${x.join('')}${errHtml(errKey(host))}</div>`, row = (...x) => (x.some(Boolean) ? `<div class="acct-actions-row">${x.join('')}</div>` : '');
   if (m && MOVING.includes(m.step)) return { state: 'on its way to your tenant', actions: look, block: box(p(m.words), p(sentence(m.why), 'lic-hint'), m.holdAt ? p(`Email to it has been waiting at its senders since ${timeWords(m.holdAt)}. It arrives when the domain does.`, 'lic-hint') : '') };
-  if (m?.step === 'waiting') return { state: 'let go, not started yet', actions: look, block: box(p(`${holder} has let it go. The move starts by itself on ${timeWords(m.startAt)}.`), p(sentence(m.why), 'lic-hint'), row(back)) };
+  if (m?.step === 'waiting') return { state: 'let go, not started yet', actions: look, block: box(p(`${holder} has let it go. ${m.trying && !(Date.parse(m.startAt) > Date.now()) ? 'PragOptics tries your organization first, and the move starts by itself as soon as that is through.' : `The move starts by itself on ${timeWords(m.startAt)}.`}`), p(sentence(m.why), 'lic-hint'), row(back)) };
   // what the other side's look found that is theirs to do
   const todo = (m?.needs || []).length ? `<div>${p(`${holder} had a look. Before it can move, on your side:`)}<ul class="lic-plan-list">${m.needs.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
   if (m?.step === 'asked') return { state: `asked for on ${timeWords(m.askedAt)}`, actions: look, block: box(p(`${m.told ? `${holder} has been emailed.` : `${holder} sees it on its own Licensing tab.`} Nothing changes until they let it go.`), todo, can ? namesHtml(host) : '', row(can && seatsToName().length ? askBtn('Save the addresses', '', 'Saving…') : '', back)) };
@@ -119,7 +119,7 @@ function cardOf(m) {
     actions = `${btn('look', 'mv-look', 'eye', look ? 'Look again' : 'See what moves', 'Reading both organizations, up to a minute…', ready ? '' : 'btn-primary')}${ready ? btn('go', 'mv-letgo', 'check', 'Let it go', 'Letting it go…', 'btn-primary is-risky') : ''}${no}`;
     open = m.step !== 'declined'; if (!open) brief = 'you said no'; else if (m.step === 'stopped') brief = 'stopped, nothing changed';
   } else if (m.step === 'waiting') {
-    brief = 'let go'; line = can.startNow ? `You let it go. It starts by itself on ${timeWords(m.startAt)}.` : 'You let it go. It starts within a few minutes.';
+    brief = 'let go'; line = can.startNow ? `You let it go. It starts by itself on ${timeWords(m.startAt)}.` : m.trying ? `You let it go. PragOptics tries ${m.other}'s organization first, and the move starts by itself as soon as that is through.` : 'You let it go. It starts within a few minutes.';
     body = `${p(sentence(m.why), 'lic-hint')}${can.startNow ? p(`You can start it now. What that risks: an email from a mail server that still uses the old DNS comes back to its sender. By ${timeWords(m.startAt)} no server does any more.`, 'lic-hint') : ''}`;
     actions = `${can.startNow ? btn('now', 'mv-now', 'play', 'Start now', 'Starting…') : ''}${can.notYet ? btn('notyet', 'mv-notyet', 'undo', 'Not yet', 'Taking it back…') : ''}`;
   } else if (MOVING.includes(m.step)) {
