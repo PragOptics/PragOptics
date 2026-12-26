@@ -75,10 +75,10 @@ export function moveRow(host, d, can) {
   const askBtn = (label, cls = 'btn-primary', busy = 'Asking…') => (can ? reqLead(`mv-ask:${host}`, { lic: 'mv-ask' }, 'mail', label, busy, forHost(host), cls) : '');
   const box = (...x) => `<div class="lic-plan lic-move">${noteHtml(errKey(host))}${x.join('')}${errHtml(errKey(host))}</div>`, row = (...x) => (x.some(Boolean) ? `<div class="acct-actions-row">${x.join('')}</div>` : '');
   if (m && MOVING.includes(m.step)) return { state: 'on its way to your tenant', actions: look, block: box(p(m.words), p(sentence(m.why), 'lic-hint'), m.holdAt ? p(`Email to it has been waiting at its senders since ${timeWords(m.holdAt)}. It arrives when the domain does.`, 'lic-hint') : '') };
-  if (m?.step === 'waiting') return { state: 'let go, not started yet', actions: look, block: box(p(`${holder} has let it go. ${m.trying && !(Date.parse(m.startAt) > Date.now()) ? 'PragOptics tries your organization first, and the move starts by itself as soon as that is through.' : `The move starts by itself on ${timeWords(m.startAt)}.`}`), p(sentence(m.why), 'lic-hint'), row(back)) };
+  if (m?.step === 'waiting') return { state: 'let go, not started yet', actions: look, block: box(p(`${holder} has let it go. ${m.trying && !(Date.parse(m.startAt) > Date.now()) ? 'PragOptics tries your organization first, and the move starts by itself as soon as that is through.' : `The move starts by itself on ${timeWords(m.startAt)}.`}`), p(sentence(m.why), 'lic-hint'), goodToKnow(m.notes), row(back)) };
   // what the other side's look found that is theirs to do
   const todo = (m?.needs || []).length ? `<div>${p(`${holder} had a look. Before it can move, on your side:`)}<ul class="lic-plan-list">${m.needs.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
-  if (m?.step === 'asked') return { state: `asked for on ${timeWords(m.askedAt)}`, actions: look, block: box(p(`${m.told ? `${holder} has been emailed.` : `${holder} sees it on its own Licensing tab.`} Nothing changes until they let it go.`), todo, can ? namesHtml(host) : '', row(can && seatsToName().length ? askBtn('Save the addresses', '', 'Saving…') : '', back)) };
+  if (m?.step === 'asked') return { state: `asked for on ${timeWords(m.askedAt)}`, actions: look, block: box(p(`${m.told ? `${holder} has been emailed.` : `${holder} sees it on its own Licensing tab.`} Nothing changes until they let it go.`), todo, goodToKnow(m.notes), can ? namesHtml(host) : '', row(can && seatsToName().length ? askBtn('Save the addresses', '', 'Saving…') : '', back)) };
   if (m?.step === 'stopped') return { state: `in ${holder}'s Microsoft organization`, actions: look, block: box(p(`The move stopped, and everything is as it was. ${sentence(m.why)}`), todo, p(`${holder} can let it go again once that is out of the way.`, 'lic-hint'), row(back)) };
   // not on PragOptics, or nobody asked yet, or the other side said no
   if (!m && !d.holderHere) return { state: 'in another Microsoft organization', actions: can ? reqIcon(`tn-dom:${host}`, { lic: 'tn-dom-add' }, 'refresh', `Look again where ${host} is`, 'Looking…', forHost(host)) : '',
@@ -91,6 +91,16 @@ export function moveRow(host, d, can) {
 
 /* ---------- the account that holds it: a card of its own ---------- */
 
+/** What the look found that nobody has to do anything about, and somebody may want to decide on. */
+const goodToKnow = notes => ((notes || []).length ? `<div class="lic-plan"><p class="acct-card-note">Good to know:</p><ul class="lic-plan-list">${notes.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '');
+/** Who opens a shared mailbox today, and what becomes of that: the ones who move along open it there too. */
+function openedBy(b) {
+  if (b.kind !== 'shared') return 'its person';
+  if (!b.openedBy || b.openedBy === 'unread') return 'not read just now';
+  const along = b.openedBy.along || [], stays = b.openedBy.stays || [];
+  return [along.length ? `${along.join(', ')}${stays.length ? '.' : ''}` : '', stays.length ? `${stays.join(', ')} ${stays.length === 1 ? 'stays' : 'stay'} with you and cannot open it there.` : ''].filter(Boolean).join(' ') || 'nobody';
+}
+
 function lookHtml(m, look) {
   const boxes = look.mailboxes || [], stays = look.stays || [];
   const address = { head: 'Address', card: false, clip: true, tip: r => r.address, cell: r => `<span class="ev-label-main">${esc(r.address || r.name)}</span>` };
@@ -100,12 +110,13 @@ function lookHtml(m, look) {
     : 'Once you let it go, it starts within a few minutes.';
   // one list, two groups with columns of their own: the List and Cards switch stands there once
   const groups = [
-    { key: 'moves', heading: 'What moves, with everything in it', rows: boxes, columns: [address, { head: 'Kind', cell: b => (b.kind === 'shared' ? 'Shared mailbox' : "A person's mailbox") }, { head: 'Holds', cell: b => esc(`${b.size}, ${num(b.items)} ${Number(b.items) === 1 ? 'item' : 'items'}`) }, { head: 'Also answers to', cell: b => esc((b.others || []).join(', ') || 'nothing else') }] },
+    { key: 'moves', heading: 'What moves, with everything in it', rows: boxes, columns: [address, { head: 'Kind', cell: b => (b.kind === 'shared' ? 'Shared mailbox' : "A person's mailbox") }, { head: 'Holds', cell: b => esc(`${b.size}, ${num(b.items)} ${Number(b.items) === 1 ? 'item' : 'items'}`) }, { head: 'Also answers to', cell: b => esc((b.others || []).join(', ') || 'nothing else') }, { head: 'Opened by', cell: b => esc(openedBy(b)) }] },
     { key: 'stays', heading: 'What stays with you', rows: stays, columns: [address, { head: 'Why', wide: () => true, cell: r => esc(r.why) }] }
   ].filter(g => g.rows.length);
   return `${groups.length ? listHost('move-mailboxes', () => recordListHtml({ name: 'move-mailboxes', noun: 'mailboxes', title: r => esc(r.address || r.name), groups })) : ''}
     ${!boxes.length ? p('No mailbox is on it. The domain moves by itself.') : ''}
-    ${inTheWay ? `<div class="lic-plan"><p class="acct-card-note">Before it can move:</p><ul class="lic-plan-list">${inTheWay}</ul></div>` : p(starts)}`;
+    ${inTheWay ? `<div class="lic-plan"><p class="acct-card-note">Before it can move:</p><ul class="lic-plan-list">${inTheWay}</ul></div>` : p(starts)}
+    ${goodToKnow(look.notes)}`;
 }
 function cardOf(m) {
   const look = lc.moveLook?.[m.host] || null, host = m.host, key = errKey(host), can = m.can || {};

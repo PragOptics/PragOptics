@@ -51,13 +51,15 @@ Microsoft keeps a domain in one organization at a time. When you add a domain th
 
 If that organization is not on PragOptics, its administrator removes the domain there: Microsoft 365 admin center, Settings, Domains. Then look again on the row.
 
-If your organization is the one that holds the domain, a card at the top of this tab says who asks for it. **See what moves** reads both organizations and lists every mailbox on the domain with how much it holds, what stays with you, and what has to be done before it can move, with whose it is to do. **Let it go** asks twice. The move then starts by itself once the domain's DNS has been in its new place for two days, at the time the card names. **Start now** starts it at once and says what that risks, and **Not yet** takes your press back until it has started.
+If your organization is the one that holds the domain, a card at the top of this tab says who asks for it. **See what moves** reads both organizations and lists every mailbox on the domain with how much it holds, what stays with you, and what has to be done before it can move, with whose it is to do. It also names who opens each shared mailbox today: whoever moves along opens it in the new organization too, and whoever stays behind cannot. **Let it go** asks twice. The move then starts by itself once the domain's DNS has been in its new place for two days, at the time the card names. **Start now** starts it at once and says what that risks, and **Not yet** takes your press back until it has started.
 
 Before anything of the domain changes, PragOptics tries the new organization with a test name under the domain. That shows two things: that Microsoft already reads the domain's DNS in its new place, and that the new organization takes a new name for its email. Both sides read what is being waited for. The mail arrives as before in the meantime, and the test name is taken out again.
 
 While the domain moves, an email sent to it waits at the server that sent it and arrives afterwards. The mailboxes are made in the new organization under the same addresses, the domain is made ready for mail there, and then its mail is opened again, usually within a few hours. After that, everything in the old mailboxes is copied over by itself: every folder with its emails, calendar, contacts, tasks and notes. Both sides read how far it is. If Microsoft does not let the domain go, everything goes back as it was and both sides are told why.
 
 The old accounts stay in the old organization with everything in them, under that organization's own name. Nothing in them is deleted. When everything has been copied and nobody needs them any more, that organization takes their licenses off in the Microsoft 365 admin center. A password is never copied: each person gets their first password for the new mailbox on their own **My mailbox** card.
+
+The mailbox included in a plan is Exchange Online Kiosk: Outlook on the web and the Outlook phone apps, 2 GB. By Microsoft's own table it may not open another mailbox, so a person who works in a shared mailbox needs a license that may, such as Exchange Online (Plan 1).
 
 ## Your own mailbox
 

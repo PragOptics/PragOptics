@@ -152,6 +152,15 @@ test('the holder may say no, take a press back before it has started, and reads 
   await open({ moves: [move('from', 'done', { openedAt: 'x', copiedAt: 'x', doneAt: new Date(Date.now() - 31 * 86400000).toISOString() })] }); assert.equal(askedForHtml(), '', 'a month later the card is gone');
 });
 
+test('who opens a shared mailbox is in the list of what moves, with who stays behind; what a mailbox of the plan may not do is said on both sides', async () => {
+  const notes = ["dee@harbor.test opens support@harbor.test today. The mailbox included in the plan (Exchange Online Kiosk) may not open another mailbox at Microsoft; Exchange Online (Plan 1) may."];
+  const box = (address, kind, openedBy) => ({ address, name: address, kind, others: [], items: 1, bytes: 1, size: '1 MB', openedBy }), mailboxes = [box('dee@harbor.test', 'person', null), box('support@harbor.test', 'shared', { along: ['dee@harbor.test'], stays: ['cam@bridges.test'] }), box('info@harbor.test', 'shared', { along: [], stays: [] }), box('old@harbor.test', 'shared', 'unread'), box('dmarc@harbor.test', 'shared', { along: [], stays: ['cam@bridges.test', '<img src=x>'] })];
+  await open({ moves: [move('from', 'asked')], answer: () => ({ move: LOOK({ notes, mailboxes }) }) }); await press('mv-look'); const w = words(shown);
+  assert.match(w, /Opened by/); assert.match(w, /support@harbor\.test .*dee@harbor\.test\. cam@bridges\.test stays with you and cannot open it there\./); assert.match(w, /info@harbor\.test .*nobody/); assert.match(w, /old@harbor\.test .*not read just now/); assert.match(w, /cam@bridges\.test, <img src=x> stay with you and cannot open it there\./); assert.doesNotMatch(shown, /<img/);
+  assert.match(w, /Good to know: dee@harbor\.test opens support@harbor\.test today\. The mailbox included in the plan \(Exchange Online Kiosk\) may not open another mailbox/); assert.ok(button('mv-letgo'), 'said, and nothing waits for it');
+  for (const step of ['asked', 'waiting']) { await open({ domains: [away()], moves: [move('to', step, { notes, startAt: '2099-12-28T16:14:00Z' })] }); assert.match(words(shown), /Good to know: dee@harbor\.test opens support@harbor\.test today\./, step); }
+});
+
 test('while the new organization is tried with a test name, both sides read that nothing has changed yet, and it is never said to start within minutes', async () => {
   const why = 'PragOptics tries the new organization with a test name first (pragoptics-check.harbor.test). Its Exchange does not list the name yet. Nothing changes for the domain until then, and its mail arrives as before.';
   await open({ moves: [move('from', 'waiting', { startAt: '2025-12-26T16:00:00Z', trying: true, why })] });
