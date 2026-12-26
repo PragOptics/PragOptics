@@ -35,6 +35,7 @@ import { LIC_URL, lc, st, url, cardHtml, perms, call, send, reqLead, reqIcon, er
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { tenantConnected } from './licensingWizard.js';
 import { mailerRecord, whoWords } from './mailRouting.js';
+import { timeWords } from './notifyWords.js';
 
 const MAILERS_URL = `${PRAG_API_BASE}/environment/mailers`;
 
@@ -184,9 +185,20 @@ function listHtml(x, made, e) {
     if (!m) return '';
     return `<p class="lic-mailer-for">Tells ${e(whoWords(m))} · ${m.confirmVisitor ? 'confirms to the sender' : 'does not confirm to the sender'}. Which forms send from it, and who is told, is set on the ${cardLink('environment', 'mail', 'Mail card')}.</p>`;
   };
+  // PROVEN BY MICROSOFT'S OWN RECORD (PO-0180, 2026-12-26): Microsoft taking a test is not its delivery, so a mailer made since that
+  // day says where its proof stands; one made before says nothing here. The answer to the press just made stands in its place.
+  const proof = (a) => {
+    const m = mailers.find(r => String(r.address || '').toLowerCase() === a);
+    if (m?.via !== 'smtp' || (lc.exTest && lc.exTest.address === a)) return '';
+    const said = m.state === 'proven' ? `Proven on ${timeWords(m.provenAt)}: Microsoft's record shows no failed delivery of its test.`
+      : m.state === 'checking' ? `A test went out on ${timeWords(m.proofAt)}. PragOptics reads in Microsoft's own record within the hour whether it was delivered.`
+      : m.state === 'failed' ? `Microsoft did not deliver its test: ${sentence(m.why)} Send another once that is out of the way.`
+      : "Not tested yet: send a test, and PragOptics reads in Microsoft's own record whether it was delivered.";
+    return `<p class="lic-hint ${m.state === 'failed' ? 'is-bad' : ''}">${e(said)}</p>`;
+  };
   const rows = made.map(m => {
     const a = String(m.address || '').toLowerCase();
-    return `<li class="lic-mailer"><div class="lic-dom-row"><span class="ev-code lic-dom-host" id="licEx-${e(m.address)}">${e(m.address)}</span>${a === dflt ? '<span class="acct-tag is-verified">default</span>' : ''}<span class="lic-state is-quiet">${e(m.displayName || m.name || '')}</span><span class="lic-dom-act">${iconBtn({ lic: 'ex-copy' }, 'copy', `Copy ${m.address}`, `data-address="${e(m.address)}"`)}${canManage() ? reqLead(`ex-test:${m.address}`, { lic: 'ex-test' }, 'send', 'Send a test', 'Sending…', `data-address="${e(m.address)}" data-tip="Send one test message from this mailer to you"`) : ''}</span></div>${tells(a)}<p class="lic-hint">Made ${e(dayHere(m.createdAt))}. Your team reads it in Outlook once given access in the Exchange admin center.</p>${testNote(m)}</li>`;
+    return `<li class="lic-mailer"><div class="lic-dom-row"><span class="ev-code lic-dom-host" id="licEx-${e(m.address)}">${e(m.address)}</span>${a === dflt ? '<span class="acct-tag is-verified">default</span>' : ''}<span class="lic-state is-quiet">${e(m.displayName || m.name || '')}</span><span class="lic-dom-act">${iconBtn({ lic: 'ex-copy' }, 'copy', `Copy ${m.address}`, `data-address="${e(m.address)}"`)}${canManage() ? reqLead(`ex-test:${m.address}`, { lic: 'ex-test' }, 'send', 'Send a test', 'Sending…', `data-address="${e(m.address)}" data-tip="Send one test message from this mailer to you"`) : ''}</span></div>${tells(a)}<p class="lic-hint">Made ${e(dayHere(m.createdAt))}. Your team reads it in Outlook once given access in the Exchange admin center.</p>${proof(a)}${testNote(m)}</li>`;
   }).join('');
   const others = live ? live.filter(m => !made.some(x2 => x2.address === m.address)) : [];
   const liveRows = others.map(m => `<li class="lic-mailer"><div class="lic-dom-row"><span class="ev-code lic-dom-host">${e(m.address)}</span><span class="lic-state is-quiet">${e(m.displayName || m.name || '')}</span></div><p class="lic-hint">In your tenant already, not made here${m.fullAccess?.length ? `; ${countWord(m.fullAccess.length, 'person has', 'people have')} access` : ''}.</p></li>`).join('');
@@ -291,9 +303,10 @@ async function sendTest(address) {
   const a = String(address || '').trim().toLowerCase();
   if (!a) return;
   lc.err['exchange-test'] = ''; lc.exTest = null;
+  let later = false;   // Microsoft is still switching the mailbox on for sending: a wait, not a fault
   await send(`ex-test:${a}`, 'Sending…', async () => {
     const d = await call(`${MAILERS_URL}/test`, 'POST', { address: a });
-    lc.exTest = { address: a, text: `A test went to ${d?.sentTo || 'you'}.`, bad: false };
+    lc.exTest = { address: a, text: d?.waiting ? `A test is on its way to ${d.sentTo || 'you'}. Within the hour PragOptics reads in Microsoft's own record whether it was delivered.` : `A test went to ${d?.sentTo || 'you'}.`, bad: false };
     // the proof is recorded on the environment: the hero says so on the next read
     try { lc.exMailers = await st.D.apiFetch(url(MAILERS_URL)); } catch { /* the hero says it on the next load */ }
   }, {
@@ -301,13 +314,14 @@ async function sendTest(address) {
     codes: {
       ...CODES,
       NO_MAILER: 'That address is not one of your mailers.',
+      MAILER_WAITING: () => { later = true; return 'Microsoft is still switching this mailbox on for sending. It takes up to half an hour after the mailbox is made; try again then.'; },
       MS_NOT_CONSENTED: 'Sending needs a permission added since your tenant approved PragOptics. Press Approve again on the tenant card, then try the test.',
       MAIL_SEND_NOT_ALLOWED: 'Your tenant has not let PragOptics send as this mailbox yet: press Approve again on the tenant card (Microsoft shows the Mail.Send permission), then try the test. Microsoft can take up to an hour to apply it.',
       MS_UNAVAILABLE: 'Microsoft could not be reached right now. Try again in a moment.'
     }
   });
   // a refusal belongs under the row it was pressed on, not loose on the card
-  if (lc.err['exchange-test']) { lc.exTest = { address: a, text: lc.err['exchange-test'], bad: true }; lc.err['exchange-test'] = ''; st.paint(); }
+  if (lc.err['exchange-test']) { lc.exTest = { address: a, text: lc.err['exchange-test'], bad: !later }; lc.err['exchange-test'] = ''; st.paint(); }
 }
 
 /** Handles a data-lic-action this module owns; false when it is not one of them. */

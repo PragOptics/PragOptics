@@ -185,7 +185,7 @@ function canGive(l, p) { return p.canAssign && CHANGEABLE.includes(l.status) && 
 function peopleHtml(l, p, e) {
   const hs = l.holders || [], may = p.canAssign && [...CHANGEABLE, 'ENDING'].includes(l.status);
   const all = !!lc.allHolders[l.id], shown = all ? hs : hs.slice(0, HOLDERS_SHOWN);
-  const people = shown.map(h => `<span class="lic-holder"><span>${e(h.email || h.userId)}</span>${may ? reqIcon(`unhold:${l.id}:${h.userId}`, { lic: 'holder-take' }, 'userMinus', `Take ${licName(l.productName)} back from ${h.email || 'this person'}`, 'Taking it back…', `data-line="${e(l.id)}" data-user="${e(h.userId)}"`, 'is-risky') : ''}</span>`).join('');
+  const people = shown.map(h => `<span class="lic-holder"><span>${e(h.email || h.userId)}</span>${h.on === undefined ? '' : `<span class="adm-muted">${h.on ? 'on at Microsoft' : e(h.why || 'not on at Microsoft yet')}</span>`}${may ? reqIcon(`unhold:${l.id}:${h.userId}`, { lic: 'holder-take' }, 'userMinus', `Take ${licName(l.productName)} back from ${h.email || 'this person'}`, 'Taking it back…', `data-line="${e(l.id)}" data-user="${e(h.userId)}"`, 'is-risky') : ''}</span>`).join('');
   const more = hs.length > HOLDERS_SHOWN ? leadBtn({ lic: 'holders-all' }, 'users', all ? 'Show fewer' : `Show all ${hs.length} people`, `data-line="${e(l.id)}" aria-expanded="${all}"`) : '';
   const takers = canGive(l, p);
   const give = takers.length ? `

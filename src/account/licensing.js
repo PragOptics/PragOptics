@@ -438,14 +438,18 @@ function mailStateHtml(v, p) {
  * and the words beside it; the card's count comes from the same answer. Licensing L1 (2026-09-24): a bought license stands in
  * for the included mailbox only when it has one of its own (Exchange Online Plan 1, say, by Microsoft's skuId: the server's
  * `mailbox: "yes"`); Copilot or Visio sit beside whatever the included mailbox shows, and a license not known yet is not
- * treated as a mailbox. Whether Microsoft has made the mailbox of a bought license is not something the server says: its tag
- * is quiet, and one whose license is still being set up is not ready yet.
+ * treated as a mailbox. Since PO-0177 (2026-12-26) the server says whether a bought license is on its person at Microsoft and the
+ * address of the mailbox it made; one it says nothing about has a quiet tag, and one whose license is still being set up is not
+ * ready yet.
  */
 export function mailboxStanding(s) {
   const own = (s.licenses || []).find(x => x.mailbox === 'yes'), mb = s.included ? s.mailbox : null;
   if (mb && mb.state === 'ready') return { state: 'with', word: 'ready', tone: 'is-verified', words: mb.address || mb.text || '' };
   if (mb && mb.state === 'failed') return { state: 'waiting', word: 'not made', tone: 'is-bad', words: mb.text || 'Not made yet.' };
   if (mb) return { state: 'waiting', word: 'waiting', tone: 'is-pending', words: mb.text || 'Waiting for your Microsoft tenant' };
+  // whether Microsoft has it on them, and the mailbox it made (PO-0177); a server that does not say yet reads as before
+  if (own?.on === true && own.address) return { state: 'with', word: 'ready', tone: 'is-verified', words: own.address };
+  if (own?.on === false) return { state: 'waiting', word: 'waiting', tone: 'is-pending', words: own.why || `Comes with ${own.productName}, which is not on at Microsoft yet` };
   if (own) {
     const line = (lc.view?.licenses || []).find(l => l.id === own.lineId);
     return line?.status === 'ORDERED' ? { state: 'waiting', word: 'waiting', tone: 'is-pending', words: `Comes with ${own.productName}, which is being set up` } : { state: 'with', word: 'with a license', tone: '', words: `Comes with ${own.productName}` };

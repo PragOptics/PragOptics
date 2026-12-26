@@ -88,6 +88,13 @@ test('the business: the tenant card opens by itself while its domain is elsewher
   await open({ domains: [{ host: H, state: 'verified', mailAt: 'x' }] }); assert.doesNotMatch(shown, /data-start-open/);
 });
 
+test('the business: somebody whose mailbox comes with a license they bought is asked for the address they keep as well, until it is made', async () => {
+  const seat = (l) => ({ userId: 'u-1', email: 'riley@gmail.test', role: 'owner', included: false, mailbox: null, licenses: [l] });
+  await open({ domains: [away()], seats: [seat({ lineId: 'p1', productName: 'Exchange Online (Plan 1)', mailbox: 'yes', on: false, address: '', why: '' })] }); assert.match(words(shown), /riley@gmail\.test @harbor\.test/);
+  await open({ domains: [away()], seats: [seat({ lineId: 'pbi', productName: 'Power BI Pro', mailbox: 'no', on: false, address: '', why: '' })] }); assert.match(words(shown), /Turn on mail and give each person their mailbox first/);
+  await open({ domains: [away()], seats: [seat({ lineId: 'p1', productName: 'Exchange Online (Plan 1)', mailbox: 'yes', on: true, address: 'riley@harbor.test', why: '' })] }); assert.doesNotMatch(words(shown), /riley@gmail\.test @harbor/);
+});
+
 test('the business: an organization that is not on PragOptics has to be asked by hand, and the page says where', async () => {
   await open({ domains: [away({ holder: '', holderHere: false })] }); assert.match(words(shown), /Its administrator removes the domain there: Microsoft 365 admin center, Settings, Domains\. Then look again here\./); assert.equal(button('mv-ask'), null); assert.ok(button('tn-dom-add'));
 });

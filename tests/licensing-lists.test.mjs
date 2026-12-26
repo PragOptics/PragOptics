@@ -426,3 +426,11 @@ test('the link on a waiting request opens a card that is there', async () => {
   const id = /\blicensing: \{[^}]*\brequests: '([^']+)'/.exec(src('src/account/account.js'))?.[1];
   assert.equal(id, 'card-licensing-requests'); assert.match(requestsHtml(), new RegExp(`id="${id}"`));
 });
+
+test('a license somebody holds says whether it is on at Microsoft, and their mailbox shows the address it was made with (PO-0177)', async () => {
+  const people = [{ userId: 'u-lee', email: 'lee@x.test', on: true, why: '' }, { userId: 'u-sam', email: 'sam@x.test', on: false, why: 'Microsoft shows no free license yet.' }, { userId: 'u-pat', email: 'pat@x.test', on: false, why: '' }, { userId: 'u-old', email: 'old@x.test' }];
+  view.licenses.find(l => l.id === 'std').holders = people; await open('owner'); await press('open-people', 'std'); const w = words(licenseRow('Microsoft 365 Business Standard').under);
+  assert.match(w, /lee@x\.test on at Microsoft/); assert.match(w, /sam@x\.test Microsoft shows no free license yet\./); assert.match(w, /pat@x\.test not on at Microsoft yet/); assert.doesNotMatch(w, /old@x\.test (on|not on)/);
+  const box = (o) => mailboxStanding({ userId: 'u-lee', licenses: [{ lineId: 'std', productName: 'Microsoft 365 Business Standard', mailbox: 'yes', ...o }] });
+  assert.deepEqual([box({ on: true, address: 'lee@harbor.test' }).word, box({ on: true, address: 'lee@harbor.test' }).words], ['ready', 'lee@harbor.test']); assert.deepEqual([box({ on: false, why: 'Microsoft shows no free license yet.' }).state, box({ on: false, why: 'Microsoft shows no free license yet.' }).words], ['waiting', 'Microsoft shows no free license yet.']); assert.equal(box({}).word, 'with a license');
+});

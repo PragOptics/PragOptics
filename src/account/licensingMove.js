@@ -45,7 +45,7 @@ export const onItsWay = () => (lc.tn?.tenant?.domains || []).some(d => d.state =
 
 const nameId = userId => `licMoveName-${String(userId).replace(/[^\w-]/g, '')}`;
 /** The seats whose mailbox is not made yet: each keeps the address it has now, so it is asked for. */
-const seatsToName = () => (lc.view?.seats || []).filter(s => s.included && !s.mailbox?.address);
+const seatsToName = () => (lc.view?.seats || []).filter(s => (s.included && !s.mailbox?.address) || (s.licenses || []).some(l => l.mailbox === 'yes' && l.on === false && !l.address));
 function namesHtml(host) {
   const seats = seatsToName();
   if (!seats.length) return p('Turn on mail and give each person their mailbox first, on this tab: everyone keeps the address they have now.', 'lic-hint');
