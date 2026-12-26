@@ -136,15 +136,18 @@ export async function loadTenantStatus(v) {
 /**
  * DKIM IS LOOKED AT AFTER 60 SECONDS, AFTER FIVE MINUTES, THEN EVERY HOUR until it is proven (Cameron, 2026-12-09). The hours are the
  * service's, in a pass it has anyway. The first two are this page's own while it is open: what Check asks, asked quietly, twice for a domain
- * that is not ready for mail yet, and not again by itself. A domain that is moving has the service's own steps and is left alone.
+ * that is not ready for mail yet, and not again by itself. A domain whose proof Microsoft has not seen yet is looked at in the same rhythm. One
+ * that is moving has the service's own steps and is left alone.
  */
 const SOON_MS = [60000, 300000], soon = { seen: new Map(), timer: 0 };
 export function watchReady() {
   clearTimeout(soon.timer); soon.timer = 0;
   const due = [];
   for (const d of tn()?.domains || []) {
-    if (d.state !== 'verified' || !d.mailAt || d.moving || !d.mailReady || d.mailReady.ready) { soon.seen.delete(d.host); continue; }
-    const s = soon.seen.get(d.host) || { from: Date.now(), n: 0 }; soon.seen.set(d.host, s);
+    const step = d.moving ? '' : d.state === 'verifying' ? 'verify' : d.state === 'verified' && d.mailAt && d.mailReady && !d.mailReady.ready ? 'mail/ready' : '';
+    if (!step || soon.seen.get(d.host)?.step !== step) soon.seen.delete(d.host);   // through, or its next step: a new beginning
+    if (!step) continue;
+    const s = soon.seen.get(d.host) || { from: Date.now(), n: 0, step }; soon.seen.set(d.host, s);
     if (s.n < SOON_MS.length) due.push({ host: d.host, s, at: s.from + SOON_MS[s.n] });
   }
   if (!due.length || !canDomains()) return;
@@ -154,7 +157,7 @@ export function watchReady() {
     if (!document.getElementById('licBody')) return;   // the tab was left
     if (lc.busy) { watchReady(); return; }             // a press is under way: a second later
     next.s.n += 1;
-    try { await call(`${LIC_URL}/tenant/domains/${encodeURIComponent(next.host)}/mail/ready`, 'POST'); } catch { /* the service looks every hour */ }
+    try { await call(`${LIC_URL}/tenant/domains/${encodeURIComponent(next.host)}/${next.s.step}`, 'POST'); } catch { /* the service looks every hour */ }
     await st.load();
   }, Math.max(1000, next.at - Date.now()));
   soon.timer?.unref?.();

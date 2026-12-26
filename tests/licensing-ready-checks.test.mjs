@@ -26,6 +26,10 @@ test('while the tab is open a domain that is not ready for mail is asked about a
     asked.length = 0; domains = [{ ...domains[0], host: 'new.test' }]; await look(); lc.busy = 'something'; await go(65000); assert.equal(asked.length, 0); lc.busy = ''; await go(3000); assert.equal(asked.length, 1);
     asked.length = 0; domains = [{ ...domains[0], host: 'left.test' }]; await look(); open = false; await go(400000); assert.equal(asked.length, 0); open = true;
     domains = [{ ...domains[0], host: 'role.test' }]; lc.view = view(false); await look(); await go(400000); assert.equal(asked.length, 0);
+    // a domain whose proof Microsoft has not seen yet is checked in the same rhythm, by what its own button asks; one shown as planned only is not
+    asked.length = 0; domains = [{ host: 'proof.test', state: 'verifying', txt: { type: 'TXT', name: 'proof.test', value: 'MS=1' }, written: true }, { host: 'plan.test', state: 'planned', planned: 'Would add it.' }]; lc.view = view(true); await look(); await go(400000);
+    assert.deepEqual(asked.map(a => a[1]), ['/tenant/domains/proof.test/verify', '/tenant/domains/proof.test/verify']);
+    asked.length = 0; domains = [{ host: 'next.test', state: 'verified', mailAt: 'x', mailReady: { ready: false, why: 'written', records: [] } }];
     // ready meanwhile: over; not ready again later is a new beginning
     lc.view = view(true); domains = [{ ...domains[0], host: 'soon.test' }]; await look(); domains = [{ ...domains[0], mailReady: { ready: true } }]; await look(); await go(400000); assert.equal(asked.length, 0);
 
