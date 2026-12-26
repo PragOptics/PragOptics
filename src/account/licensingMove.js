@@ -131,10 +131,10 @@ function cardOf(m) {
     open = m.step !== 'declined'; if (!open) brief = 'you said no'; else if (m.step === 'stopped') brief = 'stopped, nothing changed';
   } else if (m.step === 'waiting') {
     brief = 'let go'; line = can.startNow ? `You let it go. It starts by itself on ${timeWords(m.startAt)}.` : m.trying ? `You let it go. PragOptics tries ${m.other}'s organization first, and the move starts by itself as soon as that is through.` : 'You let it go. It starts within a few minutes.';
-    body = `${p(sentence(m.why), 'lic-hint')}${can.startNow ? p(m.settledAt ? `You can start it now. What that risks: an email from a mail server that still uses the old DNS comes back to its sender. By ${timeWords(m.settledAt)} no server does any more.` : 'You can start it now. It only waits for the evening, when the fewest emails are written.', 'lic-hint') : ''}`;
+    body = `${p(sentence(m.why), 'lic-hint')}${teamsHtml(m)}${can.startNow ? p(m.settledAt ? `You can start it now. What that risks: an email from a mail server that still uses the old DNS comes back to its sender. By ${timeWords(m.settledAt)} no server does any more.` : 'You can start it now. It only waits for the evening, when the fewest emails are written.', 'lic-hint') : ''}`;
     actions = `${can.startNow ? btn('now', 'mv-now', 'play', 'Start now', 'Starting…') : ''}${can.notYet ? btn('notyet', 'mv-notyet', 'undo', 'Not yet', 'Taking it back…') : ''}`;
   } else if (MOVING.includes(m.step)) {
-    brief = 'on its way'; line = m.words; body = `${p(sentence(m.why), 'lic-hint')}${m.holdAt ? p(`Email to it has been waiting at its senders since ${timeWords(m.holdAt)}. None of it is lost.`, 'lic-hint') : ''}`;
+    brief = 'on its way'; line = m.words; body = `${p(sentence(m.why), 'lic-hint')}${teamsHtml(m)}${m.holdAt ? p(`Email to it has been waiting at its senders since ${timeWords(m.holdAt)}. None of it is lost.`, 'lic-hint') : ''}`;
     actions = btn('again', 'mv-again', 'refresh', 'See where it stands', 'Looking…');
   } else {
     open = !m.copiedAt && !!m.openedAt; brief = open ? 'being copied' : 'moved';
@@ -145,6 +145,10 @@ function cardOf(m) {
   return cardHtml({ key: `move:${host}`, icon: 'globe', title: can.letGo || m.step === 'waiting' ? `${esc(m.other)} asks for ${esc(host)}` : `${esc(host)} moves to ${esc(m.other)}`, summary: esc(brief), open, startOpen: open,   // the one card the tab leads with while there is something to answer or to follow
     body: `${noteHtml(key)}${heroHtml({ title: esc(host), line: esc(line) })}${body}${errHtml(key)}${actions ? `<div class="acct-actions-row">${actions}</div>` : ''}` });
 }
+/** For the holder, once it has let the domain go: whether the license with Teams may go already (Microsoft changes a Teams address only while it is on). */
+const teamsHtml = m => (!m.teams?.who ? '' : p(m.teams.offAt
+  ? `The Teams address of ${m.teams.who} is off ${m.host} since ${timeWords(m.teams.offAt)}. The license with Teams may go now. A mailbox still needs a license for email until everything has been copied.`
+  : `The Teams address of ${m.teams.who} is being taken off ${m.host}. Keep the license with Teams until this card says it is off.`));
 /** One card for each domain somebody asks this account for, and for each that has left it lately. */
 export function askedForHtml() {
   const lately = m => m.step !== 'done' || Date.now() - Date.parse(m.doneAt || 0) < 30 * 86400000;

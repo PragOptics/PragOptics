@@ -191,3 +191,12 @@ test('nothing an organization, an address or the service says is taken for marku
   for (const o of [{ domains: [away({ holder: x })] }, { domains: [away()], moves: [move('to', 'leaving', { other: x, words: x, why: x })] }, { domains: [away()], seats: [{ userId: 'u"><img', email: x, included: true }] }, { moves: [move('from', 'asked', { other: x, why: x })] }, { moves: [move('from', 'copying', { other: x, openedAt: '2026-12-28T20:00:00Z', copiedAt: '2026-12-28T20:00:00Z' })] }]) { await open(o); assert.doesNotMatch(shown, /<img/); }
   await open({ moves: [move('from', 'asked')], answer: () => ({ move: LOOK({ mailboxes: [{ address: x, name: x, kind: 'person', others: [x], items: 1, size: x }], stays: [{ name: x, address: x, why: x }], blocks: [{ side: 'to', words: x }] }) }) }); await press('mv-look'); assert.doesNotMatch(shown, /<img/); assert.match(shown, /&lt;img/);
 });
+
+test('THE OLD LICENSE WITH TEAMS: after the press its holder reads whether the Teams address is off the domain, and that the license may go then; whoever asks for the domain, and a domain nobody uses Teams on, read nothing of it', async () => {
+  const startAt = '2099-12-28T16:14:00Z', can = { startNow: true, notYet: true }, off = '2026-12-26T19:05:00Z';
+  for (const step of ['waiting', 'lowering']) {
+    await open({ moves: [move('from', step, { startAt, can, teams: { who: 'Ann Brown', offAt: null } })] }); assert.match(words(shown), /The Teams address of Ann Brown is being taken off harbor\.test\. Keep the license with Teams until this card says it is off\./, step);
+    await open({ moves: [move('from', step, { startAt, can, teams: { who: 'Ann Brown', offAt: off } })] }); assert.match(words(shown), /The Teams address of Ann Brown is off harbor\.test since December 26, 2026 at 1:05 PM Central\. The license with Teams may go now\. A mailbox still needs a license for email until everything has been copied\./, step);
+    await open({ moves: [move('from', step, { startAt, can, teams: null })] }); assert.doesNotMatch(words(shown), /Teams/, step);
+  }
+});
