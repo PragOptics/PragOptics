@@ -65,7 +65,7 @@ The mailbox included in a plan is Exchange Online Kiosk: Outlook on the web and 
 
 ## Your own mailbox
 
-Once your seat has a mailbox and the tenant is connected, a card of your own, My mailbox, shows your address and where it stands. If a new Microsoft account was made for you, your first password waits there for you alone: Show my first password shows it once and deletes it, so keep it somewhere safe. Microsoft asks you to choose your own password the first time you sign in at outlook.office.com. Nobody at PragOptics, and no administrator on your team, can see or set your password; if you lose it, Reset my password sets a new first password that waits on the same card, once.
+Once your seat has a mailbox and the tenant is connected, a card of your own, My mailbox, shows your address and where it stands. If a new Microsoft account was made for you, your first password waits there for you alone: Show my first password shows it once and deletes it, so keep it somewhere safe. Microsoft asks you to choose your own password the first time you sign in at outlook.office.com. It also asks everyone in a new organization to set up a second step, at the first sign-in or within a day: have its Authenticator app on your phone, or another app that makes sign-in codes. Nobody at PragOptics, and no administrator on your team, can see or set your password; if you lose it, Reset my password sets a new first password that waits on the same card, once.
 
 ## The agreement
 

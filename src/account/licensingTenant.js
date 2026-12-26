@@ -569,7 +569,7 @@ export function myMailboxHtml() {
         <div class="acct-actions-row">${leadBtn({ lic: 'mb-pw-hide' }, 'check', 'I have kept it: hide it')}</div>
       </div>`;
   else if (mine.firstPasswordWaiting) first = `
-      <p class="acct-card-note">Your first password is ready. It is shown once, then deleted, so have somewhere safe to keep it.</p>
+      <p class="acct-card-note">Your first password is ready. It is shown once, then deleted, so have somewhere safe to keep it. Microsoft may ask you for a second step when you sign in, so have its Authenticator app on your phone.</p>
       <div class="acct-actions-row">${reqLead('mb-pw', { lic: 'mb-pw' }, 'lock', 'Show my first password', 'Getting it…', '', 'btn-primary')}</div>`;
   else if (mine.firstPasswordFailed) first = '<p class="acct-card-note ev-note is-bad">Your first password could not be kept for you. Reset it below and a new one waits here.</p>';
   else if (mine.firstPasswordShownAt) first = `<p class="acct-card-note">You saw your first password on ${e(dayHere(mine.firstPasswordShownAt))}; it is no longer kept. If you did not keep it, reset it below.</p>`;
@@ -684,7 +684,7 @@ function adminAskHtml(m, p) {
         <p class="acct-card-note ev-note is-bad">Copy it now: it cannot be shown again. Microsoft asks you to choose a new password the first time you sign in.</p>
         <div class="acct-actions-row">${leadBtn({ lic: 'tn-admin-pw-hide' }, 'check', 'I have kept it: hide it')}</div>
       </div>` : a.passwordWaiting ? `
-      <p class="acct-card-note">Its first password is ready. It is shown once, then deleted, so have somewhere safe to keep it.</p>
+      <p class="acct-card-note">Its first password is ready. It is shown once, then deleted, so have somewhere safe to keep it. Microsoft may ask you for a second step when you sign in, so have its Authenticator app on your phone.</p>
       <div class="acct-actions-row">${reqLead('tn-admin-pw', { lic: 'tn-admin-pw' }, 'lock', 'Show the first password', 'Getting it…', '', 'btn-primary')}</div>`
       : a.passwordShownAt ? `<p class="acct-card-note">You saw its first password on ${e(dayHere(a.passwordShownAt))}; it is no longer kept. If you did not keep it, write to support@bridgesindust.com and PragOptics sets a new one.</p>` : '';
     return `<div class="lic-admin">${head}
