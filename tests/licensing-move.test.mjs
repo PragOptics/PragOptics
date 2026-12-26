@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { bindLicensingActions } from '../src/account/licensing.js';
 import { askedForHtml, loadMoves, onItsWay } from '../src/account/licensingMove.js';
 import { loadTenantStatus, myMailboxHtml, tenantConnectedHtml } from '../src/account/licensingTenant.js';
-import { phase3Lead } from '../src/account/licensingWizard.js';
+import { phase3Lead, setupDone } from '../src/account/licensingWizard.js';
 import { lc, st } from '../src/account/licensingShared.js';
 import { disarm } from '../src/account/cards.js';
 import { esc } from '../src/ui/words.js';
@@ -199,4 +199,16 @@ test('THE OLD LICENSE WITH TEAMS: after the press its holder reads whether the T
     await open({ moves: [move('from', step, { startAt, can, teams: { who: 'Ann Brown', offAt: off } })] }); assert.match(words(shown), /The Teams address of Ann Brown is off harbor\.test since December 26, 2026 at 1:05 PM Central\. The license with Teams may go now\. A mailbox still needs a license for email until everything has been copied\./, step);
     await open({ moves: [move('from', step, { startAt, can, teams: null })] }); assert.doesNotMatch(words(shown), /Teams/, step);
   }
+});
+
+test('THE THIRD CHECK SAYS THE SAME TO EVERYBODY: "Ready" is checked once the owner\'s mailbox is made, for the owner and for whoever runs it for them', async () => {
+  const seat = state => ({ userId: 'u-9', email: 'dee@mail.test', role: 'owner', included: true, mailbox: { state, address: '' } });
+  const as = (permissions, mine) => { lc.view.permissions = permissions; lc.tn = { ...lc.tn, mine }; return setupDone(); };
+  for (const [state, done] of [['waiting-domain', false], ['pending', false], ['ready', true], ['failed', true]]) {
+    await open({ seats: [seat(state)] });
+    assert.equal(as({ isOwner: true }, { seat: true, state }), done, `${state}, the owner reads it`);
+    assert.equal(as({ isOwner: false, canAssign: true }, { seat: false }), done, `${state}, a Live Agent reads it, who has no mailbox there`);
+    assert.equal(as({ isOwner: false }, { seat: true, state: 'ready' }), done, `${state}, an administrator reads it whose own mailbox is made`);
+  }
+  await open({ seats: [] }); assert.equal(as({ isOwner: false }, { seat: false }), true, 'nobody has a mailbox to wait for');
 });

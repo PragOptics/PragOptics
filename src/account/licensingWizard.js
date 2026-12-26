@@ -92,8 +92,16 @@ export function phase2Lead() {
     </div>`;
 }
 
-/** Right after the approval the owner's mailbox (and administrator account) can still be being made, by this read on the server or the next. */
-function stillMaking() { const mine = lc.tn?.mine; return !!(mine && mine.seat && mine.state !== 'ready' && mine.state !== 'failed'); }
+/**
+ * Right after the approval the owner's mailbox (and administrator account) can still be being made, by this read on the server or the next, or it waits for
+ * the domain. The owner's mailbox decides for whoever is looking: a Live Agent has none of their own there, and read three checks where the owner read two
+ * (Cameron, 2026-12-26).
+ */
+function stillMaking() {
+  const mine = lc.tn?.mine, owner = perms().isOwner ? null : (lc.view?.seats || []).find(s => s.role === 'owner' && s.included && s.mailbox);
+  const state = perms().isOwner ? (mine?.seat ? String(mine.state || 'pending') : '') : owner ? String(owner.mailbox.state || 'pending') : '';
+  return !!state && state !== 'ready' && state !== 'failed';
+}
 /** The setup is complete: the tenant is connected and nothing is still being made. The rail shows three checks then. */
 export function setupDone() { return tenantConnected() && !stillMaking(); }
 
