@@ -3755,14 +3755,14 @@ async function dnsSwitch(host) {
   ev.dnsBusy = host; ev.dnsAct = 'switch'; paintDomains();
   try { const r = await post(`${ENV_URL}/domains/dns/switch`, { host }); setDnsNote(host, r.note || ''); }
   catch (ex) { D.showError('evDomainError', errText(ex, 'Could not switch the nameservers.')); }
-  ev.dnsBusy = ''; await loadDomains();
+  ev.dnsBusy = ''; await loadDomains(); domRecs.again();   // an open record list says whether it answers now (2026-12-26)
 }
 async function dnsCheck(host) {
   D.showError('evDomainError', '');
   ev.dnsBusy = host; ev.dnsAct = 'check'; paintDomains();
   try { const r = await post(`${ENV_URL}/domains/dns/check`, { host }); setDnsNote(host, r.note || ''); }
   catch (ex) { D.showError('evDomainError', errText(ex, 'Could not check the domain.')); }
-  ev.dnsBusy = ''; await loadDomains();
+  ev.dnsBusy = ''; await loadDomains(); domRecs.again();
 }
 async function dnsCancel(host) {
   D.showError('evDomainError', '');

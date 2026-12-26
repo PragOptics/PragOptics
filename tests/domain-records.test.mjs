@@ -583,3 +583,13 @@ test('the form shows the boxes and the hint of the kind that is picked, for ever
   for (const k of [...KINDS, 'PTR']) assert.ok(css.includes(`.ev-rec-form:has(select[name="type"] option[value="${k}"]:checked) .ev-rec-hint > [data-kind="${k}"]`), k);
   assert.match(css, /option\[value="SRV"\]:checked\) \.ev-rec-f-content \{ display: none; \}/);
 });
+
+test('after the switch, and after a check of it, an open record list is read again, so it never goes on saying it is a copy (2026-12-26)', async () => {
+  const { readFileSync } = await import('node:fs'), vm = await import('node:vm'), source = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8');
+  const take = name => { const at = source.indexOf(`async function ${name}(`); assert.ok(at >= 0, name); return source.slice(at, source.indexOf('\n}', at) + 2); };
+  for (const [name, args] of [['dnsSwitch', 'harbor.test'], ['dnsCheck', 'harbor.test']]) {
+    const did = [], context = { D: { showError() {} }, ev: {}, ENV_URL: '', post: async u => { did.push(u); return { note: '' }; }, setDnsNote() {}, errText: () => '', paintDomains() {}, loadDomains: async () => { did.push('domains read'); }, domRecs: { again: () => did.push('records read') } };
+    vm.default.createContext(context); await vm.default.runInContext(`${take(name)}; ${name}('${args}')`, context);
+    assert.deepEqual(did.slice(-2), ['domains read', 'records read'], name);
+  }
+});

@@ -5,7 +5,7 @@
 
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { bindLicensingActions } from '../src/account/licensing.js';
+import { bindLicensingActions, roleLine } from '../src/account/licensing.js';
 import { askedForHtml, loadMoves, onItsWay } from '../src/account/licensingMove.js';
 import { loadTenantStatus, myMailboxHtml, tenantConnectedHtml } from '../src/account/licensingTenant.js';
 import { phase3Lead, setupDone } from '../src/account/licensingWizard.js';
@@ -223,4 +223,11 @@ test('THE BOX SHOWS THE ADDRESS THAT IS SAVED, also after the page was loaded ag
 test('before the holder lets a domain go it reads that whatever sends as its addresses stops: a flow, a printer; a domain without a mailbox says nothing of it', async () => {
   const says = /Anything in your organization that sends email as one of these addresses, such as a Power Automate flow or a printer, can no longer do so once the domain has left\. Give it another sender before then\./;
   for (const [mailboxes, said] of [[LOOK().mailboxes, true], [[], false]]) { await open({ moves: [move('from', 'asked')], answer: () => ({ move: LOOK({ mailboxes }) }) }); await press('mv-look'); assert.equal(says.test(words(shown)), said); }
+});
+
+test('the line under the head says what the person looking may do: a Live Agent reads the tenant, its mail and its domains, and that the owner buys', () => {
+  const agent = { isOwner: false, canRequest: true, canAssign: true, canManageDomainsMail: true };
+  assert.equal(roleLine({ eligible: true }, agent), 'You can connect the Microsoft tenant and set up its mail and domains, give out mailboxes and licenses and ask the owner to buy, change or end licenses. The owner decides the rest.');
+  assert.equal(roleLine({ eligible: true }, { isOwner: false, canRequest: true }), 'You can ask the owner to buy, change or end licenses. The owner decides the rest.');
+  assert.equal(roleLine({ eligible: true }, { ...agent, isOwner: true }), ''); assert.match(roleLine({ eligible: true }, { isOwner: false }), /^You can see licensing here\./);
 });

@@ -5184,7 +5184,13 @@ function consumeOpenCard(sectionId) {
     // wizard card is on screen, every licensing step scrolls to it rather than to a per-step card that is gone.
     const el = (sectionId === 'licensing' ? document.getElementById('card-licensing-wizard') : null) || document.getElementById(id);
     const card = el && (el.matches('.acct-card') ? el : (el.querySelector(':scope > .acct-card') || el.closest('.acct-card') || el));
-    if (!card) { if (tries < CARD_TRIES) setTimeout(tick, 250); return; }
+    if (!card) {
+      // a section that is still reading is waited for as long as it reads, a minute at the most (2026-12-26): a customer's Environment took longer than
+      // the six seconds, and "Go to your domain step" left the person at the top of it
+      const reading = !!document.getElementById('acctMain')?.querySelector?.('.acct-loading');
+      if (tries < CARD_TRIES || (reading && tries < CARD_TRIES * 10)) setTimeout(tick, 250);
+      return;
+    }
     // the card by its top (2026-12-25): centered while its rows were still being read, it stood far down the window once they
     // came, and one taller than the window came in past its own name
     if (!cardShown) { openCardOf(card); showTop(card, { within: .2 }); flash(card); cardShown = true; }

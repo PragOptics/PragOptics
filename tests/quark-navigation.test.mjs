@@ -56,3 +56,14 @@ test('Quark supplier discovery preserves its native search intent without starti
  f.context.showSection('environment');await new Promise(setImmediate);assert.equal(f.context.ev.shopifyStep,'discovery');
  assert.equal(f.context.ev.supplierSearch.query,'industrial parts');assert.equal(f.reviews.length,0);
 });
+
+test('a linked card is waited for as long as its section is still reading, and not at all once the section is there without it',()=>{
+ // 2026-12-26: "Go to your domain step" left the person at the top of the Environment tab: a customer's Environment took longer to read than the six seconds a card was waited for
+ const walk=(readFor,appears)=>{const f=fixture({section:'environment',card:'data'}),moves=[];let n=0;
+  const card={classList:{add(){},remove(){}},matches:()=>true,querySelector:()=>null};
+  f.context.document.getElementById=id=>id==='evData'?(n>=appears?card:null):id==='acctMain'?{querySelector:s=>s==='.acct-loading'&&n<readFor?{}:null}:null;f.context.showTop=()=>moves.push(n);
+  f.context.activeSection='environment';f.context.consumeOpenCard('environment');while(f.timers.length&&n<2000){f.timers.shift().fn();n++;}return {moves,n};};
+ assert.deepEqual(walk(60,60).moves,[60],'fifteen seconds of reading, and the card still comes up');
+ const none=walk(0,Infinity);assert.deepEqual(none.moves,[]);assert.ok(none.n<=30,'there, and without the card: given up after six seconds, as before');
+ assert.ok(walk(Infinity,Infinity).n<=260,'and never longer than a minute');
+});

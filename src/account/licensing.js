@@ -176,11 +176,12 @@ function draw(host) {
 /* ---------- the head ---------- */
 
 /** What the person looking may do here, in a sentence (the owner decides everything and reads none). */
-function roleLine(v, p) {
+export function roleLine(v, p) {
   if (p.isOwner || !v.eligible) return '';
   const can = [];
-  if (p.canRequest) can.push('ask the owner to buy, change or end licenses');
+  if (p.canManageDomainsMail) can.push('connect the Microsoft tenant and set up its mail and domains');   // what a Live Agent does for the owner (2026-12-26)
   if (p.canAssign) can.push('give out mailboxes and licenses');
+  if (p.canRequest) can.push('ask the owner to buy, change or end licenses');
   if (p.canAccept) can.push('accept the Microsoft Customer Agreement');
   if (p.canAskForMailbox && !p.canAssign) can.push('ask for your own mailbox');
   if (!can.length) return 'You can see licensing here. The owner makes the changes and can give your role more on the Team tab.';
