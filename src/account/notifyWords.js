@@ -159,6 +159,25 @@ export function mailReadyHtml(host, r, { e, can, checkBtn, copyBtn }) {
   return `${why}${records}${can ? `<div class="acct-actions-row">${checkBtn(host)}</div>` : ''}`;
 }
 
+const PROTECTIONS = [['spf', 'SPF'], ['dkim', 'DKIM'], ['dmarc', 'DMARC'], ['dnssec', 'DNSSEC']];
+/**
+ * A domain's four protections, for its owner's own page (PO-0200; Cameron, 2026-12-25), as the server read them
+ * (auth/mailReadiness.js protections): each with where it stands, then what there is to do for the ones that are not right,
+ * where the DMARC reports go and when it was read. DKIM is PragOptics' own to turn on and mail never waits for DNSSEC, so
+ * neither is shown as a fault. `check` is the button that reads them again. '' for a server that does not say yet.
+ */
+export function protectHtml(p, e, check = '') {
+  if (!p) return '';
+  const tag = ([k, name]) => {
+    const x = p[k] || { state: 'unread' }, policy = k === 'dmarc' && x.state === 'on' ? (x.policy === 'none' ? ', only watching' : x.policy ? `, ${x.policy}` : '') : '';
+    const words = x.state === 'on' ? `on${policy}` : x.state === 'unread' ? 'not read' : k === 'spf' || k === 'dmarc' ? 'to fix' : 'not on yet';
+    return `<span class="acct-tag ${x.state === 'on' ? (x.why ? 'is-pending' : 'is-verified') : x.state === 'unread' ? '' : k === 'spf' || k === 'dmarc' ? 'is-bad' : 'is-pending'}">${e(`${name} ${words}`)}</span>`;
+  };
+  const todo = PROTECTIONS.filter(([k]) => p[k]?.why).map(([k, name]) => `<p class="lic-hint"><strong>${name}:</strong> ${e(p[k].why)}</p>`).join('');
+  const reports = (p.dmarc?.reports || []).filter(Boolean);
+  return `<div class="lic-protect">${PROTECTIONS.map(tag).join(' ')}${check}</div>${todo}<p class="lic-hint">${reports.length ? `DMARC reports go to ${e(reports.join(', '))}. ` : ''}Read on ${e(timeWords(p.at))}.</p>`;
+}
+
 /** The seat check's sentence for seats that wait for a domain (PO-0106): never a license shortage. '' for none. */
 export function seatWaitWords(n) {
   const k = Number(n) || 0;

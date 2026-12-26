@@ -41,6 +41,10 @@ Each domain you verified on the Domains tab can join your tenant here. Add to te
 
 Switching a domain's mail to Microsoft is its own step. Switch mail to Microsoft first shows exactly what changes: the mail records written, an existing sender record merged rather than doubled, and where the domain's mail goes today. Then you confirm. Where the DNS is managed elsewhere, the records are shown for you to add, and I have added them records the switch once Microsoft's mail server answers for the domain. Mail already in the old mailboxes stays there until it is moved.
 
+Under a domain whose mail is at Microsoft, the card shows its four protections and where each one stands. SPF names the servers that may send for the domain, DKIM signs each email, DMARC tells mail servers what to do with email that only claims to be yours, and DNSSEC keeps the domain's DNS from being forged. PragOptics turns DKIM on, and where there is no DMARC record it writes one that sends such email to spam (p=quarantine). A record you already have is never changed. The DMARC reports go to dmarc@ your domain, a mailbox made for them in your own tenant that takes no place of your plan's mailers. Whatever is not right says what there is to do. Mail does not wait for DNSSEC. The refresh icon reads all four again.
+
+A mailer is a shared mailbox on your own domain that your forms and notices send from. Microsoft takes up to half an hour after a mailer is made before it lets it send. **Send a test** sends one email to you, and within the hour PragOptics reads in Microsoft's own record whether it was delivered; only then does the mailer read as proven.
+
 ## A domain that is in another Microsoft organization
 
 Microsoft keeps a domain in one organization at a time. When you add a domain that is still in another one, its row on the tenant card says so. If that organization is on PragOptics too, the row names it and you can ask for the domain with its mail: write for each person the address they have now, so everyone keeps it, and press **Ask for it with its mail**. The other side gets an email. Nothing changes until it lets the domain go, and you can take the ask back until then. Once the other side has looked, the row also lists what is still yours to do, such as a mailbox that has nobody waiting for it.
@@ -76,7 +80,7 @@ Microsoft 365 Business Standard | Business Basic plus the Office apps installed 
 Microsoft 365 Business Premium | Business Standard plus device management and advanced security.
 ```
 
-A license without a mailbox, such as Copilot or Visio, leaves the person's included mailbox as it is. A license that has its own mailbox, such as those above, takes the place of the included one for that person, and the included one is freed.
+A license without a mailbox, such as Copilot or Visio, leaves the person's included mailbox as it is. A license that has its own mailbox, such as those above, takes the place of the included one for that person, and the included one is freed. The person keeps their account, their address and everything in their mailbox. Under **Given to**, each person reads "on at Microsoft" once the license is on their account there, or why it is not on yet.
 
 Some licenses need a base license: Microsoft sells them only to a business whose Microsoft tenant already has one, and the license says which. When none was bought through PragOptics, whoever adds it or asks for it ticks that the tenant already has one; nothing is charged until then. Each new license is checked with Microsoft's distributor before the card is charged, and one refused at that check charges nothing.
 

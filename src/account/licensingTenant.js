@@ -47,7 +47,7 @@
 //
 // licensing.js paints the card and routes its clicks here.
 
-import { mailReadyHtml, seatWaitWords } from './notifyWords.js';   // PO-0106: a domain's readiness for mail, in words
+import { mailReadyHtml, protectHtml, seatWaitWords } from './notifyWords.js';   // PO-0106: a domain's readiness for mail, in words
 import { iconBtn, leadBtn, ico, copyButton, armed } from './cards.js';
 import { LIC_URL, lc, st, url, cardHtml, perms, call, send, reqLead, reqIcon, errHtml, noteHtml, setNote, kept, forget, sentence, showsLicensing, dayHere, countWord, stepWord, stepNo, STEPS, stepGate, tenantNamed, heroHtml } from './licensingShared.js';
 import { listWords, familiesOf } from './domainFamilies.js';
@@ -364,6 +364,8 @@ function domainsHtml(t) {
       const mr = d.mailReady || null;
       state = mr && mr.ready ? `in your tenant · ready for mail since ${dayHere(mr.at)}` : mr ? `in your tenant · mail at Microsoft since ${dayHere(d.mailAt)} · not ready for mail yet` : `in your tenant · mail at Microsoft since ${dayHere(d.mailAt)}`;
       ready = mailReadyHtml(host, mr, { e, can, checkBtn: (h) => reqLead(`tn-ready:${h}`, { lic: 'tn-mail-ready' }, 'refresh', 'Check', 'Checking…', `data-host="${e(h)}"`), copyBtn: (id) => iconBtn({ lic: 'tn-ready-copy' }, 'copy', 'Copy the record', `data-id="${e(id)}"`) });
+      // its four protections (PO-0200); a domain not ready yet has its Check above already
+      ready = `${protectHtml(d.protect, e, can && mr?.ready ? reqIcon(`tn-ready:${host}`, { lic: 'tn-mail-ready' }, 'refresh', `Read ${host}'s protections again`, 'Reading them…', `data-host="${e(host)}"`) : '')}${ready}`;
     } else {
       state = 'in your tenant · mail not switched yet';
       if (can && !plan) actions = reqIcon(`tn-dom:${host}`, { lic: 'tn-mail-plan' }, 'mail', `Switch ${host}'s mail to Microsoft: see what changes first`, 'Reading the plan…', `data-host="${e(host)}"`, 'btn-primary');

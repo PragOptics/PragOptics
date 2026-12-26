@@ -851,6 +851,9 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .lic-dom-act { margin-left: auto; display: inline-flex; gap: 6px; }
 .lic-txt { margin-top: 8px; min-width: 0; }
 .lic-plan { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 4%, transparent); min-width: 0; }
+.acct-actions-row + .lic-sub--gap { margin-top: 20px; }
+/* a domain's four protections on its owner's page (PO-0200) */
+.lic-protect { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 /* a domain on its way from another organization (2026-12-26): its words, the address each person keeps, its presses */
 .lic-move { display: grid; gap: 10px; justify-items: stretch; }
 .lic-move > * { margin: 0; }
