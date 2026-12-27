@@ -16,11 +16,12 @@ function stripeMoney(minor, currency) {
     minimumFractionDigits: digits, maximumFractionDigits: digits }).format(minor / scale);
 }
 
-export function subscriptionReportHtml(report, legacyCounts) {
-  const title = '<h3 class="adm-card-h">Subscriptions in force</h3>';
+/** `plain`: inside a card of its own already (an environment's Payments card, paymentsCard.js): a heading and no second frame. */
+export function subscriptionReportHtml(report, legacyCounts, { plain = false } = {}) {
+  const title = plain ? '<h4 class="ev-ship-h">Subscriptions in force</h4>' : '<h3 class="adm-card-h">Subscriptions in force</h3>', box = plain ? '<div>' : '<div class="adm-card">';
   if (!report) {
     const legacy = Object.entries(legacyCounts || {}).map(([key, value]) => ({ key, value }));
-    return `<div class="adm-card">${title}<p class="adm-note">Partial: only prices with lookup keys are counted, in US dollars; Stripe's currency and billing cycle are not checked here.</p>
+    return `${box}${title}<p class="adm-note">Partial: only prices with lookup keys are counted, in US dollars; Stripe's currency and billing cycle are not checked here.</p>
       ${legacy.length ? listHost('admin-subscriptions', () => recordListHtml({
         name: 'admin-subscriptions', noun: 'prices',
         columns: [
@@ -38,7 +39,7 @@ export function subscriptionReportHtml(report, legacyCounts) {
     return rate;
   };
   const rows = report.rows.length;
-  return `<div class="adm-card">${title}
+  return `${box}${title}
     ${partial ? '<p class="adm-note" role="status">Partial Stripe read. Counts and amounts below cover only the subscriptions and items retrieved.</p>' : ''}
     ${rows ? `${listHost('admin-subscriptions', () => recordListHtml({
         name: 'admin-subscriptions', noun: 'prices',

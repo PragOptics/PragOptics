@@ -1,24 +1,24 @@
 /* THE STORE CARD (PO-0219, 2026-12-27; Cameron: "there is no point either in her not getting the same, or any other user the same ui that i get for my platform for their shit, like how i can
  * see my stripe info or shipping tracking, all that is stuff that she should get natively to the platform, along with every other human that may sign up"). An environment that runs a shop sees
- * its orders here as the platform's owner sees the platform's own (adminOrders.js): what each needs next, what it brought and what it cost, where its parcel is; and its own Stripe's balance,
- * payments and payouts, drawn by the very lists of the owner's Payments page (platformLists.js). Labels and their tracking are the Shipping card beside it, one account for both.
+ * its orders here as the platform's owner sees the platform's own (adminOrders.js): what each needs next, what it brought and what it cost, where its parcel is; and does to them what his
+ * ledger does: Buy label, the label's PDF, tracking, Refund, and for an order the shop brings itself or hands over, one press. Its own Stripe is the Payments card beside it
+ * (paymentsCard.js), labels and their tracking the Shipping card: one account for each.
  *
- * What an order needs done (a label with its box and weight, a refund, a sale at the counter) is done in the store's own desk in Studio, which every member with the right role has; this card
- * reads. It is there only for an environment with a store. Orders are read when the card stands open, Stripe only when Money is pressed. */
+ * Everything is done through the store's own door, the one its desk in Studio uses, so the store's rules decide: who may do it, the order's version, a test label for a test order. The rest
+ * of a shop's work (products, settings, a sale at the counter) is that desk. The card is there only for an environment with a store, and its orders are read when it stands open. */
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { esc, countWord } from '../ui/words.js';
-import { cardHtml, iconBtn, leadBtn, isOpen } from './cards.js';
+import { cardHtml, iconBtn, leadBtn, isOpen, openModal } from './cards.js';
 import { recordListHtml } from './recordList.js';
 import { listHost } from './listControls.js';
-import { chargesHtml, payoutsHtml } from './platformLists.js';
 import { openShipmentTracking } from './shippingTracking.js';
 
 const CARD = 'environment:store';
-const COMMERCE = `${PRAG_API_BASE}/environment/commerce`, PAYMENTS = `${PRAG_API_BASE}/environment/payments/overview`;
+const COMMERCE = `${PRAG_API_BASE}/environment/commerce`;
 let D = null;   // apiFetch, fmtDate, friendlyError
-let X = null;   // url(path, extra), lane(), scope() (changes with the session, the team and the lane), openLabel(transactionId, connectionId), track(connectionId, transactionId), openStudio()
+let X = null;   // url(path, extra), post(path, payload), scope() (changes with the session, the team and the lane), can(): what this person may do, { fulfill, finance }, openLabel(transactionId, connectionId), track(connectionId, transactionId), openStudio()
 let st = fresh();
-function fresh() { return { stores: null, storeId: '', tab: 'orders', orders: null, next: '', note: '', busy: false, pay: null, payNote: '', payBusy: false }; }
+function fresh() { return { stores: null, storeId: '', orders: null, next: '', note: '', said: '', busy: false, arm: '', acting: '' }; }
 export function setStoreContext(deps, ctx) { D = deps; X = ctx; }
 export function resetStore() { st = fresh(); }
 
@@ -60,14 +60,68 @@ function stateTag(o) {
   return `<span class="acct-tag ${cls}">${esc(word)}</span>${o.payment?.mode === 'test' ? ' <span class="acct-tag">Test</span>' : ''}`;
 }
 
-export function storeOrdersHtml({ orders, view = '', h, more = '' } = {}) {
+/* ---------- what is done to an order here (PO-0219): the buttons of the owner's own ledger, Buy label and Refund, and for an order the shop hands over itself, one press ---------- */
+const SERVICES = [['ups_ground', 'UPS Ground'], ['ups_second_day_air', 'UPS 2nd Day Air'], ['usps_ground_advantage', 'USPS Ground Advantage'], ['usps_priority', 'USPS Priority Mail'], ['fedex_ground', 'FedEx Ground'], ['fedex_home_delivery', 'FedEx Home Delivery']];
+/** What is left of a card payment to give back; nothing for an order that was not paid by card through the shop's Stripe. */
+export const refundable = o => (o?.payment?.method === 'stripe' ? Math.max(0, Number(o.payment.paidMinor || 0) - Number(o.payment.refundedMinor || 0)) : 0);
+const digitsOf = currency => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).resolvedOptions().maximumFractionDigits; } catch { return 2; } };
+/** The label's form: the shop's own boxes, the weight, the service it chose in its settings. What is missing is said instead of a form. */
+export function labelFormHtml({ order: o, settings: s, providers = {} }) {
+  const a = o.shippingAddress || {}, to = [a.name, a.line1, a.city, a.region, a.postalCode].filter(Boolean).join(', '), boxes = s?.boxes || [], chosen = s?.labelService || 'ups_ground', services = SERVICES.some(([k]) => k === chosen) ? SERVICES : [[chosen, chosen], ...SERVICES];
+  const test = (o.payment?.method === 'stripe' ? o.payment.mode : providers.paymentMode) === 'test';
+  const why = !providers.shipping ? 'Connect the shop’s Shippo account under Connected accounts first. Then a label is bought here.' : !boxes.length ? 'Add a box in the store’s settings first: Open the store in Studio, then Settings.' : '';
+  return `<div class="acct-modal-mask" data-st-close></div>
+    <div class="acct-modal" role="dialog" aria-modal="true" aria-label="Buy a label">
+      <div class="acct-modal-h">Label for ${esc(o.number)}</div>
+      <p class="acct-modal-note">It goes to ${esc(to)}.</p>
+      ${why ? `<p class="acct-card-note">${esc(why)}</p>` : `<label class="acct-label" for="stBox">Box</label>
+      <select class="acct-input acct-select" id="stBox">${boxes.map(b => `<option value="${esc(b.id)}">${esc(`${b.name}, ${b.lengthIn} × ${b.widthIn} × ${b.heightIn} in`)}</option>`).join('')}</select>
+      <div class="ev-ship-row"><label class="ev-ship-field"><span>Weight, pounds</span><input class="acct-input" id="stPounds" type="number" min="0" max="150" step="1" inputmode="numeric"></label><label class="ev-ship-field"><span>and ounces</span><input class="acct-input" id="stOunces" type="number" min="0" max="15.9" step="any" value="0" inputmode="decimal"></label></div>
+      <label class="acct-label" for="stService">Service</label>
+      <select class="acct-input acct-select" id="stService">${services.map(([k, w]) => `<option value="${esc(k)}"${k === chosen ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select>
+      <p class="acct-card-note" style="margin-top:10px">${test ? 'This order was paid with a test card, so its label is a test label: it costs nothing and no carrier takes it.' : 'Your Shippo account buys it and bills you. The customer is told when it is on its way.'}</p>`}
+      <p class="acct-error" id="stError" hidden></p>
+      <div class="acct-modal-actions"><button class="btn btn-ghost" type="button" data-st-close>${why ? 'Close' : 'Cancel'}</button>${why ? '' : '<button class="btn btn-primary" type="button" data-st-confirm>Buy label</button>'}</div>
+    </div>`;
+}
+/** The refund's form, as on the owner's own ledger: how much is left, the amount, the reason that stays with the order. */
+export function refundFormHtml({ order: o }) {
+  const c = o.totals?.currency, left = refundable(o), digits = digitsOf(c), step = (1 / 10 ** digits).toFixed(digits);
+  return `<div class="acct-modal-mask" data-st-close></div>
+    <div class="acct-modal" role="dialog" aria-modal="true" aria-label="Refund order">
+      <div class="acct-modal-h">Refund ${esc(o.number)}</div>
+      <p class="acct-modal-note">Total ${esc(money(o.totals?.totalMinor, c))}${o.payment?.refundedMinor ? `, already refunded ${esc(money(o.payment.refundedMinor, c))}` : ''}. You can refund up to ${esc(money(left, c))}.</p>
+      <label class="acct-label" for="stAmount">Refund amount (${esc(c || 'USD')})</label>
+      <input class="acct-input" id="stAmount" type="number" min="${step}" step="${step}" value="${(left / 10 ** digits).toFixed(digits)}" data-digits="${digits}">
+      <label class="acct-label" for="stReason">Reason</label>
+      <input class="acct-input" id="stReason" type="text" maxlength="300" placeholder="Why it goes back">
+      <p class="acct-card-note" style="margin-top:10px">It goes back to the customer’s card through your Stripe account, and points that came with the money go back too. Stripe keeps its processing fee on a refund. This moves money.</p>
+      <p class="acct-error" id="stError" hidden></p>
+      <div class="acct-modal-actions"><button class="btn btn-ghost" type="button" data-st-close>Cancel</button><button class="btn btn-danger" type="button" data-st-confirm>Refund</button></div>
+    </div>`;
+}
+/** What a form holds, checked before anything is sent; `error` says what is missing. */
+export function labelInput({ boxId, pounds, ounces, service }) { const weightOz = Math.round(Number(pounds || 0) * 16 + Number(ounces || 0)); return !boxId ? { error: 'Choose a box.' } : !(weightOz > 0) ? { error: 'Enter the weight of the packed box.' } : { boxId, weightOz, service: String(service || '') }; }
+export function refundInput({ amount, reason, digits = 2, max = 0 }) {
+  const amountMinor = Math.round(Number(amount) * 10 ** digits), why = String(reason || '').trim();
+  return !Number.isFinite(amountMinor) || amountMinor <= 0 ? { error: 'Enter a refund amount.' } : amountMinor > max ? { error: 'That is more than is left of this payment.' } : !why ? { error: 'Say why it goes back: the reason stays with the order.' } : { amountMinor, reason: why.slice(0, 300) };
+}
+
+export function storeOrdersHtml({ orders, view = '', h, more = '', can = {}, arm = '', acting = '' } = {}) {
   const list = Array.isArray(orders) ? orders : []; if (!list.length) return '<p class="adm-empty">No orders yet. They show here from the first one on.</p>';
   const dash = '<span class="adm-muted">—</span>', num = 'adm-num cell-tight', amt = (o, minor) => (minor == null ? dash : esc(money(minor, o.totals?.currency))), tip = (text, html) => (text ? `<span title="${esc(text)}">${html}</span>` : html);
   const lines = o => (o.lines || []).map(l => `${l.name}${l.quantity > 1 ? ` ×${l.quantity}` : ''}`).join(', '), who = o => o.shippingAddress?.name || o.customerEmail || (o.channel === 'counter' ? 'At the counter' : ''), last = o => (o.shipments || [])[(o.shipments || []).length - 1] || null;
   const tracking = o => { const s = last(o); if (!s?.trackingNumber) return dash; const tail = `…${esc(String(s.trackingNumber).slice(-8))}`, url = /^https:\/\//.test(s.trackingUrl || '') ? s.trackingUrl : ''; return tip(s.trackingNumber, url ? `<a class="acct-inline-link" href="${esc(url)}" target="_blank" rel="noopener">${tail}</a>` : `<code>${tail}</code>`); };
+  // The buttons of the owner's own ledger: Buy label on what waits to be sent, Refund on a card payment. What the shop hands over itself is one press, asked once.
   const actions = o => {
-    const s = last(o), l = s?.label, id = `data-id="${esc(o.id)}"`, stage = storeStage(o);
-    return `<span class="act-row adm-order-actions">${l?.labelId && l.connectionId ? iconBtn('store-label', 'external', 'Open the label PDF', id) : ''}${s?.trackingNumber ? iconBtn('store-track', 'search', 'Check tracking', id) : ''}${['send', 'bring', 'fetch', 'review'].includes(stage) ? leadBtn('store-studio', stage === 'send' ? 'send' : 'external', stage === 'send' ? 'Send' : 'Open', `${id} data-tip="${stage === 'send' ? 'Make its label in the store, in Studio' : 'Open the store in Studio'}"`) : ''}</span>`;
+    const s = last(o), l = s?.label, id = `data-id="${esc(o.id)}"`, stage = storeStage(o), busy = acting === o.id ? 'disabled aria-busy="true"' : '', hand = stage === 'bring' ? 'Delivered' : 'Picked up';
+    const buy = can.fulfill && stage === 'send' ? leadBtn('store-buy', 'tag', 'Buy label', `${id} ${busy} data-tip="Buys the shipping label on the shop’s own Shippo account"`, 'btn-primary') : '';
+    const done = !can.fulfill || !['bring', 'fetch'].includes(stage) ? '' : arm === `done:${o.id}`
+      ? `${leadBtn('store-done', 'check', `${hand}?`, `${id} aria-label="${hand}? Press again to confirm."`, 'is-armed')}${iconBtn('store-keep', 'x', 'Keep it', '', 'btn-arm-cancel')}`
+      : leadBtn('store-done', 'check', hand, `${id} ${busy} data-tip="${stage === 'bring' ? 'It is with the customer, who is told' : 'The customer has it'}"`, 'btn-primary');
+    const look = can.fulfill && stage === 'review' ? leadBtn('store-studio', 'external', 'Open', `${id} data-tip="Look at this payment in the store, in Studio"`) : '';
+    const back = can.finance && refundable(o) && arm !== `done:${o.id}` ? leadBtn('store-refund', 'undo', 'Refund', `${id} ${busy} data-tip="Refund this order through the shop’s Stripe"`, 'is-danger') : '';
+    return `<span class="act-row adm-order-actions">${l?.labelId && l.connectionId ? iconBtn('store-label', 'external', 'Open the label PDF', id) : ''}${s?.trackingNumber ? iconBtn('store-track', 'search', 'Check tracking', id) : ''}${buy}${done}${look}${back}</span>`;
   };
   const columns = [
     { head: 'Date', cls: 'adm-muted cell-tight', cell: o => tip(h.fmtDate(o.createdAt), esc(shortDay(o.createdAt))) },
@@ -86,20 +140,8 @@ export function storeOrdersHtml({ orders, view = '', h, more = '' } = {}) {
   return recordListHtml({ name: 'store-orders', noun: 'orders', cls: 'adm-orders-list st-orders-list', view, tableCls: 'adm-table--orders', groups: storeStageGroups(list), columns, actions, title: o => esc(who(o) || o.number), marks: stateTag, more });
 }
 
-const stat = (n, label, cls = '') => `<div class="adm-stat-card${cls ? ` adm-stat-${cls}` : ''}"><span class="adm-stat-n">${esc(String(n))}</span><span class="adm-stat-l">${esc(label)}</span></div>`;
-/** Stripe's own figures, as on the owner's Payments page. A part the key may not read is said and the others are shown. */
-export function storeMoneyHtml(d, h) {
-  const sum = list => (list || []).map(b => money(b.amountCents, b.currency)).join(' · ') || money(0, 'USD');
-  return `<div class="adm-stat-grid">${stat(d.balance ? sum(d.balance.available) : '—', 'Available balance')}${stat(d.balance ? sum(d.balance.pending) : '—', 'Pending balance')}${stat(d.mode === 'test' ? 'TEST' : d.mode === 'live' ? 'LIVE' : '—', 'Stripe mode', d.mode === 'test' ? 'amber' : d.mode === 'live' ? 'teal' : '')}</div>
-    ${(d.notes || []).map(n => `<p class="acct-card-note">${esc(n)}</p>`).join('')}
-    ${d.payments ? `<h4 class="ev-ship-h">Payments</h4>${listHost('admin-charges', () => chargesHtml({ charges: d.payments, h, first: 8 }))}` : ''}
-    ${d.payouts ? `<h4 class="ev-ship-h">Payouts to your bank</h4>${listHost('admin-payouts', () => payoutsHtml({ payouts: d.payouts, h }))}` : ''}
-    <p class="acct-card-note">Read from Stripe a moment ago. Money moves in your Stripe account; a refund for an order is made in its store.</p>`;
-}
-
 /* ---------- the card ---------- */
 const helpers = () => ({ fmtDate: D.fmtDate, usd: c => money(c, 'USD'), safeUrl: u => (/^https:\/\//.test(String(u || '')) ? u : '') });
-const tab = (key, text) => `<button type="button" class="btn btn-sm ${st.tab === key ? 'is-on' : ''}" data-env-action="store-tab" data-value="${key}" aria-pressed="${st.tab === key}">${esc(text)}</button>`;
 function totalsLine() {
   const t = storeTotals(st.orders), c = st.orders?.[0]?.totals?.currency; if (!t.orders) return '';
   const parts = [`${money(t.paid, c)} paid`, t.refunded ? `${money(t.refunded, c)} refunded` : '', t.taxOwed ? `${money(t.taxOwed, c)} tax to pay` : '', t.fee ? `${money(t.fee, c)} to Stripe` : '', t.label ? `${money(t.label, c)} for labels` : '', `${money(t.net, c)} net`].filter(Boolean);
@@ -109,11 +151,10 @@ export function storeHtml() {
   if (!st.stores?.length) return '';
   const store = st.stores.find(s => s.id === st.storeId) || st.stores[0], todo = (st.orders || []).filter(o => ['send', 'bring', 'fetch', 'review', 'problem'].includes(storeStage(o))).length;
   const pick = st.stores.length > 1 ? `<select class="acct-input acct-select" id="evStorePick" aria-label="Which store">${st.stores.map(s => `<option value="${esc(s.id)}"${s.id === store.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : '';
-  const orders = st.orders ? `${listHost('store-orders', () => storeOrdersHtml({ orders: st.orders, h: helpers(), more: st.next ? `<div class="ev-key-row">${leadBtn('store-more', 'refresh', st.busy ? 'Loading…' : 'Earlier orders', st.busy ? 'disabled' : '')}</div>` : '' }))}${totalsLine()}` : st.note ? '' : '<p class="acct-loading">Loading the orders…</p>';
-  const pay = st.pay ? storeMoneyHtml(st.pay, helpers()) : st.payNote ? `<p class="acct-card-note">${esc(st.payNote)}</p>` : '<p class="acct-loading">Loading from Stripe…</p>';
+  const orders = st.orders ? `${listHost('store-orders', () => storeOrdersHtml({ orders: st.orders, h: helpers(), can: X.can?.() || {}, arm: st.arm, acting: st.acting, more: st.next ? `<div class="ev-key-row">${leadBtn('store-more', 'refresh', st.busy ? 'Loading…' : 'Earlier orders', st.busy ? 'disabled' : '')}</div>` : '' }))}${totalsLine()}` : st.note ? '' : '<p class="acct-loading">Loading the orders…</p>';
   return cardHtml({ key: CARD, open: false, icon: 'cart', title: 'Store', summary: esc(st.orders ? `${store.name} · ${todo ? countWord(todo, 'order to look after', 'orders to look after') : 'nothing waiting'}` : store.name),
-    body: `<div class="act-row ev-key-row" role="group" aria-label="What to show">${pick}${tab('orders', 'Orders')}${tab('money', 'Money')}${iconBtn('store-refresh', 'refresh', 'Read it again')}${leadBtn('store-studio', 'external', 'Open the store in Studio')}</div>
-      ${st.tab === 'money' ? pay : `${st.note ? `<p class="acct-error">${esc(st.note)}</p>` : ''}${orders}`}` });
+    body: `<div class="act-row ev-key-row" role="group" aria-label="This store">${pick}${iconBtn('store-refresh', 'refresh', 'Read it again')}${leadBtn('store-studio', 'external', 'Open the store in Studio')}</div>
+      ${st.said ? `<p class="acct-card-note ev-row-note" role="status">${esc(st.said)}</p>` : ''}${st.note ? `<p class="acct-error">${esc(st.note)}</p>` : ''}${orders}` });
 }
 export function paintStore() { const el = document.getElementById('evStore'); if (el) el.innerHTML = storeHtml(); }
 
@@ -131,12 +172,6 @@ async function loadOrders(more = false) {
   catch (ex) { if (st !== mine) return; st.note = said(ex, 'The orders could not be read. Try again in a moment.'); }
   st.busy = false; paintStore();
 }
-async function loadMoney() {
-  if (st.payBusy) return; const at = X.scope(), mine = st; st.payBusy = true; st.pay = null; st.payNote = ''; paintStore();
-  try { const d = await D.apiFetch(X.url(PAYMENTS)); if (st !== mine || X.scope() !== at) return; st.pay = d; }
-  catch (ex) { if (st !== mine) return; st.payNote = ex?.data?.code === 'NO_STRIPE' ? 'No Stripe account is connected on this lane yet. Connect it under Connected accounts, and its balance, payments and payouts show here.' : ex?.status === 403 ? 'The owner or an admin sees the money.' : said(ex, 'Stripe could not be read. Try again in a moment.'); }
-  st.payBusy = false; paintStore();
-}
 function track(o) {
   const s = (o.shipments || []).at(-1), at = X.scope(); if (!s?.trackingNumber) return;
   openShipmentTracking({ isCurrent: () => X.scope() === at && !!document.getElementById('evStore'), onClose: () => document.querySelector(`#evStore [data-env-action="store-track"][data-id="${CSS.escape(o.id)}"]`)?.focus(),
@@ -144,15 +179,69 @@ function track(o) {
     read: async () => { if (s.label?.labelId && s.label.connectionId && !s.label.test) { try { return await X.track(s.label.connectionId, s.label.labelId); } catch (ex) { if (!s.tracking) throw ex; } } if (s.tracking) return s.tracking; throw new Error(s.label?.test ? 'This is a test label: no carrier ever has it.' : 'The carrier has said nothing about this parcel yet.'); },
     errorText: ex => said(ex, 'Could not get the tracking.') || ex?.message, onResult: () => {} });
 }
+/* ---------- doing it: through the store's own door, the one the store's desk in Studio uses, with the order's version as it was just read ---------- */
+const read = (action, extra = {}) => D.apiFetch(X.url(`${COMMERCE}/${encodeURIComponent(st.storeId)}/${action}`, extra)).then(d => d.result);
+const send = (action, input) => X.post(`${COMMERCE}/${encodeURIComponent(st.storeId)}/${action}`, input).then(d => d.result);
+const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `r${Date.now()}${Math.random().toString(36).slice(2, 12)}`);
+/** One thing done to an order. Answers the words the card says afterwards. */
+export async function storeDo(kind, order, input = {}) {
+  const base = { orderId: order.id, version: order.version, confirm: true }, c = order.totals?.currency;
+  if (kind === 'label') {
+    const out = await send('order.label', { ...base, boxId: input.boxId, weightOz: input.weightOz, service: input.service }), l = out?.label || {};
+    return `${l.test ? 'Test label' : 'Label'} for ${order.number}: ${[l.carrier, l.service].filter(Boolean).join(' ')}${l.trackingNumber ? `, tracking ${l.trackingNumber}` : ''}${l.test ? '. It cost nothing.' : l.costMinor ? `, ${money(l.costMinor, c)}.` : '.'}`;
+  }
+  if (kind === 'refund') { await send('order.refund', { ...base, amountMinor: input.amountMinor, reason: input.reason, requestId: input.requestId || newId() }); return `${money(input.amountMinor, c)} of ${order.number} went back to the customer’s card.`; }
+  const sent = new Map(); for (const s of order.shipments || []) for (const l of s.lines || []) sent.set(l.lineId, (sent.get(l.lineId) || 0) + l.quantity);
+  const lines = (order.lines || []).map(l => ({ lineId: l.lineId, quantity: l.quantity - (sent.get(l.lineId) || 0) })).filter(l => l.quantity > 0);
+  await send('order.fulfill', { ...base, lines, requestId: newId() });
+  return order.method === 'local_delivery' ? `${order.number} is delivered, and the customer is told.` : `${order.number} is picked up.`;
+}
+let armTimer = null;
+function ask(key) { st.arm = key; st.said = ''; paintStore(); clearTimeout(armTimer); armTimer = setTimeout(() => { if (st.arm === key) { st.arm = ''; paintStore(); } }, 6000); armTimer?.unref?.(); }
+/** Delivered or Picked up, on the second press. */
+async function handOver(o) {
+  const at = X.scope(), id = st.storeId, mine = st; clearTimeout(armTimer); st.arm = ''; st.acting = o.id; st.said = ''; st.note = ''; paintStore();
+  let words = '';
+  try { words = await storeDo('done', await read('order.get', { orderId: o.id })); }
+  catch (ex) { if (st !== mine || X.scope() !== at || st.storeId !== id) return; st.acting = ''; st.note = said(ex, 'That could not be saved. Try again in a moment.'); paintStore(); return; }
+  if (st !== mine || X.scope() !== at || st.storeId !== id) return; st.acting = ''; await loadOrders(); st.said = words; paintStore();
+}
+/** The form of a label or of a refund, over the page; the order, the shop's boxes and what is connected are read as it opens. */
+async function openForm(kind, o) {
+  const at = X.scope(), id = st.storeId, mine = st, here = () => st === mine && X.scope() === at && st.storeId === id; st.arm = ''; st.acting = o.id; st.said = ''; st.note = ''; paintStore();
+  let order = null, settings = null, ready = null;
+  try { [order, settings, ready] = await Promise.all([read('order.get', { orderId: o.id }), kind === 'label' ? read('settings.read') : null, kind === 'label' ? read('readiness') : null]); }
+  catch (ex) { if (here()) { st.acting = ''; st.note = said(ex, 'The order could not be read. Try again in a moment.'); paintStore(); } return; }
+  if (!here()) return; st.acting = ''; paintStore();
+  const requestId = newId(); let out = false;   // one request for one form: pressed twice, a refund is still made once
+  const m = openModal('evStoreAct', kind === 'label' ? labelFormHtml({ order, settings, providers: ready?.providers || {} }) : refundFormHtml({ order }), {
+    focus: kind === 'label' ? '#stPounds' : '#stAmount',
+    onKey: e => { if (e.key === 'Escape' && !out) m.close(); },
+    onClick: async e => {
+      if (e.target.closest('[data-st-close]')) { if (!out) m.close(); return; }
+      const go = e.target.closest('[data-st-confirm]'); if (!go || out) return;
+      const v = name => m.$(`#${name}`)?.value ?? '', err = m.$('#stError'), fail = text => { if (err) { err.textContent = text; err.hidden = !text; } };
+      const input = kind === 'label' ? labelInput({ boxId: v('stBox'), pounds: v('stPounds'), ounces: v('stOunces'), service: v('stService') }) : refundInput({ amount: v('stAmount'), reason: v('stReason'), digits: Number(m.$('#stAmount')?.dataset.digits || 2), max: refundable(order) });
+      if (input.error) return fail(input.error);
+      out = true; fail(''); const word = go.textContent; go.disabled = true; go.textContent = kind === 'label' ? 'Buying…' : 'Refunding…';
+      try { const words = await storeDo(kind, order, { ...input, requestId }); m.close(); if (!here()) return; await loadOrders(); st.said = words; paintStore(); }
+      catch (ex) { out = false; go.disabled = false; go.textContent = word; fail(said(ex, kind === 'label' ? 'The label could not be bought.' : 'The refund could not be made.') || 'Sign in again, then press once more.'); }
+    }
+  });
+}
 /** A press in the card. True when it was one of its own. */
 export function storeAction(a, btn) {
   if (!a?.startsWith('store-')) return false; const o = (st.orders || []).find(x => x.id === btn.dataset.id);
-  if (a === 'store-tab') { st.tab = btn.dataset.value === 'money' ? 'money' : 'orders'; paintStore(); if (st.tab === 'money' && !st.pay) void loadMoney(); else if (st.tab === 'orders' && !st.orders) void loadOrders(); document.querySelector(`#evStore [data-env-action="store-tab"][data-value="${st.tab}"]`)?.focus({ preventScroll: true }); }
-  else if (a === 'store-refresh') void (st.tab === 'money' ? loadMoney() : loadOrders());
+  if (a === 'store-refresh') { st.said = ''; void loadOrders(); }
   else if (a === 'store-more') void loadOrders(true);
   else if (a === 'store-studio') X.openStudio();
   else if (a === 'store-label' && o) { const l = (o.shipments || []).at(-1)?.label; if (l) X.openLabel(l.labelId, l.connectionId); }
   else if (a === 'store-track' && o) track(o);
+  else if (a === 'store-keep') { clearTimeout(armTimer); st.arm = ''; paintStore(); }
+  else if (st.acting) return true;   // one thing at a time: the answer to the last press is still on its way
+  else if (a === 'store-done' && o) { if (st.arm === `done:${o.id}`) void handOver(o); else ask(`done:${o.id}`); }
+  else if (a === 'store-buy' && o) void openForm('label', o);
+  else if (a === 'store-refund' && o) void openForm('refund', o);
   return true;
 }
 export function storeChange(e) { if (e.target?.id !== 'evStorePick') return false; st.storeId = e.target.value; st.orders = null; st.next = ''; paintStore(); void loadOrders(); return true; }

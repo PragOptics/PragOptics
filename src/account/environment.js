@@ -61,8 +61,10 @@ import { setMailContext, resetMail, loadMail, mailHtml, paintMail, mailAction, m
 // THE AI AGENTS CARD (2026-11-10): one AI per table that reviews what changed and reports; painted into #evAiAgents under the AI card (aiAgentsCard.js)
 import { setAgentsContext, resetAgents, loadAgents, agentsAction } from './aiAgentsCard.js';
 // THE DOCUMENTS CARD (2026-11-10): scanned pages, photos and PDFs read by the environment's AI into records; painted into #evDocuments after Files (documentsCard.js)
-// THE STORE CARD (2026-12-27, PO-0219): an environment with a shop sees its orders and its own Stripe as the platform's owner sees theirs; painted into #evStore, first (storeCard.js)
+// THE STORE CARD (2026-12-27, PO-0219): an environment with a shop sees its orders as the platform's owner sees the platform's own, with his ledger's buttons; painted into #evStore, first (storeCard.js)
 import { setStoreContext, resetStore, loadStore, storeHtml, storeAction, storeChange, storeToggled } from './storeCard.js';
+// THE PAYMENTS CARD (2026-12-27, PO-0219): an environment with a Stripe account connected, with a store or without one, sees it as the owner's own Payments page shows the platform's; painted into #evPayments (paymentsCard.js)
+import { setPaymentsContext, resetPayments, loadPayments, paymentsHtml, paintPayments, paymentsAction, paymentsChange, paymentsToggled } from './paymentsCard.js';
 import { setDocumentsContext, resetDocuments, loadDocuments, documentsHtml, paintDocuments, documentsAction, documentsChange, documentProfiles } from './documentsCard.js';
 // THE IMPORT CARD (2026-11-10): a folder or a repository sized, then read into records on one press with an honest timeline; painted into #evImport after Documents (importCard.js)
 import { setImportContext, resetImport, loadImport, importHtml, importAction, importChange } from './importCard.js';
@@ -220,7 +222,11 @@ export async function renderEnvironment(main, deps) {
   resetVariables(); setVariablesContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view, connections: () => ev.connProviders });
   resetSharePoint(); setSharePointContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view });
   resetImport(); setImportContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, profiles: () => documentProfiles(), openTable: openData });
-  resetStore(); setStoreContext(D, { url: (path, extra) => url(path, extra), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]), openLabel: (id, connection) => void openShippingLabel(id, connection), track: (connectionId, transactionId) => post(`${ENV_URL}/shipping/track`, { connectionId, transactionId }, ev.lane),
+  resetPayments(); setPaymentsContext(D, { url: (path, extra) => url(path, extra), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]),
+    accounts: () => (ev.connections || []).filter(c => c.provider === 'stripe' && String(c.status || 'ACTIVE').toUpperCase() === 'ACTIVE').map(c => ({ id: c.id, name: String(c.detail?.accountName || c.detail?.businessName || c.label || 'Stripe'), mode: String(c.detail?.mode || '') })) });
+  resetStore(); setStoreContext(D, { url: (path, extra) => url(path, extra), post: (path, payload) => post(path, payload),
+    // who may do what to an order is the store's own rule (the backend's commerceRules ROLES); the card offers what the door would take
+    can: () => ({ fulfill: ['owner', 'admin', 'agent', 'member'].includes(myRole()) && !paused(), finance: ['owner', 'admin'].includes(myRole()) && !paused() }), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]), openLabel: (id, connection) => void openShippingLabel(id, connection), track: (connectionId, transactionId) => post(`${ENV_URL}/shipping/track`, { connectionId, transactionId }, ev.lane),
     openStudio: () => { if (window.pragSessionActive?.() && ev.view?.tenant?.environmentId) window.pragOpenStudio({ start: 'home', environment: ev.view.tenant.environmentId, from: 'environment' }); } });
   resetDocuments(); setDocumentsContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, files: () => ev.files, tables: () => ev.tables, reloadTables: () => tablesAgain().then(paintData), openRow: openData });
   ev.domTab = ev.domTab || 'connect'; initCards();
@@ -311,7 +317,7 @@ async function loadNow() {
     if (['READY', 'SUSPENDED'].includes(phaseOf(ev.view.tenant))) {
       if (ev.lane === 'sandbox' && !laneReady(ev.view.tenant)) return;   // the setup card is all there is
       const projects = loadStudioProjects(requestedTeam);
-      await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]);
+      await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint(), loadPayments()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]);
     }
   } catch (ex) {
     host.innerHTML = '';
@@ -478,6 +484,7 @@ async function loadConnections() {
   }
   paintConnections();
   paintShipping();
+  paintPayments();
   loadShippingLabels();
   paintDomains();
 }
@@ -490,8 +497,8 @@ function paint() {
   // On the sandbox lane the cards appear only once the sandbox is READY;
   // until then the section explains and (for the owner) offers to set it up.
   const cards = ev.lane === 'sandbox'
-    ? (laneReady(ev.view.tenant) ? `<div id="evStore">${storeHtml()}</div><div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evKeys">${keysHtml()}</div>` : sandboxSetupHtml(ev.view))
-    : `<div id="evStore">${storeHtml()}</div><div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evSharePoint">${sharePointHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evDomains">${domainsHtml()}</div><div id="evKeys">${keysHtml()}</div>`;
+    ? (laneReady(ev.view.tenant) ? `<div id="evStore">${storeHtml()}</div><div id="evPayments">${paymentsHtml()}</div><div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evKeys">${keysHtml()}</div>` : sandboxSetupHtml(ev.view))
+    : `<div id="evStore">${storeHtml()}</div><div id="evPayments">${paymentsHtml()}</div><div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evSharePoint">${sharePointHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evDomains">${domainsHtml()}</div><div id="evKeys">${keysHtml()}</div>`;
   host.innerHTML = `
     ${summaryHtml(ev.view)}
     ${ready ? `<div class="ev-cards">${laneReady(ev.view.tenant) ? `<div id="evStudioProjects"><p class="acct-card-note" role="status">Loading projects…</p></div>` : ''}${cards}</div>` : ''}
@@ -553,7 +560,7 @@ async function setLane(lane) {
   ev.projectInfo = null;
   ev.shippingViewId = ''; ev.shipArm = ''; ev.connUsed = null;
   try { sessionStorage.setItem(LANE_KEY, ev.lane); } catch { /* fine */ }
-  ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetStore(); resetImport(); resetSharePoint(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
+  ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetStore(); resetPayments(); resetImport(); resetSharePoint(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
   ev.supplierSearch = newSupplierSearch(); ev.shopifyStep = ''; ev.shopifyLabel = ''; ev.shopifyLink = ''; ev.shopifyLinkId = '';
   ev.connDraft = {}; ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = ''; ev.connBusy = false; ev.connTesting = ''; ev.connRow = '';
   ev.tables = null; ev.data = noTable();
@@ -563,7 +570,7 @@ async function setLane(lane) {
     // the lane switch and the refresh wait while this lane's cards are read, saying why
     const release = hold(document.querySelectorAll('[data-env-action="lane-live"], [data-env-action="lane-sandbox"], [data-env-action="refresh"]'), `Loading the ${ev.lane} lane…`);
     const projects = loadStudioProjects();
-    try { await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]); }
+    try { await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint(), loadPayments()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]); }
     finally { release(); }
   }
 }
@@ -577,7 +584,7 @@ async function setupSandbox(btn) {
     try { ev.view = await fetchView(); } catch { /* keep */ }
     ev.sandboxBusy = false;
     paint();
-    if (d.phase === 'READY') await Promise.all([loadStudioProjects(), loadFiles(), loadTables(), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]);
+    if (d.phase === 'READY') await Promise.all([loadStudioProjects(), loadFiles(), loadTables(), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint(), loadPayments()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]);
     const host = document.getElementById('evSandboxError'); if (host && d.note && d.phase !== 'READY') { host.textContent = d.note; host.hidden = false; host.classList.remove('acct-error'); host.classList.add('acct-card-note'); }
   } catch (ex) {
     ev.sandboxBusy = false; paint();
@@ -5229,6 +5236,7 @@ export function bindEnvironmentActions(deps) {
     const src = e.target.closest?.('[data-env-source]');
     if (src && src.checked) setAiSource(src.value);
     if (storeChange(e)) return;
+    if (paymentsChange(e)) return;
     if (documentsChange(e)) return;
     if (importChange(e)) return;
     if (sharePointChange(e)) return;
@@ -5236,7 +5244,7 @@ export function bindEnvironmentActions(deps) {
     mailChange(e);
   });
   document.addEventListener('click', (e) => {
-    storeToggled(e.target);
+    storeToggled(e.target); paymentsToggled(e.target);
     const btn = e.target.closest('[data-env-action]');
     if (!btn) return;
     e.preventDefault();
@@ -5256,6 +5264,7 @@ export function bindEnvironmentActions(deps) {
     if (a === 'budget-save') return void saveBudget(btn);
     if (agentsAction(a, btn)) return;
     if (storeAction(a, btn)) return;
+    if (paymentsAction(a, btn)) return;
     if (documentsAction(a, btn)) return;
     if (importAction(a, btn)) return;
     if (sharePointAction(a, btn)) return;

@@ -1125,9 +1125,8 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .ev-rowsin-form .ev-access-pick { flex-direction: column; align-items: stretch; gap: 4px; flex: 1 1 200px; font-size: .92rem; }
 .ev-rowsin-form .acct-input { width: 100%; }
 
-/* the Store card's balances stand clear of the row of buttons above them (2026-12-27) */
+/* the Payments card's balances stand clear of the row of buttons above them (2026-12-27) */
 .ev-card .adm-stat-grid { margin-top: 14px; }
-/* its orders are the owner's ledger (css/views/admin.css, .adm-orders-list) with room for the state: three small buttons need less than Buy label and Refund */
+/* its orders are the owner's ledger (css/views/admin.css, .adm-orders-list) with that ledger's own room for its buttons, Buy label and Refund (2026-12-27), and a little less for the state, so the list fits its card */
 #accountView .st-orders-list .ev-label-table { min-width: 71rem; }
-#accountView .st-orders-list .ev-label-table th.ev-actions-head { width: 8.2rem; }
 #accountView .st-orders-list .ev-label-table th:nth-last-child(2) { width: 8.4rem; }

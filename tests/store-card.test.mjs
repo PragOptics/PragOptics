@@ -1,4 +1,4 @@
-// THE STORE CARD (PO-0219, 2026-12-27): an environment with a shop sees its orders and its own Stripe as the platform's owner sees theirs. What each order needs next, its money, what is read
+// THE STORE CARD (PO-0219, 2026-12-27): an environment with a shop sees its orders as the platform's owner sees the platform's own, and does to them what his ledger does. What each order needs next, its money, what is read
 // and when, and that nothing a customer typed is ever drawn as HTML.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ const el = { innerHTML: '' };
 globalThis.CSS = { escape: String };
 globalThis.window = globalThis;
 globalThis.document = { getElementById: id => (id === 'evStore' ? el : null), querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, documentElement: { style: {} } };
-const { storeStage, storeStageGroups, storeMoney, storeTotals, storeOrdersHtml, storeMoneyHtml, setStoreContext, resetStore, loadStore, storeAction, storeToggled } = await import('../src/account/storeCard.js');
+const { storeStage, storeStageGroups, storeMoney, storeTotals, storeOrdersHtml, setStoreContext, resetStore, loadStore, storeAction, storeToggled, storeDo, refundable, labelFormHtml, refundFormHtml, labelInput, refundInput } = await import('../src/account/storeCard.js');
 
 const order = (id, status, more = {}) => ({ id, number: `PPSC-${id}`, status, method: 'shipping', customerEmail: `${id}@example.test`, createdAt: '2026-12-27T15:00:00Z', lines: [{ name: 'House Pequin', quantity: 2 }], totals: { currency: 'USD', subtotalMinor: 2000, discountMinor: 0, pointsMinor: 0, shippingMinor: 1000, taxMinor: 248, totalMinor: 3248 }, payment: { status: 'PAID', method: 'stripe', paidMinor: 3248, refundedMinor: 0, feeMinor: 124, mode: 'live' }, shipments: [], ...more });
 const ship = (status, more = {}) => ({ id: 's', status, trackingNumber: '1Z999AA10123456784', trackingUrl: 'https://www.ups.com/track?1Z', label: { labelId: 'tx-1', connectionId: 'c-1', costMinor: 912, test: false }, ...more });
@@ -39,27 +39,19 @@ test('the ledger draws what a customer typed as text; a link only to https; a la
   assert.match(html, /To send/);
   assert.match(html, /On the way/);
   assert.equal((html.match(/data-env-action="store-label"/g) || []).length, 1);
-  assert.match(html, /Make its label in the store, in Studio/);
   assert.match(html, /\$32\.48/);
   assert.match(storeOrdersHtml({ orders: [], h }), /No orders yet/);
 });
 
-test('Stripe as on the owner’s Payments page: balances, payments, payouts; a part the key may not read is said and the rest is there', () => {
-  const html = storeMoneyHtml({ mode: 'test', balance: { available: [{ amountCents: 12345, currency: 'USD' }], pending: [] }, payments: [{ id: 'ch', createdAt: 'x', amountCents: 3248, currency: 'USD', status: 'succeeded', email: 'ann@example.test', receiptUrl: 'https://pay.stripe.com/r' }], payouts: null, notes: ['This key may not read the payouts.'] }, h);
-  for (const words of ['$123.45', '$0.00', 'TEST', 'ann@example.test', 'This key may not read the payouts.', 'https://pay.stripe.com/r']) assert.ok(html.includes(words), words);
-  assert.doesNotMatch(html, /Payouts to your bank/);
-});
-
-test('an environment without a store has no card and one read; with one, orders are read when the card is open and Stripe when Money is pressed', async () => {
+test('an environment without a store has no card and one read; with one, orders are read when the card is open, and its Stripe is not read here at all', async () => {
   const asked = [], wait = () => new Promise(r => setTimeout(r, 5));
-  let stores = [], money = null;
+  let stores = [];
   setStoreContext({
     apiFetch: async u => {
       asked.push(u.replace(/^.*\/environment\//, ''));
       if (/stores$/.test(u)) return { result: { stores } };
       if (/orders\.list/.test(u)) return { result: { orders: [order('a', 'PAID')], nextAfter: null } };
-      if (money instanceof Error) throw money;
-      return money;
+      throw new Error('nothing else is read by this card: ' + u);
     },
     fmtDate: h.fmtDate, friendlyError: (e, f) => f
   }, { url: (p, extra = {}) => p + (Object.keys(extra).length ? '?' + new URLSearchParams(extra) : ''), scope: () => 'one', openLabel() {}, track: async () => ({}), openStudio() {} });
@@ -73,18 +65,62 @@ test('an environment without a store has no card and one read; with one, orders 
   assert.equal(asked.filter(u => /s-1\/orders\.list\?limit=20/.test(u)).length, 1);
   assert.match(el.innerHTML, /1 order to look after/);
   assert.match(el.innerHTML, /1 paid order on this page/);
-  money = Object.assign(new Error('x'), { status: 404, data: { code: 'NO_STRIPE', error: 'none' } });
-  assert.equal(storeAction('store-tab', { dataset: { value: 'money' } }), true); await wait();
-  assert.match(el.innerHTML, /No Stripe account is connected on this lane yet/);
-  assert.equal(asked.filter(u => /payments\/overview/.test(u)).length, 1);
-  money = { mode: 'test', balance: { available: [{ amountCents: 100, currency: 'USD' }], pending: [] }, payments: [], payouts: [], notes: [] };
-  storeAction('store-refresh', { dataset: {} }); await wait();
-  assert.match(el.innerHTML, /\$1\.00/);
+  assert.equal(storeAction('store-refresh', { dataset: {} }), true); await wait(); assert.equal(asked.filter(u => /orders\.list/.test(u)).length, 2); assert.equal(asked.filter(u => /payments/.test(u)).length, 0); assert.doesNotMatch(el.innerHTML, /store-tab|Money/);
   assert.equal(storeAction('files-open', { dataset: {} }), false);
 });
 
-test('the payments of a store open on the first eight and say how many there are; the owner\'s own Payments page keeps its hundred', async () => {
-  const { storeMoneyHtml } = await import('../src/account/storeCard.js'), { chargesHtml } = await import('../src/account/platformLists.js'), h = { fmtDate: () => 'Sep 14, 2025', usd: c => '$' + (c / 100).toFixed(2), safeUrl: u => u };
-  const payments = Array.from({ length: 50 }, (_, i) => ({ id: 'ch_' + i, createdAt: '2025-09-14', email: 'a@example.test', amountCents: 2382, status: 'succeeded', refunded: false, receiptUrl: 'https://pay.example/' + i })), rows = html => (html.match(/https:\/\/pay\.example\//g) || []).length;
-  const card = storeMoneyHtml({ mode: 'test', balance: { available: [], pending: [] }, payments, payouts: [], notes: [] }, h); assert.match(card, /Show all 50/); assert.match(card, /The first 8 are shown/); assert.match(card, /All \(50\)/); assert.ok(rows(card) <= 16, 'eight rows, each drawn once as a row and at most once as a card'); assert.doesNotMatch(chargesHtml({ charges: payments, h }), /Show all/);
+// THE BUTTONS OF THE OWNER'S OWN LEDGER (PO-0219, 2026-12-27; Cameron: "did you make the ui for users environments that have connected thier accounts follow my fornt end"): his Shop orders
+// page buys a label and refunds from the row. An environment's store does the same from its card, through the store's own door, and hands over a local order in two presses.
+const line = (lineId, quantity) => ({ lineId, name: 'House Pequin', variant: '16 oz jar', quantity });
+function shopWorld({ orders = [], get = o => ({ ...o, version: 7 }), posts = () => ({ result: {} }), role = { fulfill: true, finance: true } } = {}) {
+  const asked = [], posted = []; resetStore(); kept.clear(); el.innerHTML = '';
+  setStoreContext({ apiFetch: async u => { const at = u.replace(/^.*\/environment\//, ''); asked.push(at); if (/stores$/.test(u)) return { result: { stores: [{ id: 's-1', name: 'Salsa' }] } }; if (/orders\.list/.test(u)) return { result: { orders, nextAfter: null } };
+    if (/order\.get/.test(u)) { const o = orders.find(x => at.includes('orderId=' + x.id)); return { result: get(o) }; } if (/settings\.read/.test(u)) return { result: { boxes: [{ id: 'medium', name: 'Medium', lengthIn: 8, widthIn: 6, heightIn: 6 }], labelService: 'ups_ground' } }; return { result: { providers: { shipping: true, paymentMode: 'test' } } }; },
+    fmtDate: h.fmtDate, friendlyError: (e, f) => f },
+  { url: (p, extra = {}) => p + (Object.keys(extra).length ? '?' + new URLSearchParams(extra) : ''), post: async (p, input) => { posted.push([p.replace(/^.*\/environment\/commerce\//, ''), JSON.parse(JSON.stringify(input))]); const r = posts(p, input); if (r instanceof Error) throw r; return r; }, scope: () => 'one', can: () => role, openLabel() {}, track: async () => ({}), openStudio() {} });
+  return { asked, posted, open: async () => { await loadStore(); sessionStorage.setItem('pragoptics_acct_open_list', JSON.stringify({ 'environment:store': true })); storeToggled({ closest: () => ({}) }); await new Promise(r => setTimeout(r, 5)); } };
+}
+const pause = (ms = 8) => new Promise(r => setTimeout(r, ms));
+
+test('for those who may: Buy label on what waits to be sent, Delivered or Picked up on what the shop hands over, Refund on a card payment that has something left; nobody else is offered any of it', () => {
+  const orders = [order('a', 'PAID'), order('b', 'PAID', { method: 'local_delivery' }), order('c', 'PAID', { method: 'pickup' }), order('d', 'FULFILLED', { channel: 'counter', method: 'counter', payment: { method: 'cash', paidMinor: 3248, refundedMinor: 0 } }), order('e', 'REFUNDED', { payment: { method: 'stripe', paidMinor: 3248, refundedMinor: 3248 } }), order('f', 'PAYMENT_REVIEW')];
+  const n = (html, action) => (html.match(new RegExp(`data-env-action="${action}"`, 'g')) || []).length, draw = (can, more = {}) => storeOrdersHtml({ orders, h, can, ...more });
+  const all = draw({ fulfill: true, finance: true }); assert.deepEqual([n(all, 'store-buy'), n(all, 'store-done'), n(all, 'store-refund'), n(all, 'store-studio')], [1, 2, 4, 1]); for (const words of ['Buy label', 'Delivered', 'Picked up', 'Refund']) assert.ok(all.includes(`<span>${words}</span>`), words);
+  const hands = draw({ fulfill: true }); assert.deepEqual([n(hands, 'store-buy'), n(hands, 'store-done'), n(hands, 'store-refund')], [1, 2, 0], 'who packs does not refund');
+  const reads = draw({}); assert.deepEqual([n(reads, 'store-buy'), n(reads, 'store-done'), n(reads, 'store-refund'), n(reads, 'store-studio')], [0, 0, 0, 0]);
+  const asked = draw({ fulfill: true }, { arm: 'done:b' }); assert.match(asked, /<span>Delivered\?<\/span>/); assert.match(asked, /Press again to confirm/); assert.equal(n(asked, 'store-keep'), 1); assert.match(asked, /<span>Picked up<\/span>/, 'only the one that was pressed asks');
+  assert.match(draw({ fulfill: true }, { acting: 'a' }), /data-env-action="store-buy" data-id="a" disabled aria-busy="true"/);
+  assert.deepEqual([refundable(order('x', 'PAID')), refundable(order('x', 'PAID', { payment: { method: 'stripe', paidMinor: 3248, refundedMinor: 1000 } })), refundable(order('x', 'PAID', { payment: { method: 'cash', paidMinor: 3248 } })), refundable(null)], [3248, 2248, 0, 0]);
+});
+
+test('Delivered is two presses: the first asks, the second reads the order as it stands and hands over what is left of it; Keep it takes the question back; a refusal is read in the card', async () => {
+  const local = order('b', 'PAID', { method: 'local_delivery', lines: [line('l1', 2), line('l2', 1)] }), w = shopWorld({ orders: [local], get: o => ({ ...o, version: 7, shipments: [{ lines: [{ lineId: 'l1', quantity: 1 }] }] }) }); await w.open();
+  assert.equal(storeAction('store-done', { dataset: { id: 'b' } }), true); assert.match(el.innerHTML, /<span>Delivered\?<\/span>/); assert.deepEqual(w.posted, [], 'asked, nothing sent');
+  storeAction('store-keep', { dataset: {} }); assert.doesNotMatch(el.innerHTML, /Delivered\?/); storeAction('store-done', { dataset: { id: 'b' } }); storeAction('store-done', { dataset: { id: 'b' } }); await pause();
+  assert.ok(w.asked.includes('commerce/s-1/order.get?orderId=b'), 'read right before'); assert.equal(w.posted.length, 1); const [door, input] = w.posted[0]; assert.equal(door, 's-1/order.fulfill');
+  assert.deepEqual([input.orderId, input.version, input.confirm, input.lines], ['b', 7, true, [{ lineId: 'l1', quantity: 1 }, { lineId: 'l2', quantity: 1 }]]); assert.ok(String(input.requestId).length >= 8);
+  assert.match(el.innerHTML, /PPSC-b is delivered, and the customer is told\./); assert.equal(w.asked.filter(u => /orders\.list/.test(u)).length, 2, 'the list is read again');
+  const no = shopWorld({ orders: [order('c', 'PAID', { method: 'pickup', lines: [line('l1', 1)] })], posts: () => Object.assign(new Error('x'), { status: 409, data: { error: 'This order changed. Refresh before continuing.' } }) }); await no.open();
+  storeAction('store-done', { dataset: { id: 'c' } }); assert.match(el.innerHTML, /<span>Picked up\?<\/span>/); storeAction('store-done', { dataset: { id: 'c' } }); await pause();
+  assert.match(el.innerHTML, /This order changed\. Refresh before continuing\./); assert.doesNotMatch(el.innerHTML, /aria-busy/, 'the button is free again');
+});
+
+test('what goes through the store’s door is what the store takes: a label with its box, weight in ounces and service; a refund with its amount, reason and one request for one form; each with the order’s version and its confirmation', async () => {
+  const w = shopWorld({ posts: p => (/order\.label/.test(p) ? { result: { order: {}, label: { carrier: 'UPS', service: 'Ground', trackingNumber: '1Z999', costMinor: 912, test: false } } } : { result: {} }) }); await w.open();
+  const o = { id: 'a', number: 'PPSC-a', version: 3, method: 'shipping', totals: { currency: 'USD' } };
+  assert.equal(await storeDo('label', o, { boxId: 'medium', weightOz: 90, service: 'ups_ground' }), 'Label for PPSC-a: UPS Ground, tracking 1Z999, $9.12.'); assert.deepEqual(w.posted[0], ['s-1/order.label', { orderId: 'a', version: 3, confirm: true, boxId: 'medium', weightOz: 90, service: 'ups_ground' }]);
+  assert.equal(await storeDo('refund', o, { amountMinor: 1000, reason: 'A broken jar', requestId: 'form-12345678' }), '$10.00 of PPSC-a went back to the customer’s card.'); assert.deepEqual(w.posted[1], ['s-1/order.refund', { orderId: 'a', version: 3, confirm: true, amountMinor: 1000, reason: 'A broken jar', requestId: 'form-12345678' }]);
+  const t = shopWorld({ posts: () => ({ result: { label: { carrier: 'USPS', service: 'Priority Mail', trackingNumber: '92', costMinor: 710, test: true } } }) }); await t.open(); assert.equal(await storeDo('label', o, { boxId: 'medium', weightOz: 16, service: 'ups_ground' }), 'Test label for PPSC-a: USPS Priority Mail, tracking 92. It cost nothing.');
+});
+
+test('the forms: a label asks for one of the shop’s own boxes, the weight and the service it chose, and says what is missing instead; a refund says how much is left; what was typed is checked before anything is sent', () => {
+  const o = order('a', 'PAID', { shippingAddress: { name: '<img src=x onerror=alert(1)>', line1: '5 Pepper St', city: 'Cleveland', region: 'OH', postalCode: '44101' }, payment: { method: 'stripe', mode: 'test', paidMinor: 3248, refundedMinor: 1000 } }), s = { boxes: [{ id: 'medium', name: 'Medium "box"', lengthIn: 8, widthIn: 6, heightIn: 6 }], labelService: 'own_service' };
+  const form = labelFormHtml({ order: o, settings: s, providers: { shipping: true } }); assert.doesNotMatch(form, /<img src=x/); for (const words of ['Label for PPSC-a', '5 Pepper St, Cleveland, OH, 44101', 'value="medium"', 'Medium &quot;box&quot;, 8 × 6 × 6 in', '<option value="own_service" selected>', 'UPS Ground', 'test label: it costs nothing', 'data-st-confirm']) assert.ok(form.includes(words), words);
+  assert.match(labelFormHtml({ order: order('b', 'PAID'), settings: s, providers: { shipping: true } }), /Your Shippo account buys it and bills you/); assert.match(labelFormHtml({ order: order('b', 'PAID', { payment: { method: 'cash', paidMinor: 1 } }), settings: s, providers: { shipping: true, paymentMode: 'test' } }), /test label/, 'while the shop’s Stripe is in test mode every label is one');
+  const unconnected = labelFormHtml({ order: o, settings: s, providers: {} }); assert.match(unconnected, /Connect the shop’s Shippo account under Connected accounts first/); assert.doesNotMatch(unconnected, /data-st-confirm|stBox/);
+  const boxless = labelFormHtml({ order: o, settings: { boxes: [] }, providers: { shipping: true } }); assert.match(boxless, /Add a box in the store’s settings first/); assert.doesNotMatch(boxless, /data-st-confirm/);
+  const refund = refundFormHtml({ order: o }); for (const words of ['Refund PPSC-a', 'already refunded $10.00', 'You can refund up to $22.48', 'value="22.48"', 'data-digits="2"', 'This moves money', 'data-st-confirm']) assert.ok(refund.includes(words), words);
+  assert.deepEqual([labelInput({ boxId: 'medium', pounds: '5', ounces: '10', service: 'ups_ground' }), labelInput({ boxId: 'medium', pounds: '', ounces: '0' }).error, labelInput({ boxId: '', pounds: '1' }).error], [{ boxId: 'medium', weightOz: 90, service: 'ups_ground' }, 'Enter the weight of the packed box.', 'Choose a box.']);
+  assert.deepEqual([refundInput({ amount: '10', reason: ' A broken jar ', digits: 2, max: 2248 }), refundInput({ amount: '22.49', reason: 'x', digits: 2, max: 2248 }).error, refundInput({ amount: '', reason: 'x', digits: 2, max: 2248 }).error, refundInput({ amount: '5', reason: ' ', digits: 2, max: 2248 }).error],
+    [{ amountMinor: 1000, reason: 'A broken jar' }, 'That is more than is left of this payment.', 'Enter a refund amount.', 'Say why it goes back: the reason stays with the order.']);
 });
