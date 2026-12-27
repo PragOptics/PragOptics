@@ -491,7 +491,7 @@ function siteHtml(s) {
   const source = t.loaded ? t.source : own ? 'default' : sourceOf(s);
   const tag = own && !known ? { word: '', cls: '' } : themeTag(source);
   const name = nameOf(s);
-  const toggle = X.canWrite() ? stateIcon('mail-theme-open', t.open ? 'x' : 'edit', t.open ? 'Close' : `Set the look of ${name}'s mail`, busyState(`theme-read:${s.slug}`, 'Reading…'), `data-slug="${e(s.slug)}"`) : '';
+  const toggle = X.canWrite() ? stateIcon('mail-theme-open', t.open ? 'x' : 'edit', t.open ? 'Close' : own ? 'Set the look of your own mail' : `Set the look of ${name}'s mail`, busyState(`theme-read:${s.slug}`, 'Reading…'), `data-slug="${e(s.slug)}"`) : '';
   return `
     <div class="ev-mail-item ev-mail-site" data-row="site:${e(s.slug)}">
       <div class="ev-mail-head"><span class="ev-mail-name">${e(name)}</span>${tag.word ? `<span class="acct-tag ${tag.cls}">${e(tag.word)}</span>` : ''}${s.address ? `<a class="lic-state is-quiet acct-inline-link" href="${e(/^https?:\/\//.test(s.address) ? s.address : `https://${s.address}`)}" target="_blank" rel="noopener">open the site</a>` : ''}<span class="ev-mail-act">${toggle}</span></div>
@@ -717,6 +717,8 @@ export function mailChange(e) {
   if (f) {
     const slug = f.closest('[data-mail-editor]')?.dataset.mailEditor?.replace(/^theme:/, '') || '';
     themeField(slug, f.dataset.mailThemeField, f.type === 'checkbox' ? !!f.checked : f.value);
+    // the name beside the logo can be ticked as soon as there is a logo
+    if (f.dataset.mailThemeField === 'logoUrl') { const tick = f.closest('[data-mail-editor]')?.querySelector?.('[data-mail-theme-field="nameBeside"]'); if (tick) tick.disabled = !String(f.value || '').trim(); }
     if (f.type === 'color') { const c = f.parentElement?.querySelector('code'); if (c) c.textContent = f.value; }
     return true;
   }
