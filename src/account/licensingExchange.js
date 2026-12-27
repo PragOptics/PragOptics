@@ -24,6 +24,7 @@
 //
 //   GET  v1/environment/licensing/exchange            POST .../exchange/connect -> { url }    GET v1/licensing/exchange/consent (back)
 //   POST .../exchange/role    POST .../exchange/check    POST .../exchange/mailboxes { name, displayName, host }
+//   PUT  .../exchange/mailboxes/{address} { person }: whose inbox its email arrives in (PO-0209)
 //   GET  v1/environment/mailers (the default, the send proof, what each tells)    POST v1/environment/mailers/test { address }
 //
 // The runtime takes tens of seconds (Exchange plus a cold start): the buttons say so while they wait.
@@ -198,12 +199,37 @@ function listHtml(x, made, e) {
   };
   const rows = made.map(m => {
     const a = String(m.address || '').toLowerCase();
-    return `<li class="lic-mailer"><div class="lic-dom-row"><span class="ev-code lic-dom-host" id="licEx-${e(m.address)}">${e(m.address)}</span>${a === dflt ? '<span class="acct-tag is-verified">default</span>' : ''}<span class="lic-state is-quiet">${e(m.displayName || m.name || '')}</span><span class="lic-dom-act">${iconBtn({ lic: 'ex-copy' }, 'copy', `Copy ${m.address}`, `data-address="${e(m.address)}"`)}${canManage() ? reqLead(`ex-test:${m.address}`, { lic: 'ex-test' }, 'send', 'Send a test', 'Sending…', `data-address="${e(m.address)}" data-tip="Send one test message from this mailer to you"`) : ''}</span></div>${tells(a)}<p class="lic-hint">Made ${e(dayHere(m.createdAt))}. Your team reads it in Outlook once given access in the Exchange admin center.</p>${proof(a)}${testNote(m)}</li>`;
+    return `<li class="lic-mailer"><div class="lic-dom-row"><span class="ev-code lic-dom-host" id="licEx-${e(m.address)}">${e(m.address)}</span>${a === dflt ? '<span class="acct-tag is-verified">default</span>' : ''}<span class="lic-state is-quiet">${e(m.displayName || m.name || '')}</span><span class="lic-dom-act">${iconBtn({ lic: 'ex-copy' }, 'copy', `Copy ${m.address}`, `data-address="${e(m.address)}"`)}${canManage() ? reqLead(`ex-test:${m.address}`, { lic: 'ex-test' }, 'send', 'Send a test', 'Sending…', `data-address="${e(m.address)}" data-tip="Send one test message from this mailer to you"`) : ''}</span></div>${tells(a)}${whoHtml(m, x, e)}<p class="lic-hint">Made ${e(dayHere(m.createdAt))}.</p>${proof(a)}${testNote(m)}</li>`;
   }).join('');
   const others = live ? live.filter(m => !made.some(x2 => x2.address === m.address)) : [];
   const liveRows = others.map(m => `<li class="lic-mailer"><div class="lic-dom-row"><span class="ev-code lic-dom-host">${e(m.address)}</span><span class="lic-state is-quiet">${e(m.displayName || m.name || '')}</span></div><p class="lic-hint">In your tenant already, not made here${m.fullAccess?.length ? `; ${countWord(m.fullAccess.length, 'person has', 'people have')} access` : ''}.</p></li>`).join('');
   if (!rows && !liveRows) return live ? '<p class="lic-hint">Your tenant holds no shared mailbox, so you have no mailer yet.</p>' : '';
   return `<h4 class="lic-sub lic-sub--gap">Your mailers</h4><ul class="lic-dom-list">${rows}${liveRows}</ul>${errHtml('exchange-test')}`;
+}
+
+/**
+ * WHOSE INBOX AN ADDRESS'S EMAIL ARRIVES IN (PO-0209, 2026-12-26). The mailbox included in a plan (Exchange Online Kiosk) may not open another
+ * mailbox, so an address such as support@ goes onto the person's own: they read its email and write from it, at no extra cost (backend
+ * auth/sharedMailboxes.js giveTo). The pick shows what is saved; what the address's own mailbox held is copied into a folder of the person's.
+ */
+function whoHtml(m, x, e) {
+  const a = String(m.address || '').toLowerCase(), id = `licExWho-${a}`, on = m.on && m.on.address ? m.on : null;
+  const people = (Array.isArray(x.people) ? x.people : []).map(p => ({ userId: String(p.userId), address: String(p.address) }));
+  if (on && !people.some(p => p.userId === String(on.userId))) people.push({ userId: String(on.userId), address: String(on.address) });
+  if (!people.length) return '';
+  const said = on
+    ? `<p class="lic-mailer-for">${e(on.address)} gets its email and writes from it. In Outlook a reply goes out from ${e(a)} by itself; for a new email, pick it in the From field.</p>${on.copy ? `<p class="lic-hint">${e(olderWords(a, on.copy))}</p>` : ''}`
+    : '<p class="lic-hint">With the mailbox included in your plan, a person can\'t open another mailbox. Put the address on their own mailbox: its email arrives in their inbox, and they answer from it.</p>';
+  if (!canAssign() || x.writes === false) return said;
+  const pick = String(kept(id, on ? on.userId : ''));
+  const options = [{ userId: '', address: 'Its own mailbox' }, ...people].map(p => `<option value="${e(p.userId)}"${p.userId === pick ? ' selected' : ''}>${e(p.address)}</option>`).join('');
+  return `<div class="lic-mailer-who"><label class="acct-label" for="${e(id)}">Its email arrives in</label><div class="lic-who-row"><select class="acct-input" id="${e(id)}" data-keep>${options}</select>${reqLead(`ex-who:${a}`, { lic: 'ex-who' }, 'check', 'Save', 'Saving… up to a minute', `data-address="${e(a)}"`)}</div></div>${said}`;
+}
+/** Where the address's older email is: on its way, how far, or there. */
+function olderWords(a, c) {
+  if (c.state === 'done') return c.copied ? `Its older email is in the folder ${a} of that mailbox: ${countWord(c.copied, 'item', 'items')}.` : 'The mailbox it had held no email.';
+  return c.copied ? `Its older email is being copied into the folder ${a} of that mailbox: ${c.copied} of ${Math.max(c.items || 0, c.copied)} so far.`
+    : `Its older email is on its way into the folder ${a} of that mailbox.${c.why ? ` ${sentence(c.why)}` : ''}`;
 }
 
 /** New mailer: under the hero for the first one, behind the button after; disabled with the reason when it cannot run. */
@@ -298,6 +324,23 @@ async function createMailbox() {
   if (lc.err['exchange-name']) { st.paint(); document.getElementById('licExName')?.focus(); }
 }
 
+/** The address onto the picked person's mailbox, or its own again; the card then shows what the platform saved. */
+async function saveWho(address) {
+  const a = String(address || '').trim().toLowerCase(), id = `licExWho-${a}`;
+  if (!a) return;
+  const person = String(kept(id, document.getElementById(id)?.value || ''));
+  lc.err.exchange = ''; setNote('exchange', '');
+  await send(`ex-who:${a}`, 'Saving… up to a minute', async () => {
+    const d = await call(`${LIC_URL}/exchange/mailboxes/${encodeURIComponent(a)}`, 'PUT', { person });
+    forget(id);
+    setNote('exchange', d?.planned ? sentence(d.planned) : sentence(d?.note || 'Nothing to change: it is that way already.'));
+    await loadExchange(); st.paint();
+  }, {
+    errKey: 'exchange', fallback: 'That could not be changed right now. The address is where it was.',
+    codes: { ...CODES, NO_MAILER: 'That address is not one of your mailers.', NO_MAILBOX: (ex) => ex?.data?.error || 'That person has no mailbox on this team yet.', MAILBOX_GONE: (ex) => ex?.data?.error || 'That mailbox is not in your Microsoft tenant any more.' }
+  });
+}
+
 /** Send a test from a mailer to the person pressing: the answer, good or bad, sits under that mailer's row. */
 async function sendTest(address) {
   const a = String(address || '').trim().toLowerCase();
@@ -327,6 +370,7 @@ async function sendTest(address) {
 /** Handles a data-lic-action this module owns; false when it is not one of them. */
 export function exchangeAction(a, btn) {
   if (a === 'ex-test') { sendTest(btn.dataset.address || ''); return true; }
+  if (a === 'ex-who') { saveWho(btn.dataset.address || ''); return true; }
   if (a === 'ex-connect') { approveRuntime(); return true; }
   if (a === 'ex-role') { giveRole(); return true; }
   if (a === 'ex-check') { checkRuntime(); return true; }

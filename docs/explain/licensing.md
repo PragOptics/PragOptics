@@ -61,7 +61,7 @@ While the domain moves, an email sent to it waits at the server that sent it and
 
 The old accounts stay in the old organization with everything in them, under that organization's own name. Nothing in them is deleted. When everything has been copied and nobody needs them any more, that organization takes their licenses off in the Microsoft 365 admin center. A password is never copied: each person gets their first password for the new mailbox on their own **My mailbox** card.
 
-The mailbox included in a plan is Exchange Online Kiosk: Outlook on the web and the Outlook phone apps, 2 GB. By Microsoft's own table it may not open another mailbox, so a person who works in a shared mailbox needs a license that may, such as Exchange Online (Plan 1).
+The mailbox included in a plan is Exchange Online Kiosk: Outlook on the web and the Outlook phone apps, 2 GB. By Microsoft's own table it may not open another mailbox. A person who answers the email of an address such as support@ gets that address on their own mailbox instead, at no extra cost: on the **Mailers** card, pick the person under **Its email arrives in** and press **Save**. Its email then arrives in their inbox, a reply goes out from the address by itself, and for a new email they pick it in Outlook's From field, which Microsoft can take up to an hour to offer. What the address's own mailbox held is copied into a folder of theirs named after the address, your forms and notices go on sending from it, and **Its own mailbox** puts everything back. An address is on one person's mailbox at a time; when several people have to work in the same mailbox, each needs a license that may open it, such as Exchange Online (Plan 1).
 
 ## Your own mailbox
 
