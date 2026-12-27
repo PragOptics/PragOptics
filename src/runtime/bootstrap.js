@@ -48,6 +48,7 @@ let idlePrivacyGate = null;
     import { initAdminView, onAdminEnter, refreshAdminNav } from '../admin/admin.js';
     import { initAccountView, onAccountEnter, presetAccountSection } from '../account/account.js';
     import { createIdleGate } from '../account/idleGate.js';
+    import { dueForRenewal } from '../account/sessionGate.js';
     import { busy } from '../account/cards.js';
     import { initJoinView, onJoinEnter } from '../team/join.js';
     import initQuark from '../assistant/quark.js';
@@ -431,7 +432,7 @@ function setToken(tokens, {renewal=false} = {}) {
     let refreshUnsupported = false;
     let refreshInFlight = false;
     for (const ev of ["pointerdown", "keydown", "touchstart"]) {
-      window.addEventListener(ev, () => { lastActivityAt = Date.now(); }, { passive: true, capture: true });
+      window.addEventListener(ev, () => { lastActivityAt = Date.now(); void renewAtUse(); }, { passive: true, capture: true });
     }
     function accessTokenExp(token) {
       try {
@@ -443,13 +444,17 @@ function setToken(tokens, {renewal=false} = {}) {
       } catch { return 0; }
     }
     function accessTokenLifetimeMs(token) { try { let b64 = String(token || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); while (b64.length % 4) b64 += "="; const claims = JSON.parse(atob(b64)); const ms = (Number(claims.exp) - Number(claims.iat)) * 1000; return ms > 0 ? ms : 0; } catch { return 0; } }
-    // `force` skips the window and activity gates (an explicit extend, or a proof on dev).
+    /** At a click or a key once the token is ten minutes old (sessionGate.js dueForRenewal), so that I'm back has its hour from about the last one. */
+    async function renewAtUse() { const t = getStoredTokens()?.access_token; if (!t || ageReached === t || !dueForRenewal({ left: accessTokenExp(t) * 1000 - Date.now(), life: accessTokenLifetimeMs(t), used: true })) return; await maybeRefreshSession("used"); }
+    let ageReached = "";   // the token the service would not renew any more: its sign-in is twelve hours old; it is good until it runs out
+    // `force` skips the window and activity gates (an explicit extend, or a proof on dev); "used" is a click or a key, and an answer that never came changes nothing then.
     async function maybeRefreshSession(force = false) {
       if (refreshUnsupported || refreshInFlight) return { refreshed: false, reason: "busy-or-unsupported" };
       const tokens = getStoredTokens();
       if (!tokens?.access_token) return { refreshed: false, reason: "no-session" };
       const left = accessTokenExp(tokens.access_token) - Math.floor(Date.now() / 1000);
       if (left <= 0) { invalidateSession("expired"); openLoginModal("login"); return { refreshed: false, reason: "already-expired" }; }
+      if (!force && ageReached === tokens.access_token) return { refreshed: false, reason: "maximum-age" };
       if (!force && left > REFRESH_WINDOW_S) return { refreshed: false, reason: "not-yet", secondsLeft: left };
       if (!force && Date.now() - lastActivityAt > (accessTokenLifetimeMs(tokens.access_token) || ACTIVE_WITHIN_MS)) return { refreshed: false, reason: "idle" };
       refreshInFlight = true;
@@ -462,11 +467,13 @@ function setToken(tokens, {renewal=false} = {}) {
           setToken({ ...tokens, ...data.tokens }, {renewal:true});
           return { refreshed: true, secondsLeft: accessTokenExp(data.tokens.access_token) - Math.floor(Date.now() / 1000) };
         }
+        if (res.status === 401 && data?.code === "SESSION_MAX_AGE" && force !== true) { ageReached = tokens.access_token; return { refreshed: false, reason: "maximum-age" }; }
+        if (res.status === 401 && data?.code === "SESSION_MAX_AGE") return { refreshed: false, reason: "maximum-age" };
         if (res.status === 401 || res.status === 403) { invalidateSession("expired"); openLoginModal("login"); return { refreshed: false, reason: `http-${res.status}` }; }
-        idlePrivacyGate?.pause();
+        if (force !== "used") idlePrivacyGate?.pause();
         return { refreshed: false, reason: `http-${res.status}` };
       } catch {
-        idlePrivacyGate?.pause();
+        if (force !== "used") idlePrivacyGate?.pause();
         return { refreshed: false, reason: "network" };
       } finally {
         refreshInFlight = false;

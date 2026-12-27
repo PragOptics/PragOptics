@@ -111,3 +111,19 @@ test("the site renews while the last click is within the token's own lifetime, r
   assert.equal(lifetime(tok({ exp: 4600 })), 0, 'no issue time: nothing to read');
   assert.match(boot, /Date\.now\(\) - lastActivityAt > \(accessTokenLifetimeMs\(tokens\.access_token\) \|\| ACTIVE_WITHIN_MS\)/, 'the renewal waits on the token\'s lifetime; 30 minutes only for a token without an issue time');
 });
+
+// THE HOUR STARTS AT THE LAST CLICK, AND TWELVE HOURS ARE SAID (2026-12-27, Cameron pressed I'm back within the hour and was sent to Sign In). The token was
+// traded only in its last ten minutes, which a tab in the background may never get to run, so its hour could be over minutes after the last click.
+test('a click or a key trades a token older than ten minutes, so I\'m back has its time even in a tab that was put in the background', () => {
+  assert.equal(G.dueForRenewal({ left: 49 * MIN, life: 60 * MIN, idle: 0, used: true }), true);
+  assert.equal(G.dueForRenewal({ left: 51 * MIN, life: 60 * MIN, idle: 0, used: true }), false, 'a young one is left alone: no call at every click');
+  assert.equal(G.dueForRenewal({ left: 49 * MIN, life: 60 * MIN, idle: 0 }), false, 'on its own only in the last ten minutes');
+  assert.equal(G.dueForRenewal({ left: 9 * MIN, life: 60 * MIN, idle: 55 * MIN }), true);
+  assert.equal(G.dueForRenewal({ left: 9 * MIN, life: 60 * MIN, idle: 61 * MIN }), false, 'nobody here for the token\'s own hour');
+  assert.equal(G.dueForRenewal({ left: 0, life: 60 * MIN, idle: 0, used: true }), false);
+});
+test('once the twelve hours of a sign-in are over the card offers Sign In with the reason, never an I\'m back that cannot work', () => {
+  const said = []; let t0 = 0; const timers = []; const gate = G.createSessionGate({ now: () => t0, setTimer: (fn, ms) => { timers.push({ fn, at: t0 + ms }); return timers.length; }, clearTimer: () => {}, session: () => ({ present: true, valid: true, expiresAt: 800 * MIN, endsAt: 720 * MIN, version: 1 }), refresh: async () => ({}), pause: () => said.push('back'), release: () => {}, retry: () => {}, signIn: (why) => said.push(why) });
+  gate.changed(); t0 = 731 * MIN; gate.check(); assert.deepEqual(said, ['maximum-age']);
+  assert.match(G.signInAgainWords('maximum-age', { startedAt: Date.UTC(2026, 11, 26, 18, 35) }), /^You signed in .+\. A sign-in lasts 12 hours, so sign in again to go on\.$/); assert.match(G.signInAgainWords('expired'), /an hour/);
+});

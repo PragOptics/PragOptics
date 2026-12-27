@@ -3,6 +3,20 @@
 // showed the im back"). Only those, a new sign-in and I'm back start them again. The window getting focus, the network coming
 // back and the sign-in renewing itself check the session and leave them alone: each used to start them over, so in a window
 // that got focus now and then the sign-in's hour ran out first.
+export const SIGN_IN_LASTS_MS=12*60*60*1000;   // the service's own AUTH_SESSION_MAX_SECONDS; its answer to a renewal says it too
+/** Whether to trade the token for a fresh one now. `used`: at a click or a key once it is ten minutes old, so its hour starts about at the last one
+ *  and I'm back works for that hour even in a tab whose timers were asleep (2026-12-27). On its own only in the last ten minutes. */
+export function dueForRenewal({left,life,idle=0,used=false}){
+  if(!(left>0))return false;
+  if(used)return life>0&&life-left>=10*60*1000;
+  return left<=10*60*1000&&idle<=(life||30*60*1000);
+}
+/** Why a sign-in is asked for again, in words a person can check against the clock. */
+export function signInAgainWords(why,{startedAt=0}={}){
+  if(why==='maximum-age')return `You signed in ${startedAt?`at ${new Date(startedAt).toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'})}`:'12 hours ago'}. A sign-in lasts 12 hours, so sign in again to go on.`;
+  if(why==='rejected')return 'This sign-in is no longer accepted. Sign in again to go on.';
+  return 'Nothing was pressed here for an hour, so the sign-in ended. Sign in again to go on.';
+}
 export function createSessionGate({session,refresh,pause,release,signIn,retry,now=Date.now,setTimer=setTimeout,clearTimer=clearTimeout,idleMs=30*60*1000}) {
   let idleTimer=0,expiryTimer=0,paused=false,busy=false,active=now(),signedIn=false;
   function arm() {
@@ -13,11 +27,12 @@ export function createSessionGate({session,refresh,pause,release,signIn,retry,no
     if(!paused)idleTimer=setTimer(check,Math.max(0,active+idleMs-now()));
     if(s.expiresAt)expiryTimer=setTimer(check,Math.min(2147483647,Math.max(0,s.expiresAt-now()+1)));
   }
-  function lock(){if(!session().present||paused)return;paused=true;pause();}
+  const over=s=>!!s.endsAt&&now()>=s.endsAt;
+  function lock(){const s=session();if(!s.present||paused)return;paused=true;if(over(s)){signIn('maximum-age');return;}pause();}
   function evaluate(userInput){
     const s=session();
     if(!s.present){paused=false;arm();return true;}
-    if(!s.valid){lock();signIn();return false;}
+    if(!s.valid){lock();signIn(over(s)?'maximum-age':'expired');return false;}
     if(signedIn&&now()-active>=idleMs)lock();
     if(userInput&&!paused)active=now();
     arm();return !paused;
@@ -30,9 +45,9 @@ export function createSessionGate({session,refresh,pause,release,signIn,retry,no
       const result=await refresh(),after=session();
       if(after.version!==before.version&&after.valid)return;
       if((result?.refreshed===true||result?.verified===true)&&after.valid){active=now();paused=false;release();arm();return;}
-      if(!after.present||!after.valid||/^http-(401|403)$/.test(result?.reason||'')){signIn();return;}
+      if(!after.present||!after.valid||/^(maximum-age|http-(401|403))$/.test(result?.reason||'')){signIn(over(before)||result?.reason==='maximum-age'?'maximum-age':before.valid?'rejected':'expired');return;}
       retry();
-    }catch{if(!session().valid)signIn();else retry();}
+    }catch{if(!session().valid)signIn('expired');else retry();}
     finally{busy=false;}
   }
   function changed(){arm();}
