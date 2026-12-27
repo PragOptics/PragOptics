@@ -6,7 +6,7 @@ import { shippoAuthorizationUrl, shippoConnectionWords, shippoCanBuy, shippoRetu
 import { esc } from '../src/ui/words.js';
 
 const source = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const functions = ['isManagedShippo', 'shippoAccountChoice', 'decideShippoAccount', 'shippingAccounts',
+const functions = ['isManagedShippo', 'isPastedShippo', 'shippoAccountChoice', 'decideShippoAccount', 'shippingAccounts',
   'activeShippo', 'shippingConnection', 'shippingScope', 'shippingHtml', 'getShippingRates',
   'buyShippingLabel', 'loadShippingLabels', 'refundShippingLabel', 'connectionQuotaUsed',
   'shippoSwitchSource', 'shippoSwitchScope', 'shippoSwitchHtml', 'startShippoConnect', 'handleProviderReturn', 'refreshShippoConnect'];

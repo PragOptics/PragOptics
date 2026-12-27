@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 841 controls in 86 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 849 controls in 87 template files.
 
 ## What an assistant never does on its own
 
@@ -270,7 +270,7 @@ Who: The team in view; never an agent.
 
 Controls that only show or open something: Licensing, Requests for you; Open the row on the Data card; Refresh.
 
-### Environment and its cards (data, sites, domains, files, connections, keys, variables, bandwidth, shipping, SharePoint)
+### Environment and its cards (store, data, sites, domains, files, connections, keys, variables, bandwidth, shipping, SharePoint)
 
 Who: Members of the team in view; some changes are the owner's or an admin's. How it works: [docs/explain/environment.md](https://pragoptics.com/docs/explain/environment.md).
 
@@ -323,6 +323,7 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Add your billing details | Change | Saves or sends something for the person; the page says what happened. |
 | Save and add the card | Change | Saves or sends something for the person; the page says what happened. |
 | Save the card | Change | Saves or sends something for the person; the page says what happened. |
+| Send or Open | Change | Saves or sends something for the person; the page says what happened. |
 | Approve | Decide | Decides on someone else's request. The person decides. |
 | Reject | Decide | Decides on someone else's request. The person decides. |
 | Remove this row | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
@@ -354,7 +355,7 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Add a site | Change | Saves or sends something for the person; the page says what happened. |
 | Make the site | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Back to the form; Bandwidth details; Billing page; Bring … in; Bring rows in; Build an app from this table; Cancel; Cancel publishing approval; Change store name or Name store; Check; Check again; Check now; Check status or Test the credential; Check store name; Check tracking; Close; Collapse all; Confirm the hold or Confirm payment; Continue; Copy; Copy as JSON; Copy dealership question; Copy the key; Copy tracking; Done or Cancel; Download; Download everything in this environment as one file; en-US; Expand all; Find a supplier by brand or product; Fix the contact; Get rates; Hand DNS back; Hide details or Details; Hide the records or Show the records; How this forecast works; I did it; its own address; Keep it; Keep read-only access; Live; Load all; Load earlier labels; More storage; Name them; Next … rows; Not now; Not now or Close; Not yet; Open; Open GitHub to create a repository; Open in a new tab; Open Licensing; Open Printful store settings; Open site; Open the approval; Open the label PDF; Open the record in the Data card; Open the site; Open the Studio; Open the Studio at ? Press again to confirm. …; Open the Studio at this domain instead; Open the table in the Data card; Open this image in a new tab; Open this row; OpenStreetMap contributors; Pick the project that pays; Press again to confirm. …; Print; Read … or Read the picked files; Read the repositories the app can reach again; Read this site; Refresh; Refresh tracking; Register another; Reload the rows; Review selected order; Review supplier order; Sandbox; Search; See plans; See what will happen; Show me what will be made; Show the other; Test this connection (not billed); Try again; Try another; Try Shopify setup again; Unlink: manage its records yourself again; Use in Studio; Use this account; Use this project; Use this table in a project; Verify; View journey; View rows; We already have a dealership or fulfillment agreement.
+Controls that only show or open something: Acknowledge; Acknowledge all; All tables; Back; Back to the form; Bandwidth details; Billing page; Bring … in; Bring rows in; Build an app from this table; Cancel; Cancel publishing approval; Change store name or Name store; Check; Check again; Check now; Check status or Test the credential; Check store name; Check tracking; Close; Collapse all; Confirm the hold or Confirm payment; Continue; Copy; Copy as JSON; Copy dealership question; Copy the key; Copy tracking; Done or Cancel; Download; Download everything in this environment as one file; Earlier orders; en-US; Expand all; Find a supplier by brand or product; Fix the contact; Get rates; Hand DNS back; Hide details or Details; Hide the records or Show the records; How this forecast works; I did it; its own address; Keep it; Keep read-only access; Live; Load all; Load earlier labels; More storage; Name them; Next … rows; Not now; Not now or Close; Not yet; Open; Open GitHub to create a repository; Open in a new tab; Open Licensing; Open Printful store settings; Open site; Open the approval; Open the label PDF; Open the record in the Data card; Open the site; Open the store in Studio; Open the Studio; Open the Studio at ? Press again to confirm. …; Open the Studio at this domain instead; Open the table in the Data card; Open this image in a new tab; Open this row; OpenStreetMap contributors; Pick the project that pays; Press again to confirm. …; Print; Read … or Read the picked files; Read it again; Read the repositories the app can reach again; Read this site; Refresh; Refresh tracking; Register another; Reload the rows; Review selected order; Review supplier order; Sandbox; Search; See plans; See what will happen; Show me what will be made; Show the other; Test this connection (not billed); Try again; Try another; Try Shopify setup again; Unlink: manage its records yourself again; Use in Studio; Use this account; Use this project; Use this table in a project; Verify; View journey; View rows; We already have a dealership or fulfillment agreement.
 
 ### Domains, the platform owner's page (every environment's domains, and the platform's own names: their registration, their records, their nameservers)
 

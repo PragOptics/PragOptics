@@ -14,6 +14,7 @@ export function shippoAuthorizationUrl(answer, mode) {
 
 export function shippoCanBuy(connection) {
   const d = connection?.detail;
+  if (connection?.provider === 'shippo' && !d?.managed) return connection.status === 'ACTIVE';   // the customer's own pasted key (2026-12-27)
   return connection?.status === 'ACTIVE' && d?.oauthStage === 'connected' && d.identityVerified === true && !d.historyOnly &&
     d.requiresAccountConfirmation !== true && !!d.shippoAccountId && d.confirmedAccountId === d.shippoAccountId &&
     !!d.shippoAccountEmail && d.confirmedAccountEmail === d.shippoAccountEmail;

@@ -61,6 +61,8 @@ import { setMailContext, resetMail, loadMail, mailHtml, paintMail, mailAction, m
 // THE AI AGENTS CARD (2026-11-10): one AI per table that reviews what changed and reports; painted into #evAiAgents under the AI card (aiAgentsCard.js)
 import { setAgentsContext, resetAgents, loadAgents, agentsAction } from './aiAgentsCard.js';
 // THE DOCUMENTS CARD (2026-11-10): scanned pages, photos and PDFs read by the environment's AI into records; painted into #evDocuments after Files (documentsCard.js)
+// THE STORE CARD (2026-12-27, PO-0219): an environment with a shop sees its orders and its own Stripe as the platform's owner sees theirs; painted into #evStore, first (storeCard.js)
+import { setStoreContext, resetStore, loadStore, storeHtml, storeAction, storeChange, storeToggled } from './storeCard.js';
 import { setDocumentsContext, resetDocuments, loadDocuments, documentsHtml, paintDocuments, documentsAction, documentsChange, documentProfiles } from './documentsCard.js';
 // THE IMPORT CARD (2026-11-10): a folder or a repository sized, then read into records on one press with an honest timeline; painted into #evImport after Documents (importCard.js)
 import { setImportContext, resetImport, loadImport, importHtml, importAction, importChange } from './importCard.js';
@@ -218,13 +220,15 @@ export async function renderEnvironment(main, deps) {
   resetVariables(); setVariablesContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view, connections: () => ev.connProviders });
   resetSharePoint(); setSharePointContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view });
   resetImport(); setImportContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, profiles: () => documentProfiles(), openTable: openData });
+  resetStore(); setStoreContext(D, { url: (path, extra) => url(path, extra), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]), openLabel: (id, connection) => void openShippingLabel(id, connection), track: (connectionId, transactionId) => post(`${ENV_URL}/shipping/track`, { connectionId, transactionId }, ev.lane),
+    openStudio: () => { if (window.pragSessionActive?.() && ev.view?.tenant?.environmentId) window.pragOpenStudio({ start: 'home', environment: ev.view.tenant.environmentId, from: 'environment' }); } });
   resetDocuments(); setDocumentsContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, files: () => ev.files, tables: () => ev.tables, reloadTables: () => tablesAgain().then(paintData), openRow: openData });
   ev.domTab = ev.domTab || 'connect'; initCards();
   // A link that names a card (/#account?section=environment&card=connections) opens that card; account.js scrolls to it.
   try {
     const want = JSON.parse(sessionStorage.getItem('pragoptics_open_card') || 'null');
     if (want?.shopify === 'review' && typeof want.row === 'string') supplierReviewId = want.row;
-    const card = { variables: 'variables', shipping: 'shipping', files: 'files', connections: 'connections', domains: 'domains', keys: 'keys', ai: 'ai', data: 'data', mail: 'mail', archive: 'archive', documents: 'documents', import: 'import' }[String(want?.card || '')];
+    const card = { variables: 'variables', shipping: 'shipping', files: 'files', connections: 'connections', domains: 'domains', keys: 'keys', ai: 'ai', data: 'data', mail: 'mail', archive: 'archive', documents: 'documents', import: 'import', store: 'store' }[String(want?.card || '')];
     if (card) setOpen(`environment:${card}`, true);
     if (card === 'connections' && ['discovery', 'connection'].includes(want.shopify)) {
       ev.connPick = 'm:shopify';
@@ -307,7 +311,7 @@ async function loadNow() {
     if (['READY', 'SUSPENDED'].includes(phaseOf(ev.view.tenant))) {
       if (ev.lane === 'sandbox' && !laneReady(ev.view.tenant)) return;   // the setup card is all there is
       const projects = loadStudioProjects(requestedTeam);
-      await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint()])), loadArchive(), loadDocuments(), loadImport()]);
+      await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]);
     }
   } catch (ex) {
     host.innerHTML = '';
@@ -486,8 +490,8 @@ function paint() {
   // On the sandbox lane the cards appear only once the sandbox is READY;
   // until then the section explains and (for the owner) offers to set it up.
   const cards = ev.lane === 'sandbox'
-    ? (laneReady(ev.view.tenant) ? `<div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evKeys">${keysHtml()}</div>` : sandboxSetupHtml(ev.view))
-    : `<div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evSharePoint">${sharePointHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evDomains">${domainsHtml()}</div><div id="evKeys">${keysHtml()}</div>`;
+    ? (laneReady(ev.view.tenant) ? `<div id="evStore">${storeHtml()}</div><div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evKeys">${keysHtml()}</div>` : sandboxSetupHtml(ev.view))
+    : `<div id="evStore">${storeHtml()}</div><div id="evFiles">${filesHtml()}</div><div id="evDocuments">${documentsHtml()}</div><div id="evImport">${importHtml()}</div><div id="evData">${dataHtml()}</div><div id="evMail">${mailHtml()}</div><div id="evConnections">${connectionsHtml()}</div><div id="evShipping">${shippingHtml()}</div><div id="evSharePoint">${sharePointHtml()}</div><div id="evVariables">${variablesHtml()}</div><div id="evArchive">${archiveHtml()}</div><div id="evDomains">${domainsHtml()}</div><div id="evKeys">${keysHtml()}</div>`;
   host.innerHTML = `
     ${summaryHtml(ev.view)}
     ${ready ? `<div class="ev-cards">${laneReady(ev.view.tenant) ? `<div id="evStudioProjects"><p class="acct-card-note" role="status">Loading projects…</p></div>` : ''}${cards}</div>` : ''}
@@ -549,7 +553,7 @@ async function setLane(lane) {
   ev.projectInfo = null;
   ev.shippingViewId = ''; ev.shipArm = ''; ev.connUsed = null;
   try { sessionStorage.setItem(LANE_KEY, ev.lane); } catch { /* fine */ }
-  ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetImport(); resetSharePoint(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
+  ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetStore(); resetImport(); resetSharePoint(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
   ev.supplierSearch = newSupplierSearch(); ev.shopifyStep = ''; ev.shopifyLabel = ''; ev.shopifyLink = ''; ev.shopifyLinkId = '';
   ev.connDraft = {}; ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = ''; ev.connBusy = false; ev.connTesting = ''; ev.connRow = '';
   ev.tables = null; ev.data = noTable();
@@ -559,7 +563,7 @@ async function setLane(lane) {
     // the lane switch and the refresh wait while this lane's cards are read, saying why
     const release = hold(document.querySelectorAll('[data-env-action="lane-live"], [data-env-action="lane-sandbox"], [data-env-action="refresh"]'), `Loading the ${ev.lane} lane…`);
     const projects = loadStudioProjects();
-    try { await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint()])), loadArchive(), loadDocuments(), loadImport()]); }
+    try { await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]); }
     finally { release(); }
   }
 }
@@ -573,7 +577,7 @@ async function setupSandbox(btn) {
     try { ev.view = await fetchView(); } catch { /* keep */ }
     ev.sandboxBusy = false;
     paint();
-    if (d.phase === 'READY') await Promise.all([loadStudioProjects(), loadFiles(), loadTables(), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint()])), loadArchive(), loadDocuments(), loadImport()]);
+    if (d.phase === 'READY') await Promise.all([loadStudioProjects(), loadFiles(), loadTables(), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]);
     const host = document.getElementById('evSandboxError'); if (host && d.note && d.phase !== 'READY') { host.textContent = d.note; host.hidden = false; host.classList.remove('acct-error'); host.classList.add('acct-card-note'); }
   } catch (ex) {
     ev.sandboxBusy = false; paint();
@@ -3119,7 +3123,9 @@ function madeKeyHtml(k) {
 // connected. It acts through that connection (the backend uses the vaulted
 // OAuth token), Shippo bills the customer, and the bought label's PDF is
 // stored by the platform so its link never expires on the customer (96h).
-function shippingAccounts() { return (ev.connections || []).filter(c => isManagedShippo(c) && (c.status === 'ACTIVE' || (c.status !== 'CLOSED' && c.detail.historyOnly === true))); }
+/** A Shippo account the customer connected with their own key: who has the key has the account, so there is nothing to confirm. */
+function isPastedShippo(c) { return c?.provider === 'shippo' && !c?.detail?.managed; }
+function shippingAccounts() { return (ev.connections || []).filter(c => (isPastedShippo(c) && c.status === 'ACTIVE') || isManagedShippo(c) && (c.status === 'ACTIVE' || (c.status !== 'CLOSED' && c.detail.historyOnly === true))); }
 function activeShippo() { return shippingAccounts().find(c => !c.detail.historyOnly); }
 function shippingConnection() {
   const rows = shippingAccounts();
@@ -3165,7 +3171,7 @@ function shippingHtml() {
   const s = shipState();
   const manage = canManageConnections();
   const d = c.detail || {};
-  const summary = [d.identityVerified === true ? (d.shippoAccountEmail || d.shippoAccountId || 'Shippo account identity unavailable') : 'Shippo account identity not verified', `${d.carrierAccounts || 0} carrier ${d.carrierAccounts === 1 ? 'account' : 'accounts'}`].join(' · ');
+  const summary = isPastedShippo(c) ? [c.label || 'Shippo', d.mode === 'test' ? 'test key: its labels cost nothing' : 'your own key'].join(' · ') : [d.identityVerified === true ? (d.shippoAccountEmail || d.shippoAccountId || 'Shippo account identity unavailable') : 'Shippo account identity not verified', `${d.carrierAccounts || 0} carrier ${d.carrierAccounts === 1 ? 'account' : 'accounts'}`].join(' · ');
   const f = s.fromV || {}, t = s.toV || {}, p = s.parcel || {};
   const rates = s.rates;
   const ratesHtml = rates == null ? '' : !rates.length ? `<p class="acct-card-note">No rates came back for that shipment.</p>` : `
@@ -3184,7 +3190,7 @@ function shippingHtml() {
 
   const accounts = shippingAccounts();
   const chooser = accounts.length > 1 ? `<div class="ev-key-row" role="group" aria-label="Shipping account">${accounts.map(row => {
-    const account = row.detail.identityVerified === true && (row.detail.shippoAccountEmail || row.detail.shippoAccountId) || `${row.label} · ${row.id.slice(-6)}`;
+    const account = isPastedShippo(row) ? row.label || 'Shippo' : row.detail.identityVerified === true && (row.detail.shippoAccountEmail || row.detail.shippoAccountId) || `${row.label} · ${row.id.slice(-6)}`;
     return `<button class="btn btn-sm" type="button" data-env-action="ship-account" data-id="${e(row.id)}" aria-pressed="${c.id === row.id}">${e(account)}${row.detail.historyOnly ? ' (label history)' : ''}</button>`;
   }).join('')}</div>` : '';
   const body = !manage || !shippoCanBuy(c) ? `<p class="acct-card-note">${d.historyOnly ? 'This account is available for previous labels.' : !shippoCanBuy(c) ? 'Confirm the billing account in Connected accounts before buying a new label.' : 'An authorized environment manager can buy labels.'}</p>${note}<h4 class="ev-ship-h">Labels</h4>${labelsHtml}` : `
@@ -3290,8 +3296,8 @@ async function ensurePdfjs() {
 // Open a bought label in a modal popup of our own (openModal = the panel's one scrim + card), centered over
 // the page so it is unmistakably open. The label renders inside it as canvas page(s); Save downloads the
 // real PDF, Print prints the rendered page(s), Escape / the backdrop / Close dismiss it.
-async function openShippingLabel(transactionId) {
-  const c = shippingConnection(); if (!c) return;
+async function openShippingLabel(transactionId, connectionId = '') {
+  const c = connectionId ? { id: connectionId } : shippingConnection(); if (!c) return;   // an order's label names the account it was bought with (storeCard.js)
   const scope = shippingScope();
   const e = D.escapeHtml;
   let m = null, blobUrl = '';
@@ -5222,6 +5228,7 @@ export function bindEnvironmentActions(deps) {
     if (sw) setAi(!!sw.checked);
     const src = e.target.closest?.('[data-env-source]');
     if (src && src.checked) setAiSource(src.value);
+    if (storeChange(e)) return;
     if (documentsChange(e)) return;
     if (importChange(e)) return;
     if (sharePointChange(e)) return;
@@ -5229,6 +5236,7 @@ export function bindEnvironmentActions(deps) {
     mailChange(e);
   });
   document.addEventListener('click', (e) => {
+    storeToggled(e.target);
     const btn = e.target.closest('[data-env-action]');
     if (!btn) return;
     e.preventDefault();
@@ -5247,6 +5255,7 @@ export function bindEnvironmentActions(deps) {
     if (a === 'refresh') { if (btn.disabled || envLoad) return; return void refreshAll(); }
     if (a === 'budget-save') return void saveBudget(btn);
     if (agentsAction(a, btn)) return;
+    if (storeAction(a, btn)) return;
     if (documentsAction(a, btn)) return;
     if (importAction(a, btn)) return;
     if (sharePointAction(a, btn)) return;
