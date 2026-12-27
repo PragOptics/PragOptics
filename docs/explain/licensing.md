@@ -43,7 +43,7 @@ Switching a domain's mail to Microsoft is its own step. Switch mail to Microsoft
 
 Under a domain whose mail is at Microsoft, the card shows its four protections and where each one stands. SPF names the servers that may send for the domain, DKIM signs each email, DMARC tells mail servers what to do with email that only claims to be yours, and DNSSEC keeps the domain's DNS from being forged. PragOptics turns DKIM on, and where there is no DMARC record it writes one that sends such email to spam (p=quarantine). A record you already have is never changed. The DMARC reports go to dmarc@ your domain, a mailbox made for them in your own tenant that takes no place of your plan's mailers. Whatever is not right says what there is to do. Mail does not wait for DNSSEC. The refresh icon reads all four again.
 
-A mailer is a shared mailbox on your own domain that your forms and notices send from. Microsoft takes up to half an hour after a mailer is made before it lets it send. **Send a test** sends one email to you, and within the hour PragOptics reads in Microsoft's own record whether it was delivered; only then does the mailer read as proven.
+A mailer is a shared mailbox on your own domain that your forms and notices send from. Microsoft takes from half an hour to about an hour after a mailer is made before it lets it send. **Send a test** sends one email to you, and within the hour PragOptics reads in Microsoft's own record whether it was delivered; only then does the mailer read as proven.
 
 ## A domain that is in another Microsoft organization
 

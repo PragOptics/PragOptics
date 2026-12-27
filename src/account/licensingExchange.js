@@ -357,7 +357,7 @@ async function sendTest(address) {
     codes: {
       ...CODES,
       NO_MAILER: 'That address is not one of your mailers.',
-      MAILER_WAITING: () => { later = true; return 'Microsoft is still switching this mailbox on for sending. It takes up to half an hour after the mailbox is made; try again then.'; },
+      MAILER_WAITING: () => { later = true; return 'Microsoft is still switching this mailbox on for sending. That takes from half an hour to about an hour; try again then.'; },
       MS_NOT_CONSENTED: 'Sending needs a permission added since your tenant approved PragOptics. Press Approve again on the tenant card, then try the test.',
       MAIL_SEND_NOT_ALLOWED: 'Your tenant has not let PragOptics send as this mailbox yet: press Approve again on the tenant card (Microsoft shows the Mail.Send permission), then try the test. Microsoft can take up to an hour to apply it.',
       MS_UNAVAILABLE: 'Microsoft could not be reached right now. Try again in a moment.'
