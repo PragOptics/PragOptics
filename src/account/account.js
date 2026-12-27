@@ -33,7 +33,7 @@ import { renderInterestBlock, interestCount } from './interestDesk.js';
 import { renderArrivalsBlock } from './arrivalsBlock.js';   // Not yet acknowledged: every arrival he has not acted on, one block on the Overview (2026-11-15; the count lives in the block, no tile repeats it)   // Launch interest: the shop's Notify me sign-ups, on the Catalog desk and the Overview (2026-11-15)
 import { renderNeedsAttention } from './needsAttentionDesk.js';
 import { renderDomainsDesk } from './domainsDesk.js';   // the platform owner's Domains desk (2026-12-22)
-import { adminAiDeskHtml } from './adminAiDesk.js';
+import { AI_DESK_TITLE, adminAiDeskHtml } from './adminAiDesk.js';
 import { adminOrdersHtml } from './adminOrders.js';           // the shop orders ledger, grouped by what each order needs next (2026-12-07)
 import { listView, rememberListView } from './recordList.js';
 import { listHost, watchList, keepSideways, keepKeyboard } from './listControls.js';   // a named list's own filter and List or Cards, answered once for the panel
@@ -360,6 +360,8 @@ function friendlyError(ex, fallback, { passwordFlow = false } = {}) {
 /* ---------- shell ---------- */
 
 const ICONS = {
+  // the platform's AI desk: a chip with the spark of the AI tab in it (2026-12-26, it was the one entry of the rail without an icon)
+  aidesk: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><path d="M12 8.300c.4 2.400 1.300 3.300 3.700 3.700-2.400.4-3.300 1.300-3.700 3.700-.4-2.400-1.300-3.300-3.700-3.700 2.400-.4 3.300-1.300 3.700-3.700Z"/>',
   home:         '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   profile:      '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
   approvals:    '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
@@ -596,10 +598,10 @@ function ensureTeamsCount() {
  * in it, and the way to switch. Until now the name showed only on the Team tab, the Environment card, the agent portal's
  * brand and the setup steps; on Profile, Billing, Licensing, Live Agents, Builds and every operator desk nothing said
  * where you were. It lives outside #acctMain, so a section that rewrites itself never drops it. */
-const ROLE_WORDS = { owner: 'Owner', admin: 'Admin', developer: 'Developer', member: 'Member', viewer: 'Viewer', guest: 'Guest', agent: 'Live Agent', none: 'Not a member' };   // the human partner is a Live Agent (Cameron, 2026-11-10); the AI is an AI Agent
+const ROLE_WORDS = { platform: 'Platform owner', owner: 'Owner', admin: 'Admin', developer: 'Developer', member: 'Member', viewer: 'Viewer', guest: 'Guest', agent: 'Live Agent', none: 'Not a member' };   // the human partner is a Live Agent (Cameron, 2026-11-10); the AI is an AI Agent
 /** The environment in view: its name, the person's role in it, and whether the switch applies. */
 function envInView() {
-  if (agentMode()) return { name: agentEnvLabel() || 'this environment', role: isOwner() ? 'owner' : 'agent', switchable: false, agent: true };
+  if (agentMode()) return { name: agentEnvLabel() || 'this environment', role: isOwner() ? 'platform' : 'agent', switchable: false, agent: true };   // the environment has an owner of its own
   const u = cachedPing()?.user || {}, env = cachedPing()?.environment || {};
   const picked = pickedTeamId();
   // the switch shows only when there is somewhere to switch to: more than one environment on the team view's list
@@ -756,13 +758,14 @@ function shellHtml() {
 // owner, Agent otherwise) and WHICH environment you are in. No team switcher. The Exit is always present, so no trap.
 function agentShellHtml() {
   const label = agentEnvLabel() || 'this environment';
-  const who = isOwner() ? 'Owner' : 'Agent';
+  // who you are here, never the customer: the platform's owner, or one of its agents (2026-12-26, PO-0216: "Owner" alone reads as the environment's own owner)
+  const who = isOwner() ? 'Platform owner' : 'Agent';
   const groups = agentModeGroups();
   return `
     <div class="adm-shell adm-shell--agent">
       <nav class="adm-side" aria-label="Agent portal">
         <div class="adm-side-brand adm-side-brand--agent">
-          <span class="adm-side-kicker">${escapeHtml(who)} , in their environment</span>
+          <span class="adm-side-kicker">${escapeHtml(who)}, in their environment</span>
           <span class="adm-side-title" data-tip="${escapeHtml(label)}">${escapeHtml(label)}</span>
         </div>
         <ul class="adm-nav">
@@ -2926,7 +2929,7 @@ function statCard(n, label, hint, accent) {
 /** The operator's AI section (2026-09-19): the month's spend against the platform ceiling, every owner who spent, the provider and its lanes. */
 async function renderAdminAi(main) {
   main.innerHTML = `
-    <header class="adm-sec-head"><h2 class="adm-sec-title">Platform AI</h2></header>
+    <header class="adm-sec-head"><h2 class="adm-sec-title">${AI_DESK_TITLE}</h2></header>
     <p class="acct-error" id="admAiError" hidden></p>
     <div id="admAiBody"><p class="acct-loading">Loading…</p></div>`;
   const host = document.getElementById('admAiBody');
@@ -2935,8 +2938,8 @@ async function renderAdminAi(main) {
     host.innerHTML = adminAiDeskHtml(data, { statCard, tierPill, platformLane: LANE });
   } catch (ex) {
     host.innerHTML = '';
-    if (ex?.status === 404) { host.innerHTML = '<p class="adm-empty">The AI routes are not on this lane yet.</p>'; return; }
-    showError('admAiError', friendlyError(ex, 'Could not read platform AI usage.'));
+    if (ex?.status === 404) { host.innerHTML = '<p class="adm-empty">The AI desk is not on this lane yet.</p>'; return; }
+    showError('admAiError', friendlyError(ex, 'The month could not be read right now.'));
   }
 }
 

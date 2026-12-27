@@ -97,7 +97,7 @@ test('the AI desk, the subscriptions in force and the Builds board are drawn in 
   const ai = adminAiDeskHtml({ month: '2026-12', provider: { configured: true, name: 'Provider', defaultLane: 'large', lanes: [{ lane: 'large', model: 'model-large', inputUsdPerMillion: 3, outputUsdPerMillion: 15, exchangeCents: 1.35 }] },
     money: { markupPercent: 25 }, cap: {}, rows: [{ email: 'a@example.test', tier: 'partner', usedCents: 1240, costCents: 990, marginCents: 250, balanceCents: 500, calls: 220, ownCalls: 3, ownCostCents: 12 }] },
     { statCard: (v, l) => `<div>${v} ${l}</div>`, tierPill: t => `<span>${t}</span>`, platformLane: 'dev' });
-  for (const text of ['data-list="admin-ai-models"', 'data-list="admin-ai-accounts"', 'model-large', 'a@example.test', '$12.40', 'cost $9.90', '>Credit available</th>', 'est. $0.12']) assert.ok(ai.includes(text), text);
+  for (const text of ['data-list="admin-ai-models"', 'data-list="admin-ai-accounts"', 'model-large', 'a@example.test', '>$12.40</span>', '>$9.90</span>', '>Credit left</th>', '>$0.12</span>']) assert.ok(ai.includes(text), text);
   const { subscriptionReportHtml } = await import('../src/account/subscriptionReport.js');
   const subs = subscriptionReportHtml({ warnings: [], rows: [{ label: 'po.pro.monthly', subscriptions: 9, units: 9, pricedItems: 9, unpricedItems: 0, monthlyMinor: 44100, currency: 'USD' }] }, null);
   for (const text of ['data-list="admin-subscriptions"', '<code>po.pro.monthly</code>', 'USD', '441.00', '>Gross monthly equivalent</th>']) assert.ok(subs.includes(text), text);

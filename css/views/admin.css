@@ -1026,3 +1026,23 @@ select.adm-select option, select.adm-input option {
    worded as the panel's other confirms are, so the pair is no wider than the two buttons it replaces); the row's other
    action steps aside while it is armed (the shared list's rule, environment.css) */
 #accountView .adm-orders-list .act-row.adm-order-actions { gap: 6px; flex-wrap: nowrap; }
+
+/* THE AI DESK (2026-12-26, src/account/adminAiDesk.js): its blocks keep a distance, the four sums share one row and wrap in pairs, the monthly stop is one line with its meter, and a
+   customer's share of the month stands as a thin bar under the name */
+.ai-desk { display: grid; gap: 16px; min-width: 0; }
+.ai-desk > * { margin: 0; min-width: 0; }
+.ai-desk-when { color: var(--muted); font-size: .92rem; }
+.ai-desk-when .acct-tag { margin-right: 6px; }
+.ai-desk .ai-desk-sums { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ai-desk-stop { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 6px 24px; align-items: center; }
+.ai-desk-stop p { margin: 4px 0 0; }
+.ai-desk-stop .ev-meter { display: flex; align-items: center; gap: 12px; margin: 0; }
+.ai-desk-stop .use-track { flex: 1; }
+.ai-desk-answers { grid-column: 1 / -1; padding-top: 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: .9rem; }
+.ai-desk-answers strong { color: var(--ink); }
+.ai-share { display: block; width: min(180px, 100%); height: 4px; margin-top: 6px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.ai-share i { display: block; height: 100%; border-radius: 2px; background: var(--brand-600); }
+.ai-desk-how summary { cursor: pointer; font-weight: 600; }
+.ai-desk-how ul { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+@container (max-width: 760px) { .ai-desk .ai-desk-sums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ai-desk-stop { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .ai-desk .ai-desk-sums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ai-desk-stop { grid-template-columns: 1fr; } }
