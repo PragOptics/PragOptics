@@ -921,7 +921,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
     let openingStudio = false;
     async function goToSoftware(url, extra = "") {
       const base = String(url || STUDIO_URL).replace(/\/+$/, "");
-      const more = /^[A-Za-z0-9_=&-]{1,120}$/.test(String(extra || "")) ? String(extra) : "";
+      const more = /^[A-Za-z0-9_=&-]{1,240}$/.test(String(extra || "")) ? String(extra) : "";
       const selection = accountSelection(sessionStorage), token = accessToken();
       const params = new URLSearchParams(more);
       if (extra && typeof extra === 'object') {
@@ -942,7 +942,10 @@ window.applyPostLoginResolution = applyPostLoginResolution;
         }
         params.set('environment', environment);
       }
-      params.set('team', selection.team); params.set('workLane', selection.workLane);
+      // The address of one shop's counter names its own environment and work area (PO-0222, 2026-12-27): a cashier who also
+      // works elsewhere lands in that shop, whatever this tab had chosen before. The Studio and the API still check the person.
+      const shop = params.get('start') === 'counter' && /^[A-Za-z0-9_-]{1,64}$/.test(params.get('environment') || '') ? { team: params.get('environment'), workLane: params.get('workLane') === 'sandbox' ? 'sandbox' : 'live' } : selection;
+      params.set('team', shop.team); params.set('workLane', shop.workLane);
       let target = `${base}/#${params}`;
       if (token && isSessionActive()) {
         if (openingStudio) return;
@@ -985,7 +988,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
     // An "install=<buildId>" riding in the address (/#software?install=...) is kept for the landing after the sign-in.
     function landOnSoftware() {
       let extra = "";
-      try { const q = String(location.hash || "").replace(/^#software\??/i, ""); if (/^[A-Za-z0-9_=&-]{1,120}$/.test(q)) extra = q; } catch { extra = ""; }
+      try { const q = String(location.hash || "").replace(/^#software\??/i, ""); if (/^[A-Za-z0-9_=&-]{1,240}$/.test(q)) extra = q; } catch { extra = ""; }
       if (isSessionActive()) { goToSoftware(STUDIO_URL, extra); return; }
       try {
         sessionStorage.setItem("pragoptics_return_to", "software");

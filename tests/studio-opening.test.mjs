@@ -50,3 +50,13 @@ test('start, resource use and account Home return go through the ordinary signed
    assert.equal(params.get('team'),'environment-a');assert.equal(params.get('workLane'),'sandbox');assert.equal(params.get('lane'),'dev');
  }
 });
+
+test('the address of a shop\'s counter opens that shop, whatever environment the tab had chosen, and is carried whole',async()=>{
+ const shop='11111111-2222-3333-4444-555555555555',store='99999999-8888-7777-6666-555555555555';
+ for(const area of ['live','sandbox']){
+  const f=fixture();await f.context.goToSoftware('https://studio.example.test',`start=counter&environment=${shop}&store=${store}`+(area==='sandbox'?'&workLane=sandbox':''));
+  const p=new URLSearchParams(new URL(f.targets[0]).hash.slice(1));assert.deepEqual([p.get('start'),p.get('environment'),p.get('store'),p.get('team'),p.get('workLane')],['counter',shop,store,shop,area]);
+ }
+ const other=fixture();await other.context.goToSoftware('https://studio.example.test','start=counter&environment=%2F&store=s');const p=new URLSearchParams(new URL(other.targets[0]).hash.slice(1));assert.equal(p.get('team'),'environment-a');assert.equal(p.has('start'),false,'a link with anything else in it is dropped whole');
+ const plain=fixture();await plain.context.goToSoftware('https://studio.example.test',`project=p-1&environment=${shop}`);assert.equal(new URLSearchParams(new URL(plain.targets[0]).hash.slice(1)).get('team'),'environment-a','no other link chooses an environment');
+});
