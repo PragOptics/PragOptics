@@ -1113,3 +1113,14 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .dd-history ul { margin: 8px 0 0; padding-left: 18px; font-size: .86rem; display: grid; gap: 6px; }
 .dd-history-note { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .dd-more { justify-content: center; }
+
+/* Bring rows in (rowsIn.js) */
+.ev-rowsin-lead { margin: 0 0 12px; }
+.ev-rowsin { border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin: 0 0 16px; }
+.ev-rowsin-pick { position: relative; cursor: pointer; }
+.ev-rowsin-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ev-rowsin-pick:focus-within { outline: 2px solid var(--accent, #1fbfa5); outline-offset: 2px; }
+.ev-rowsin .act-row { margin-top: 12px; }
+.ev-rowsin-form { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; margin: 12px 0; }
+.ev-rowsin-form .ev-access-pick { flex-direction: column; align-items: stretch; gap: 4px; flex: 1 1 200px; font-size: .92rem; }
+.ev-rowsin-form .acct-input { width: 100%; }

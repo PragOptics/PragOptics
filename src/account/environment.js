@@ -42,6 +42,7 @@ import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
+import { readRows as rowsOfFile, withKeys, tableWord, bringRows, rowsInHtml, rowsInButton } from './rowsIn.js';
 import { domainRecords } from './dnsRecordsView.js';   // a domain's records, one at a time (2026-12-22)
 import { cardErrorWords } from '../api/stripeWords.js';
 import { detailsFieldsHtml, typedDetails, detailInputs, checkDetails, keepBillingDetails, markField, splitName } from './billingDetails.js';   // a renewal's billing details, no plan (2026-12-23)
@@ -824,14 +825,40 @@ function bindDataActions() {
     const a = btn.dataset.envAction;
     if (a === 'data-unit') { visState().unit = UNITS.includes(btn.dataset.unit) ? btn.dataset.unit : 'day'; paintData(); }
     else if (a === 'data-load-all') void readRows('all');
+    else if (a === 'rows-in') { ev.rowsIn = { open: true, table: '', rows: null, place: rowsPlace() }; paintData(); }
+    else if (a === 'rows-in-close') { ev.rowsIn = null; paintData(); }
+    else if (a === 'rows-in-go') void sendRowsIn();
   });
   document.addEventListener('change', (e) => {
     const t = e.target;
     if (!t || typeof t.matches !== 'function') return;
+    if (t.matches('[data-rows-file]')) return void takeRowsFile(t.files?.[0]);
+    if (t.matches('[data-rows-table]') && ev.rowsIn) { ev.rowsIn.table = tableWord(t.value); paintData(); return; }
+    if (t.matches('[data-rows-key]') && ev.rowsIn) { ev.rowsIn.key = String(t.value || ''); paintData(); return; }
     if (t.matches('[data-vis-field]')) { visState().field = String(t.value || ''); paintData(); return; }
     if (t.matches('[data-policy-level]')) return void setTablePolicy({ [t.dataset.policyLevel]: String(t.value || '') });
     if (t.matches('[data-policy-switch]')) return void setTablePolicy({ studioWrite: !!t.checked });
   });
+}
+/* BRING ROWS IN (PO-0213, 2026-12-26): the file is read here, shown, and sent row by row on the press (rowsIn.js); a table it names that is there is read for its keys first */
+const rowsPlace = () => [ev.teamId, ev.lane, ev.view?.tenant?.environmentId].join('\n');   // a file chosen in one environment never goes into another
+async function takeRowsFile(file) {
+  const s = ev.rowsIn; if (!s || !file) return;
+  try { const got = rowsOfFile(await file.text(), file.name); Object.assign(s, got, { name: file.name, table: s.table || tableWord(file.name.replace(/\.[^.]+$/, '')), error: '', out: null }); }
+  catch (ex) { Object.assign(s, { rows: null, out: null, error: ex?.message || 'That file could not be read.' }); }
+  if (ev.rowsIn === s) paintData();
+}
+async function sendRowsIn() {
+  const s = ev.rowsIn; if (!s?.rows || s.busy || !s.table) return; if (s.place !== rowsPlace()) { ev.rowsIn = null; return paintData(); }
+  const current = captureResourceRead(), table = s.table, rows = withKeys(s.rows, s), known = new Set();
+  Object.assign(s, { busy: true, done: 0, total: rows.length, error: '', out: null }); paintData();
+  try {
+    if ((ev.tables || []).some(t => t.table === table)) { let after = ''; do { const d = await D.apiFetch(url(`${ENV_URL}/data/${encodeURIComponent(table)}`, { limit: 1000, after })); if (!current(d)) return; for (const i of d.items || []) known.add(i.key); after = d.nextAfter || ''; } while (after); }
+    s.out = await bringRows(rows, { known, step: k => { s.done = k; if ((k % 10 === 0 || k === rows.length) && ev.rowsIn === s) paintData(); },
+      put: r => { if (!current()) throw Object.assign(new Error('You moved to another environment. Nothing more was written.'), { status: 409 }); return D.apiFetch(url(rowUrl(table, r.key)), { method: 'PUT', body: body({ value: r.value }) }); } });
+  } catch (ex) { s.error = ex?.data?.error || D.friendlyError(ex, 'The rows could not be brought in.'); }
+  s.busy = false; if (!current()) return;
+  await readTables({ keep: true }); if (ev.rowsIn === s) paintData();
 }
 /** Each policy the owner saved, numbered (table -> { seq, policy }, setTablePolicy): a read of the listing out when it landed keeps it (readTables). */
 let policySaves = 0;
@@ -1243,13 +1270,16 @@ function dataHtml() {
   // THE ROWS AS A TABLE (2026-11-02, Cameron: "our data doesnt show up as tables, its all blobs that have to be expanded
   // ... opening a table should open the rows so i can click in each to view the submissions"): tables -> rows -> row, each in
   // place of the one before, with a way back
+  // rows brought from somewhere else (rowsIn.js), over the tables, for whoever may write
+  if (ev.rowsIn && ev.rowsIn.place !== rowsPlace()) ev.rowsIn = null;
+  const bring = tables == null || o.table || myRole() === 'viewer' ? '' : ev.rowsIn?.open ? rowsInHtml({ ...ev.rowsIn, tables: tables.map(t => t.table) }) : `<div class="act-row ev-rowsin-lead">${rowsInButton()}</div>`;
   const body = tables == null ? '<p class="acct-loading">Loading tables…</p>'
     : !tables.length ? '<p class="acct-empty">No data yet. The Studio, your site and your API keys write tables here; a connected supplier\'s products land in supplier_products.</p>'
     : !o.table ? dataLibraryHtml(tables) : o.row ? openRowHtml() : openTableHtml();
   return cardHtml({
     key: 'data', icon: 'database', title: 'Data', summary,
     explain: explainLink('environment', 'What the environment holds'),
-    body: `${o.table && !o.row ? '' : [...new Set([ev.tablesNote, o.note].filter(Boolean))].map(dataNote).join('')}${body}`
+    body: `${o.table && !o.row ? '' : [...new Set([ev.tablesNote, o.note].filter(Boolean))].map(dataNote).join('')}${bring}${body}`
   });
 }
 

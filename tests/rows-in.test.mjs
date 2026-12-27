@@ -1,0 +1,46 @@
+// ROWS FROM SOMEWHERE ELSE (PO-0213, 2026-12-26): a spreadsheet or a JSON file becomes rows of a table in the environment; a row that is there stays, the
+// same file twice brings nothing twice, and what the service refuses is said in its words.  node --test tests/rows-in.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readRows, withKeys, tableWord, bringRows, rowsInHtml } from '../src/account/rowsIn.js';
+
+test('a spreadsheet: its first row names the columns, quotes and line breaks inside a cell stay, numbers and yes or no are what they are, a leading zero stays a word', () => {
+  const r = readRows('\uFEFFid,Name,Points,Zip,Active,Note\r\n1,"Buyer, Ann",1500,07302,true,"two\nlines, and ""quotes"""\r\n2,Bob,,77573,false,\r\n\r\n', 'members.csv');
+  assert.deepEqual(r.columns, ['id', 'Name', 'Points', 'Zip', 'Active', 'Note']); assert.deepEqual(r.rows[0], { id: 1, Name: 'Buyer, Ann', Points: 1500, Zip: '07302', Active: true, Note: 'two\nlines, and "quotes"' }); assert.deepEqual(r.rows[1], { id: 2, Name: 'Bob', Zip: 77573, Active: false }); assert.equal(r.key, 'id');
+});
+test('a JSON file: a list, a list under a name, or rows with their own key and value; a file that is neither is said', () => {
+  assert.deepEqual(readRows('[{"sku":"A","n":{"x":1}}]', 'x.json').rows, [{ sku: 'A', n: { x: 1 } }]); assert.equal(readRows('{"orders":[{"a":1},{"a":2}]}', 'x.json').rows.length, 2);
+  const own = readRows('[{"key":"r1","value":{"status":"approved","fields":{"name":"Ann"}}}]', 'x.json'); assert.equal(own.own, true); assert.deepEqual(withKeys(own.rows, own), [{ key: 'r1', value: { status: 'approved', fields: { name: 'Ann' } } }]);
+  assert.throws(() => readRows('{"a":1}', 'x.json'), /list of rows/); assert.throws(() => readRows('[1,2]', 'x.json'), /list of rows/); assert.throws(() => readRows('', 'x.csv'), /empty/); assert.throws(() => readRows('[{"a":', 'x.json'), /not complete/); assert.throws(() => readRows('only one line', 'x.csv'), /no rows/);
+});
+test('no column tells the rows apart: the whole row does; another file never meets the first one\'s keys, and the same file twice brings nothing twice', () => {
+  const keys = rows => withKeys(rows, { key: '' }).map(r => r.key), a = keys([{ x: 1 }, { x: 2 }, { x: 1 }]), b = keys([{ x: 3 }, { x: 2 }]);
+  assert.equal(new Set(a).size, 3); assert.equal(a[2], a[0] + '-2'); assert.equal(b[1], a[1]); assert.ok(!a.includes(b[0])); assert.deepEqual(keys([{ x: 1 }, { x: 2 }, { x: 1 }]), a); const many = keys(Array.from({ length: 20000 }, (_, i) => ({ i }))); assert.equal(new Set(many).size, 20000); assert.ok(many.every(k => !/-2$/.test(k)));
+});
+test('the service asks to wait: the same row is tried again after the wait it names, and only then it stops with its words', async () => {
+  let n = 0; const waits = [], busy = () => Object.assign(new Error('x'), { status: 503, data: { error: 'The storage is busy.', retryAfter: 3 } }), wait = async ms => { waits.push(ms); };
+  const ok = await bringRows([{ key: 'a', value: 1 }], { put: async () => { if (n++ < 2) throw busy(); }, wait }); assert.deepEqual([ok.written, ok.stopped, waits], [1, '', [3000, 3000]]);
+  const no = await bringRows([{ key: 'a', value: 1 }, { key: 'b', value: 1 }], { put: async () => { throw busy(); }, wait, at: 1 }); assert.deepEqual([no.written, no.stopped], [0, 'The storage is busy.']);
+});
+test('each row gets a key the service takes: from the column chosen, else the whole row; two of the same are told, never one lost in silence', () => {
+  const k = withKeys([{ id: 'ORD 1/a' }, { id: '#7' }, {}, { id: 'ORD 1/a' }], { key: 'id' }); assert.deepEqual([k[0].key, k[1].key, k[3].key], ['ORD-1-a', '7', 'ORD-1-a-2']); assert.match(k[2].key, /^row-[a-z0-9]{10,40}$/); assert.ok(withKeys([{ id: 'x'.repeat(400) }], { key: 'id' })[0].key.length <= 200);
+  assert.deepEqual([tableWord(' My Orders 2026! '), tableWord('reviews'), tableWord('9lives'), tableWord('_hidden'), tableWord('')], ['my-orders-2026', 'reviews', 't-9lives', 'hidden', '']);
+});
+test('the rows go in a few at a time; one already there stays; a row that is refused is named and the others go on; a refusal that would meet them all stops at once', async () => {
+  const there = new Set(['a']), put = [], steps = []; const out = await bringRows(['a', 'b', 'c', 'd', 'e'].map(key => ({ key, value: { key } })), { known: there, put: async r => { put.push(r.key); if (r.key === 'c') throw Object.assign(new Error('Too large.'), { status: 413, data: { error: 'A row holds at most 1 MB.' } }); }, step: n => steps.push(n) });
+  assert.deepEqual([out.written, out.there, out.failed], [3, 1, [{ key: 'c', why: 'A row holds at most 1 MB.' }]]); assert.ok(!put.includes('a')); assert.equal(steps.at(-1), 5);
+  let n = 0; const stop = await bringRows(Array.from({ length: 50 }, (_, i) => ({ key: 'k' + i, value: {} })), { known: new Set(), put: async () => { n++; throw Object.assign(new Error('x'), { status: 409, data: { code: 'FORM_FED', error: 'A form fills this table.' } }); } }); assert.equal(stop.stopped, 'A form fills this table.'); assert.ok(n <= 4, 'not fifty times the same answer');
+});
+test('the file field is the site\'s own button, a keyboard reaches it, and it says which file is chosen', () => {
+  const none = rowsInHtml({ open: true, tables: [] }), some = rowsInHtml({ open: true, tables: [], table: 'x', name: 'old orders.csv', rows: [{ a: 1 }], columns: ['a'], key: '' });
+  assert.match(none, /<label class="btn btn-sm btn-lead btn-primary ev-rowsin-pick">[\s\S]*Choose a file[\s\S]*type="file"/); assert.doesNotMatch(none, /type="file"[^>]*hidden/); assert.match(some, /old orders\.csv/); assert.match(rowsInHtml({ open: true, tables: [], name: 'a.json', own: true, rows: [{ key: 'k', value: 1 }], columns: ['key'], key: 'key' }), /holds 1 row, with its own key\./); assert.match(some, /Choose another file/); assert.match(some, /btn-primary[^>]*data-env-action="rows-in-go"/); assert.doesNotMatch(some, /btn-primary ev-rowsin-pick/);
+});
+test('a file chosen in one environment never goes into another: moving away puts it down, at the look and at the press', async () => {
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8'); assert.match(src, /if \(ev\.rowsIn && ev\.rowsIn\.place !== rowsPlace\(\)\) ev\.rowsIn = null;/); assert.match(src, /if \(s\.place !== rowsPlace\(\)\) \{ ev\.rowsIn = null; return paintData\(\); \}/); assert.match(src, /You moved to another environment\. Nothing more was written\./);
+});
+test('the panel says what it will do before it does it, and nothing of a file is written into the page as markup', () => {
+  const h = rowsInHtml({ open: true, table: 'reviews', tables: ['reviews', 'submissions'], name: '<img src=x>.csv', rows: [{ id: 1, '<b>x</b>': 2 }], columns: ['id', '<b>x</b>'], key: 'id' }); assert.match(h, /Bring 1 row in/); assert.match(h, /stays as it is/); assert.doesNotMatch(h, /<img|<b>x/); assert.match(h, /<option value="id" selected/); assert.match(rowsInHtml({ open: true, tables: [] }), /type="file"/); assert.equal(rowsInHtml({ open: false }), '');
+  assert.match(rowsInHtml({ open: true, tables: [], busy: true, done: 12, total: 40 }), /12 of 40/); assert.match(rowsInHtml({ open: true, table: 'reviews', tables: [], out: { written: 16, there: 0, failed: [] } }), /16 rows came into reviews\./);
+  assert.match(rowsInHtml({ open: true, table: 'reviews', tables: [], out: { written: 0, there: 16, failed: [] } }), /Nothing new: the 16 rows of this file are in reviews already and stay as they are\./); assert.match(rowsInHtml({ open: true, table: 'reviews', tables: [], out: { written: 2, there: 1, failed: [] } }), /2 rows came into reviews\. 1 row was there already and stays as it is\./);
+  assert.match(rowsInHtml({ open: true, table: 'r', tables: [], rows: [{ a: 1 }], columns: ['a'], key: '' }), /What tells rows apart[\s\S]*The whole row/);
+});
