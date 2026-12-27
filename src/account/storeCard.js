@@ -92,7 +92,7 @@ export function storeMoneyHtml(d, h) {
   const sum = list => (list || []).map(b => money(b.amountCents, b.currency)).join(' · ') || money(0, 'USD');
   return `<div class="adm-stat-grid">${stat(d.balance ? sum(d.balance.available) : '—', 'Available balance')}${stat(d.balance ? sum(d.balance.pending) : '—', 'Pending balance')}${stat(d.mode === 'test' ? 'TEST' : d.mode === 'live' ? 'LIVE' : '—', 'Stripe mode', d.mode === 'test' ? 'amber' : d.mode === 'live' ? 'teal' : '')}</div>
     ${(d.notes || []).map(n => `<p class="acct-card-note">${esc(n)}</p>`).join('')}
-    ${d.payments ? `<h4 class="ev-ship-h">Payments</h4>${listHost('admin-charges', () => chargesHtml({ charges: d.payments, h }))}` : ''}
+    ${d.payments ? `<h4 class="ev-ship-h">Payments</h4>${listHost('admin-charges', () => chargesHtml({ charges: d.payments, h, first: 8 }))}` : ''}
     ${d.payouts ? `<h4 class="ev-ship-h">Payouts to your bank</h4>${listHost('admin-payouts', () => payoutsHtml({ payouts: d.payouts, h }))}` : ''}
     <p class="acct-card-note">Read from Stripe a moment ago. Money moves in your Stripe account; a refund for an order is made in its store.</p>`;
 }

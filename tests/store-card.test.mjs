@@ -82,3 +82,9 @@ test('an environment without a store has no card and one read; with one, orders 
   assert.match(el.innerHTML, /\$1\.00/);
   assert.equal(storeAction('files-open', { dataset: {} }), false);
 });
+
+test('the payments of a store open on the first eight and say how many there are; the owner\'s own Payments page keeps its hundred', async () => {
+  const { storeMoneyHtml } = await import('../src/account/storeCard.js'), { chargesHtml } = await import('../src/account/platformLists.js'), h = { fmtDate: () => 'Sep 14, 2025', usd: c => '$' + (c / 100).toFixed(2), safeUrl: u => u };
+  const payments = Array.from({ length: 50 }, (_, i) => ({ id: 'ch_' + i, createdAt: '2025-09-14', email: 'a@example.test', amountCents: 2382, status: 'succeeded', refunded: false, receiptUrl: 'https://pay.example/' + i })), rows = html => (html.match(/https:\/\/pay\.example\//g) || []).length;
+  const card = storeMoneyHtml({ mode: 'test', balance: { available: [], pending: [] }, payments, payouts: [], notes: [] }, h); assert.match(card, /Show all 50/); assert.match(card, /The first 8 are shown/); assert.match(card, /All \(50\)/); assert.ok(rows(card) <= 16, 'eight rows, each drawn once as a row and at most once as a card'); assert.doesNotMatch(chargesHtml({ charges: payments, h }), /Show all/);
+});

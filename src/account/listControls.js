@@ -37,7 +37,7 @@ function bind() {
       const again = document.querySelector(`[data-list="${CSS.escape(name)}"][data-list-action="${CSS.escape(action)}"][data-value="${CSS.escape(value)}"]`);
       // a long list opened to every row goes on where the person is: the keyboard is on the first row that was not there, and
       // the window stays. Folded again it is much shorter, and its control is brought back into view
-      const next = action === 'rows' && again?.getAttribute('aria-expanded') === 'true' ? [...again.closest('.ev-label-group').querySelectorAll('tbody > tr:not(.ev-note-row), .ev-label-card')][FIRST_ROWS]?.querySelector('button, select, input, a') : null;
+      const next = action === 'rows' && again?.getAttribute('aria-expanded') === 'true' ? [...again.closest('.ev-label-group').querySelectorAll('tbody > tr:not(.ev-note-row), .ev-label-card')][Number(again?.dataset?.first) || FIRST_ROWS]?.querySelector('button, select, input, a') : null;
       (next || again)?.focus({ preventScroll: true });
       if (action === 'rows' && !next) showSaid(again);
     } catch { /* focus is a courtesy */ }

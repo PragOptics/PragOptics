@@ -94,7 +94,7 @@ export function costGroupsHtml({ rows, view = '', h } = {}) {
 
 const chargeState = c => (c.refunded ? 'refunded' : c.status === 'succeeded' ? 'succeeded' : 'other');
 /** charges: Stripe's recent charges; h: { fmtDate, usd, safeUrl }. filter: the list's own choice unless said. */
-export function chargesHtml({ charges, filter = '', view = '', h } = {}) {
+export function chargesHtml({ charges, filter = '', view = '', h, first = 0 } = {}) {
   const all = Array.isArray(charges) ? charges : [];
   if (!all.length) return '<p class="adm-empty">No charges yet.</p>';
   const asked = filter || listFilter('admin-charges', 'all'), chosen = ['succeeded', 'refunded', 'other'].includes(asked) ? asked : 'all';
@@ -110,7 +110,7 @@ export function chargesHtml({ charges, filter = '', view = '', h } = {}) {
       { head: 'Amount', headCls: 'adm-num', cls: NUM, tdCls: c => (c.refunded ? 'adm-money-neg' : c.status === 'succeeded' ? 'adm-money-pos' : ''), cell: c => `${c.refunded ? '-' : ''}${esc(h.usd(c.amountCents))}` },
       { head: 'Status', cell: c => tag(c.refunded ? 'refunded' : c.status || 'unknown', c.refunded ? 'is-bad' : c.status === 'succeeded' ? 'is-verified' : 'is-quiet') }
     ],
-    groups: [{ key: 'charges', rows, empty: 'No charges in this view.' }],
+    groups: [{ key: 'charges', rows, first, empty: 'No charges in this view.' }],
     title: c => esc(h.fmtDate(c.createdAt)), actions: receipt
   });
 }
