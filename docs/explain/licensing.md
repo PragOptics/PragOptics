@@ -45,6 +45,8 @@ Under a domain whose mail is at Microsoft, the card shows its four protections a
 
 A mailer is a shared mailbox on your own domain that your forms and notices send from. Microsoft takes from half an hour to about an hour after a mailer is made before it lets it send. **Send a test** sends one email to you, and within the hour PragOptics reads in Microsoft's own record whether it was delivered; only then does the mailer read as proven.
 
+Every email from your mailers wears your look. On the **Mail** card, under **The look of the mail**, **Your own mail** is for every email that is about no one site: the test, your store's emails, reports. Set the name, the logo, the colours, the font and the words at the foot there, also before you have a website. Once a website is published, it can follow that one instead: turn on **Follows the website**. Each published site keeps a look of its own for its forms.
+
 ## A domain that is in another Microsoft organization
 
 Microsoft keeps a domain in one organization at a time. When you add a domain that is still in another one, its row on the tenant card says so. If that organization is on PragOptics too, the row names it and you can ask for the domain with its mail: write for each person the address they have now, so everyone keeps it, and press **Ask for it with its mail**. The other side gets an email. Nothing changes until it lets the domain go, and you can take the ask back until then. Once the other side has looked, the row also lists what is still yours to do, such as a mailbox that has nobody waiting for it.

@@ -12,7 +12,9 @@
 //   Your forms     one container per install with the submissions door: its name and tags (from which mailer, confirms,
 //                  waits for a decision, its intent word), one sentence, a pencil opens Send from, Tell (people and roles),
 //                  Confirm (three ways), Who decides (roles and people); Save -> ONE PUT v1/environment/modules/{installId} { settings }
-//   The look       one container per published site: where its look comes from (set by you, follows the website, the
+//   The look       first "Your own mail" (2026-12-26): every email about no one site, the test, the store's, reports; the same
+//                  form on v1/environment/mail/look, set before there is a website, or following a published one. Then
+//                  one container per published site: where its look comes from (set by you, follows the website, the
 //                  default), "Follow the website" as a switch, the fields when the owner sets a look, Save -> PUT
 //                  v1/environment/publish/{slug}/theme, "Back to the website's look" -> DELETE, and the real frame in a
 //                  sandboxed preview from GET .../theme/preview (the server draws the frame; nothing is drawn twice).
@@ -43,7 +45,7 @@ import { explainLink } from '../components/explainer.js';
 import { iconBtn, leadBtn, stateLead, stateIcon, armed } from './cards.js';
 import { formsOf, resolvedMailer } from './mailerUse.js';
 import { ROLE_WORDS, emailList, teamOf, roleCounts, mailerRecord, toldBy, confirmsOf, whoWords, roleWord, decidersOf, decidersWords, namedDecidersWords, formTags, settingsFor, mailerBodyFor, lostWords, recipientHoldWords, approversChanged, tellsWords, toldNote, asMailerWords, approveRoles, mailerLine, mailerAfter, formAfter, decidersChanged, decideNote } from './mailRouting.js';
-import { FONTS, FONT_WORDS, MAX_LOGO, themeOf, sourceOf, validTheme, themeChanges, themeAfterSave, siteGoneWords, themeWords, themeTag } from './mailTheme.js';
+import { FONTS, FONT_WORDS, MAX_LOGO, themeOf, sourceOf, validTheme, themeChanges, themeAfterSave, siteGoneWords, themeWords, themeTag, ownSourceOf, ownThemeWords } from './mailTheme.js';
 import { countWord } from '../ui/words.js';
 import { noticePartHtml } from './notifyWords.js';
 
@@ -51,7 +53,7 @@ const ENV_URL = `${PRAG_API_BASE}/environment`;
 const TENANT_URL = `${PRAG_API_BASE}/tenant`;
 const SCOPE_ROLES = new Set(['owner', 'admin', 'developer', 'member', 'agent']);   // GET v1/tenant/scopes answers member and above (team.js)
 const THEME_FIELDS = [
-  ['brandName', 'Name', 'text'], ['logoUrl', 'Logo (https address)', 'url'],
+  ['brandName', 'Name', 'text'], ['logoUrl', 'Logo (https address)', 'url'], ['nameBeside', 'The name beside the logo', 'check'],
   ['primaryColor', 'Colour', 'color'], ['background', 'Background', 'color'], ['textColor', 'Text colour', 'color'],
   ['fontFamily', 'Font', 'font'], ['footerWords', 'Footer words', 'textarea']
 ];
@@ -449,6 +451,11 @@ async function saveForm(installId) {
 
 /* ---------- the look of the mail, per site ---------- */
 
+// the environment's own mail stands above the sites with the same form (mailTheme.js ownSourceOf); no site can have this name
+const OWN = '*';
+const nameOf = (s) => (s && s.slug === OWN ? 'Your own mail' : X.siteName(s));
+const lookUrl = (slug, tail = '') => X.url(`${ENV_URL}${slug === OWN ? '/mail/look' : `/publish/${encodeURIComponent(slug)}/theme`}${tail}`);
+const sourceFor = (slug, d) => (slug === OWN ? ownSourceOf(d) : sourceOf(d));
 function themeState(slug) { return mc.theme[slug] || (mc.theme[slug] = { open: false, loaded: false, readErr: '', source: 'default', theme: themeOf(null), draft: null, follow: true, armFollow: false, err: {}, preview: '', previewErr: '', unsupported: false, gone: false }); }
 /** The theme routes answer 404 SITE_NOT_FOUND when the site's row is gone; any other 404 is a lane without the route. */
 function siteGone(ex) { return code(ex) === 'SITE_NOT_FOUND'; }
@@ -470,23 +477,25 @@ function themesHtml() {
   const head = '<h4 class="acct-card-sub ev-mail-sub">The look of the mail</h4>';
   // one line (2026-12-11); the rest (read again at every publish, a set look holds) is on the explainer page
   const hint = '<p class="lic-hint">Form messages go out in the site\'s look: its name or logo, colour, font and footer.</p>';
-  if (mc.sitesErr) return `${head}${hint}<p class="lic-hint is-bad">${e(mc.sitesErr)}</p>`;
-  if (list == null) return `${head}${hint}<p class="acct-loading">Reading the published sites…</p>`;
-  if (!list.length) return `${head}${hint}<p class="lic-hint">No published site yet. Publish one from the studio and its look appears here.</p>`;
-  return `${head}${hint}<div class="ev-mail-list">${list.map(siteHtml).join('')}</div>`;
+  const own = `<div class="ev-mail-list">${siteHtml({ slug: OWN, address: '' })}</div>`;
+  if (mc.sitesErr) return `${head}${hint}${own}<p class="lic-hint is-bad">${e(mc.sitesErr)}</p>`;
+  if (list == null) return `${head}${hint}${own}<p class="acct-loading">Reading the published sites…</p>`;
+  if (!list.length) return `${head}${hint}${own}<p class="lic-hint">No published site yet. Publish one from the studio and its look appears here.</p>`;
+  return `${head}${hint}${own}<div class="ev-mail-list">${list.map(siteHtml).join('')}</div>`;
 }
 
 function siteHtml(s) {
   const e = D.escapeHtml;
   const t = themeState(s.slug);
-  const source = t.loaded ? t.source : sourceOf(s);
-  const tag = themeTag(source);
-  const name = X.siteName(s);
+  const own = s.slug === OWN, known = t.loaded && !t.unsupported;
+  const source = t.loaded ? t.source : own ? 'default' : sourceOf(s);
+  const tag = own && !known ? { word: '', cls: '' } : themeTag(source);
+  const name = nameOf(s);
   const toggle = X.canWrite() ? stateIcon('mail-theme-open', t.open ? 'x' : 'edit', t.open ? 'Close' : `Set the look of ${name}'s mail`, busyState(`theme-read:${s.slug}`, 'Reading…'), `data-slug="${e(s.slug)}"`) : '';
   return `
     <div class="ev-mail-item ev-mail-site" data-row="site:${e(s.slug)}">
-      <div class="ev-mail-head"><span class="ev-mail-name">${e(name)}</span><span class="acct-tag ${tag.cls}">${e(tag.word)}</span>${s.address ? `<a class="lic-state is-quiet acct-inline-link" href="${e(/^https?:\/\//.test(s.address) ? s.address : `https://${s.address}`)}" target="_blank" rel="noopener">open the site</a>` : ''}<span class="ev-mail-act">${toggle}</span></div>
-      <p class="ev-mail-line">${e(themeWords(source))}</p>
+      <div class="ev-mail-head"><span class="ev-mail-name">${e(name)}</span>${tag.word ? `<span class="acct-tag ${tag.cls}">${e(tag.word)}</span>` : ''}${s.address ? `<a class="lic-state is-quiet acct-inline-link" href="${e(/^https?:\/\//.test(s.address) ? s.address : `https://${s.address}`)}" target="_blank" rel="noopener">open the site</a>` : ''}<span class="ev-mail-act">${toggle}</span></div>
+      <p class="ev-mail-line">${e(!own ? themeWords(source) : known ? ownThemeWords(source) : 'The look of every email that is about no one site: the test, your store\'s, reports.')}</p>
       ${t.open ? themeEditHtml(s, t) : ''}
     </div>`;
 }
@@ -494,38 +503,43 @@ function siteHtml(s) {
 function themeEditHtml(s, t) {
   const e = D.escapeHtml;
   const key = `theme:${s.slug}`;
-  if (t.gone) return `<div class="ev-mail-edit" data-mail-editor="${e(key)}"><p class="lic-hint is-bad" role="status">${e(siteGoneWords(X.siteName(s)))}</p></div>`;
+  if (t.gone) return `<div class="ev-mail-edit" data-mail-editor="${e(key)}"><p class="lic-hint is-bad" role="status">${e(siteGoneWords(nameOf(s)))}</p></div>`;
   if (t.unsupported) return `<div class="ev-mail-edit" data-mail-editor="${e(key)}"><p class="lic-hint">This lane does not keep a mail look yet. Deploy the backend that carries it, then reload.</p></div>`;
   // the look could not be read (anything but a 404): nothing to edit over, so no switch, no fields and no Save; a Read again, and the words
   if (!t.loaded) {
     return `<div class="ev-mail-edit" data-mail-editor="${e(key)}"><p class="lic-hint is-bad">${e(t.readErr || 'The look could not be read right now.')} Nothing here changes until it can be read.</p><div class="acct-actions-row">${stateLead('mail-theme-reread', 'undo', 'Read again', busyState(`theme-read:${s.slug}`, 'Reading…'), `data-slug="${e(s.slug)}"`)}</div></div>`;
   }
-  const follow = t.follow;
+  const own = s.slug === OWN, all = own ? sites() || [] : [], follow = t.follow && (!own || all.length > 0);
   const draft = t.draft || t.theme;
   const field = ([k, label, kind]) => {
     const err = t.err[k] ? `<p class="lic-field-err" role="alert">${e(t.err[k])}</p>` : '';
     let ctl;
+    // the name beside the logo (2026-12-26), as a site's own bar shows them; it says nothing while there is no logo
+    if (kind === 'check') return `<div class="ev-mail-theme-field is-wide"><label class="ev-var-check"><input type="checkbox" data-mail-theme-field="${k}" ${draft[k] === true ? 'checked' : ''} ${draft.logoUrl ? '' : 'disabled'}><span>${e(label)}</span></label></div>`;
     if (kind === 'color') ctl = `<span class="ev-mail-color"><input type="color" data-mail-theme-field="${k}" value="${e(draft[k])}" aria-label="${e(label)}"><code>${e(draft[k])}</code></span>`;
     else if (kind === 'font') ctl = `<select class="acct-input" data-mail-theme-field="${k}" aria-label="${e(label)}">${FONTS.map(f => `<option value="${f}" ${draft.fontFamily === f ? 'selected' : ''}>${e(FONT_WORDS[f])}</option>`).join('')}</select>`;
-    else if (kind === 'textarea') ctl = `<textarea class="acct-input" data-mail-theme-field="${k}" rows="2" maxlength="300" aria-label="${e(label)}" placeholder="Sent by ${e(draft.brandName || X.siteName(s))}">${e(draft[k])}</textarea>`;
+    else if (kind === 'textarea') ctl = `<textarea class="acct-input" data-mail-theme-field="${k}" rows="2" maxlength="300" aria-label="${e(label)}" placeholder="Sent by ${e(draft.brandName || nameOf(s))}">${e(draft[k])}</textarea>`;
     else ctl = `<input class="acct-input" type="${kind}" data-mail-theme-field="${k}" value="${e(draft[k])}" maxlength="${k === 'brandName' ? 80 : MAX_LOGO}" aria-label="${e(label)}" autocomplete="off" spellcheck="false" placeholder="${kind === 'url' ? 'https://' : 'Your organization\'s name'}">`;
     return `<div class="ev-mail-theme-field ${kind === 'textarea' ? 'is-wide' : ''} ${err ? 'is-bad' : ''}"><span class="acct-label">${e(label)}</span>${ctl}${err}</div>`;
   };
   const fields = follow ? '' : `<div class="ev-mail-theme-grid">${THEME_FIELDS.map(field).join('')}</div>`;
-  const back = t.source === 'site' && !follow ? leadBtn('mail-theme-reset', 'undo', 'Back to the website\'s look', `data-slug="${e(s.slug)}" data-tip="Let the mail follow the website again; your own look is forgotten. Asks once."`) : '';
+  const back = t.source !== 'site' || follow ? '' : own && !all.length ? leadBtn('mail-theme-reset', 'undo', 'Back to the default look', `data-slug="${e(s.slug)}" data-tip="Your own look is forgotten. Asks once."`)
+    : leadBtn('mail-theme-reset', 'undo', 'Back to the website\'s look', `data-slug="${e(s.slug)}" data-tip="Let the mail follow the website again; your own look is forgotten. Asks once."`);
+  // several sites: the person picks the one it follows
+  const which = own && follow && all.length > 1 ? `<label class="ev-mail-theme-field"><span class="acct-label">The website it follows</span><select class="acct-input" data-mail-look-site ${mc.busy ? 'disabled' : ''} aria-label="The website your own mail follows">${t.linked ? '' : '<option value="" selected>The one published last</option>'}${all.map(x => `<option value="${e(x.slug)}" ${x.slug === t.linked ? 'selected' : ''}>${e(X.siteName(x))}</option>`).join('')}</select></label>` : '';
   const save = follow ? '' : stateLead('mail-theme-save', 'check', 'Save the look', busyState(key, 'Saving…'), `data-slug="${e(s.slug)}"`, 'btn-primary');
   const preview = stateLead('mail-theme-preview', 'eye', t.preview ? 'Preview again' : 'Show a preview', busyState(`preview:${s.slug}`, 'Drawing…'), `data-slug="${e(s.slug)}" data-tip="A sample message in the look as it is saved"`);
-  const frame = t.preview ? `<iframe class="ev-mail-preview" data-mail-preview="${e(s.slug)}" sandbox="" title="A sample message in ${e(X.siteName(s))}'s look"></iframe><p class="lic-hint">The look as it is saved. Save first to see a change.</p>` : '';
+  const frame = t.preview ? `<iframe class="ev-mail-preview" data-mail-preview="${e(s.slug)}" sandbox="" title="A sample message in this look"></iframe><p class="lic-hint">The look as it is saved. Save first to see a change.</p>` : '';
   // the switch armed (the owner had set a look and pressed Follow once): it stays off, says what a second press does, offers Keep my look
   const armedLine = t.armFollow ? `<p class="lic-hint is-bad" role="status">Press the switch again and the look you set is forgotten; the mail follows the website from then on. ${iconBtn('mail-theme-keep', 'x', 'Keep my look', `data-slug="${e(s.slug)}"`)}</p>` : '';
   return `
-    <div class="ev-mail-edit" data-mail-editor="${e(key)}" role="group" aria-label="The look of ${e(X.siteName(s))}'s mail">
-      <label class="ev-switch" data-tip="${follow ? 'Turn off to set your own name, colours, font and footer' : t.source === 'site' ? 'Turn on to let the mail follow the website again; it asks once' : 'Turn on and the mail follows the website again'}">
+    <div class="ev-mail-edit" data-mail-editor="${e(key)}" role="group" aria-label="The look of ${own ? 'your own mail' : `${e(X.siteName(s))}'s mail`}">
+      ${own && !all.length ? '' : `<label class="ev-switch" data-tip="${follow ? 'Turn off to set your own name, colours, font and footer' : t.source === 'site' ? 'Turn on to let the mail follow the website again; it asks once' : 'Turn on and the mail follows the website again'}">
         <input type="checkbox" role="switch" data-mail-follow data-slug="${e(s.slug)}" ${follow ? 'checked' : ''} ${mc.busy ? 'disabled' : ''} aria-label="Follow the website">
         <span class="ev-switch-track" aria-hidden="true"><span class="ev-switch-thumb"></span></span>
         <span class="ev-switch-text">${follow ? 'Follows the website' : 'Your own look'}</span>
-      </label>
-      ${armedLine}
+      </label>`}
+      ${armedLine}${which}
       ${fields}
       ${errLine(key)}
       <div class="acct-actions-row">${save}${back}${preview}</div>
@@ -553,8 +567,8 @@ async function readTheme(slug) {
   if (mc.busy) return;
   mc.busy = `theme-read:${slug}`; t.readErr = ''; paintMail();
   try {
-    const d = await D.apiFetch(X.url(`${ENV_URL}/publish/${encodeURIComponent(slug)}/theme`));
-    t.theme = themeOf(d && d.theme); t.source = sourceOf(d); t.unsupported = false; t.gone = false; t.loaded = true;
+    const d = await D.apiFetch(lookUrl(slug));
+    t.theme = themeOf(d && d.theme); t.source = sourceFor(slug, d); t.linked = String(d && d.site || ''); t.unsupported = false; t.gone = false; t.loaded = true;
   } catch (ex) {
     const site = (sites() || []).find(x => x.slug === slug);
     if (siteGone(ex)) { t.gone = true; t.loaded = false; t.readErr = ''; }
@@ -562,7 +576,7 @@ async function readTheme(slug) {
     else if (ex?.status === 404) { t.unsupported = true; t.loaded = true; }
     else { t.loaded = false; t.readErr = words(ex, 'The look could not be read right now.'); }
   }
-  if (t.loaded) { t.follow = t.source !== 'site'; t.draft = null; }
+  if (t.loaded) { t.follow = t.source !== 'site' && (slug !== OWN || (sites() || []).length > 0); t.draft = null; }
   mc.busy = '';
   paintMail();
 }
@@ -585,14 +599,14 @@ async function followTheme(slug, on) {
 function themeField(slug, field, value) {
   const t = themeState(slug);
   if (!t.draft) t.draft = { ...t.theme };
-  t.draft[field] = String(value == null ? '' : value);
+  t.draft[field] = typeof value === 'boolean' ? value : String(value == null ? '' : value);
 }
 
 async function saveTheme(slug) {
   const t = themeState(slug);
   if (mc.busy) return;
   const root = document.querySelector(`[data-mail-editor="theme:${CSS.escape(slug)}"]`);
-  if (root) for (const el of root.querySelectorAll('[data-mail-theme-field]')) themeField(slug, el.dataset.mailThemeField, el.value);
+  if (root) for (const el of root.querySelectorAll('[data-mail-theme-field]')) themeField(slug, el.dataset.mailThemeField, el.type === 'checkbox' ? el.checked : el.value);
   const v = validTheme(t.draft || t.theme);
   t.err = { ...v.errors };
   const key = `theme:${slug}`;
@@ -602,11 +616,11 @@ async function saveTheme(slug) {
   const sent = themeChanges(t.theme, v.theme);
   mc.busy = key; setNote(''); paintMail();
   try {
-    const d = await D.apiFetch(X.url(`${ENV_URL}/publish/${encodeURIComponent(slug)}/theme`), { method: 'PUT', body: X.body(sent) });
-    t.theme = themeAfterSave(t.theme, sent, d && d.theme ? d.theme : { ...t.theme, ...sent, derived: false }); t.source = d && d.source ? sourceOf(d) : 'site';
+    const d = await D.apiFetch(lookUrl(slug), { method: 'PUT', body: X.body(sent) });
+    t.theme = themeAfterSave(t.theme, sent, d && d.theme ? d.theme : { ...t.theme, ...sent, derived: false }); t.source = d && d.source ? sourceFor(slug, d) : 'site'; t.linked = '';
     t.follow = false; t.draft = null; t.preview = '';
     const site = (sites() || []).find(x => x.slug === slug); if (site) site.mailTheme = { ...t.theme };
-    setNote(`The look of ${X.siteName(site || { slug })}'s mail is saved.`);
+    setNote(slug === OWN ? 'The look of your own mail is saved. The next email wears it.' : `The look of ${X.siteName(site || { slug })}'s mail is saved.`);
   } catch (ex) {
     const c = code(ex);
     if (c === 'THEME_INVALID' && ex.data && ex.data.field) t.err[ex.data.field] = ex.data.error;
@@ -616,17 +630,32 @@ async function saveTheme(slug) {
   mc.busy = ''; paintMail();
 }
 
+/** The environment's own mail follows this published site (PUT { site }). */
+async function followSite(site) {
+  const t = themeState(OWN);
+  if (mc.busy || !site) return;
+  const key = `theme:${OWN}`;
+  mc.busy = key; mc.err[key] = ''; setNote(''); paintMail();
+  try {
+    const d = await D.apiFetch(lookUrl(OWN), { method: 'PUT', body: X.body({ site }) });
+    t.theme = themeOf(d && d.theme); t.source = sourceFor(OWN, d); t.linked = String(d && d.site || ''); t.follow = true; t.armFollow = false; t.draft = null; t.err = {}; t.preview = '';
+    setNote(`Your own mail follows ${X.siteName((sites() || []).find(x => x.slug === site) || { slug: site })}.`);
+  } catch (ex) { mc.err[key] = ex?.status === 404 && !siteGone(ex) ? 'This lane does not keep a mail look yet.' : words(ex, 'That could not be saved right now.'); }
+  mc.busy = ''; paintMail();
+}
+
 async function resetTheme(slug) {
+  if (slug === OWN && (sites() || []).length) { await followSite(themeState(OWN).linked || sites()[0].slug); return; }
   const t = themeState(slug);
   if (mc.busy) return;
   const key = `theme:${slug}`;
   mc.busy = key; mc.err[key] = ''; setNote(''); paintMail();
   try {
-    const d = await D.apiFetch(X.url(`${ENV_URL}/publish/${encodeURIComponent(slug)}/theme`), { method: 'DELETE', body: X.body({}) });
-    t.theme = themeOf(d && d.theme); t.source = d && d.source ? sourceOf(d) : 'default';
-    t.follow = true; t.armFollow = false; t.draft = null; t.err = {}; t.preview = '';
+    const d = await D.apiFetch(lookUrl(slug), { method: 'DELETE', body: X.body({}) });
+    t.theme = themeOf(d && d.theme); t.source = d && d.source ? sourceFor(slug, d) : 'default';
+    t.follow = slug !== OWN; t.armFollow = false; t.draft = null; t.err = {}; t.preview = '';
     const site = (sites() || []).find(x => x.slug === slug); if (site) site.mailTheme = d && d.theme ? { ...t.theme } : null;
-    setNote(`${X.siteName(site || { slug })}'s mail ${t.source === 'website' ? 'follows the website again' : 'has the default look again'}.`);
+    setNote(`${slug === OWN ? 'Your own' : `${X.siteName(site || { slug })}'s`} mail ${t.source === 'website' ? 'follows the website again' : 'has the default look again'}.`);
   } catch (ex) {
     if (siteGone(ex)) t.gone = true;
     mc.err[key] = siteGone(ex) ? '' : ex?.status === 404 ? 'This lane does not keep a mail look yet.' : words(ex, 'That could not be undone right now.');
@@ -642,7 +671,7 @@ async function previewTheme(slug) {
   mc.busy = `preview:${slug}`; t.previewErr = ''; paintMail();
   try {
     const token = accessToken();
-    const res = await fetch(X.url(`${ENV_URL}/publish/${encodeURIComponent(slug)}/theme/preview`), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const res = await fetch(lookUrl(slug, '/preview'), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!res.ok) {
       let data = null; try { data = await res.json(); } catch { /* no body */ }
       throw Object.assign(new Error(data?.error || `Request failed (${res.status})`), { status: res.status, data });
@@ -682,10 +711,12 @@ export function mailAction(a, btn) {
 export function mailChange(e) {
   const sw = e?.target?.closest?.('[data-mail-follow]');
   if (sw) { followTheme(sw.dataset.slug || '', !!sw.checked); return true; }
+  const pick = e?.target?.closest?.('[data-mail-look-site]');
+  if (pick) { followSite(String(pick.value || '')); return true; }
   const f = e?.target?.closest?.('[data-mail-theme-field]');
   if (f) {
     const slug = f.closest('[data-mail-editor]')?.dataset.mailEditor?.replace(/^theme:/, '') || '';
-    themeField(slug, f.dataset.mailThemeField, f.value);
+    themeField(slug, f.dataset.mailThemeField, f.type === 'checkbox' ? !!f.checked : f.value);
     if (f.type === 'color') { const c = f.parentElement?.querySelector('code'); if (c) c.textContent = f.value; }
     return true;
   }

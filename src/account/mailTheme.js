@@ -21,7 +21,7 @@ export const MIN_CONTRAST = 4.5;
 // the server's logo rule (auth/siteMailFrame.js LOGO_RE, MAX_LOGO): https, at most 500 characters, no space, quote, angle bracket or backslash
 export const MAX_LOGO = 500;
 const LOGO_RE = /^https:\/\/[^\s"'<>\\]+$/i;
-const FIELDS = ['brandName', 'logoUrl', 'primaryColor', 'background', 'textColor', 'fontFamily', 'footerWords'];
+const FIELDS = ['brandName', 'logoUrl', 'nameBeside', 'primaryColor', 'background', 'textColor', 'fontFamily', 'footerWords'];
 const WORDS = { brandName: 'The name', logoUrl: 'The logo', primaryColor: 'The colour', background: 'The background', textColor: 'The text colour', fontFamily: 'The font', footerWords: 'The footer' };
 
 /** A colour as #rrggbb (lower), from #rgb or #rrggbb; '' for anything else. */
@@ -56,7 +56,7 @@ export function themeOf(raw) {
     background: hexOf(t.background) || DEFAULT_THEME.background,
     textColor: hexOf(t.textColor) || DEFAULT_THEME.textColor,
     fontFamily: FONTS.includes(String(t.fontFamily || '').toLowerCase()) ? String(t.fontFamily).toLowerCase() : 'system',
-    footerWords: String(t.footerWords || '').slice(0, 300),
+    footerWords: String(t.footerWords || '').slice(0, 300), nameBeside: t.nameBeside === true || t.nameBeside === 'true',
     derived: t.derived === true,
     updatedAt: t.updatedAt || null, updatedBy: String(t.updatedBy || '')
   };
@@ -80,7 +80,7 @@ export function sourceOf(answer) {
 export function validTheme(input) {
   const t = input && typeof input === 'object' ? input : {};
   const errors = {};
-  const theme = {};
+  const theme = { nameBeside: t.nameBeside === true || t.nameBeside === 'true' };
   theme.brandName = String(t.brandName == null ? '' : t.brandName).trim().replace(/\s+/g, ' ');
   if (theme.brandName.length > 80) errors.brandName = `${WORDS.brandName} is at most 80 characters.`;
   theme.logoUrl = String(t.logoUrl == null ? '' : t.logoUrl).trim();
@@ -102,7 +102,7 @@ export function validTheme(input) {
   return { ok: !Object.keys(errors).length, theme, errors };
 }
 
-/** The seven fields of a look and nothing else (the server sets derived: false and the stamps). */
+/** The eight fields of a look and nothing else (the server sets derived: false and the stamps). */
 export function themeBody(theme) {
   const t = themeOf(theme);
   const out = {};
@@ -168,6 +168,18 @@ export function themeAfterSave(prev, sent, answered) {
 /** A site the theme routes no longer know (404 SITE_NOT_FOUND: removed from the studio while the card was open), in words. */
 export function siteGoneWords(name) {
   return `${name || 'This site'} is no longer published. Reload the tab to see your sites as they are now.`;
+}
+
+/**
+ * THE ENVIRONMENT'S OWN MAIL (PO-0214, 2026-12-26; Cameron: "the email i got was styled like pragoptics, fromt the support@"): every email that is about no
+ * one site, the test, the store's, reports. GET, PUT, DELETE v1/environment/mail/look answer { theme, source: set | linked | website | default, site }; the
+ * card shows it with the form a site has. Where it comes from, in that form's own words, and the words under its name.
+ */
+export function ownSourceOf(answer) { return { set: 'site', linked: 'website', website: 'website' }[String(answer && answer.source || '').toLowerCase()] || 'default'; }
+export function ownThemeWords(source) {
+  if (source === 'site') return 'The look you set, for every email that is about no one site: the test, your store\'s, reports.';
+  if (source === 'website') return 'Follows your website: its name, colour and logo, as they are when an email goes out.';
+  return 'The test, your store\'s emails and reports have the default look. Set your own here; you do not need a website for it.';
 }
 
 /** The words under a site's name on the card, from where its look comes. */

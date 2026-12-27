@@ -37,7 +37,7 @@ test('where a look comes from: the owner\'s, the website\'s, the environment\'s,
 test('the same checks the server makes: colours, font, https logo, lengths, contrast named by field', () => {
   const good = validTheme({ brandName: '  Bridges  Industrial ', logoUrl: 'https://x/logo.png', primaryColor: '#6E3CC6', background: '#fff', textColor: '#1d1b26', fontFamily: 'sans', footerWords: 'Sent by <b>Bridges</b>' });
   assert.equal(good.ok, true);
-  assert.deepEqual(good.theme, { brandName: 'Bridges Industrial', logoUrl: 'https://x/logo.png', primaryColor: '#6e3cc6', background: '#ffffff', textColor: '#1d1b26', fontFamily: 'sans', footerWords: 'Sent by Bridges' });
+  assert.deepEqual(good.theme, { nameBeside: false, brandName: 'Bridges Industrial', logoUrl: 'https://x/logo.png', primaryColor: '#6e3cc6', background: '#ffffff', textColor: '#1d1b26', fontFamily: 'sans', footerWords: 'Sent by Bridges' });
   const bad = validTheme({ brandName: 'x'.repeat(81), logoUrl: 'http://x/logo.png', primaryColor: 'purple', background: '#ffffff', textColor: '#1d1b26', fontFamily: 'comic', footerWords: 'y'.repeat(301) });
   assert.equal(bad.ok, false);
   assert.deepEqual(Object.keys(bad.errors).sort(), ['brandName', 'fontFamily', 'footerWords', 'logoUrl', 'primaryColor']);
@@ -106,9 +106,9 @@ test('a site the theme routes no longer know says so and where to look', () => {
   assert.ok(!/PragOptics|—/.test(siteGoneWords('x')));
 });
 
-test('the PUT body is the seven fields and nothing else', () => {
+test('the PUT body is the eight fields and nothing else', () => {
   const b = themeBody({ brandName: 'B', logoUrl: 'https://x/l.png', primaryColor: '#123456', background: '#ffffff', textColor: '#000000', fontFamily: 'mono', footerWords: 'F', derived: true, updatedAt: 'x', junk: 1 });
-  assert.deepEqual(Object.keys(b), ['brandName', 'logoUrl', 'primaryColor', 'background', 'textColor', 'fontFamily', 'footerWords']);
+  assert.deepEqual(Object.keys(b), ['brandName', 'logoUrl', 'nameBeside', 'primaryColor', 'background', 'textColor', 'fontFamily', 'footerWords']);
   assert.equal(b.fontFamily, 'mono');
 });
 
