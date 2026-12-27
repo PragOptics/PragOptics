@@ -598,10 +598,10 @@ function ensureTeamsCount() {
  * in it, and the way to switch. Until now the name showed only on the Team tab, the Environment card, the agent portal's
  * brand and the setup steps; on Profile, Billing, Licensing, Live Agents, Builds and every operator desk nothing said
  * where you were. It lives outside #acctMain, so a section that rewrites itself never drops it. */
-const ROLE_WORDS = { platform: 'Platform owner', owner: 'Owner', admin: 'Admin', developer: 'Developer', member: 'Member', viewer: 'Viewer', guest: 'Guest', agent: 'Live Agent', none: 'Not a member' };   // the human partner is a Live Agent (Cameron, 2026-11-10); the AI is an AI Agent
+const ROLE_WORDS = { owner: 'Owner', admin: 'Admin', developer: 'Developer', member: 'Member', viewer: 'Viewer', guest: 'Guest', agent: 'Live Agent', none: 'Not a member' };   // the human partner is a Live Agent (Cameron, 2026-11-10); the AI is an AI Agent
 /** The environment in view: its name, the person's role in it, and whether the switch applies. */
 function envInView() {
-  if (agentMode()) return { name: agentEnvLabel() || 'this environment', role: isOwner() ? 'platform' : 'agent', switchable: false, agent: true };   // the environment has an owner of its own
+  if (agentMode()) return { name: agentEnvLabel() || 'this environment', role: isOwner() ? 'owner' : 'agent', switchable: false, agent: true };
   const u = cachedPing()?.user || {}, env = cachedPing()?.environment || {};
   const picked = pickedTeamId();
   // the switch shows only when there is somewhere to switch to: more than one environment on the team view's list
@@ -758,8 +758,7 @@ function shellHtml() {
 // owner, Agent otherwise) and WHICH environment you are in. No team switcher. The Exit is always present, so no trap.
 function agentShellHtml() {
   const label = agentEnvLabel() || 'this environment';
-  // who you are here, never the customer: the platform's owner, or one of its agents (2026-12-26, PO-0216: "Owner" alone reads as the environment's own owner)
-  const who = isOwner() ? 'Platform owner' : 'Agent';
+  const who = isOwner() ? 'Owner' : 'Agent';
   const groups = agentModeGroups();
   return `
     <div class="adm-shell adm-shell--agent">
