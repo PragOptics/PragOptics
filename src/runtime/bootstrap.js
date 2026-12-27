@@ -844,6 +844,10 @@ window.applyPostLoginResolution = applyPostLoginResolution;
     // Deep-link support: codex/app links use "/#mode=shop" etc. Parse the hash
     // on load and route to that surface so those links land correctly instead
     // of always showing landing.
+    // One Studio opening at a time (goToSoftware, further down). Declared HERE, above the router that runs while the page loads: declared beside its function,
+    // it did not exist yet when a signed-in person loaded a /#software address, and the Studio never opened ("Cannot access 'openingStudio' before
+    // initialization", from 2026-12-05 until it was seen on live on 2026-12-27 with the address of a shop's counter).
+    let openingStudio = false;
     (function routeFromHash() {
       // THE DOOR BACK FROM THE STUDIO (2026-09-20): the studio's account panel opens this site in a new tab, which
       // has no session (sessionStorage is per tab), so the studio mints the same one-time code the site mints for it
@@ -918,7 +922,6 @@ window.applyPostLoginResolution = applyPostLoginResolution;
     // The session carried into the studio's origin by a one-time code (auth/softwareHandoff.js). The site composes the
     // address itself from STUDIO_URL and adds this lane's API base and name, so the studio redeems the code on the lane
     // the person is signed in on and talks to that lane after. The plain address when the mint fails (the studio asks for a sign-in).
-    let openingStudio = false;
     async function goToSoftware(url, extra = "") {
       const base = String(url || STUDIO_URL).replace(/\/+$/, "");
       const more = /^[A-Za-z0-9_=&-]{1,240}$/.test(String(extra || "")) ? String(extra) : "";

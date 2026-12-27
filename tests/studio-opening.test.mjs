@@ -60,3 +60,12 @@ test('the address of a shop\'s counter opens that shop, whatever environment the
  const other=fixture();await other.context.goToSoftware('https://studio.example.test','start=counter&environment=%2F&store=s');const p=new URLSearchParams(new URL(other.targets[0]).hash.slice(1));assert.equal(p.get('team'),'environment-a');assert.equal(p.has('start'),false,'a link with anything else in it is dropped whole');
  const plain=fixture();await plain.context.goToSoftware('https://studio.example.test',`project=p-1&environment=${shop}`);assert.equal(new URLSearchParams(new URL(plain.targets[0]).hash.slice(1)).get('team'),'environment-a','no other link chooses an environment');
 });
+
+// SEEN ON LIVE, 2026-12-27: a signed-in person who loaded the address of a shop's counter stayed on the home page. The router that runs while the page loads called goToSoftware
+// before the line that declares what it uses had run. Whatever that function reads from the page's own scope stands above the router.
+test('what opening the Studio uses exists before the router that runs while the page loads', async () => {
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../src/runtime/bootstrap.js', import.meta.url), 'utf8'), router = src.indexOf('(function routeFromHash() {'), body = src.slice(src.indexOf('async function goToSoftware('), src.indexOf('window.pragGoToSoftware = goToSoftware'));
+  assert.ok(router > 0 && body.length > 500, 'the router and the function are there'); assert.match(body, /if \(openingStudio\) return;/, 'it still uses it');
+  // a let is not there before its own line has run, wherever its function stands: the router below it would call into nothing
+  const declared = src.indexOf('let openingStudio = false;'); assert.ok(declared > 0 && declared < router, 'declared above the router that runs while the page loads'); assert.equal(src.split('let openingStudio').length, 2, 'and once');
+});
