@@ -935,6 +935,10 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       const base = String(url || STUDIO_URL).replace(/\/+$/, "");
       const more = /^[A-Za-z0-9_=&-]{1,240}$/.test(String(extra || "")) ? String(extra) : "";
       const selection = accountSelection(sessionStorage), token = accessToken();
+      // WHO SIGNED IN AND WHEN (the token's sub and sat): a renewal trades the token for a fresh one and keeps both. The opening used to compare the tokens themselves, so a
+      // sign-in that renewed itself during the press (since 2026-12-27 a press renews one older than ten minutes) was taken for another account, and the first press on
+      // Open in the studio answered "Your account or environment changed".
+      const signIn = (t) => { try { let p = String(t || '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); while (p.length % 4) p += '='; const c = JSON.parse(atob(p)); return `${c.sub}|${c.sat}`; } catch { return String(t || ''); } };
       const params = new URLSearchParams(more);
       if (extra && typeof extra === 'object') {
         const { resource, name, environment, workspace, project } = extra;
@@ -968,7 +972,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
           const d = await res.json().catch(() => ({}));
           if (!res.ok || !/^[A-Za-z0-9_-]{32,64}$/.test(d.code || '')) throw new Error(`Studio session transfer failed (HTTP ${res.status}). Try Open Studio again.`);
           const current = accountSelection(sessionStorage);
-          if (accessToken() !== token || current.team !== selection.team || current.workLane !== selection.workLane) throw new Error('Your account or environment changed. Open Studio again.');
+          if (signIn(accessToken()) !== signIn(token) || current.team !== selection.team || current.workLane !== selection.workLane) throw new Error('Your account or environment changed. Open Studio again.');
           target = `${base}/#handoff=${encodeURIComponent(d.code)}&api=${encodeURIComponent(PRAG_API_BASE)}&lane=${encodeURIComponent(LANE)}&${params}`;
         } catch (error) {
           showStatusModal({ mode: 'error', message: error.name === 'TimeoutError' ? 'Studio did not answer in time. Try Open Studio again.' : error.message });

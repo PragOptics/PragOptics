@@ -69,3 +69,15 @@ test('what opening the Studio uses exists before the router that runs while the 
   // a let is not there before its own line has run, wherever its function stands: the router below it would call into nothing
   const declared = src.indexOf('let openingStudio = false;'); assert.ok(declared > 0 && declared < router, 'declared above the router that runs while the page loads'); assert.equal(src.split('let openingStudio').length, 2, 'and once');
 });
+
+// A SIGN-IN THAT RENEWS ITSELF WHILE THE STUDIO IS BEING OPENED IS THE SAME ACCOUNT (2026-12-27, seen on live by Claude at Open in the studio in a customer's environment:
+// "Your account or environment changed. Open Studio again." on the first press, and the second press opened it). Since that morning a press renews a sign-in older than ten
+// minutes; the opening compared the token before and after, and took the fresh token of the same sign-in for another account. Who signed in and when (the token's sub and
+// sat) is what must not change; a renewal keeps both.
+test('a sign-in renewed while the Studio is being opened still opens it; another person or another sign-in is refused as before',async()=>{
+ const jwt=c=>'x.'+Buffer.from(JSON.stringify(c)).toString('base64url')+'.y',first=jwt({sub:'user-1',sat:1000,iat:1000,exp:4600});
+ const run=async next=>{const f=fixture();f.context.atob=s=>Buffer.from(s,'base64').toString('binary');f.setToken(first);let resolve;f.context.fetch=async()=>await new Promise(r=>resolve=r);
+  const pending=f.context.goToSoftware('https://studio.example.test','project=project-a');f.setToken(next);resolve({ok:true,status:200,json:async()=>({code:'x'.repeat(43)})});await pending;return f;};
+ const renewed=await run(jwt({sub:'user-1',sat:1000,iat:2900,exp:6500}));assert.equal(renewed.messages.length,0,renewed.messages.at(-1)?.message);assert.equal(renewed.targets.length,1);assert.match(renewed.targets[0],/#handoff=x{43}&/);
+ for(const other of [jwt({sub:'user-2',sat:1000,iat:2900,exp:6500}),jwt({sub:'user-1',sat:2900,iat:2900,exp:6500}),'']){const f=await run(other);assert.equal(f.targets.length,0,'not opened for '+other.slice(0,20));assert.match(f.messages.at(-1).message,/Your account or environment changed\. Open Studio again\./);}
+});
