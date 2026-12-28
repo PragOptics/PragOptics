@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shippoConnectionWords, shippoReturnWords } from '../src/account/shippoConnection.js';
+import { shippoConnectionWords, shippoReturnWords, SHIPPO_ACCOUNT_MADE_NOTE } from '../src/account/shippoConnection.js';
 
 test('authorization recovery shows the existing grant instead of inviting another signup', () => {
   for (const stage of ['processing', 'verifying']) {
@@ -34,4 +34,17 @@ test('provider error and diagnostic remain visible after return',()=>{
 test('a successful retry still explains the earlier provider failure',()=>{
  const words=shippoConnectionWords({status:'ACTIVE',detail:{identityVerified:true,shippoAccountEmail:'owner@example.test',authorizedAt:'2026-11-28T04:46:08Z',lastAuthorizationFailure:{at:'2026-11-28T04:45:46Z',stage:'exchange',code:'invalid_grant',httpStatus:400}}});
  assert.equal(words.label,'confirmation needed');assert.match(words.needs,/Earlier authorization attempt: invalid_grant \(HTTP 400\).*later authorization completed successfully/);
+});
+
+// SHIPPO MADE THE ACCOUNT WHILE ITS PAGE SHOWED A FAILURE (Cameron, 2026-12-27, on a customer's environment): "could not complete the request", then "the account already exists".
+// Logging in with that account worked. The row that waits for the authorization says so, because that is where the person stands when they come back from Shippo's page.
+test('a Shippo row that waits for the authorization says what to do when Shippo fails while creating the account: log in with it; a row that is further along does not', () => {
+  for (const waiting of [{ status: 'PENDING', detail: {} }, { status: 'PENDING', detail: { oauthStage: 'authorizing', oauthMode: 'discover' } }, { status: 'PENDING', detail: { oauthStage: 'authorizing', oauthMode: 'new' } }]) {
+    const words = shippoConnectionWords(waiting); assert.equal(words.canAuthorize, true); assert.equal(words.kind, 'pending');
+    assert.equal(words.needs, 'At Shippo, sign in or create the account you want this environment to use. If Shippo shows an error while you create the account, or says the account already exists, the account may have been created all the same: choose Log in on Shippo\u2019s page, sign in with that account, and approve PragOptics.');
+  }
+  assert.match(SHIPPO_ACCOUNT_MADE_NOTE, /account already exists.*choose Log in on Shippo\u2019s page/);
+  const connected = shippoConnectionWords({ status: 'ACTIVE', detail: { oauthStage: 'connected', identityVerified: true, shippoAccountId: 'a1', confirmedAccountId: 'a1', shippoAccountEmail: 'shop@example.test', confirmedAccountEmail: 'shop@example.test', lastCheckSucceeded: true } });
+  assert.equal(connected.label, 'Connected'); assert.doesNotMatch(connected.needs, /already exists/);
+  for (const stage of ['processing', 'verifying', 'awaiting_confirmation']) assert.doesNotMatch(shippoConnectionWords({ status: 'PENDING', detail: { oauthStage: stage } }).needs, /already exists/, stage);
 });

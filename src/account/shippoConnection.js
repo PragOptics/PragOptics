@@ -20,6 +20,12 @@ export function shippoCanBuy(connection) {
     !!d.shippoAccountEmail && d.confirmedAccountEmail === d.shippoAccountEmail;
 }
 
+// WHEN SHIPPO'S OWN PAGE FAILS WHILE IT MAKES THE ACCOUNT (Cameron, 2026-12-27, connecting a customer's Shippo: its create-account page showed an error, and on the second
+// press said the account already exists; it had made the account while showing a failure. What worked: Log in on that page with the same account, then approve. His order:
+// "ANNOTATE OUR CONNECTED ACCOUNT, AT LEAST FOR SHIPPO ... IN THE SPACE WHERE THE USER SEES THE CONNECTED ACCOUNT FOR SHIPPO ON OUR PLATFORM, TO GUIDE THEM THROUGH THIS").
+// Said on the Shippo row while it waits for the authorization, which is where a person stands when they come back from Shippo's page. Seen once; so "may".
+export const SHIPPO_ACCOUNT_MADE_NOTE = 'If Shippo shows an error while you create the account, or says the account already exists, the account may have been created all the same: choose Log in on Shippo’s page, sign in with that account, and approve PragOptics.';
+
 export function shippoConnectionWords(connection = {}) {
   const detail = connection.detail || {};
   const active = connection.status === 'ACTIVE';
@@ -50,7 +56,7 @@ export function shippoConnectionWords(connection = {}) {
     : stage === 'verifying' ? 'Shippo account verification is pending. Check the connection again to retry.'
       : disconnected ? 'This Shippo authorization is no longer available. Connect the account again.'
         : failed ? 'Shippo authorization did not finish. Review the diagnostic before trying again.'
-          : 'At Shippo, sign in or create the account you want this environment to use.';
+          : `At Shippo, sign in or create the account you want this environment to use. ${SHIPPO_ACCOUNT_MADE_NOTE}`;
   const notices = [String(connection.lastError || '').trim(), active && !verifiedIdentity ? String(detail.identityWarning || 'Check which Shippo account is connected before purchasing a label.') : ''].filter(Boolean);
   const diagnostic = String(detail.oauthErrorCode || '').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 80);
   if (diagnostic && !active && !notices.some(text => text.includes(diagnostic))) notices.push(`Shippo diagnostic: ${diagnostic}${Number(detail.oauthHttpStatus) ? ` (HTTP ${Number(detail.oauthHttpStatus)})` : ''}.`);
