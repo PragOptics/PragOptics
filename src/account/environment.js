@@ -3141,9 +3141,12 @@ function shippingConnection() {
 /** The Ship-from default, taken from the billing profile the account already gave
  *  (D.cachedPing().billingProfile) so a business never retypes its own address. It
  *  seeds the form and stays editable — ship from elsewhere by changing it. A later
- *  order fills Ship to the same way; for a one-off it is entered by hand. */
+ *  order fills Ship to the same way; for a one-off it is entered by hand.
+ *  ONLY FOR THE OWNER OF THE ENVIRONMENT ON SCREEN (Cameron, 2026-12-27, as the Agent in a customer's environment: the form showed his own name, address and phone,
+ *  "on a users account that is connected to their shippo"). The billing profile is the signed-in person's own; in someone else's environment it is the wrong sender,
+ *  and rates and a label take what stands in these fields. An Agent or a team member starts with an empty form. */
 function shipFromBilling() {
-  const b = (D.cachedPing?.() || {}).billingProfile || {};
+  const b = myRole() === 'owner' ? (D.cachedPing?.() || {}).billingProfile || {} : {};
   return {
     name: String(b.customerName || '').trim(),
     street1: String(b.addressLine1 || '').trim(),

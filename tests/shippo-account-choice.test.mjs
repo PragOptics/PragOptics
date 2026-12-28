@@ -316,3 +316,14 @@ test('manual Check status reads the saved row without starting new authorization
   assert.equal(f.requests.length, 1);
   assert.deepEqual({ ...f.requests[0].b }, { id: row.id });
 });
+
+// WHOSE ADDRESS STANDS UNDER "SHIP FROM" (Cameron, 2026-12-27, as the Agent in a customer's environment connected to her own Shippo; the form showed his own name, address and
+// phone: "read the pane, tell me why im seeing this. on a users account that is connected to their shippo?"). The form was filled from the billing address of whoever is
+// signed in. That is right only for the owner in their own environment; an Agent or a team member in someone else's gets an empty form, never their own address.
+test('Ship from is filled from the billing address only for the owner of the environment on screen; an Agent or a team member starts empty', () => {
+  const lift = name => { const start = source.search(new RegExp('^function ' + name + '\\(', 'm')); assert.notEqual(start, -1, name); const line = source.slice(start, source.indexOf('\n', start)); return line.endsWith('}') ? line : source.slice(start, source.indexOf('\n}', start) + 2); };
+  const billingProfile = { customerName: 'The Signed-in Person', addressLine1: '1 Their Own Street', city: 'Their Town', state: 'TX', postalCode: '70000', phone: '+1 555 0100' };
+  const as = role => { const ctx = createContext({ ev: { view: role ? { membership: { role } } : null }, D: { cachedPing: () => ({ billingProfile }) } }); runInContext(lift('myRole') + '\n' + lift('shipFromBilling'), ctx); return runInContext('shipFromBilling()', ctx); };
+  assert.deepEqual({ ...as('owner') }, { name: 'The Signed-in Person', street1: '1 Their Own Street', city: 'Their Town', state: 'TX', zip: '70000', phone: '+1 555 0100' });
+  for (const role of ['agent', 'admin', 'member', 'developer', 'viewer', '']) assert.deepEqual({ ...as(role) }, { name: '', street1: '', city: '', state: '', zip: '', phone: '' }, role || 'no membership read yet');
+});
