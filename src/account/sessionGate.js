@@ -17,6 +17,15 @@ export function signInAgainWords(why,{startedAt=0}={}){
   if(why==='rejected')return 'This sign-in is no longer accepted. Sign in again to go on.';
   return 'Nothing was pressed here for an hour, so the sign-in ended. Sign in again to go on.';
 }
+/** What the window says when the check of the sign-in gave nothing to go on: what happened, and what to do next (Cameron, 2026-12-27: a message "SHOULD STEER TOWARD WHAT
+ *  SHE OR WHOEVER IT IS, WOULD NEED"). `reason` is the renewal's own: network (no answer, or none in time), http-<status>, or nothing known. */
+export function sessionUnverifiedWords(reason=''){
+  const status=/^http-(\d+)$/.exec(String(reason))?.[1];
+  if(reason==='network')return 'PragOptics could not be reached to check your sign-in. Your work stays covered. Check your connection, then press Try again.';
+  if(status==='429')return 'Your sign-in was checked too often in the last minute. Your work stays covered. Wait a minute, then press Try again.';
+  if(status)return `PragOptics did not answer the check of your sign-in (status ${status}). Your work stays covered. Press Try again in a moment.`;
+  return 'Your sign-in could not be checked just now. Your work stays covered. Press Try again.';
+}
 export function createSessionGate({session,refresh,pause,release,signIn,retry,now=Date.now,setTimer=setTimeout,clearTimer=clearTimeout,idleMs=30*60*1000}) {
   let idleTimer=0,expiryTimer=0,paused=false,busy=false,active=now(),signedIn=false;
   function arm() {
@@ -46,8 +55,8 @@ export function createSessionGate({session,refresh,pause,release,signIn,retry,no
       if(after.version!==before.version&&after.valid)return;
       if((result?.refreshed===true||result?.verified===true)&&after.valid){active=now();paused=false;release();arm();return;}
       if(!after.present||!after.valid||/^(maximum-age|http-(401|403))$/.test(result?.reason||'')){signIn(over(before)||result?.reason==='maximum-age'?'maximum-age':before.valid?'rejected':'expired');return;}
-      retry();
-    }catch{if(!session().valid)signIn('expired');else retry();}
+      retry(result?.reason||'');
+    }catch{if(!session().valid)signIn('expired');else retry('');}
     finally{busy=false;}
   }
   function changed(){arm();}

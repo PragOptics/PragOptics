@@ -127,3 +127,53 @@ test('once the twelve hours of a sign-in are over the card offers Sign In with t
   gate.changed(); t0 = 731 * MIN; gate.check(); assert.deepEqual(said, ['maximum-age']);
   assert.match(G.signInAgainWords('maximum-age', { startedAt: Date.UTC(2026, 11, 26, 18, 35) }), /^You signed in .+\. A sign-in lasts 12 hours, so sign in again to go on\.$/); assert.match(G.signInAgainWords('expired'), /an hour/);
 });
+
+// THE PRESS ON I'M BACK, AS THE PAGE REALLY TAKES IT (Cameron, 2026-12-27: "THE IM BACK IS BROKEN AND THE TRY AGAIN DOESNT WORK"). Until this check the gate was only ever
+// run against a stand-in for the renewal; the site's own renewal (src/runtime/bootstrap.js) was never run together with a press. A press is two things on the page: the
+// pointer going down, which starts the renewal at use for a token older than ten minutes, and then the button's own check. The second found the first under way and was
+// answered "busy", which the window showed as "Your session could not be verified", and Try again met the same until the first answer had come.
+// Here the site's own functions are lifted from its file and run with the real gate; only the network and the token store are stood in.
+function siteRenewal({ answer }) {
+  const src = fs.readFileSync(new URL('../src/runtime/bootstrap.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const lift = name => { const start = src.search(new RegExp('^    (async )?function ' + name + '\\(', 'm')); assert.notEqual(start, -1, name); const line = src.slice(start, src.indexOf('\n', start)); return line.trimEnd().endsWith('}') ? line : src.slice(start, src.indexOf('\n    }', start) + 6); };
+  const jwt = (iat, exp) => 'x.' + Buffer.from(JSON.stringify({ iat, exp, sat: iat })).toString('base64url') + '.y';
+  const now = Math.floor(Date.now() / 1000), store = { tokens: { access_token: jwt(now - 31 * 60, now + 29 * 60) } }, calls = [], log = [];
+  const fetchFake = (url, o = {}) => { const call = { url, token: o.headers.Authorization, signal: o.signal }; calls.push(call); return new Promise((resolve, reject) => { call.resolve = resolve; o.signal?.addEventListener?.('abort', () => reject(new Error('aborted'))); const a = answer(calls.length); if (a) resolve(a); }); };
+  const ok = () => ({ ok: true, status: 200, json: async () => ({ tokens: { access_token: jwt(Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000) + 3600) } }) });
+  const run = new Function('ctx', `with (ctx) { let lastActivityAt = Date.now(), refreshUnsupported = false, refreshInFlight = ${/let refreshInFlight = ([^;]+);/.exec(src)[1]}, ageReached = "";
+    ${['accessTokenExp', 'accessTokenLifetimeMs', 'renewAtUse', 'maybeRefreshSession'].map(lift).join('\n')}
+    ${/^    async function renewSession\(/m.test(src) ? lift('renewSession') : ''}
+    return { maybeRefreshSession, renewAtUse }; }`);
+  const site = run({ getStoredTokens: () => store.tokens, setToken: v => { store.tokens = v; }, fetch: fetchFake, dueForRenewal: G.dueForRenewal, invalidateSession: () => log.push('invalidated'), openLoginModal: () => log.push('login'), idlePrivacyGate: { pause: () => log.push('paused again') },
+    REFRESH_URL: 'https://api.example.test/auth/refresh', REFRESH_WINDOW_S: 600, ACTIVE_WITHIN_MS: 30 * MIN, REFRESH_TIMEOUT_MS: 40, atob: s => Buffer.from(s, 'base64').toString('binary'), AbortSignal, Date, Math, Number, String, JSON });
+  const exp = () => { try { return JSON.parse(Buffer.from(store.tokens.access_token.split('.')[1], 'base64url').toString()).exp * 1000; } catch { return 0; } };
+  let covered = true;
+  const gate = G.createSessionGate({ session: () => ({ present: !!store.tokens, valid: Date.now() < exp(), expiresAt: exp(), version: 1 }), refresh: () => site.maybeRefreshSession(true),
+    pause: () => { covered = true; log.push('covered'); }, release: () => { covered = false; log.push('released'); }, signIn: why => log.push('sign in: ' + why), retry: reason => log.push('retry: ' + (reason || '')) });
+  gate.changed(); gate.lock();   // the 30 minutes are over: the window is up
+  /** One press of the window's button, as the page takes it: the pointer goes down (the renewal at use), then the button's own check. */
+  const press = () => { void site.renewAtUse(); return gate.resume(); };
+  return { press, calls, log, ok, isCovered: () => covered, settle: () => new Promise(r => setTimeout(r, 20)), stop: () => gate.stop() };   // stop: the gate's own 30-minute timer would keep this file running
+}
+test("I'm back lets the person back in although the same press started a renewal of its own: one renewal answers for both", { timeout: 4000 }, async (t) => {
+  const s = siteRenewal({ answer: () => null }); t.after(() => s.stop());           // the answer is still on its way while the button asks
+  assert.deepEqual(s.log, ['covered']);
+  const pressed = s.press(); await s.settle();
+  assert.equal(s.calls.length, 1, 'one renewal is asked of the service, not two'); assert.deepEqual(s.log, ['covered'], 'nothing is said while the answer is on its way: no "could not be verified"');
+  s.calls[0].resolve(s.ok()); await pressed; await s.settle();
+  assert.deepEqual(s.log, ['covered', 'released']); assert.equal(s.isCovered(), false);
+});
+test('a renewal whose answer never comes ends by itself, the window says the service could not be reached, and Try again asks afresh and lets the person in', { timeout: 4000 }, async (t) => {
+  const s = siteRenewal({ answer: n => (n === 1 ? null : undefined) }); t.after(() => s.stop());
+  const first = s.press(); await first; await s.settle();   // REFRESH_TIMEOUT_MS is 40 ms here
+  assert.deepEqual(s.log, ['covered', 'retry: network']); assert.equal(s.isCovered(), true);
+  const again = s.press(); await s.settle(); assert.equal(s.calls.length, 2, 'Try again is not held up by the first one'); s.calls[1].resolve(s.ok()); await again; await s.settle();
+  assert.deepEqual(s.log, ['covered', 'retry: network', 'released']);
+});
+test('the window says what happened and what to do, by what the check of the sign-in met', () => {
+  assert.equal(G.sessionUnverifiedWords('network'), 'PragOptics could not be reached to check your sign-in. Your work stays covered. Check your connection, then press Try again.');
+  assert.equal(G.sessionUnverifiedWords('http-502'), 'PragOptics did not answer the check of your sign-in (status 502). Your work stays covered. Press Try again in a moment.');
+  assert.equal(G.sessionUnverifiedWords('http-429'), 'Your sign-in was checked too often in the last minute. Your work stays covered. Wait a minute, then press Try again.');
+  assert.equal(G.sessionUnverifiedWords(''), 'Your sign-in could not be checked just now. Your work stays covered. Press Try again.');
+  const cover = fs.readFileSync(new URL('../src/account/sessionPrivacy.js', import.meta.url), 'utf8'); assert.match(cover, /retrySessionCover\(reason/); assert.doesNotMatch(cover, /could not be verified\. Your work stays covered\. Check your connection and try again/);
+});

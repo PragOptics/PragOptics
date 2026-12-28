@@ -1,3 +1,4 @@
+import {sessionUnverifiedWords} from './sessionGate.js';
 // Opaque UI protection; this does not authenticate a person or replace server guards.
 let screen=null,observer=null,version=0,activate=null;const restored=new Map(),closers=new Map();
 const resumeKeys=new Set();
@@ -47,7 +48,7 @@ export function showSignInCover(onSignIn,message,{onCancel,entry=false}={}){
   dialog.querySelector('[data-cancel-entry]').onclick=onCancel;
   if(document.activeElement!==button)button.focus();
 }
-export function retrySessionCover(){if(!screen||screen.hasAttribute('data-sign-in'))return;screen.querySelector('p').textContent='Your session could not be verified. Your work stays covered. Check your connection and try again.';const button=screen.querySelector('button');button.disabled=false;button.textContent='Try again';}
+export function retrySessionCover(reason=''){if(!screen||screen.hasAttribute('data-sign-in'))return;screen.querySelector('p').textContent=sessionUnverifiedWords(reason);const button=screen.querySelector('button');button.disabled=false;button.textContent='Try again';}
 export function uncoverSession(){
   const wasCovered=!!screen;
   activate=null;

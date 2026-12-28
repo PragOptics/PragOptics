@@ -430,7 +430,8 @@ function setToken(tokens, {renewal=false} = {}) {
     const ACTIVE_WITHIN_MS = 30 * 60 * 1000;
     let lastActivityAt = Date.now();
     let refreshUnsupported = false;
-    let refreshInFlight = false;
+    let refreshInFlight = null;   // { token, promise }: the renewal under way; whoever asks meanwhile for the same token gets ITS answer
+    const REFRESH_TIMEOUT_MS = 20000;   // an answer that never comes ends here, so nothing waits on it for ever
     for (const ev of ["pointerdown", "keydown", "touchstart"]) {
       window.addEventListener(ev, () => { lastActivityAt = Date.now(); void renewAtUse(); }, { passive: true, capture: true });
     }
@@ -448,18 +449,28 @@ function setToken(tokens, {renewal=false} = {}) {
     async function renewAtUse() { const t = getStoredTokens()?.access_token; if (!t || ageReached === t || !dueForRenewal({ left: accessTokenExp(t) * 1000 - Date.now(), life: accessTokenLifetimeMs(t), used: true })) return; await maybeRefreshSession("used"); }
     let ageReached = "";   // the token the service would not renew any more: its sign-in is twelve hours old; it is good until it runs out
     // `force` skips the window and activity gates (an explicit extend, or a proof on dev); "used" is a click or a key, and an answer that never came changes nothing then.
+    // A RENEWAL ALREADY UNDER WAY ANSWERS FOR EVERYONE WHO ASKS MEANWHILE (Cameron, 2026-12-27: "THE IM BACK IS BROKEN AND THE TRY AGAIN DOESNT WORK"). A press on I'm back
+    // is itself a press: the listener above starts the renewal at use a moment before the button asks for its own. The button's was answered "busy", which the window showed
+    // as "Your session could not be verified", and Try again met the same until the first answer had come (Claude's 5bd2158 of that morning, never run together with a press).
+    // As the Studio does (PragOpticsUI app/src/api/auth.js), the second asker for the same token gets the answer of the one under way.
     async function maybeRefreshSession(force = false) {
-      if (refreshUnsupported || refreshInFlight) return { refreshed: false, reason: "busy-or-unsupported" };
+      if (refreshUnsupported) return { refreshed: false, reason: "unsupported" };
       const tokens = getStoredTokens();
       if (!tokens?.access_token) return { refreshed: false, reason: "no-session" };
+      if (refreshInFlight?.token === tokens.access_token) return refreshInFlight.promise;
       const left = accessTokenExp(tokens.access_token) - Math.floor(Date.now() / 1000);
       if (left <= 0) { invalidateSession("expired"); openLoginModal("login"); return { refreshed: false, reason: "already-expired" }; }
       if (!force && ageReached === tokens.access_token) return { refreshed: false, reason: "maximum-age" };
       if (!force && left > REFRESH_WINDOW_S) return { refreshed: false, reason: "not-yet", secondsLeft: left };
       if (!force && Date.now() - lastActivityAt > (accessTokenLifetimeMs(tokens.access_token) || ACTIVE_WITHIN_MS)) return { refreshed: false, reason: "idle" };
-      refreshInFlight = true;
+      const request = { token: tokens.access_token, promise: renewSession(tokens, force) };
+      refreshInFlight = request;
+      try { return await request.promise; }
+      finally { if (refreshInFlight === request) refreshInFlight = null; }
+    }
+    async function renewSession(tokens, force) {
       try {
-        const res = await fetch(REFRESH_URL, { method: "POST", headers: { Authorization: `Bearer ${tokens.access_token}` } });
+        const res = await fetch(REFRESH_URL, { method: "POST", headers: { Authorization: `Bearer ${tokens.access_token}` }, signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) });
         if (res.status === 404) { refreshUnsupported = true; return { refreshed: false, reason: "unsupported" }; }
         const data = await res.json().catch(() => ({}));
         if (getStoredTokens()?.access_token !== tokens.access_token) return { refreshed:false, reason:'session-changed' };
@@ -475,8 +486,6 @@ function setToken(tokens, {renewal=false} = {}) {
       } catch {
         if (force !== "used") idlePrivacyGate?.pause();
         return { refreshed: false, reason: "network" };
-      } finally {
-        refreshInFlight = false;
       }
     }
     setInterval(() => { maybeRefreshSession(); }, 60 * 1000);
