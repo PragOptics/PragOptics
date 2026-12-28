@@ -405,6 +405,22 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 /* on a card its lines already stand in a block of their own */
 .ev-label-card-under > .bd-diff-box { border: 0; border-radius: 0; padding: 0; margin: 0; }
 .bd-diff-box .adm-note { margin: 4px 0; }
+/* A module's versions under its row (PO-0239, 2026-12-28): the record and what is not on the board are two tables whose
+   columns line up, and what a press there asks, or what changed in a build, stands under its own row with no second frame. */
+.bd-history .ev-label-table th:nth-child(1) { width: 13rem; }
+.bd-history .ev-label-table th:nth-child(2) { width: 14rem; }
+.bd-history .ev-label-table th:nth-child(3) { width: 6rem; }
+.bd-history .bd-diff-box { border: 0; border-radius: 0; padding: 0; margin: 0; }
+/* its icons stand in one line under the Actions heading, as in the list it is part of: the line it sits on (a row's line, a
+   card's block) would otherwise stack them */
+#accountView .ev-labels .bd-history .ev-actions-cell .act-row { display: inline-flex; flex-wrap: nowrap; }
+/* the line under a row tints every cell inside it (environment.css .ev-note-row td), so a table on that line stood tinted in every
+   column but its pinned one, which keeps the table's ground: two tones in one row (seen in the first drawing). The versions' cells
+   stand on their table's own ground, as in any table, and keep a row's hover. */
+#accountView .ev-note-row .bd-history tr:not(.ev-note-row) > td:not(.ev-actions-cell) { background: none; }
+#accountView .ev-note-row .bd-history tr:not(.ev-note-row):hover > td:not(.ev-actions-cell) { background: color-mix(in srgb, var(--brand-purp-solid) 6%, transparent); }
+/* as cards: a module with its versions open takes the whole row, so its record has room */
+.ev-label-cards > .ev-label-card:has(.bd-history) { grid-column: 1 / -1; }
 .bd-diff { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-x: auto; max-height: 360px; margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(127,127,127,.08); }
 .bd-diff .is-add { color: var(--ok-text); }
 .bd-diff .is-del { color: var(--danger-text); }

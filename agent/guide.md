@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 859 controls in 88 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 870 controls in 88 template files.
 
 ## What an assistant never does on its own
 
@@ -238,11 +238,14 @@ Who: A signed-in person; the server checks their role on every press; the staff 
 | Approve | Decide | Decides on someone else's request. The person decides. |
 | Put it on the board | Change | Saves or sends something for the person; the page says what happened. |
 | Remove it | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Publish it as v… | Change | Saves or sends something for the person; the page says what happened. |
 | Send it back | Decide | Decides on someone else's request. The person decides. |
 | Submit for review | Change | Saves or sends something for the person; the page says what happened. |
+| Put it on the board or Submit for review | Change | Saves or sends something for the person; the page says what happened. |
+| Put it on the board as v… or Submit it for review as v… | Change | Saves or sends something for the person; the page says what happened. |
 | Send report | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Apply changes; Available; Cancel; Cancel at period end; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy; Copy every minted code; Copy the account id; Copy the account id of …; Copy the raw inventory as plain text; Count the owners; Done; Download invoice as a PDF …; Dry run; Enter the code we emailed to it; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Keep them as they are or Cancel; Labeled; List; Manage …; Mint codes; Never mind; Not now; it stays on the Licensing tab; Open Billing; Open community standards; Paid; Reactivate; Read Azure spend again; Read it again or Read it with the AI; Reconcile; Redeem warranty; Refresh; Reopen; Report an anomaly; Resume; Resume redemption; Run now; Search all accounts; Shipped; Show … more; Show all or Show the first; Snapshot row from; Switch environment; the warranty page; Try again; Unfreeze phone changes; View invoice …; What changed against the version on the board.
+Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Apply changes; Available; Cancel; Cancel at period end; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy; Copy every minted code; Copy the account id; Copy the account id of …; Copy the raw inventory as plain text; Count the owners; Done; Download invoice as a PDF …; Dry run; Enter the code we emailed to it; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Its versions: every one on record, and what is not on the board; Keep them as they are or Cancel; Labeled; List; Manage …; Mint codes; Never mind; Not now; it stays on the Licensing tab; Open Billing; Open community standards; Paid; Put it on the board as v…; Reactivate; Read Azure spend again; Read it again or Read it with the AI; Reconcile; Redeem warranty; Refresh; Reopen; Report an anomaly; Resume; Resume redemption; Retract; Roll back to this version; Run now; Search all accounts; Shipped; Show … more; Show all or Show the first; Snapshot row from; Switch environment; the warranty page; Try again; Unfreeze phone changes; View invoice …; What changed against the version on the board.
 
 ### Home (everything the environment holds, with the way in)
 
