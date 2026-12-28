@@ -51,6 +51,13 @@ test('start, resource use and account Home return go through the ordinary signed
  }
 });
 
+// THE STORE CARD'S OWN BUTTON (PO-0235, 2026-12-28; found on live: "Open the store in Studio" opened Studio Home): the store the card shows is carried to the Studio.
+test('the Store card\'s button carries its store to the Studio; an id with anything else in it opens nothing',async()=>{
+ const store='99999999-8888-7777-6666-555555555555';
+ const f=fixture();await f.context.goToSoftware('https://studio.example.test',{start:'store',store,environment:'environment-a',from:'environment'});assert.equal(f.targets.length,1,'the Studio is opened');
+ const p=new URLSearchParams(new URL(f.targets[0]).hash.slice(1));assert.deepEqual([p.get('start'),p.get('store'),p.get('environment'),p.get('team'),p.get('workLane'),p.get('lane')],['store',store,'environment-a','environment-a','sandbox','dev']);
+ for(const bad of ['a/b','',undefined]){const no=fixture();await no.context.goToSoftware('https://studio.example.test',{start:'store',store:bad,environment:'environment-a'});assert.equal(no.targets.length,0,String(bad));}
+});
 test('the address of a shop\'s counter opens that shop, whatever environment the tab had chosen, and is carried whole',async()=>{
  const shop='11111111-2222-3333-4444-555555555555',store='99999999-8888-7777-6666-555555555555';
  for(const area of ['live','sandbox']){

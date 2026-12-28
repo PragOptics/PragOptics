@@ -16,7 +16,7 @@ import { openShipmentTracking } from './shippingTracking.js';
 const CARD = 'environment:store';
 const COMMERCE = `${PRAG_API_BASE}/environment/commerce`;
 let D = null;   // apiFetch, fmtDate, friendlyError
-let X = null;   // url(path, extra), post(path, payload), scope() (changes with the session, the team and the lane), can(): what this person may do, { fulfill, finance }, openLabel(transactionId, connectionId), track(connectionId, transactionId), openStudio()
+let X = null;   // url(path, extra), post(path, payload), scope() (changes with the session, the team and the lane), can(): what this person may do, { fulfill, finance }, openLabel(transactionId, connectionId), track(connectionId, transactionId), openStudio(storeId): that store's own screens in the Studio
 let st = fresh();
 function fresh() { return { stores: null, storeId: '', orders: null, next: '', note: '', said: '', busy: false, arm: '', acting: '' }; }
 export function setStoreContext(deps, ctx) { D = deps; X = ctx; }
@@ -234,7 +234,7 @@ export function storeAction(a, btn) {
   if (!a?.startsWith('store-')) return false; const o = (st.orders || []).find(x => x.id === btn.dataset.id);
   if (a === 'store-refresh') { st.said = ''; void loadOrders(); }
   else if (a === 'store-more') void loadOrders(true);
-  else if (a === 'store-studio') X.openStudio();
+  else if (a === 'store-studio') X.openStudio(((st.stores || []).find(s => s.id === st.storeId) || (st.stores || [])[0])?.id || '');   // the store this card shows (PO-0235)
   else if (a === 'store-label' && o) { const l = (o.shipments || []).at(-1)?.label; if (l) X.openLabel(l.labelId, l.connectionId); }
   else if (a === 'store-track' && o) track(o);
   else if (a === 'store-keep') { clearTimeout(armTimer); st.arm = ''; paintStore(); }

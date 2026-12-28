@@ -227,7 +227,8 @@ export async function renderEnvironment(main, deps) {
   resetStore(); setStoreContext(D, { url: (path, extra) => url(path, extra), post: (path, payload) => post(path, payload),
     // who may do what to an order is the store's own rule (the backend's commerceRules ROLES); the card offers what the door would take
     can: () => ({ fulfill: ['owner', 'admin', 'agent', 'member'].includes(myRole()) && !paused(), finance: ['owner', 'admin'].includes(myRole()) && !paused() }), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]), openLabel: (id, connection) => void openShippingLabel(id, connection), track: (connectionId, transactionId) => post(`${ENV_URL}/shipping/track`, { connectionId, transactionId }, ev.lane),
-    openStudio: () => { if (window.pragSessionActive?.() && ev.view?.tenant?.environmentId) window.pragOpenStudio({ start: 'home', environment: ev.view.tenant.environmentId, from: 'environment' }); } });
+    // the store's own screens in the Studio (orders, products, settings), not Studio Home (PO-0235, found on live 2026-12-28)
+    openStudio: (store = '') => { if (window.pragSessionActive?.() && ev.view?.tenant?.environmentId) window.pragOpenStudio({ ...(store ? { start: 'store', store } : { start: 'home' }), environment: ev.view.tenant.environmentId, from: 'environment' }); } });
   resetDocuments(); setDocumentsContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, files: () => ev.files, tables: () => ev.tables, reloadTables: () => tablesAgain().then(paintData), openRow: openData });
   ev.domTab = ev.domTab || 'connect'; initCards();
   // A link that names a card (/#account?section=environment&card=connections) opens that card; account.js scrolls to it.

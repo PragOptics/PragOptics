@@ -945,6 +945,8 @@ window.applyPostLoginResolution = applyPostLoginResolution;
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(environment || '') || !token || !isSessionActive()) return;
         if (extra.from === 'home') params.set('from', 'home');
         if (['new','home'].includes(extra.start)) params.set('start', extra.start);
+        // one store's own screens (PO-0235): the Store card names the store it shows
+        else if (extra.start === 'store') { if (!/^[A-Za-z0-9_-]{1,64}$/.test(extra.store || '')) return; params.set('start', 'store'); params.set('store', extra.store); }
         else if (workspace || project) {
           const id = workspace || project;
           if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return;

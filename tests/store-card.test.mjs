@@ -69,6 +69,15 @@ test('an environment without a store has no card and one read; with one, orders 
   assert.equal(storeAction('files-open', { dataset: {} }), false);
 });
 
+// "OPEN THE STORE IN STUDIO" OPENS THAT STORE (PO-0235, 2026-12-28): the press hands over the store the card shows, the one chosen when there are several.
+test('Open the store in Studio hands over the store the card shows', async () => {
+  const opened = []; resetStore(); kept.clear(); el.innerHTML = '';
+  setStoreContext({ apiFetch: async u => { if (/stores$/.test(u)) return { result: { stores: [{ id: 's-1', name: 'Salsa' }, { id: 's-2', name: 'Shirts' }] } }; return { result: { orders: [], nextAfter: null } }; }, fmtDate: h.fmtDate, friendlyError: (e, f) => f },
+    { url: p => p, post: async () => ({}), scope: () => 'one', can: () => ({}), openLabel() {}, track: async () => ({}), openStudio: (...a) => opened.push(a) });
+  await loadStore();
+  assert.equal(storeAction('store-studio', { dataset: {} }), true); assert.deepEqual(opened, [['s-1']], 'the first store, the one the card shows');
+});
+
 // THE BUTTONS OF THE OWNER'S OWN LEDGER (PO-0219, 2026-12-27; Cameron: "did you make the ui for users environments that have connected thier accounts follow my fornt end"): his Shop orders
 // page buys a label and refunds from the row. An environment's store does the same from its card, through the store's own door, and hands over a local order in two presses.
 const line = (lineId, quantity) => ({ lineId, name: 'House Pequin', variant: '16 oz jar', quantity });
