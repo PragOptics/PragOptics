@@ -157,6 +157,14 @@ export function sharePointHtml() {
     const go = can || d.canApprove ? `<div class="ev-key-row">${leadBtn('sp-licensing', 'external', 'Open Licensing', '', 'btn-primary')}</div>` : '';
     return card('connect your Microsoft tenant first', `${lead}${ready}<p class="acct-card-note">Connect your Microsoft tenant on the Licensing tab, and this card picks it up by itself.</p>${go}${noteHtml}`);
   }
+  // THE TENANT HAS NO SHAREPOINT (Cameron, 2026-12-27: a customer's tenant holds a mailbox license only, and this card read a red "Microsoft could not be read right now"
+  // on every load. "THE CARD SHOULD BE MORE INTUITIVE IN THE ERROR MESSAGE ... AND IT SHOULD STEER TOWARD WHAT SHE OR WHOEVER IT IS, WOULD NEED"). The backend answers the
+  // fact (check.sharePoint false, from Microsoft's own refusal); the card says it, says what adds SharePoint, and gives the way there. Never an error.
+  if (check.sharePoint === false) {
+    const steps = checklist([['Your Microsoft tenant is connected', true], ['Your tenant has SharePoint', false], ['Your tenant approved PragOptics for SharePoint', false], ['A site to work in', false]]);
+    const go = can || d.canApprove || owner ? `<div class="ev-key-row">${leadBtn('sp-licensing', 'external', 'Open Licensing', '', 'btn-primary')}</div>` : '';
+    return card('your tenant has no SharePoint', `${lead}${steps}<p class="acct-card-note">Your Microsoft tenant has no SharePoint yet. SharePoint comes with a Microsoft 365 license that includes it. ${owner ? 'Buy one on the Licensing tab.' : 'The owner buys one on the Licensing tab.'} When your tenant has SharePoint, this card shows the next step.</p>${go}${list}${noteHtml}`);
+  }
   // the tenant first: whoever can approve it does that before anything else, in Microsoft's own window
   if (!check.approved) {
     if (d.canApprove) {

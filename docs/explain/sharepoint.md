@@ -13,6 +13,10 @@ Connect your Microsoft tenant and set up its mail | Approves PragOptics for Shar
 
 Everyone else on the team sees the sites on this card and opens them, and sees none of the controls. A viewer does not see this card. If a request to make or name a site ever reaches PragOptics from someone whose role does not include it, it does not happen: it waits on the owner's Approvals page, with what it is for, and the owner approves it or declines it.
 
+## When your tenant has no SharePoint
+
+A Microsoft tenant has SharePoint only when it holds a Microsoft 365 license that includes it. A tenant with mailbox licenses alone has none. The card then says: Your Microsoft tenant has no SharePoint yet. The owner buys a license that includes SharePoint on the Licensing tab, and the card's Open Licensing button goes there. When your tenant has SharePoint, the card shows the next step.
+
 ## Approving PragOptics for SharePoint
 
 Your Microsoft tenant is connected on the Licensing tab. SharePoint asks for one more approval: the owner, or someone whose role has Connect your Microsoft tenant and set up its mail, presses Approve PragOptics for SharePoint, signs in at Microsoft as an administrator of your tenant, and approves in Microsoft's own window. It is the same approval the Licensing tab uses, so nothing else in your tenant changes. Until it is approved, the card shows only that button.

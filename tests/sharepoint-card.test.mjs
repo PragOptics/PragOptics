@@ -229,3 +229,19 @@ test('the card that could not be read shows what Microsoft answered when the bac
   const customer = await card({ error: refused(), role: 'owner' }); assert.match(customer, /Microsoft could not be read right now/); assert.doesNotMatch(customer, /What Microsoft answered|AADSTS/);
   const fine = await card({ answer: { check: READY, sites: [], ...OWNER } }); assert.doesNotMatch(fine, /What Microsoft answered/, 'a card that reads again carries no old answer');
 });
+
+// A TENANT WITH NO SHAREPOINT (Cameron, 2026-12-27; a customer's tenant holds a mailbox license only and her card read a red "Microsoft could not be read right now. Try
+// again in a moment." on every load: "THE CARD SHOULD BE MORE INTUITIVE IN THE ERROR MESSAGE ... AND IT SHOULD STEER TOWARD WHAT SHE OR WHOEVER IT IS, WOULD NEED WHEN THEY
+// RUN INTO AN ISSUE, STOP OBFUSCATING THIS FUCKING PLATFORM"). The backend now answers the fact (check.sharePoint false); the card says it, says what adds SharePoint, and
+// gives the way there. No red error, nothing to approve, nothing to make.
+test('a tenant with no SharePoint: the card says so, says what adds it, and opens Licensing; no error, no approval, no site controls', async () => {
+  const NONE = { tenant: true, approved: false, host: '', sharePoint: false };
+  const owner = await card({ answer: { check: NONE, sites: [], ...OWNER, you: null, backups: [] } });
+  assert.match(owner, /your tenant has no SharePoint/); assert.match(owner, /Your Microsoft tenant has no SharePoint yet\. SharePoint comes with a Microsoft 365 license that includes it\. Buy one on the Licensing tab\. When your tenant has SharePoint, this card shows the next step\./);
+  assert.match(owner, /data-env-action="sp-licensing"[^>]*>(?:<[^>]+>|\s)*Open Licensing/); assert.match(owner, /Your tenant has SharePoint/);
+  assert.doesNotMatch(owner, /acct-error|could not be read|Try again|Approve PragOptics for SharePoint|sp-approve|sp-make|Make a new site/);
+  const member = await card({ answer: { check: NONE, sites: [], ...MEMBER }, role: 'member' });
+  assert.match(member, /The owner buys one on the Licensing tab\./); assert.doesNotMatch(member, /sp-licensing|Buy one on the Licensing tab|acct-error/);
+  const agent = await card({ answer: { check: NONE, sites: [], canManage: true, canApprove: true, isOwner: false, you: null, backups: [] }, role: 'agent' });
+  assert.match(agent, /The owner buys one on the Licensing tab\./); assert.match(agent, /sp-licensing/, 'an Agent can open Licensing, where they ask the owner');
+});
