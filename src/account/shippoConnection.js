@@ -23,8 +23,10 @@ export function shippoCanBuy(connection) {
 // WHEN SHIPPO'S OWN PAGE FAILS WHILE IT MAKES THE ACCOUNT (Cameron, 2026-12-27, connecting a customer's Shippo: its create-account page showed an error, and on the second
 // press said the account already exists; it had made the account while showing a failure. What worked: Log in on that page with the same account, then approve. His order:
 // "ANNOTATE OUR CONNECTED ACCOUNT, AT LEAST FOR SHIPPO ... IN THE SPACE WHERE THE USER SEES THE CONNECTED ACCOUNT FOR SHIPPO ON OUR PLATFORM, TO GUIDE THEM THROUGH THIS").
+// The last step in his words: "THE PAGE THAT THE USER CLICKS TO AUTHORIZE SHIPPO". The first wording said "approve PragOptics"; his correction: "its not pragoptics getting
+// approved, its shippo. its their stuff".
 // Said on the Shippo row while it waits for the authorization, which is where a person stands when they come back from Shippo's page. Seen once; so "may".
-export const SHIPPO_ACCOUNT_MADE_NOTE = 'If Shippo shows an error while you create the account, or says the account already exists, the account may have been created all the same: choose Log in on Shippo’s page, sign in with that account, and approve PragOptics.';
+export const SHIPPO_ACCOUNT_MADE_NOTE = 'If Shippo shows an error while you create the account, or says the account already exists, the account may have been created all the same: choose Log in on Shippo’s page, sign in with that account, and authorize Shippo.';
 
 export function shippoConnectionWords(connection = {}) {
   const detail = connection.detail || {};
