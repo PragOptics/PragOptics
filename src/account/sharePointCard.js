@@ -28,7 +28,7 @@ let X = null;   // url, body, myRole, lane, view
 let st = fresh();
 let poll = null;
 let modal = null;
-function fresh() { return { data: null, hidden: true, note: '', noteBad: false, mode: 'new', kind: 'team', title: '', address: '', admin: '', adding: false, busy: '', checked: [], open: '' }; }
+function fresh() { return { data: null, hidden: true, note: '', noteBad: false, said: '', mode: 'new', kind: 'team', title: '', address: '', admin: '', adding: false, busy: '', checked: [], open: '' }; }
 
 export function setSharePointContext(deps, ctx) { D = deps; X = ctx; }
 export function resetSharePoint() { st = fresh(); stopPoll(); }
@@ -55,7 +55,7 @@ export async function loadSharePoint() {
   if (X.lane() !== 'live' || !READS.has(String(X.myRole() || '').toLowerCase())) { st.hidden = true; return paintSharePoint(); }
   try {
     st.data = await D.apiFetch(X.url(`${ENV_URL}/sharepoint`, {}, 'live'));
-    st.hidden = false;
+    st.hidden = false; st.said = '';
     // the business's name is offered for the first site only: once there are sites, it could be one of theirs
     if (!st.title && !(st.data?.sites || []).length) st.title = envName();
     // a site made ready at once, or one that has finished: the card says so, never "is making" under a Ready site
@@ -63,7 +63,8 @@ export async function loadSharePoint() {
   } catch (ex) {
     // a lane that does not answer this yet, or a role the read refuses, shows nothing; any other failure is said on the card
     st.hidden = ex?.status === 404 || ex?.status === 403;
-    if (!st.hidden) { st.data = null; st.note = errText(ex, 'SharePoint could not be read.'); st.noteBad = true; }
+    // WHAT MICROSOFT ANSWERED (2026-12-27): the backend sends it (providerSaid) to an Agent and to the platform's owner only, because nothing else keeps it; the customer never gets it
+    if (!st.hidden) { st.data = null; st.note = errText(ex, 'SharePoint could not be read.'); st.noteBad = true; st.said = ex?.sessionInvalidated ? '' : String(ex?.data?.providerSaid || ''); }
   }
   paintSharePoint();
   const sites = st.data?.sites || [];
@@ -139,7 +140,8 @@ export function sharePointHtml() {
   if (st.hidden && !st.note) return '';
   const noteHtml = st.note ? `<p class="${st.noteBad ? 'acct-error' : 'acct-card-note'} ev-row-note" aria-live="polite">${esc(st.note)}</p>` : '';
   const d = st.data;
-  if (!d) return card(st.note ? 'could not be read' : 'loading', noteHtml || '<p class="acct-loading">Reading SharePoint…</p>');
+  const saidHtml = st.said ? `<p class="acct-card-note ev-row-note">What Microsoft answered, shown to an Agent and to PragOptics only: ${esc(st.said)}</p>` : '';
+  if (!d) return card(st.note ? 'could not be read' : 'loading', noteHtml ? noteHtml + saidHtml : '<p class="acct-loading">Reading SharePoint…</p>');
   const check = d.check || {}, sites = Array.isArray(d.sites) ? d.sites : [];
   const can = !!d.canManage, owner = !!d.isOwner;
   const making = sites.find(s => s.status === 'provisioning');

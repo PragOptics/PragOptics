@@ -217,3 +217,15 @@ test('found on the live walk of 2026-12-18: the address follows the name as it i
   for (let i = 0; i < 5; i += 1) await new Promise((r) => setTimeout(r, 0));
   assert.match(sharePointHtml(), /That site is already on this list\./);
 });
+
+// WHAT MICROSOFT ANSWERED, FOR THE PLATFORM'S OWN PEOPLE (Cameron, 2026-12-27: a customer's card read "Microsoft could not be read right now" and nothing said why:
+// "why is that erroring, if you dont know add the shit needed"). The backend sends Microsoft's own line (providerSaid) to an Agent and to the platform's owner only;
+// the card shows it under the plain sentence when it is there, and shows nothing more when it is not.
+test('the card that could not be read shows what Microsoft answered when the backend sends it, and only then', async () => {
+  const refused = (more = {}) => Object.assign(new Error('502'), { status: 502, data: { error: 'Microsoft could not be read right now. Try again in a moment.', code: 'MS_UNAVAILABLE', ...more } });
+  const staff = await card({ error: refused({ providerSaid: 'AADSTS000000: An example <of> an answer.' }), role: 'agent' });
+  assert.match(staff, /could not be read/); assert.match(staff, /Microsoft could not be read right now\. Try again in a moment\./);
+  assert.match(staff, /What Microsoft answered, shown to an Agent and to PragOptics only: AADSTS000000: An example &lt;of&gt; an answer\./);
+  const customer = await card({ error: refused(), role: 'owner' }); assert.match(customer, /Microsoft could not be read right now/); assert.doesNotMatch(customer, /What Microsoft answered|AADSTS/);
+  const fine = await card({ answer: { check: READY, sites: [], ...OWNER } }); assert.doesNotMatch(fine, /What Microsoft answered/, 'a card that reads again carries no old answer');
+});
