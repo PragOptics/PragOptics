@@ -43,12 +43,13 @@ const TABLES = () => ({
 let tables, me, team, phase, asked, broken, wait, deciders;
 // the service of December 25, 2026: 'newest' answers a table by the time its rows came (here the order they were put in), 'key' says a long one by its keys; null is the service before it
 let order, orders;
+let part = 50;   // how many rows go over to another name at one asking
 /** Each row's version, a new one with every write; someone else writes one. */
 let versions; const version = (table, k) => `W/"${versions.get(`${table}/${k}`) || 1}"`, wrote = (table, k) => versions.set(`${table}/${k}`, (versions.get(`${table}/${k}`) || 1) + 1);
 const elsewhere = (table, k, value) => { tables[table].rows.set(k, value); wrote(table, k); };
 const overVersion = (table, k, seen) => { if (seen && seen !== version(table, k)) throw refusal(409, 'This row changed after it was opened, so nothing was written. Look at it again, then decide.', 'ROW_CHANGED'); };
 const may = (t, how) => RANK[me] >= RANK[t.policy[how]];
-const listing = () => Object.entries(tables).map(([table, t]) => (may(t, 'read') ? { table, updatedAt: '2026-12-03T12:00:00.000Z', policy: { ...t.policy }, owner: t.owner, canRead: true, canWrite: may(t, 'write') } : { table, canRead: false, canWrite: false, needs: t.policy.read }));
+const listing = () => Object.entries(tables).map(([table, t]) => (may(t, 'read') ? { table, updatedAt: '2026-12-03T12:00:00.000Z', policy: { ...t.policy }, owner: t.owner, ...(t.renamingTo ? { renamingTo: t.renamingTo } : {}), canRead: true, canWrite: may(t, 'write') } : { table, canRead: false, canWrite: false, needs: t.policy.read }));
 const view = (table, k, value) => ({ table, key: k, size: JSON.stringify(value).length, updatedAt: '2026-12-03T12:00:00.000Z', updatedBy: 'u', etag: version(table, k), value: structuredClone(value) });
 const need = (t, how) => { if (!may(t, how)) throw refusal(403, `This table is ${how === 'read' ? 'read' : 'changed'} by a ${t.policy[how]} or above.`, how === 'read' ? 'TABLE_READ_DENIED' : 'TABLE_WRITE_DENIED', { needs: t.policy[how] }); };
 const notPaused = code => { if (phase === 'SUSPENDED') throw refusal(409, 'This environment is paused: everything in it can still be read and downloaded, nothing new can be written.', code); };
@@ -57,6 +58,14 @@ const formFed = (table, t) => refusal(403, 'This table is filled by a form.', 'T
 async function data(method, table, k, q, body) {
   if (!table) return { ok: true, environmentId: team, tables: listing() };
   const t = tables[table];
+  // another name (2026-12-29, functions/environmentData.js renameTable): `part` rows go over at each asking
+  if (method === 'PUT' && !k && body.name !== undefined) {
+    notPaused('SUSPENDED'); if (me !== 'owner') throw refusal(403, 'Only the owner renames a table.', 'OWNER_ONLY'); if (!t) throw refusal(404, 'No table by that name yet. A table appears here after its first row.', 'NO_TABLE');
+    if (t.owner) throw refusal(409, `${t.owner.label} keeps its rows in this table by its name, so the name stays while that module is installed.`, 'TABLE_IN_USE');
+    const to = body.name, taken = t.renamingTo ? '' : Object.keys(tables).find(x => x !== table && x.toLowerCase() === to.toLowerCase()); if (taken) throw refusal(409, `There is a table called ${taken} already. Choose another name.`, 'TABLE_EXISTS');
+    t.renamingTo = to; tables[to] ||= { policy: { ...t.policy }, owner: null, rows: new Map() }; const some = [...t.rows].slice(0, part); for (const [x, v] of some) { tables[to].rows.set(x, v); t.rows.delete(x); } const done = !t.rows.size; if (done) delete tables[table];
+    return { ok: true, environmentId: team, from: table, table: to, moved: some.length, done };
+  }
   if (method === 'PUT' && !k) { if (me !== 'owner') throw refusal(403, 'Only the owner sets who sees a table.', 'OWNER_ONLY'); Object.assign(t.policy, body); return { ok: true, environmentId: team, table, policy: { ...t.policy } }; }
   if (method === 'GET') {
     need(t, 'read');
@@ -482,6 +491,29 @@ test('the Studio’s icons stand in the head beside Reload, and only for who may
   await open('reviews'); const icons = () => head().querySelectorAll('button').map(b => words(b) || b.getAttribute('aria-label'));
   assert.deepEqual(icons(), ['All tables', 'Reload the rows', 'Build an app from this table', 'Use this table in a project']); await page.press(eye(rowOf('Person 1'))); assert.deepEqual(icons(), ['reviews']);
   await open('reviews', 'viewer'); assert.deepEqual(icons(), ['All tables', 'Reload the rows']);
+});
+
+/* ---------- another name for a table (2026-12-29) ---------- */
+
+const pencil = () => head()?.querySelector('[data-env-action="data-name"]'), nameBox = () => card().querySelector('#evTableName'), lead = () => words(card()), LOG = n => ({ policy: { ...OPEN, read: 'admin' }, owner: null, rows: new Map(Array.from({ length: n }, (_, i) => [`k${String(i).padStart(3, '0')}`, { title: `Order ${i}` }])) });
+test('the owner gives a table another name where it is open: the name is written the platform’s way, every row and who sees it come along, and the old name is gone from the list', async () => {
+  tables.OrderLogMaster = LOG(104); await open('OrderLogMaster'); assert.equal(pencil().getAttribute('aria-label'), 'Rename this table'); await page.press(pencil()); assert.equal(nameBox().value, 'orderlogmaster', 'the platform’s way of writing it is there to take'); assert.equal(document.activeElement, nameBox()); assert.equal(pencil(), null);
+  page.type(nameBox(), 'Order Log!'); page.send('change', nameBox()); assert.equal(nameBox().value, 'order-log'); asked.length = 0; await page.press(act('data-name-go')); await page.settle();
+  assert.deepEqual(asked.filter(a => a.startsWith('PUT')), Array(3).fill('PUT data OrderLogMaster')); assert.equal(words(head().querySelector('.ev-name-cell')), 'order-log'); assert.match(lead(), /OrderLogMaster is called order-log now\. 104 rows came along\./); assert.equal(nameBox(), null); assert.equal(trs().length, 50); assert.equal(tables['order-log'].policy.read, 'admin');
+  await page.press(act('data-close')); assert.ok(act('data-open', '[data-table="order-log"]')); assert.equal(act('data-open', '[data-table="OrderLogMaster"]'), null);
+});
+test('a name that is taken is refused in the service’s words and the table stays as it is; its own name, or Cancel, asks nothing; Enter is Rename', async () => {
+  await open('contacts'); await page.press(pencil()); page.type(nameBox(), 'Settings'); await page.key('Enter', nameBox()); assert.deepEqual(errors(), ['There is a table called settings already. Choose another name.']); assert.equal(words(head().querySelector('.ev-name-cell')), 'contacts'); assert.equal(trs().length, 2); assert.equal(nameBox().value, 'settings', 'what was typed is still there to change'); assert.equal(act('data-name-go').disabled, false);
+  await page.press(act('data-name-close')); assert.equal(nameBox(), null); asked.length = 0; await page.press(pencil()); await page.press(act('data-name-go')); assert.deepEqual(asked, []); assert.equal(nameBox(), null);
+  await page.press(pencil()); page.type(nameBox(), '!!!'); await page.press(act('data-name-go')); assert.deepEqual(asked, []); assert.deepEqual(errors(), ['Give it a name: letters, digits, dots and dashes.']);
+});
+test('a rename that stopped halfway says so in the list and in the table, and is finished with one press', async () => {
+  tables.Log = LOG(60); await open('Log'); let n = 0; broken = (m, d, t, k) => (m === 'PUT' && t === 'Log' && !k && ++n === 2 ? refusal(503, 'The storage is busy.') : null); await page.press(pencil()); await page.press(act('data-name-go')); assert.deepEqual(errors(), ['The storage is busy.']); broken = null;
+  await page.press(act('data-close')); assert.match(words(act('data-open', '[data-table="Log"]').closest('.ev-tbl')), /on its way to the name log/); await page.press(act('data-open', '[data-table="Log"]')); assert.match(lead(), /on its way to the name log\. Some of its rows are there already\./); assert.equal(nameBox().disabled, true); assert.equal(act('data-name-close'), null);
+  await page.press(act('data-name-go')); assert.equal(words(head().querySelector('.ev-name-cell')), 'log'); assert.equal(tables.log.rows.size, 60); assert.equal(tables.Log, undefined);
+});
+test('nobody but the owner renames, nor in a paused environment, nor a table a module fills', async () => {
+  await open('contacts', 'admin'); assert.equal(pencil(), null); await open('reviews'); assert.equal(pencil(), null); await open('contacts'); assert.ok(pencil()); phase = 'SUSPENDED'; await open('contacts'); assert.equal(pencil(), null);
 });
 
 test('a table left while it is read, and one that is empty', async () => {

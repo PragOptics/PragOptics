@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 870 controls in 88 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 873 controls in 88 template files.
 
 ## What an assistant never does on its own
 
@@ -282,6 +282,7 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Set up a sandbox | Change | Saves or sends something for the person; the page says what happened. |
 | Set it up now | Change | Saves or sends something for the person; the page says what happened. |
 | Finish setup or Set up storage | Change | Saves or sends something for the person; the page says what happened. |
+| Rename this table | Change | Saves or sends something for the person; the page says what happened. |
 | Save the rows | Change | Saves or sends something for the person; the page says what happened. |
 | Set the limit | Change | Saves or sends something for the person; the page says what happened. |
 | Add AI credit | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
@@ -331,6 +332,7 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Approve | Decide | Decides on someone else's request. The person decides. |
 | Reject | Decide | Decides on someone else's request. The person decides. |
 | Remove this row | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Finish renaming or Rename | Change | Saves or sends something for the person; the page says what happened. |
 | Pause | Change | Saves or sends something for the person; the page says what happened. |
 | Resume | Change | Saves or sends something for the person; the page says what happened. |
 | Import … | Change | Saves or sends something for the person; the page says what happened. |

@@ -42,7 +42,7 @@ import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
-import { readRows as rowsOfFile, withKeys, tableWord, sameTable, bringRows, rowsInHtml, rowsInButton } from './rowsIn.js';
+import { readRows as rowsOfFile, withKeys, tableWord, sameTable, bringRows, rowsInHtml, rowsInButton, renameTable, nameHtml } from './rowsIn.js';
 import { domainRecords } from './dnsRecordsView.js';   // a domain's records, one at a time (2026-12-22)
 import { cardErrorWords } from '../api/stripeWords.js';
 import { detailsFieldsHtml, typedDetails, detailInputs, checkDetails, keepBillingDetails, markField, splitName } from './billingDetails.js';   // a renewal's billing details, no plan (2026-12-23)
@@ -785,9 +785,10 @@ import { decisionsOf, mayDecideRow, cannotDecideWords, scopeWords } from './appr
  * the rows, failed when there is nothing of it to show, moreNote at the button that asked for more. row: the key of the row open
  * in place of the list; apart: that row, when it is not among the rows read; asking: its removal is being asked; place: puts the
  * list back where the row stood (from: the same for the list of tables). said: what the last press on a row did; sent: the
- * decision or removal that is out; changed: the rows a press changed while a read of them was out. */
+ * decision or removal that is out; changed: the rows a press changed while a read of them was out. naming: its other name while
+ * the owner types it or its rows go over ({ to, busy, moved, error }). */
 const PAGE = 50;
-function noTable(table = '') { return { table, rows: null, after: '', out: '', note: '', failed: false, moreNote: '', row: '', apart: null, asking: false, place: null, from: null, said: null, sent: null, changed: new Map() }; }
+function noTable(table = '') { return { table, rows: null, after: '', out: '', note: '', failed: false, moreNote: '', row: '', apart: null, asking: false, place: null, from: null, said: null, sent: null, naming: null, changed: new Map() }; }
 /** The listing's entry for the open table (its count, its policy, its canRead/canWrite); null before the listing answers. */
 function currentTable() { return (ev.tables || []).find(t => t.table === ev.data.table) || null; }
 /** The Visuals view's choices: the period and the field to count by; the field clears when another table opens (openTable). */
@@ -840,12 +841,17 @@ function bindDataActions() {
     else if (a === 'rows-in') { ev.rowsIn = { open: true, table: '', rows: null, place: rowsPlace() }; paintData(); }
     else if (a === 'rows-in-close') { ev.rowsIn = null; paintData(); }
     else if (a === 'rows-in-go') void sendRowsIn();
+    else if (a === 'data-name') { ev.data.naming = { to: tableWord(ev.data.table) }; paintData(); const i = document.getElementById('evTableName'); i?.focus(); i?.select(); }
+    else if (a === 'data-name-close') { ev.data.naming = null; paintData(); focusFirst(dataHost(), ['[data-env-action="data-name"]']); }
+    else if (a === 'data-name-go') void giveName();
   });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('[data-table-name-to]')) { e.preventDefault(); void giveName(); } });
   document.addEventListener('change', (e) => {
     const t = e.target;
     if (!t || typeof t.matches !== 'function') return;
     if (t.matches('[data-rows-file]')) return void takeRowsFile(t.files?.[0]);
     if (t.matches('[data-rows-table]') && ev.rowsIn) { ev.rowsIn.table = sameTable(tableWord(t.value), ev.tables); paintData(); return; }
+    if (t.matches('[data-table-name-to]') && ev.data.naming) { ev.data.naming.to = t.value = tableWord(t.value); return; }
     if (t.matches('[data-rows-key]') && ev.rowsIn) { ev.rowsIn.key = String(t.value || ''); paintData(); return; }
     if (t.matches('[data-vis-field]')) { visState().field = String(t.value || ''); paintData(); return; }
     if (t.matches('[data-policy-level]')) return void setTablePolicy({ [t.dataset.policyLevel]: String(t.value || '') });
@@ -872,6 +878,23 @@ async function sendRowsIn() {
   s.busy = false; if (!current()) return;
   await readTables({ keep: true }); if (ev.rowsIn === s) paintData();
 }
+/** The open table under another name (rowsIn.js renameTable): the listing is read again and the table opens under it, with what came along said over its rows. */
+async function giveName() {
+  const o = ev.data, going = currentTable()?.renamingTo || '', s = o.naming || (going ? (o.naming = { to: going }) : null); if (!s || s.busy || !mayRename()) return;
+  const box = document.getElementById('evTableName'), to = going || tableWord(box?.value ?? s.to), inScope = captureResourceRead(); if (box && to) box.value = to; if (to === o.table) { o.naming = null; return paintData(); }
+  Object.assign(s, { to, error: to ? '' : 'Give it a name: letters, digits, dots and dashes.' }); if (!to) return paintData();
+  Object.assign(s, { busy: true, moved: 0 }); paintData();
+  try {
+    const r = await renameTable({ step: k => { s.moved = k; if (ev.data === o) paintData(); }, ask: async () => { const d = await D.apiFetch(url(tableUrl(o.table)), { method: 'PUT', body: body({ name: to }) }); return inScope(d) ? d : null; } });
+    if (!r) return; await readTables({ keep: true }); if (ev.data !== o) return paintData();
+    const read = openTable(r.table); ev.data.said = { key: '', text: `${o.table} is called ${r.table} now. ${countWord(r.moved, 'row', 'rows')} came along.` }; paintData(); return void read;
+  } catch (ex) {
+    s.busy = false; if (!inScope()) return; s.error = ex?.sessionInvalidated ? '' : ex?.data?.error || (ex?.status ? D.friendlyError(ex, 'The table could not be renamed.') : ex?.message || 'The table could not be renamed.');
+    await readTables({ keep: true }); if (ev.data === o) paintData();
+  }
+}
+/** The owner, in an environment that takes changes, on a table no module fills (the module finds it by its name), once the service says who sees it. */
+const mayRename = () => myRole() === 'owner' && !paused() && !!policyOf(currentTable()) && !formOf(currentTable());
 /** Each policy the owner saved, numbered (table -> { seq, policy }, setTablePolicy): a read of the listing out when it landed keeps it (readTables). */
 let policySaves = 0;
 const policySaved = new Map();
@@ -1255,13 +1278,14 @@ function openTableHtml() {
   // why the rows, or the list of tables read with them, could not be read: where the rows are, one reason said once
   const refused = [...new Set([o.note, ev.tablesNote].filter(Boolean))].map(dataNote).join('');
   const byKey = o.byKey && !pol?.formFed && view !== 'visuals' ? '<p class="acct-card-note ev-note">This table is too long to sort by time, so its rows come in the order of their keys.</p>' : '';
+  const going = t?.renamingTo || '', naming = mayRename() && (o.naming || going) ? nameHtml(o.naming, o.table, going) : going ? `<p class="acct-card-note ev-note">This table is on its way to the name ${e(going)}. The owner finishes it here.</p>` : '';
   const next = () => `<div class="ev-rows-more">${stateLead('data-more', 'chevron', `Next ${PAGE} rows`, { out: out === 'more', busyWord: 'Reading…', waiting: wait })}${moreNoteHtml()}</div>`;
   return `
       <div class="ev-data-head">
         <button class="btn btn-sm ev-btn-ico" type="button" data-env-action="data-close">${ico('chevron')}<span>All tables</span></button>
         <span class="ev-name-cell">${e(o.table)}</span>
-        <span class="act-row">${stateIcon('data-reload', 'refresh', 'Reload the rows', { out: out === 'open' || out === 'again', busyWord: 'Reading the rows…', waiting: wait })}${studioTableAction(o.table)}</span>
-      </div>${pol ? accessHtml(t, pol) : ''}${refused}${over}${rows == null ? '<p class="acct-loading">Reading rows…</p>' : !rows.length ? (o.failed ? '' : '<p class="acct-empty">This table is empty.</p>')
+        <span class="act-row">${mayRename() && !o.naming && !going ? iconBtn('data-name', 'edit', 'Rename this table') : ''}${stateIcon('data-reload', 'refresh', 'Reload the rows', { out: out === 'open' || out === 'again', busyWord: 'Reading the rows…', waiting: wait })}${studioTableAction(o.table)}</span>
+      </div>${naming}${pol ? accessHtml(t, pol) : ''}${refused}${over}${rows == null ? '<p class="acct-loading">Reading rows…</p>' : !rows.length ? (o.failed ? '' : '<p class="acct-empty">This table is empty.</p>')
     : rowsListHtml({ rows, shape: shapeOf(o), view, visuals: view === 'visuals' ? visualsBlock(rows, t) : '', said: said && { ...said, html: saidHtml(said) }, more: `${byKey}${o.after && view !== 'visuals' ? next() : ''}`, fmtDate: D.fmtDate })}`;
 }
 const dataNote = text => `<p class="acct-error ev-data-note">${D.escapeHtml(text)}</p>`;

@@ -88,6 +88,24 @@ export function rowsInHtml(s = {}) {
     <div class="act-row">${s.rows && !done ? leadBtn('rows-in-go', 'upload', s.busy ? 'Bringing them in…' : `Bring ${rowsWord(s.rows.length)} in`, s.busy || !s.table ? 'disabled' : '', 'btn-primary') : ''}${pick}<button class="btn btn-sm" type="button" data-env-action="rows-in-close" ${s.busy ? 'disabled' : ''}>${done ? 'Done' : 'Cancel'}</button></div>
   </section>`;
 }
+/* ANOTHER NAME FOR A TABLE (2026-12-29, Cameron: "fix the three you imported"): the service takes the rows over a part at a time and says when it is done. */
+/** Asks until every row has gone over. `step`: how many have. Answers { table, moved }, or null when the page moved on (ask answered nothing). */
+export async function renameTable({ ask, step = () => {} }) {
+  for (let moved = 0, still = 0; ;) {
+    const d = await ask(); if (!d) return null; moved += Number(d.moved) || 0; step(moved); if (d.done) return { table: S(d.table), moved };
+    still = d.moved ? 0 : still + 1; if (still > 5) throw new Error('The rows are not going over. Try again.');
+  }
+}
+/** The line under an open table's name. `s`: { to, busy, moved, error }; `going`: the name it is on its way to already, when a rename stopped halfway. */
+export function nameHtml(s, table, going = '') {
+  const to = esc(going || s?.to || '');
+  return `<div class="ev-table-name" data-table-name>
+    <div class="acct-add-row"><input class="acct-input" type="text" id="evTableName" data-table-name-to value="${to}" maxlength="60" autocomplete="off" spellcheck="false" aria-label="New name for ${esc(table)}" ${s?.busy || going ? 'disabled' : ''}>
+      ${leadBtn('data-name-go', 'check', s?.busy ? 'Renaming…' : going ? 'Finish renaming' : 'Rename', s?.busy ? 'disabled' : '', 'btn-primary')}${going ? '' : `<button class="btn btn-sm" type="button" data-env-action="data-name-close" ${s?.busy ? 'disabled' : ''}>Cancel</button>`}</div>
+    ${s?.error ? `<p class="acct-error" role="alert">${esc(s.error)}</p>` : s?.busy ? `<p class="acct-card-note ev-note" role="status">${s.moved ? `${rowsWord(s.moved)} moved so far…` : 'Moving the rows…'}</p>`
+    : `<p class="acct-card-note ev-note">${going ? `This table is on its way to the name ${to}. Some of its rows are there already.` : 'The rows, and who can see and change them, stay as they are. Whatever still writes to the old name starts a new table.'}</p>`}
+  </div>`;
+}
 /** The button that opens it, for a person who may write. */
 export const rowsInButton = () => leadBtn('rows-in', 'upload', 'Bring rows in', '');
 export { ico };

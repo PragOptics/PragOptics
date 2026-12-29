@@ -112,7 +112,7 @@ export function tableLine(table) {
   const p = policyOf(table);
   if (!p && table && table.canRead === false) { const n = readNeeds(table); return n ? `${seenBy(n)}, not by your role` : 'Not shown to your role.'; }
   if (!p) return '';
-  const parts = [tableCanRead(table) ? seenBy(p.read) : `${seenBy(p.read)}, not by your role`];
+  const parts = [...(table.renamingTo ? [`on its way to the name ${table.renamingTo}`] : []), tableCanRead(table) ? seenBy(p.read) : `${seenBy(p.read)}, not by your role`];
   if (p.formFed) {
     parts.push(`filled by ${formOf(table) || 'a form'} on your website`);
     if (!p.studioWrite) parts.push('not rewritten by hand');

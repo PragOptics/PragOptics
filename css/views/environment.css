@@ -1114,6 +1114,12 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .dd-history-note { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .dd-more { justify-content: center; }
 
+/* Another name for the open table (rowsIn.js nameHtml) */
+.ev-table-name { margin: 0 0 12px; }
+.ev-table-name .acct-add-row { flex-wrap: wrap; align-items: center; }
+.ev-table-name .acct-input { flex: 1 1 280px; min-width: 0; }
+.ev-table-name > p { margin: 8px 0 0; }
+
 /* Bring rows in (rowsIn.js) */
 .ev-rowsin-lead { margin: 0 0 12px; }
 .ev-rowsin { border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin: 0 0 16px; }

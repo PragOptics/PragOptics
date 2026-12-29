@@ -49,7 +49,7 @@ const ROLE_RANK = { owner: 5, admin: 4, developer: 3, member: 2, viewer: 1, gues
 const ACTION_LABEL = {
   'invite.create': 'Invited', 'invite.accept': 'Joined', 'invite.revoke': 'Invite withdrawn',
   'member.patch': 'Changed', 'member.remove': 'Removed', 'member.leave': 'Left', 'tenant.rename': 'Renamed',
-  'team.scopes.set': 'Changed what roles can do',
+  'team.scopes.set': 'Changed what roles can do', 'data.table.rename': 'Renamed a table',
   'requests.create': 'Asked the owner',
   'licensing.account.open': 'Opened the licensing account',
   'licensing.account.rename': 'Renamed the licensing account',
@@ -714,7 +714,7 @@ function describeEvent(ev) {
   if (d.role && typeof d.role === 'object') out.detail = `role ${d.role.from} to ${d.role.to}`;
   else if (d.status && typeof d.status === 'object') out.detail = `${String(d.status.from).toLowerCase()} to ${String(d.status.to).toLowerCase()}`;
   else if (d.allowance) { const al = d.allowance; const p = []; if (al.apiCalls) p.push(`${num(al.apiCalls)} calls`); if (al.storageBytes) p.push(gb(al.storageBytes)); out.detail = p.length ? `cap ${p.join(', ')}` : 'cap cleared'; }
-  else if (a === 'tenant.rename') out.detail = `"${d.from || ''}" to "${d.to || ''}"`;
+  else if (a === 'tenant.rename' || a === 'data.table.rename') out.detail = `"${d.from || ''}" to "${d.to || ''}"`;
   else if (typeof d.role === 'string') out.detail = `as ${d.role}`;
   return out;
 }

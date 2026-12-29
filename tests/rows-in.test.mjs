@@ -2,7 +2,7 @@
 // same file twice brings nothing twice, and what the service refuses is said in its words.  node --test tests/rows-in.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readRows, withKeys, tableWord, sameTable, bringRows, rowsInHtml } from '../src/account/rowsIn.js';
+import { readRows, withKeys, tableWord, sameTable, bringRows, rowsInHtml, renameTable, nameHtml } from '../src/account/rowsIn.js';
 
 test('a spreadsheet: its first row names the columns, quotes and line breaks inside a cell stay, numbers and yes or no are what they are, a leading zero stays a word', () => {
   const r = readRows('\uFEFFid,Name,Points,Zip,Active,Note\r\n1,"Buyer, Ann",1500,07302,true,"two\nlines, and ""quotes"""\r\n2,Bob,,77573,false,\r\n\r\n', 'members.csv');
@@ -46,4 +46,19 @@ test('the panel says what it will do before it does it, and nothing of a file is
   assert.match(rowsInHtml({ open: true, tables: [], busy: true, done: 12, total: 40 }), /12 of 40/); assert.match(rowsInHtml({ open: true, table: 'reviews', tables: [], out: { written: 16, there: 0, failed: [] } }), /16 rows came into reviews\./);
   assert.match(rowsInHtml({ open: true, table: 'reviews', tables: [], out: { written: 0, there: 16, failed: [] } }), /Nothing new: the 16 rows of this file are in reviews already and stay as they are\./); assert.match(rowsInHtml({ open: true, table: 'reviews', tables: [], out: { written: 2, there: 1, failed: [] } }), /2 rows came into reviews\. 1 row was there already and stays as it is\./);
   assert.match(rowsInHtml({ open: true, table: 'r', tables: [], rows: [{ a: 1 }], columns: ['a'], key: '' }), /What tells rows apart[\s\S]*The whole row/);
+});
+test('another name for a table: the service is asked until every row has gone over, the count is said, and a page that moved on asks no more', async () => {
+  const parts = [{ moved: 50, done: false }, { moved: 50, done: false }, { moved: 4, done: true, table: 'log' }], steps = []; assert.deepEqual(await renameTable({ ask: async () => parts.shift(), step: k => steps.push(k) }), { table: 'log', moved: 104 }); assert.deepEqual(steps, [50, 100, 104]);
+  let n = 0; assert.equal(await renameTable({ ask: async () => (++n === 2 ? null : { moved: 1, done: false }) }), null); assert.equal(n, 2);
+  n = 0; await assert.rejects(renameTable({ ask: async () => { n++; return { moved: 0, done: false }; } }), /not going over/); assert.ok(n < 10); await assert.rejects(renameTable({ ask: async () => { throw new Error('refused'); } }), /refused/);
+});
+test('the line that renames: what goes along is said before the press, a refusal is said in its own words, one that stopped halfway is finished and not begun again, and no name is markup', () => {
+  const h = nameHtml({ to: 'log' }, 'Log'); assert.match(h, /value="log"/); assert.match(h, /aria-label="New name for Log"/); assert.match(h, /<span>Rename<\/span>/); assert.match(h, /Cancel/); assert.match(h, /who can see and change them, stay as they are/);
+  assert.match(nameHtml({ to: 'log', busy: true, moved: 0 }, 'Log'), /disabled[\s\S]*Moving the rows…/); assert.match(nameHtml({ to: 'log', busy: true, moved: 1200 }, 'Log'), /1,200 rows moved so far/); assert.match(nameHtml({ to: 'log', error: 'There is a table called log already.' }, 'Log'), /role="alert">There is a table called log already\./);
+  const half = nameHtml(null, 'Log', 'log'); assert.match(half, /Finish renaming/); assert.match(half, /on its way to the name log/); assert.doesNotMatch(half, /Cancel/); assert.match(half, /<input[^>]*disabled/); assert.doesNotMatch(nameHtml({ to: '"><img src=x>', error: '<b>' }, '<i>'), /<img|<b>|<i>/);
+});
+test('the name is written the platform\'s way as it is typed, and the list says which table is on its way', async () => {
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8'), { tableLine } = await import('../src/account/dataPolicy.js');
+  assert.match(src, /ev\.data\.naming\.to = t\.value = tableWord\(t\.value\)/);
+  const policy = { read: 'viewer', write: 'member', formFed: false, studioWrite: true }; assert.match(tableLine({ table: 'Log', policy, renamingTo: 'log' }), /^on its way to the name log · Seen by/); assert.doesNotMatch(tableLine({ table: 'Log', policy }), /on its way/);
 });

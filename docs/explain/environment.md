@@ -5,7 +5,7 @@ Your environment is the private space the platform sets up for your account the 
 ## What is in it
 
 ```flow
-Data | Tables of values your apps and the Studio keep for you: settings, form submissions, records. Small things, read and written by key. **Bring rows in** makes rows of a table out of a spreadsheet saved as CSV or a JSON file, for what you kept somewhere else until now; a row that is already there stays as it is.
+Data | Tables of values your apps and the Studio keep for you: settings, form submissions, records. Small things, read and written by key. **Bring rows in** makes rows of a table out of a spreadsheet saved as CSV or a JSON file, for what you kept somewhere else until now; a row that is already there stays as it is. A table is renamed where it is open, with the pencil beside its name: its rows, and who can see and change them, go along.
 Files | Builds, images, exports. Anything too big for a data row lives here, in a container that only your environment can reach.
 Keys | Credentials your own programs use to read and write the two above without a person signing in.
 ```
