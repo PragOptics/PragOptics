@@ -133,3 +133,12 @@ test('the forms: a label asks for one of the shop’s own boxes, the weight and 
   assert.deepEqual([refundInput({ amount: '10', reason: ' A broken jar ', digits: 2, max: 2248 }), refundInput({ amount: '22.49', reason: 'x', digits: 2, max: 2248 }).error, refundInput({ amount: '', reason: 'x', digits: 2, max: 2248 }).error, refundInput({ amount: '5', reason: ' ', digits: 2, max: 2248 }).error],
     [{ amountMinor: 1000, reason: 'A broken jar' }, 'That is more than is left of this payment.', 'Enter a refund amount.', 'Say why it goes back: the reason stays with the order.']);
 });
+
+// THE LOWEST PRICE OF ANY CARRIER (Cameron, 2026-12-28: "we are not going to use ups only, we are going to select the lowest rate and ship that way, usps, ups, fedex, etc.").
+test('the label form offers the lowest price of any carrier first; a shop with no service chosen starts on it; a shop that named one keeps it', () => {
+  const o = order('a', 'PAID', { shippingAddress: { name: 'A Customer', line1: '5 Pepper St', city: 'Cleveland', region: 'OH', postalCode: '44101' }, payment: { method: 'stripe', mode: 'test', paidMinor: 3248, refundedMinor: 0 } }), boxes = [{ id: 'medium', name: 'Medium', lengthIn: 8, widthIn: 6, heightIn: 6 }];
+  const none = labelFormHtml({ order: o, settings: { boxes }, providers: { shipping: true } });
+  assert.ok(none.includes('<option value="lowest" selected>The lowest price of any carrier</option>'), 'no carrier is assumed'); assert.ok(none.indexOf('value="lowest"') < none.indexOf('value="ups_ground"'), 'it is offered first');
+  const named = labelFormHtml({ order: o, settings: { boxes, labelService: 'ups_ground' }, providers: { shipping: true } });
+  assert.ok(named.includes('<option value="ups_ground" selected>')); assert.ok(named.includes('<option value="lowest">The lowest price of any carrier</option>'));
+});

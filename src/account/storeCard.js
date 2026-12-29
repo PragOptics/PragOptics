@@ -61,13 +61,13 @@ function stateTag(o) {
 }
 
 /* ---------- what is done to an order here (PO-0219): the buttons of the owner's own ledger, Buy label and Refund, and for an order the shop hands over itself, one press ---------- */
-const SERVICES = [['ups_ground', 'UPS Ground'], ['ups_second_day_air', 'UPS 2nd Day Air'], ['usps_ground_advantage', 'USPS Ground Advantage'], ['usps_priority', 'USPS Priority Mail'], ['fedex_ground', 'FedEx Ground'], ['fedex_home_delivery', 'FedEx Home Delivery']];
+const SERVICES = [['lowest', 'The lowest price of any carrier'], ['ups_ground', 'UPS Ground'], ['ups_second_day_air', 'UPS 2nd Day Air'], ['usps_ground_advantage', 'USPS Ground Advantage'], ['usps_priority', 'USPS Priority Mail'], ['fedex_ground', 'FedEx Ground'], ['fedex_home_delivery', 'FedEx Home Delivery']];
 /** What is left of a card payment to give back; nothing for an order that was not paid by card through the shop's Stripe. */
 export const refundable = o => (o?.payment?.method === 'stripe' ? Math.max(0, Number(o.payment.paidMinor || 0) - Number(o.payment.refundedMinor || 0)) : 0);
 const digitsOf = currency => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).resolvedOptions().maximumFractionDigits; } catch { return 2; } };
 /** The label's form: the shop's own boxes, the weight, the service it chose in its settings. What is missing is said instead of a form. */
 export function labelFormHtml({ order: o, settings: s, providers = {} }) {
-  const a = o.shippingAddress || {}, to = [a.name, a.line1, a.city, a.region, a.postalCode].filter(Boolean).join(', '), boxes = s?.boxes || [], chosen = s?.labelService || 'ups_ground', services = SERVICES.some(([k]) => k === chosen) ? SERVICES : [[chosen, chosen], ...SERVICES];
+  const a = o.shippingAddress || {}, to = [a.name, a.line1, a.city, a.region, a.postalCode].filter(Boolean).join(', '), boxes = s?.boxes || [], chosen = s?.labelService || 'lowest', services = SERVICES.some(([k]) => k === chosen) ? SERVICES : [[chosen, chosen], ...SERVICES];
   const test = (o.payment?.method === 'stripe' ? o.payment.mode : providers.paymentMode) === 'test';
   const why = !providers.shipping ? 'Connect the shop’s Shippo account under Connected accounts first. Then a label is bought here.' : !boxes.length ? 'Add a box in the store’s settings first: Open the store in Studio, then Settings.' : '';
   return `<div class="acct-modal-mask" data-st-close></div>
