@@ -42,9 +42,8 @@ function markOf(row) {
 export function withKeys(rows, { key = '', own = false } = {}) {
   const used = new Map(); return rows.map(r => { const said = S(own ? r.key : key ? r[key] : '').trim().replace(/[^A-Za-z0-9_.:@+-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 190), base = said || `row-${markOf(r)}`, k = used.get(base) || 0; used.set(base, k + 1); return { key: k ? `${base}-${k + 1}` : base, value: own ? r.value : r }; });
 }
-/** A table's name as the service takes it: letters, digits, dots, dashes; it starts with a letter. A name it takes as it stands stays as it stands, capitals too, so a table that comes from somewhere
- *  else keeps its own name (Cameron, 2026-12-29); anything else becomes small letters and dashes. */
-export function tableWord(v) { const own = S(v).trim(); if (/^[A-Za-z][A-Za-z0-9_.-]{0,59}$/.test(own)) return own; const t = own.toLowerCase().replace(/[^a-z0-9_.-]+/g, '-').replace(/^[-_.]+|[-_.]+$/g, '').slice(0, 60); return t && !/^[a-z]/.test(t) ? `t-${t}` : t; }
+/** A table's name as the platform writes it: small letters, digits, dots, dashes; it starts with a letter (Cameron, 2026-12-29: "im fine with normalizing table names in our platform"). */
+export function tableWord(v) { const t = S(v).trim().toLowerCase().replace(/[^a-z0-9_.-]+/g, '-').replace(/^[-_.]+|[-_.]+$/g, '').slice(0, 60); return t && !/^[a-z]/.test(t) ? `t-${t}` : t; }
 
 /** The table that is meant: one that is here already under the same letters, whatever its capitals, else the name given. */
 export const sameTable = (word, tables) => (tables || []).find(t => S(t.table).toLowerCase() === S(word).toLowerCase())?.table || word;
