@@ -60,7 +60,7 @@ async function data(method, table, k, q, body) {
   const t = tables[table];
   // another name (2026-12-29, functions/environmentData.js renameTable): `part` rows go over at each asking
   if (method === 'PUT' && !k && body.name !== undefined) {
-    notPaused('SUSPENDED'); if (me !== 'owner') throw refusal(403, 'Only the owner renames a table.', 'OWNER_ONLY'); if (!t) throw refusal(404, 'No table by that name yet. A table appears here after its first row.', 'NO_TABLE');
+    notPaused('SUSPENDED'); if (RANK[me] < RANK.admin) throw refusal(403, 'Admins, an agent you let in, and the owner can rename a table. Your role is not among them.', 'RENAME_DENIED'); if (!t) throw refusal(404, 'No table by that name yet. A table appears here after its first row.', 'NO_TABLE');
     if (t.owner) throw refusal(409, `${t.owner.label} keeps its rows in this table by its name, so the name stays while that module is installed.`, 'TABLE_IN_USE');
     const to = body.name, taken = t.renamingTo ? '' : Object.keys(tables).find(x => x !== table && x.toLowerCase() === to.toLowerCase()); if (taken) throw refusal(409, `There is a table called ${taken} already. Choose another name.`, 'TABLE_EXISTS');
     t.renamingTo = to; tables[to] ||= { policy: { ...t.policy }, owner: null, rows: new Map() }; const some = [...t.rows].slice(0, part); for (const [x, v] of some) { tables[to].rows.set(x, v); t.rows.delete(x); } const done = !t.rows.size; if (done) delete tables[table];
@@ -512,8 +512,9 @@ test('a rename that stopped halfway says so in the list and in the table, and is
   await page.press(act('data-close')); assert.match(words(act('data-open', '[data-table="Log"]').closest('.ev-tbl')), /on its way to the name log/); await page.press(act('data-open', '[data-table="Log"]')); assert.match(lead(), /on its way to the name log\. Some of its rows are there already\./); assert.equal(nameBox().disabled, true); assert.equal(act('data-name-close'), null);
   await page.press(act('data-name-go')); assert.equal(words(head().querySelector('.ev-name-cell')), 'log'); assert.equal(tables.log.rows.size, 60); assert.equal(tables.Log, undefined);
 });
-test('nobody but the owner renames, nor in a paused environment, nor a table a module fills', async () => {
-  await open('contacts', 'admin'); assert.equal(pencil(), null); await open('reviews'); assert.equal(pencil(), null); await open('contacts'); assert.ok(pencil()); phase = 'SUSPENDED'; await open('contacts'); assert.equal(pencil(), null);
+test('an admin and an agent rename too, where they may change the rows; a member does not, nor anybody in a paused environment, nor a table a module fills', async () => {
+  for (const [who, there] of [['viewer', false], ['member', false], ['developer', false], ['admin', true], ['agent', true]]) { await open('contacts', who); assert.equal(!!pencil(), there, who); } await open('payroll', 'agent'); assert.equal(pencil(), null, 'only the owner changes its rows');
+  await open('contacts', 'agent'); await page.press(pencil()); page.type(nameBox(), 'people'); await page.press(act('data-name-go')); assert.equal(words(head().querySelector('.ev-name-cell')), 'people'); await open('reviews'); assert.equal(pencil(), null); await open('people'); assert.ok(pencil()); phase = 'SUSPENDED'; await open('people'); assert.equal(pencil(), null);
 });
 
 test('a table left while it is read, and one that is empty', async () => {

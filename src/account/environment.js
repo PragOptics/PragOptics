@@ -893,8 +893,8 @@ async function giveName() {
     await readTables({ keep: true }); if (ev.data === o) paintData();
   }
 }
-/** The owner, in an environment that takes changes, on a table no module fills (the module finds it by its name), once the service says who sees it. */
-const mayRename = () => myRole() === 'owner' && !paused() && !!policyOf(currentTable()) && !formOf(currentTable());
+/** An admin, an agent or the owner, in an environment that takes changes, on a table whose rows they may change and no module fills (the module finds it by its name). */
+const mayRename = () => ['owner', 'admin', 'agent'].includes(myRole()) && !paused() && !!policyOf(currentTable()) && tableCanWrite(currentTable(), false) && !formOf(currentTable());
 /** Each policy the owner saved, numbered (table -> { seq, policy }, setTablePolicy): a read of the listing out when it landed keeps it (readTables). */
 let policySaves = 0;
 const policySaved = new Map();
@@ -1278,7 +1278,7 @@ function openTableHtml() {
   // why the rows, or the list of tables read with them, could not be read: where the rows are, one reason said once
   const refused = [...new Set([o.note, ev.tablesNote].filter(Boolean))].map(dataNote).join('');
   const byKey = o.byKey && !pol?.formFed && view !== 'visuals' ? '<p class="acct-card-note ev-note">This table is too long to sort by time, so its rows come in the order of their keys.</p>' : '';
-  const going = t?.renamingTo || '', naming = mayRename() && (o.naming || going) ? nameHtml(o.naming, o.table, going) : going ? `<p class="acct-card-note ev-note">This table is on its way to the name ${e(going)}. The owner finishes it here.</p>` : '';
+  const going = t?.renamingTo || '', naming = mayRename() && (o.naming || going) ? nameHtml(o.naming, o.table, going) : going ? `<p class="acct-card-note ev-note">This table is on its way to the name ${e(going)}. An admin or the owner finishes it here.</p>` : '';
   const next = () => `<div class="ev-rows-more">${stateLead('data-more', 'chevron', `Next ${PAGE} rows`, { out: out === 'more', busyWord: 'Reading…', waiting: wait })}${moreNoteHtml()}</div>`;
   return `
       <div class="ev-data-head">
