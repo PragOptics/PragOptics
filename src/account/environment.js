@@ -42,7 +42,7 @@ import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
-import { readRows as rowsOfFile, withKeys, tableWord, bringRows, rowsInHtml, rowsInButton } from './rowsIn.js';
+import { readRows as rowsOfFile, withKeys, tableWord, sameTable, bringRows, rowsInHtml, rowsInButton } from './rowsIn.js';
 import { domainRecords } from './dnsRecordsView.js';   // a domain's records, one at a time (2026-12-22)
 import { cardErrorWords } from '../api/stripeWords.js';
 import { detailsFieldsHtml, typedDetails, detailInputs, checkDetails, keepBillingDetails, markField, splitName } from './billingDetails.js';   // a renewal's billing details, no plan (2026-12-23)
@@ -845,7 +845,7 @@ function bindDataActions() {
     const t = e.target;
     if (!t || typeof t.matches !== 'function') return;
     if (t.matches('[data-rows-file]')) return void takeRowsFile(t.files?.[0]);
-    if (t.matches('[data-rows-table]') && ev.rowsIn) { ev.rowsIn.table = tableWord(t.value); paintData(); return; }
+    if (t.matches('[data-rows-table]') && ev.rowsIn) { ev.rowsIn.table = sameTable(tableWord(t.value), ev.tables); paintData(); return; }
     if (t.matches('[data-rows-key]') && ev.rowsIn) { ev.rowsIn.key = String(t.value || ''); paintData(); return; }
     if (t.matches('[data-vis-field]')) { visState().field = String(t.value || ''); paintData(); return; }
     if (t.matches('[data-policy-level]')) return void setTablePolicy({ [t.dataset.policyLevel]: String(t.value || '') });
@@ -856,7 +856,7 @@ function bindDataActions() {
 const rowsPlace = () => [ev.teamId, ev.lane, ev.view?.tenant?.environmentId].join('\n');   // a file chosen in one environment never goes into another
 async function takeRowsFile(file) {
   const s = ev.rowsIn; if (!s || !file) return;
-  try { const got = rowsOfFile(await file.text(), file.name); Object.assign(s, got, { name: file.name, table: s.table || tableWord(file.name.replace(/\.[^.]+$/, '')), error: '', out: null }); }
+  try { const got = rowsOfFile(await file.text(), file.name); Object.assign(s, got, { name: file.name, table: s.table || sameTable(tableWord(file.name.replace(/\.[^.]+$/, '')), ev.tables), error: '', out: null }); }
   catch (ex) { Object.assign(s, { rows: null, out: null, error: ex?.message || 'That file could not be read.' }); }
   if (ev.rowsIn === s) paintData();
 }

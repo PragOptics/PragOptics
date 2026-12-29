@@ -2,7 +2,7 @@
 // same file twice brings nothing twice, and what the service refuses is said in its words.  node --test tests/rows-in.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readRows, withKeys, tableWord, bringRows, rowsInHtml } from '../src/account/rowsIn.js';
+import { readRows, withKeys, tableWord, sameTable, bringRows, rowsInHtml } from '../src/account/rowsIn.js';
 
 test('a spreadsheet: its first row names the columns, quotes and line breaks inside a cell stay, numbers and yes or no are what they are, a leading zero stays a word', () => {
   const r = readRows('\uFEFFid,Name,Points,Zip,Active,Note\r\n1,"Buyer, Ann",1500,07302,true,"two\nlines, and ""quotes"""\r\n2,Bob,,77573,false,\r\n\r\n', 'members.csv');
@@ -25,6 +25,9 @@ test('the service asks to wait: the same row is tried again after the wait it na
 test('each row gets a key the service takes: from the column chosen, else the whole row; two of the same are told, never one lost in silence', () => {
   const k = withKeys([{ id: 'ORD 1/a' }, { id: '#7' }, {}, { id: 'ORD 1/a' }], { key: 'id' }); assert.deepEqual([k[0].key, k[1].key, k[3].key], ['ORD-1-a', '7', 'ORD-1-a-2']); assert.match(k[2].key, /^row-[a-z0-9]{10,40}$/); assert.ok(withKeys([{ id: 'x'.repeat(400) }], { key: 'id' })[0].key.length <= 200);
   assert.deepEqual([tableWord(' My Orders 2026! '), tableWord('reviews'), tableWord('9lives'), tableWord('_hidden'), tableWord('')], ['my-orders-2026', 'reviews', 't-9lives', 'hidden', '']);
+  // a table that comes from somewhere else keeps the name it had there, capitals and all (Cameron, 2026-12-29: "use my exact table names"); one that is here already in other capitals is that one
+  assert.deepEqual([tableWord('PicantePequinSalsaCoOrderLogMaster'), tableWord('Shipping-Delivery-Log'), tableWord('Shipping & Delivery Log')], ['PicantePequinSalsaCoOrderLogMaster', 'Shipping-Delivery-Log', 'shipping-delivery-log']);
+  assert.deepEqual([sameTable('Reviews', [{ table: 'reviews' }]), sameTable('Orders', [{ table: 'reviews' }]), sameTable('Orders', null)], ['reviews', 'Orders', 'Orders']);
 });
 test('the rows go in a few at a time; one already there stays; a row that is refused is named and the others go on; a refusal that would meet them all stops at once', async () => {
   const there = new Set(['a']), put = [], steps = []; const out = await bringRows(['a', 'b', 'c', 'd', 'e'].map(key => ({ key, value: { key } })), { known: there, put: async r => { put.push(r.key); if (r.key === 'c') throw Object.assign(new Error('Too large.'), { status: 413, data: { error: 'A row holds at most 1 MB.' } }); }, step: n => steps.push(n) });
