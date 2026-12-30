@@ -7,7 +7,7 @@ import { esc } from '../src/ui/words.js';
 
 const source = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const functions = ['isManagedShippo', 'isPastedShippo', 'shippoAccountChoice', 'decideShippoAccount', 'shippingAccounts',
-  'activeShippo', 'shippingConnection', 'shippingScope', 'shippingHtml', 'getShippingRates',
+  'activeShippo', 'shippingConnection', 'shippingScope', 'shippingHtml', 'shipAsked', 'getShippingRates',
   'buyShippingLabel', 'loadShippingLabels', 'refundShippingLabel', 'connectionQuotaUsed',
   'shippoSwitchSource', 'shippoSwitchScope', 'shippoSwitchHtml', 'startShippoConnect', 'handleProviderReturn', 'refreshShippoConnect'];
 const handlers = functions.map(name => {
@@ -122,6 +122,23 @@ test('legacy and historical accounts retain their own labels and refund target w
   f.ev.ship.labels[0].canUseHistoricalActions = true;
   await f.ctx.refundShippingLabel('old-label');
   assert.deepEqual({ ...f.requests[0].b }, { connectionId: 'original', transactionId: 'old-label' });
+});
+
+// A label is paid for the moment it is bought. The prices on screen belong to the addresses and the parcel they were asked for; with a changed form the button bought the
+// label for the old address (seen on live, 2026-12-29).
+test('a label is bought only for the addresses and the parcel its price was asked for', async () => {
+  const f = fixture([confirmed(candidate())]), form = { fromV: { street1: '1 Dock St', zip: '77573' }, toV: { street1: '965 Mission St', zip: '94103' }, parcel: { weight: '2' } }, said = [];
+  f.ctx.shippingScope = () => 'shop:live'; f.ev.ship = { scope: 'shop:live', rates: null, picked: '', labels: [] };
+  f.ctx.readShipForm = () => Object.assign(f.ev.ship, structuredClone(form)); f.ctx.shipNote = text => said.push(text);
+  f.ctx.answer = { rates: [{ id: 'rate-1', amount: '8.71' }], shipmentId: 'shipment-1' };
+  await f.ctx.getShippingRates(); assert.equal(f.ev.ship.picked, 'rate-1');
+  form.toV.zip = '10001';
+  await f.ctx.buyShippingLabel();
+  assert.deepEqual(f.requests.map(r => r.p), ['/environment/shipping/rates']);
+  assert.equal(f.ev.ship.rates, null); assert.match(said.at(-1), /Get rates again/);
+  await f.ctx.getShippingRates(); await f.ctx.buyShippingLabel();
+  assert.deepEqual(f.requests.map(r => r.p.split('/').pop()), ['rates', 'rates', 'label']);
+  assert.equal(f.requests.at(-1).b.rateId, 'rate-1');
 });
 
 test('ended and missing grants can select their saved PDFs without claiming the purchasing slot', async () => {

@@ -3278,10 +3278,13 @@ async function loadShippingLabels(more = false) {
   } catch (error) { if (s !== ev.ship || s.scope !== shippingScope()) return; if (!more) s.labels = []; shipNote(errText(error, 'Could not load labels.'), true); }
   s.labelsBusy = false; paintShipping();
 }
+/** What the prices on screen were asked for: the two addresses and the parcel, as Get rates sent them. */
+function shipAsked(s) { return JSON.stringify([s.fromV, s.toV, s.parcel]); }
 async function getShippingRates() {
   const c = shippingConnection(); if (!shippoCanBuy(c) || !canManageConnections()) return;
   const s = readShipForm();
   if (!s.fromV.street1 || !s.fromV.zip || !s.toV.street1 || !s.toV.zip || !s.parcel.weight) { shipNote('A from and to address and a weight are needed for rates.', true); paintShipping(); return; }
+  const asked = shipAsked(s);
   s.busy = 'rates'; s.rates = null; s.picked = ''; shipNote(''); paintShipping();
   // Shippo requires a sender email on the bought label, so supply the account's
   // own email (the sender is the account owner); the recipient falls back to it
@@ -3295,7 +3298,7 @@ async function getShippingRates() {
       parcel: { length: s.parcel.length || '1', width: s.parcel.width || '1', height: s.parcel.height || '1', distance_unit: 'in', weight: s.parcel.weight, mass_unit: 'lb' }
     });
     if (s !== ev.ship || s.scope !== shippingScope()) return;
-    s.rates = d.rates || []; s.shipmentId = d.shipmentId || '';
+    s.rates = d.rates || []; s.shipmentId = d.shipmentId || ''; s.ratedFor = asked;
     if (s.rates.length) s.picked = s.rates[0].id;
   } catch (ex) { if (s !== ev.ship || s.scope !== shippingScope()) return; s.rates = []; shipNote(errText(ex, 'Could not get rates.'), true); }
   s.busy = ''; paintShipping();
@@ -3305,6 +3308,9 @@ async function buyShippingLabel() {
   const s = shipState();
   if (s.busy) return;
   if (!s.picked) { shipNote('Pick a rate first.', true); paintShipping(); return; }
+  // the label is paid for on this press, so its price must be for what the form says now (2026-12-29: a changed address still bought the label for the old one)
+  readShipForm();
+  if (shipAsked(s) !== s.ratedFor) { s.rates = null; s.picked = ''; shipNote('The address or the parcel changed after these prices came in. Press Get rates again.', true); paintShipping(); return; }
   s.busy = 'buy'; shipNote(''); paintShipping();
   try {
     const d = await post(`${ENV_URL}/shipping/label`, { connectionId: c.id, rateId: s.picked });
