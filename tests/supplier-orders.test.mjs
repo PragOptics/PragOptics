@@ -13,7 +13,12 @@ const h = { fmtDate: v => 'day ' + String(v).slice(0, 10), manage: true };
 test('an order says in words where it stands, a prepared one and one from before', () => {
   const words = (o) => [supplierOrderState(o), supplierOrderWords(o)];
   assert.deepEqual(words(draft(1)), ['pay', 'Waiting for your payment']);
-  assert.deepEqual(words(draft(1, { status: 'UNFULFILLED', supplierOrderId: 'gid://shopify/Order/9' })), ['waiting', 'Paid, not sent yet']);
+  const made = (payment, more = {}) => words(draft(1, { status: 'UNFULFILLED', supplierOrderId: 'gid://shopify/Order/9', payment, ...more }));
+  for (const paid of ['PAID', 'AUTHORIZED', 'PARTIALLY_REFUNDED']) assert.deepEqual(made(paid), ['waiting', 'Paid, not sent yet'], paid);
+  // a store can take the payment later, by bank transfer for example: such an order is never called paid
+  for (const open of ['PENDING', 'PARTIALLY_PAID', 'EXPIRED', 'VOIDED']) assert.deepEqual(made(open), ['waiting', 'Payment open'], open);
+  assert.deepEqual(made('REFUNDED'), ['ended', 'Refunded']); assert.deepEqual(made(undefined), ['waiting', 'Not sent yet'], 'what is not known is not said');
+  assert.deepEqual(made('PENDING', { status: 'FULFILLED' }), ['sent', 'Sent']);
   assert.deepEqual(words({ supplierOrderId: 'gid://shopify/Order/9', status: 'UNFULFILLED' }), ['waiting', 'Not sent yet']);
   assert.deepEqual(words(draft(1, { status: 'PARTIALLY_FULFILLED' })), ['waiting', 'Partly sent']);
   assert.deepEqual(words(draft(1, { status: 'FULFILLED' })), ['sent', 'Sent']);
@@ -64,7 +69,7 @@ test('a table that is not there yet is no error, and an environment left meanwhi
   await loadSupplierOrders(); assert.doesNotMatch(supplierOrdersHtml(), /#D1/); assert.equal(moved.calls.length, 1);
 });
 test('a new order stands first with its way to pay, and back from the checkout it is checked by itself, once', async () => {
-  const c = card({ answers: { read: { items: [row('a-d1', draft(1))] }, check: { ok: true, order: { key: 'a-d2', ...draft(2, { status: 'UNFULFILLED', supplierOrderId: 'gid://shopify/Order/88', name: '#1088', payUrl: '', total: '90.00' }) } } } });
+  const c = card({ answers: { read: { items: [row('a-d1', draft(1))] }, check: { ok: true, order: { key: 'a-d2', ...draft(2, { status: 'UNFULFILLED', payment: 'PAID', supplierOrderId: 'gid://shopify/Order/88', name: '#1088', payUrl: '', total: '90.00' }) } } } });
   await loadSupplierOrders(); supplierOrderPrepared({ key: 'a-d2', ...draft(2) });
   let html = supplierOrdersHtml(); assert.ok(html.indexOf('#D2') > 0 && html.indexOf('#D2') < html.indexOf('#D1'));
   supplierPayReturned(); assert.equal(c.calls.length, 1, 'nothing was opened, nothing is asked');
@@ -72,6 +77,11 @@ test('a new order stands first with its way to pay, and back from the checkout i
   const asked = c.calls.filter(x => x[0] === 'POST'); assert.equal(asked.length, 1);
   assert.match(asked[0][1], /\/environment\/connections\/shopify\/order-status$/); assert.deepEqual(asked[0][2], { id: 'c-1', draftId: 'gid://shopify/DraftOrder/2' });
   html = supplierOrdersHtml(); assert.match(html, /#1088/); assert.match(html, /Paid, not sent yet/); assert.doesNotMatch(html, /#D2/);
+});
+test('back from a checkout that took no payment yet, the list says the payment is open and never that it is paid', async () => {
+  card({ answers: { read: { items: [row('a-d2', draft(2))] }, check: { ok: true, order: { key: 'a-d2', ...draft(2, { status: 'UNFULFILLED', payment: 'PENDING', supplierOrderId: 'gid://shopify/Order/88', name: '#1088', payUrl: '' }) } } } });
+  await loadSupplierOrders(); supplierPayPressed('a-d2'); await supplierPayReturned();
+  const html = supplierOrdersHtml(); assert.match(html, /#1088 is with the supplier\. Its payment is still open there\./); assert.match(html, /Payment open/); assert.doesNotMatch(html, /is paid|Paid, not sent/);
 });
 test('an order from before is checked by its order number, and a check that fails says why on the list', async () => {
   const old = { supplier: 'c-1', supplierOrderId: 'gid://shopify/Order/9', name: '#1009', status: 'UNFULFILLED' };

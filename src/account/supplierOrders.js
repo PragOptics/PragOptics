@@ -20,7 +20,7 @@ import { publicWebUrl } from './shopifySupplier.js';
 
 export const SUPPLIER_ORDERS_LIST = 'supplier-orders';
 const ROWS = `${PRAG_API_BASE}/environment/data/supplier_orders`, STATUS = `${PRAG_API_BASE}/environment/connections/shopify/order-status`, PAGE = 100;
-const STATES = [['pay', 'To pay'], ['waiting', 'With the supplier'], ['sent', 'Sent'], ['ended', 'Canceled']];
+const STATES = [['pay', 'To pay'], ['waiting', 'With the supplier'], ['sent', 'Sent'], ['ended', 'Canceled or refunded']];
 
 let D = null;   // apiFetch, fmtDate, friendlyError
 let X = null;   // url(path, extra), post(url, body), scope() (changes with the session, the team and the lane), suppliers(): the connected Shopify rows, manage(), paint(): the card
@@ -38,9 +38,14 @@ export function supplierOrderRows(answer) {
   if (!answer || answer.ok === false || !Array.isArray(answer.items)) return [];
   return answer.items.filter(r => r?.value && typeof r.value === 'object' && refOf(r.value) && words(r.value.supplier)).map(r => ({ ...r.value, key: r.key }));
 }
+/** Whether an order that Shopify made is paid, by Shopify's own word: a store can take the payment later (a bank transfer), and then it is open. '' when it is not known. */
+function payment(o) {
+  const p = words(o?.payment).toUpperCase();
+  return ['PAID', 'AUTHORIZED', 'PARTIALLY_REFUNDED'].includes(p) ? 'paid' : ['PENDING', 'PARTIALLY_PAID', 'EXPIRED', 'VOIDED'].includes(p) ? 'open' : p === 'REFUNDED' ? 'refunded' : '';
+}
 export function supplierOrderState(o) {
   const s = status(o);
-  return s === 'AWAITING_PAYMENT' ? 'pay' : s === 'CANCELLED' ? 'ended' : s === 'FULFILLED' ? 'sent' : 'waiting';
+  return s === 'AWAITING_PAYMENT' ? 'pay' : s === 'FULFILLED' ? 'sent' : s === 'CANCELLED' || payment(o) === 'refunded' ? 'ended' : 'waiting';
 }
 export function supplierOrderWords(o) {
   const s = status(o);
@@ -48,7 +53,7 @@ export function supplierOrderWords(o) {
   if (s === 'CANCELLED') return 'Canceled';
   if (s === 'FULFILLED') return 'Sent';
   if (s === 'PARTIALLY_FULFILLED') return 'Partly sent';
-  return o?.draftId ? 'Paid, not sent yet' : 'Not sent yet';
+  return { paid: 'Paid, not sent yet', open: 'Payment open', refunded: 'Refunded' }[payment(o)] || 'Not sent yet';
 }
 const total = o => { const n = Number(o?.total); return words(o?.total) && Number.isFinite(n) ? `${words(o.currency)} ${n.toFixed(2)}`.trim() : ''; };
 /** What stands in for a name when an order carries none. */
@@ -140,7 +145,7 @@ async function check(key) {
   if (answer?.order) {
     const now = { ...answer.order, key }; st.rows = st.rows.map(o => (o.key === key ? now : o));
     const stands = supplierOrderState(now);
-    st.note = stands === 'pay' ? `${nameOf(now)} is not paid yet.` : was === 'pay' && stands !== 'ended' ? `${nameOf(now)} is paid. The supplier sends it.` : `${nameOf(now)}: ${supplierOrderWords(now)}.`;
+    st.note = stands === 'pay' ? `${nameOf(now)} is not paid yet.` : was === 'pay' && payment(now) === 'paid' ? `${nameOf(now)} is paid. The supplier sends it.` : was === 'pay' && payment(now) === 'open' ? `${nameOf(now)} is with the supplier. Its payment is still open there.` : `${nameOf(now)}: ${supplierOrderWords(now)}.`;
   } else st.error = error || 'The supplier’s store did not answer about that order.';
   X.paint();
 }
