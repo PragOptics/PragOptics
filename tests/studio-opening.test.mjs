@@ -88,3 +88,9 @@ test('a sign-in renewed while the Studio is being opened still opens it; another
  const renewed=await run(jwt({sub:'user-1',sat:1000,iat:2900,exp:6500}));assert.equal(renewed.messages.length,0,renewed.messages.at(-1)?.message);assert.equal(renewed.targets.length,1);assert.match(renewed.targets[0],/#handoff=x{43}&/);
  for(const other of [jwt({sub:'user-2',sat:1000,iat:2900,exp:6500}),jwt({sub:'user-1',sat:2900,iat:2900,exp:6500}),'']){const f=await run(other);assert.equal(f.targets.length,0,'not opened for '+other.slice(0,20));assert.match(f.messages.at(-1).message,/Your account or environment changed\. Open Studio again\./);}
 });
+
+// A PRESS THAT CANNOT GO THROUGH SAYS WHY (Cameron, 2026-12-29: "i can now no longer open the projects from the front end into the studio"): it ended without a word.
+test('without a sign-in, an environment or a proper name nothing opens, and the page says which it is',async()=>{
+ const tell=async(extra,active=true)=>{const f=fixture();f.context.isSessionActive=()=>active;await f.context.goToSoftware('https://studio.example.test',extra);assert.equal(f.targets.length,0);return f.messages.at(-1)?.message||'NOTHING SAID';},e='environment-a';
+ assert.match(await tell({project:'site-a',environment:e},false),/sign-in has ended\. Sign in again/);assert.match(await tell({project:'site-a',environment:''}),/not told which environment/);assert.match(await tell({project:'an old id!',environment:e}),/project could not be opened from here/);assert.match(await tell({start:'store',store:'a/b',environment:e}),/store could not be opened/);assert.match(await tell({resource:'file',name:'',environment:e}),/file or table could not be opened/);
+});

@@ -942,18 +942,20 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       const params = new URLSearchParams(more);
       if (extra && typeof extra === 'object') {
         const { resource, name, environment, workspace, project } = extra;
-        if (!/^[A-Za-z0-9_-]{1,64}$/.test(environment || '') || !token || !isSessionActive()) return;
+        const refuse = message => showStatusModal({ mode: 'error', message });   // a press that cannot go through says why (2026-12-29)
+        if (!token || !isSessionActive()) return refuse('Your sign-in has ended. Sign in again, then open the Studio.');
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(environment || '')) return refuse('The Studio was not told which environment to open. Refresh this page, then press it again.');
         if (extra.from === 'home') params.set('from', 'home');
         if (['new','home'].includes(extra.start)) params.set('start', extra.start);
         // one store's own screens (PO-0235): the Store card names the store it shows
-        else if (extra.start === 'store') { if (!/^[A-Za-z0-9_-]{1,64}$/.test(extra.store || '')) return; params.set('start', 'store'); params.set('store', extra.store); }
+        else if (extra.start === 'store') { if (!/^[A-Za-z0-9_-]{1,64}$/.test(extra.store || '')) return refuse('This store could not be opened from here. Open Studio home, then Commerce studio.'); params.set('start', 'store'); params.set('store', extra.store); }
         else if (workspace || project) {
           const id = workspace || project;
-          if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return;
+          if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return refuse('This project could not be opened from here. Open it from Studio home.');
           params.set(workspace ? 'workspace' : 'project', id);
           if (workspace && /^[A-Za-z0-9_-]{1,64}$/.test(extra.editor || '')) params.set('editor', extra.editor);
         } else {
-          if (!['file', 'table'].includes(resource) || typeof name !== 'string' || !name || name.length > 255) return;
+          if (!['file', 'table'].includes(resource) || typeof name !== 'string' || !name || name.length > 255) return refuse('This file or table could not be opened from here. Open it from Studio home.');
           if (resource === 'table' && extra.purpose === 'build-app') params.set('purpose', 'build-app');
           params.set('resource', resource);
           params.set('item', name);

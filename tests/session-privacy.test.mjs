@@ -65,3 +65,27 @@ test('one session dialog with Studio: I am back with Cancel, and Sign In in plac
   assert.equal(dismissed, 1);
   privacy.uncoverSession();
 });
+
+// I'M BACK GIVES THE PAGE ITS SESSION BACK (Cameron, 2026-12-29: "i can now no longer open the projects from the front end into the studio"). The cover gives the page a new number so that nothing asked for
+// before it is drawn over it; the buttons compare the number they were drawn with, and after I'm back every one of them did nothing and said nothing. Through the site's own idle gate, its cover and its button.
+function page() {
+  const kid = () => ({ textContent: '', disabled: false, listeners: {}, onclick: null, addEventListener(name, fn) { (this.listeners[name] ||= []).push(fn); }, focus() {}, click() { for (const fn of this.listeners.click || []) fn(); this.onclick?.(); } }), on = {}, at = { screen: null };
+  globalThis.window = new EventTarget(); globalThis.MutationObserver = class { observe() {} disconnect() {} };
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url'), s = Math.floor(Date.now() / 1000), kept = new Map([['pragoptics_tokens', JSON.stringify({ access_token: b64({ alg: 'none' }) + '.' + b64({ exp: s + 3000, iat: s - 600, sat: s - 600, sub: 'u1' }) + '.x' })]]);
+  globalThis.sessionStorage = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: k => kept.delete(k) }; globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.document = { hidden: false, body: { children: [], appendChild() {} }, documentElement: { classList: { add() {}, remove() {} } }, querySelectorAll: () => [], getElementById: () => null, querySelector: () => null, activeElement: null, addEventListener(n, f) { on[n] = f; },
+    createElement: tag => (at.screen = { tag, attrs: {}, kids: { button: kid(), '[data-cancel-entry]': kid(), p: kid(), h3: kid() }, listeners: {}, set innerHTML(html) { this.html = html; }, get innerHTML() { return this.html; }, querySelector(sel) { return this.kids[sel] || null; }, setAttribute(k, v) { this.attrs[k] = v; }, hasAttribute(k) { return k in this.attrs; }, addEventListener(n, f) { (this.listeners[n] ||= []).push(f); }, showModal() {}, close() {}, remove() {}, contains() { return false; } }) };
+  return at;
+}
+const beat = () => new Promise(r => setTimeout(r, 5));
+test('after a confirmed I\u2019m back the page has the session it was drawn in, so its buttons go on working', async () => {
+  const at = page(); window.isAccessTokenValid = () => true; const { createIdleGate } = await import('../src/account/idleGate.js'), gate = createIdleGate(); gate.start(); const drawn = sessionVersion();
+  let answer = { refreshed: false, reason: 'network' }; window.pragRefreshSession = async () => answer; gate.pause(); assert.notEqual(sessionVersion(), drawn, 'covered: nothing asked for before is applied'); assert.throws(() => assertSessionVersion(drawn), { code: 'SESSION_CHANGED' });
+  at.screen.kids.button.click(); await beat(); assert.notEqual(sessionVersion(), drawn, 'not confirmed: still covered'); answer = { refreshed: true }; at.screen.kids.button.click(); await beat(); assert.equal(sessionVersion(), drawn); assert.doesNotThrow(() => assertSessionVersion(drawn));
+  sessionStorage.removeItem('pragoptics_tokens'); sessionChanged();   // signed out: the gate puts its half-hour timer away
+});
+test('another sign-in while the page was covered, a cancel and any later change never bring an old session back, and a number is given once', async () => {
+  page(); const { coverSession, uncoverSession } = await import('../src/account/sessionPrivacy.js'), seen = [sessionVersion()], next = () => { const v = sessionVersion(); assert.ok(!seen.includes(v), 'given before: ' + v); seen.push(v); };
+  coverSession(() => {}, () => {}); next(); const during = sessionVersion(); uncoverSession({ same: true }); assert.equal(sessionVersion(), seen[0]); sessionChanged(); assert.notEqual(sessionVersion(), during, 'what was asked for under the cover is not taken for the next person\u2019s'); next();
+  coverSession(() => {}, () => {}); next(); sessionChanged(); next(); const other = sessionVersion(); uncoverSession({ same: true }); assert.equal(sessionVersion(), other, 'somebody else signed in meanwhile'); coverSession(() => {}, () => {}); next(); const cut = sessionVersion(); uncoverSession(); assert.equal(sessionVersion(), cut, 'Cancel and Sign In do not confirm anything'); uncoverSession({ same: true }); assert.equal(sessionVersion(), cut);
+});

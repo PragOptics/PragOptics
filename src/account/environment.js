@@ -374,7 +374,8 @@ async function loadStudioProjects(requestedTeam = ev.teamId) {
   }
   host.onclick = event => {
     const btn = event.target.closest('[data-home-action]');
-    if (!btn || !current() || !window.pragSessionActive?.()) return;
+    if (!btn) return;
+    if (!current() || !window.pragSessionActive?.()) return void pressedOnOldPage();
     const action = btn.dataset.homeAction, id = btn.dataset.id;
     if (action === 'toggle-ws') {
       model.openWs.has(id) ? model.openWs.delete(id) : model.openWs.add(id); paintProjects();
@@ -3472,6 +3473,12 @@ async function post(path, payload, lane = ev.lane) { return D.apiFetch(url(path,
 function errText(ex, fallback) { return ex?.sessionInvalidated ? '' : (ex?.data?.error || D.friendlyError(ex, fallback)); }
 
 async function refreshAll() { await load(); }
+/** A press on something drawn for another sign-in, environment or lane does not go through. It says so, and the page is read again as it stands now (2026-12-29: it ended without a word). */
+async function pressedOnOldPage() {
+  await refreshAll();
+  const line = document.getElementById('evError');
+  if (!line || line.hidden) D.showError('evError', 'This page was out of date, so that press did nothing. It has been read again: press once more.');
+}
 
 async function provision(btn) {
   if (btn?.disabled) return;
@@ -5313,7 +5320,7 @@ export function bindEnvironmentActions(deps) {
       const { kind, name, environment, team, area, session } = btn.dataset;
       if (!canWrite() || ev.resourceTeam !== ev.teamId || !window.pragSessionActive?.() || String(sessionVersion()) !== session ||
           environment !== ev.view?.tenant?.environmentId || team !== ev.teamId || team !== teamId() ||
-          (team && team !== environment) || area !== ev.lane || area !== laneChoice()) return;
+          (team && team !== environment) || area !== ev.lane || area !== laneChoice()) return void pressedOnOldPage();
       window.pragOpenStudio({ resource: kind, name, environment, ...(btn.dataset.purpose === 'build-app' && kind === 'table' ? { purpose: 'build-app' } : {}) });
       return;
     }

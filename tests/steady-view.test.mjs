@@ -97,3 +97,17 @@ test('the Projects section is on the page at once, in the frame it will keep, an
   await done;
   assert.equal(host.innerHTML, 'FRAME:0 projects');
 });
+
+// Cameron, 2026-12-29: "i can now no longer open the projects from the front end into the studio". The card's own press, with the site's own session number.
+test('the Projects card opens a project after I\u2019m back, and a press on a page that is out of date is never silent', async () => {
+  const privacy = await import('../src/account/sessionPrivacy.js'); globalThis.window ??= new EventTarget(); const kid = () => ({ addEventListener() {}, focus() {} }), was = globalThis.document; globalThis.MutationObserver ??= class { observe() {} disconnect() {} };
+  globalThis.document = { body: { children: [], appendChild() {} }, documentElement: { classList: { add() {}, remove() {} } }, querySelectorAll: () => [], activeElement: null, createElement: () => ({ querySelector: kid, setAttribute() {}, hasAttribute: () => false, addEventListener() {}, close() {}, remove() {}, contains: () => false }) };
+  const host = { isConnected: true, innerHTML: '', nextElementSibling: null, onclick: null, textContent: '' }, line = { hidden: true, textContent: '' }, opened = []; let lane = 'live', reads = 0;
+  const context = { ev: { teamId: 'env1', lane: 'live', view: { tenant: { environmentId: 'env1' } } }, document: { getElementById: id => id === 'evStudioProjects' ? host : id === 'evError' ? line : null }, load: async () => { reads++; line.hidden = true; }, sessionVersion: privacy.sessionVersion, teamId: () => 'env1', laneChoice: () => lane, canWrite: () => true, sharedCard: o => o, url: u => u, ENV_URL: '/environment',
+    window: { pragSessionActive: () => true, pragOpenStudio: x => opened.push(x) }, steady, projectsCard: () => 'CARD', D: { showError: (id, words) => { line.textContent = words; line.hidden = !words; }, apiFetch: async u => u.endsWith('/projects') ? { environmentId: 'env1', lane: 'live', projects: [{ id: 'site-one' }], truncated: false } : { environmentId: 'env1', lane: 'live', state: { workspaces: { index: [{ id: 'ws-one' }], recs: { 'ws-one': { members: ['site-one'] } } } } } } };
+  await vm.runInNewContext(slice('async function refreshAll()', '\nasync function provision(') + slice('async function loadStudioProjects(', '\nasync function loadDomains(') + '; loadStudioProjects', context)();
+  const press = async action => { const n = opened.length; host.onclick({ target: { closest: () => ({ dataset: { homeAction: action, id: action === 'open-workspace' ? 'ws-one' : 'site-one', editor: 'site-one' } }) } }); await new Promise(r => setTimeout(r, 5)); return opened.length - n; };
+  assert.equal(await press('open-workspace'), 1); privacy.coverSession(() => {}, () => {}); assert.equal(await press('open-workspace'), 0, 'covered'); privacy.uncoverSession({ same: true }); reads = 0; line.hidden = true;
+  for (const action of ['open-workspace', 'open-project', 'open-studio', 'start-project']) assert.equal(await press(action), 1, action + ' after I\u2019m back'); assert.equal(reads, 0); assert.equal(line.hidden, true);
+  lane = 'sandbox'; assert.equal(await press('open-project'), 0); assert.equal(reads, 1, 'the page is read again'); assert.equal(line.hidden, false); assert.match(line.textContent, /out of date, so that press did nothing.*press once more/); globalThis.document = was;
+});

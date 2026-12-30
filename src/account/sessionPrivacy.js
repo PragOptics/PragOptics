@@ -1,6 +1,6 @@
 import {sessionUnverifiedWords} from './sessionGate.js';
 // Opaque UI protection; this does not authenticate a person or replace server guards.
-let screen=null,observer=null,version=0,activate=null;const restored=new Map(),closers=new Map();
+let screen=null,observer=null,version=0,given=0,held=null,activate=null;const restored=new Map(),closers=new Map();
 const resumeKeys=new Set();
 function shieldKeys(event){
  const completingResume=resumeKeys.has(event.key);
@@ -13,7 +13,7 @@ function shieldKeys(event){
 if(typeof window!=='undefined')for(const name of ['keydown','keyup','keypress'])window.addEventListener?.(name,shieldKeys,true);
 export const sessionVersion=()=>version;
 export const sessionCovered=()=>!!screen;
-export function sessionChanged({renewal=false}={}){if(!renewal)version++;const event=new Event('pragoptics:session-changed');event.renewal=renewal;globalThis.window?.dispatchEvent?.(event);}
+export function sessionChanged({renewal=false}={}){if(!renewal)version=++given;const event=new Event('pragoptics:session-changed');event.renewal=renewal;globalThis.window?.dispatchEvent?.(event);}
 export function closePrivateModal(id){closers.get(id)?.();}
 export function registerPrivateModal(id,close){closers.set(id,close);return()=>{if(closers.get(id)===close)closers.delete(id);};}
 export function assertSessionVersion(expected){if(expected!==version)throw Object.assign(new Error('The session changed. No response was applied.'),{code:'SESSION_CHANGED',sessionInvalidated:true});}
@@ -26,7 +26,7 @@ export function coverSession(onResume,onCancel){
   if(screen)return screen;
   activate=onResume;
   screen=document.createElement('dialog');screen.className='idle-gate';screen.setAttribute('aria-label','Session paused');screen.setAttribute('data-session-protection','');
-  sessionChanged(); // Invalidate unfinished actions before covering the private surface.
+  held={before:version};sessionChanged();held.during=version; // Invalidate unfinished actions before covering the private surface.
   screen.innerHTML='<div class="idle-card"><span class="idle-dot"></span><h3>Are you still there?</h3><p>Your private workspace is covered. Choose Cancel to sign out.</p><div class="idle-actions"><button type="button" class="idle-go">I\u2019m back</button><button type="button" class="btn ghost" data-cancel-entry>Cancel</button></div></div>';
   screen.querySelector('[data-cancel-entry]').onclick=onCancel;
   screen.addEventListener('cancel',event=>event.preventDefault());screen.querySelector('button').addEventListener('click',()=>{const button=screen.querySelector('button');if(!screen.hasAttribute('data-sign-in')){button.disabled=true;button.textContent='Verifying session…';}void activate();});
@@ -49,8 +49,13 @@ export function showSignInCover(onSignIn,message,{onCancel,entry=false}={}){
   if(document.activeElement!==button)button.focus();
 }
 export function retrySessionCover(reason=''){if(!screen||screen.hasAttribute('data-sign-in'))return;screen.querySelector('p').textContent=sessionUnverifiedWords(reason);const button=screen.querySelector('button');button.disabled=false;button.textContent='Try again';}
-export function uncoverSession(){
+/** `same`: the service has just confirmed the sign-in the page was covered with (I'm back). What was drawn before the cover is that sign-in's own, so the page gets its number back: every button that
+ * compares it did nothing and said nothing after I'm back (Cameron, 2026-12-29: "i can now no longer open the projects from the front end into the studio"). A sign-in that changed while the page was
+ * covered keeps its new number, and a number is never given twice. */
+export function uncoverSession({same=false}={}){
   const wasCovered=!!screen;
+  if(same&&held&&version===held.during)version=held.before;
+  held=null;
   activate=null;
   observer?.disconnect();observer=null;if(screen){screen.close?.();screen.remove();screen=null;}
   for(const [node,prior]of restored){node.inert=prior.inert;if(prior.aria===null)node.removeAttribute('aria-hidden');else node.setAttribute('aria-hidden',prior.aria);}restored.clear();document.documentElement.classList.remove('session-privacy-locked');
