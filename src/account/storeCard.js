@@ -65,9 +65,21 @@ const SERVICES = [['lowest', 'The lowest price of any carrier'], ['ups_ground', 
 /** What is left of a card payment to give back; nothing for an order that was not paid by card through the shop's Stripe. */
 export const refundable = o => (o?.payment?.method === 'stripe' ? Math.max(0, Number(o.payment.paidMinor || 0) - Number(o.payment.refundedMinor || 0)) : 0);
 const digitsOf = currency => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }).resolvedOptions().maximumFractionDigits; } catch { return 2; } };
-/** The label's form: the shop's own boxes, the weight, the service it chose in its settings. What is missing is said instead of a form. */
+/** The box and the weight a label starts from, by the shop's own numbers, as its desk in the Studio works them out (PragOpticsUI commerce/merchant.js fits, packedOz): the smallest box that holds what is still to be sent, and what those goods and
+ *  that box weigh. Goods without a weight: 0, and the field stays empty. */
+export function packed(o, boxes = []) {
+  const sent = new Map(); for (const s of o?.shipments || []) for (const l of s.lines || []) sent.set(l.lineId, (sent.get(l.lineId) || 0) + l.quantity);
+  const left = (o?.lines || []).map(l => ({ n: Math.max(0, l.quantity - (sent.get(l.lineId) || 0)), each: l.quantity ? (l.weightGrams || 0) / l.quantity : 0 })).filter(l => l.n), n = left.reduce((a, l) => a + l.n, 0), by = [...boxes].sort((a, b) => (a.holds || 0) - (b.holds || 0)), box = by.find(b => b.holds >= n) || by.at(-1) || null;
+  return { box, weightOz: box && left.length && left.every(l => l.each > 0) ? Math.ceil(left.reduce((g, l) => g + l.n * l.each, 0) / 28.349523125 + (box.emptyOz || 0)) : 0 };
+}
+/** Another box: the weight is worked out for it, unless somebody has typed one. */
+export function weighs(m, order, settings) {
+  const box = m.$('#stBox'), lb = m.$('#stPounds'), oz = m.$('#stOunces'); if (!box || !lb || !oz) return; let own = false; for (const f of [lb, oz]) f.addEventListener('input', () => { own = true; });
+  box.addEventListener('change', () => { const b = (settings?.boxes || []).find(x => x.id === box.value), w = own || !b ? 0 : packed(order, [b]).weightOz; if (w) { lb.value = String(Math.floor(w / 16)); oz.value = String(w % 16); } });
+}
+/** The label's form: the shop's own boxes, the weight, and the service the customer chose and paid for (2026-12-30), else the one the shop chose in its settings. What is missing is said instead of a form. */
 export function labelFormHtml({ order: o, settings: s, providers = {} }) {
-  const a = o.shippingAddress || {}, to = [a.name, a.line1, a.city, a.region, a.postalCode].filter(Boolean).join(', '), boxes = s?.boxes || [], chosen = s?.labelService || 'lowest', services = SERVICES.some(([k]) => k === chosen) ? SERVICES : [[chosen, chosen], ...SERVICES];
+  const a = o.shippingAddress || {}, to = [a.name, a.line1, a.city, a.region, a.postalCode].filter(Boolean).join(', '), boxes = s?.boxes || [], theirs = o.shippingCarrier && o.shippingToken ? o.shippingToken : '', chosen = theirs || s?.labelService || 'lowest', services = theirs ? [[theirs, `${o.shippingVia || theirs}, the customer’s choice`], ...SERVICES.filter(([k]) => k !== theirs)] : SERVICES.some(([k]) => k === chosen) ? SERVICES : [[chosen, chosen], ...SERVICES], start = packed(o, boxes), w = start.weightOz;
   const test = (o.payment?.method === 'stripe' ? o.payment.mode : providers.paymentMode) === 'test';
   const why = !providers.shipping ? 'Connect the shop’s Shippo account under Connected accounts first. Then a label is bought here.' : !boxes.length ? 'Add a box in the store’s settings first: Open the store in Studio, then Settings.' : '';
   return `<div class="acct-modal-mask" data-st-close></div>
@@ -75,10 +87,11 @@ export function labelFormHtml({ order: o, settings: s, providers = {} }) {
       <div class="acct-modal-h">Label for ${esc(o.number)}</div>
       <p class="acct-modal-note">It goes to ${esc(to)}.</p>
       ${why ? `<p class="acct-card-note">${esc(why)}</p>` : `<label class="acct-label" for="stBox">Box</label>
-      <select class="acct-input acct-select" id="stBox">${boxes.map(b => `<option value="${esc(b.id)}">${esc(`${b.name}, ${b.lengthIn} × ${b.widthIn} × ${b.heightIn} in`)}</option>`).join('')}</select>
-      <div class="ev-ship-row"><label class="ev-ship-field"><span>Weight, pounds</span><input class="acct-input" id="stPounds" type="number" min="0" max="150" step="1" inputmode="numeric"></label><label class="ev-ship-field"><span>and ounces</span><input class="acct-input" id="stOunces" type="number" min="0" max="15.9" step="any" value="0" inputmode="decimal"></label></div>
+      <select class="acct-input acct-select" id="stBox">${boxes.map(b => `<option value="${esc(b.id)}"${b === start.box ? ' selected' : ''}>${esc(`${b.name}, ${b.lengthIn} × ${b.widthIn} × ${b.heightIn} in`)}</option>`).join('')}</select>
+      <div class="ev-ship-row"><label class="ev-ship-field"><span>Weight, pounds</span><input class="acct-input" id="stPounds" type="number" min="0" max="150" step="1" value="${w ? Math.floor(w / 16) : ''}" inputmode="numeric"></label><label class="ev-ship-field"><span>and ounces</span><input class="acct-input" id="stOunces" type="number" min="0" max="15.9" step="any" value="${w ? w % 16 : 0}" inputmode="decimal"></label></div>${w ? '\n      <p class="acct-card-note">Worked out from the goods and the box. Weigh the packed box and correct it: the carrier charges by what it weighs.</p>' : ''}
       <label class="acct-label" for="stService">Service</label>
       <select class="acct-input acct-select" id="stService">${services.map(([k, w]) => `<option value="${esc(k)}"${k === chosen ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select>
+      ${theirs ? `<p class="acct-card-note" style="margin-top:10px">The customer chose ${esc(o.shippingVia || o.shippingCarrier)} and paid ${esc(money(o.totals?.shippingMinor || 0, o.totals?.currency))} for it.</p>` : ''}
       <p class="acct-card-note" style="margin-top:10px">${test ? 'This order was paid with a test card, so its label is a test label: it costs nothing and no carrier takes it.' : 'Your Shippo account buys it and bills you. The customer is told when it is on its way.'}</p>`}
       <p class="acct-error" id="stError" hidden></p>
       <div class="acct-modal-actions"><button class="btn btn-ghost" type="button" data-st-close>${why ? 'Close' : 'Cancel'}</button>${why ? '' : '<button class="btn btn-primary" type="button" data-st-confirm>Buy label</button>'}</div>
@@ -228,6 +241,7 @@ async function openForm(kind, o) {
       catch (ex) { out = false; go.disabled = false; go.textContent = word; fail(said(ex, kind === 'label' ? 'The label could not be bought.' : 'The refund could not be made.') || 'Sign in again, then press once more.'); }
     }
   });
+  if (kind === 'label') weighs(m, order, settings);
 }
 /** A press in the card. True when it was one of its own. */
 export function storeAction(a, btn) {

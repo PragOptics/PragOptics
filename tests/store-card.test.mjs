@@ -8,7 +8,7 @@ const el = { innerHTML: '' };
 globalThis.CSS = { escape: String };
 globalThis.window = globalThis;
 globalThis.document = { getElementById: id => (id === 'evStore' ? el : null), querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, documentElement: { style: {} } };
-const { storeStage, storeStageGroups, storeMoney, storeTotals, storeOrdersHtml, setStoreContext, resetStore, loadStore, storeAction, storeToggled, storeDo, refundable, labelFormHtml, refundFormHtml, labelInput, refundInput } = await import('../src/account/storeCard.js');
+const { storeStage, storeStageGroups, storeMoney, storeTotals, storeOrdersHtml, setStoreContext, resetStore, loadStore, storeAction, storeToggled, storeDo, refundable, labelFormHtml, refundFormHtml, labelInput, refundInput, packed, weighs } = await import('../src/account/storeCard.js');
 
 const order = (id, status, more = {}) => ({ id, number: `PPSC-${id}`, status, method: 'shipping', customerEmail: `${id}@example.test`, createdAt: '2026-12-27T15:00:00Z', lines: [{ name: 'House Pequin', quantity: 2 }], totals: { currency: 'USD', subtotalMinor: 2000, discountMinor: 0, pointsMinor: 0, shippingMinor: 1000, taxMinor: 248, totalMinor: 3248 }, payment: { status: 'PAID', method: 'stripe', paidMinor: 3248, refundedMinor: 0, feeMinor: 124, mode: 'live' }, shipments: [], ...more });
 const ship = (status, more = {}) => ({ id: 's', status, trackingNumber: '1Z999AA10123456784', trackingUrl: 'https://www.ups.com/track?1Z', label: { labelId: 'tx-1', connectionId: 'c-1', costMinor: 912, test: false }, ...more });
@@ -141,4 +141,24 @@ test('the label form offers the lowest price of any carrier first; a shop with n
   assert.ok(none.includes('<option value="lowest" selected>The lowest price of any carrier</option>'), 'no carrier is assumed'); assert.ok(none.indexOf('value="lowest"') < none.indexOf('value="ups_ground"'), 'it is offered first');
   const named = labelFormHtml({ order: o, settings: { boxes, labelService: 'ups_ground' }, providers: { shipping: true } });
   assert.ok(named.includes('<option value="ups_ground" selected>')); assert.ok(named.includes('<option value="lowest">The lowest price of any carrier</option>'));
+});
+
+// WHAT THE CUSTOMER CHOSE AND PAID FOR (Cameron, 2026-12-29: the customer picks UPS, USPS or FedEx at checkout). The desk in the Studio offered it first; this form did not know of it until 2026-12-30 and started on the lowest price of any carrier.
+test('the label form starts on what the customer chose and paid for, on the box that holds the order and on what both weigh', () => {
+  const boxes = [{ id: 'l', name: 'Large', lengthIn: 16, widthIn: 12, heightIn: 8, holds: 12, emptyOz: 88 }, { id: 's', name: 'Small', lengthIn: 8, widthIn: 6, heightIn: 6, holds: 2, emptyOz: 22 }, { id: 'm', name: 'Medium', lengthIn: 12, widthIn: 9, heightIn: 9, holds: 6, emptyOz: 61 }];
+  const line = (lineId, quantity, grams) => ({ lineId, name: 'House Pequin', quantity, weightGrams: grams * quantity }), base = { shippingAddress: { name: 'A Customer', line1: '5 Pepper St', city: 'Cleveland', region: 'OH', postalCode: '44101' }, payment: { method: 'stripe', mode: 'live', paidMinor: 3300, refundedMinor: 0 }, shippingCarrier: 'fedex', shippingToken: 'fedex_ground_economy', shippingVia: 'FedEx Ground Economy' };
+  const o = order('a', 'PAID', { ...base, lines: [line('x', 2, 737), line('y', 1, 737)] }); o.totals = { ...o.totals, shippingMinor: 1280, currency: 'USD' }; const form = labelFormHtml({ order: o, settings: { boxes, labelService: 'lowest' }, providers: { shipping: true } });
+  assert.ok(form.includes('<option value="fedex_ground_economy" selected>FedEx Ground Economy, the customer’s choice</option>'), 'the choice stands first'); assert.ok(form.indexOf('fedex_ground_economy') < form.indexOf('value="lowest"')); assert.doesNotMatch(form, /value="lowest" selected/); assert.match(form, /The customer chose FedEx Ground Economy and paid \$12\.80 for it\./);
+  // three jars: the smallest box that holds three; 3 x 737 g is 77.99 oz, and the box 61 oz: 139 oz, 8 lb 11 oz
+  assert.ok(form.includes('<option value="m" selected>')); assert.deepEqual([packed(o, boxes).box.id, packed(o, boxes).weightOz], ['m', 139]); assert.match(form, /id="stPounds"[^>]* value="8"/); assert.match(form, /id="stOunces"[^>]* value="11"/); assert.match(form, /Weigh the packed box and correct it/);
+  // what is sent already is not weighed again; goods without a weight leave the field empty; no choice, as before
+  const rest = { ...o, shipments: [{ lines: [{ lineId: 'x', quantity: 2 }] }] }; assert.deepEqual([packed(rest, boxes).box.id, packed(rest, boxes).weightOz], ['s', 48]); const bare = { ...o, lines: [line('x', 1, 737), line('y', 1, 0)] }; assert.equal(packed(bare, boxes).weightOz, 0); assert.match(labelFormHtml({ order: bare, settings: { boxes }, providers: { shipping: true } }), /id="stPounds"[^>]* value=""/); assert.deepEqual(packed({ lines: [] }, []), { box: null, weightOz: 0 });
+  const free = labelFormHtml({ order: { ...o, shippingCarrier: '', shippingToken: '', shippingVia: '' }, settings: { boxes }, providers: { shipping: true } }); assert.ok(free.includes('<option value="lowest" selected>')); assert.doesNotMatch(free, /The customer chose/);
+  const twice = labelFormHtml({ order: { ...o, shippingCarrier: 'ups', shippingToken: 'ups_ground', shippingVia: 'UPS Ground' }, settings: { boxes }, providers: { shipping: true } }); assert.equal(twice.split('value="ups_ground"').length, 2, 'a service stands in the list once');
+});
+
+test('another box chosen: the weight is worked out for it; a weight somebody typed is theirs', () => {
+  class Field extends EventTarget { constructor(value) { super(); this.value = value; } say(type) { this.dispatchEvent(new Event(type)); } } const boxes = [{ id: 's', holds: 2, emptyOz: 22 }, { id: 'l', holds: 12, emptyOz: 88 }], o = { lines: [{ lineId: 'x', quantity: 2, weightGrams: 1474 }] }, open = () => { const f = { '#stBox': new Field('s'), '#stPounds': new Field('4'), '#stOunces': new Field('10') }; weighs({ $: s => f[s] || null }, o, { boxes }); return f; };
+  const f = open(); f['#stBox'].value = 'l'; f['#stBox'].say('change'); assert.deepEqual([f['#stPounds'].value, f['#stOunces'].value], ['8', '12']); f['#stOunces'].value = '3'; f['#stOunces'].say('input'); f['#stBox'].value = 's'; f['#stBox'].say('change'); assert.deepEqual([f['#stPounds'].value, f['#stOunces'].value], ['8', '3'], 'what the scale said stays');
+  const g = open(); weighs({ $: () => null }, o, { boxes }); g['#stBox'].value = 'gone'; g['#stBox'].say('change'); assert.equal(g['#stPounds'].value, '4');
 });
