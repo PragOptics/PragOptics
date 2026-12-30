@@ -133,7 +133,7 @@ test('a row keeps its columns, its worded buttons and its place for a link from 
   assert.match(cards, /<dt>Kind<\/dt><dd>Stripe · via PragOptics<\/dd>/); assert.ok(cards.indexOf('ev-label-card-under') < cards.indexOf('ev-label-card-foot'), 'the line stands above the buttons');
 });
 
-test('the step an account needs stands on the line under its row, beside the sentence that asks for it; its actions column holds two icons and no words', () => {
+test('the step an account needs stands on the line under its row, beside the sentence that asks for it; its actions column holds icons and no words', () => {
   const p = page(STATES.map(s => s[1])), step = what => { const c = STATES.find(s => s[0] === what)[1]; return [...p.steps(c).matchAll(/data-env-action="([\w-]+)"[^>]*>.*?<span>([^<]+)<\/span>/g)].map(m => `${m[1]}|${m[2]}`); };
   assert.deepEqual(step('Stripe, something is asked for'), ['conn-stripe-continue|Continue setup']);
   assert.deepEqual(step('Microsoft 365, its administrator must approve'), ['conn-microsoft-approve|Approve for my organization', 'conn-microsoft-start|Sign in at Microsoft']);
@@ -146,7 +146,7 @@ test('the step an account needs stands on the line under its row, beside the sen
   assert.deepEqual(step('Printful, waiting').slice(0, 1), ['conn-printful-start|Authorize at Printful']);
   for (const [what, c, state] of STATES) {
     const icons = p.actions(c), buttons = (icons.match(/<button/g) || []).length;
-    assert.equal(buttons, state === 'closed' ? 0 : 2, `${what}: its check and its removal`); assert.doesNotMatch(icons, /<span>/, `${what}: no worded button in the actions column`);
+    assert.equal(buttons, state === 'closed' ? 0 : c.provider === 'printful' ? 3 : 2, `${what}: its check and its removal, and the name of a store that can have one`); assert.doesNotMatch(icons, /<span>/, `${what}: no worded button in the actions column`);
     const line = p.under(c).find(u => u.kind === 'needs'); assert.ok(line.html.includes(p.steps(c)), `${what}: its steps are on its line`);
   }
   assert.match(page([STATES.find(s => s[0].startsWith('Microsoft 365, its'))[1]]).rowsHtml(), /data-under="needs"><td colspan="5"><div class="ev-subrow"><div class="ev-conn-needs">.*?<\/div><span class="act-row">.*?Approve for my organization/s);
@@ -197,6 +197,14 @@ test('a supplier\'s link, a result and a store name each stand under the row the
   assert.match(page([naming]).rowsHtml(), /data-under="printful-name">.*Chosen name: <b>New name<\/b>/s);
 });
 
+// Cameron, 2026-12-29: "just like you added a change store name, instead of making a proper button on the row for the item that it affects and making it an svg button"
+test('the name of a Printful store is an icon in its own row, and the check of Shippo says that it repairs', () => {
+  const pf = row('pf', 'printful', 'ACTIVE', { managed: 'printful-connect', storeId: '9', storeName: 'A', requestedStoreName: 'A' }), p = page([pf]), acts = p.actions(pf);
+  assert.match(acts, /data-env-action="conn-printful-refresh".*data-env-action="conn-printful-name"[^>]*aria-label="Change store name"[^>]*>\s*<svg.*data-env-action="conn-remove"/s, 'between its check and its removal'); assert.equal(p.steps(pf), '', 'and no worded button under the row'); assert.ok(!p.rowsHtml().includes('data-under="needs"'));
+  assert.match(page([row('n', 'printful', 'ACTIVE', { managed: 'printful-connect', storeName: 'A' })]).actions(row('n', 'printful', 'ACTIVE', { managed: 'printful-connect', storeName: 'A' })), /aria-label="Name store"/); assert.doesNotMatch(page([pf], { ev: { printfulStoreNaming: false } }).actions(pf), /conn-printful-name/); assert.match(page([pf], { ev: { connBusy: true } }).actions(pf), /data-env-action="conn-printful-name"[^>]*disabled/);
+  const sh = row('sh', 'shippo', 'ACTIVE', canBuy); assert.match(page([sh]).actions(sh), /data-env-action="conn-shippo-refresh"[^>]*aria-label="Check with Shippo, and bring the connection back if it was put away"/); assert.match(page([STATES[0][1]]).actions(STATES[0][1]), /aria-label="Test the credential"/);
+});
+
 test('an identity the provider gave is safe in the cell and in its tip, and an account with none says so', () => {
   const c = row('x', 'github', 'ACTIVE', { login: 'a"><img src=x onerror=1>' }), html = page([c]).rowsHtml();
   assert.doesNotMatch(html, /<img/); assert.match(html, /title="@a&quot;&gt;&lt;img/);
@@ -206,8 +214,20 @@ test('an identity the provider gave is safe in the cell and in its tip, and an a
 
 // PO-0258, 2026-12-29: the publishable key was asked for in the store's settings only, so nobody gave it, and Cameron's test order went to Stripe's own page
 test('Stripe is connected with both of its keys in one form: the second one says that it is optional, only the first is asked for when it is empty, and the row says when both are there', () => {
-  const form = vm.runInNewContext(`${slice('function connFieldsHtml(p)', '\nfunction printfulNameStepHtml(c)')}; connFieldsHtml(p)`, { D: { escapeHtml: esc }, ev: { connDraft: {} }, p: { id: 'stripe', label: 'Stripe', fields: [{ key: 'secretKey', label: 'Secret key', secret: true, hint: 'sk_…' }, { key: 'publishableKey', label: 'Publishable key', secret: false, optional: true, hint: 'pk_…' }] } });
+  const form = vm.runInNewContext(`${slice('function connFieldWords(f)', '\nfunction printfulNameStepHtml(c)')}; connFieldsHtml(p)`, { D: { escapeHtml: esc }, ev: { connDraft: {} }, p: { id: 'stripe', label: 'Stripe', fields: [{ key: 'secretKey', label: 'Secret key', secret: true, hint: 'sk_…' }, { key: 'publishableKey', label: 'Publishable key', secret: false, optional: true, hint: 'pk_…' }] } });
   assert.match(form, /Secret key<\/span>/); assert.match(form, /Publishable key \(optional\)<\/span>/); assert.match(form, /type="password" data-conn-field="secretKey"/); assert.match(form, /type="text" data-conn-field="publishableKey"/);
   const missing = new Function('p', 'fields', slice('  const missing = p.fields.find(', '\n') + '\n return missing;'), p = { fields: [{ key: 'secretKey' }, { key: 'publishableKey', optional: true }] }; assert.equal(missing(p, { secretKey: 'sk_live_x', publishableKey: '' }), undefined); assert.equal(missing(p, { secretKey: '', publishableKey: 'pk_live_x' }).key, 'secretKey');
   const said = detail => page([]).identity(row('st', 'stripe', 'ACTIVE', detail)); assert.equal(said({ accountId: 'acct_1', mode: 'live', publishableKey: 'pk_live_x' }), 'acct_1 · live · both keys'); assert.equal(said({ accountId: 'acct_1', mode: 'test' }), 'acct_1 · test');
+});
+
+// Cameron, 2026-12-29, of this form: "looks fucked up and is not properly aligned, the fields were not symmetrical and proper"
+test('every box of a connection is level with the one beside it: its name stays on one line, an example that fits stands in the box, and what explains it stands below', () => {
+  const draw = p => vm.runInNewContext(`${slice('function connFieldWords(f)', '\nfunction printfulNameStepHtml(c)')}; connFieldsHtml(p)`, { D: { escapeHtml: esc }, ev: { connDraft: {} }, p });
+  const stripe = draw({ label: 'Stripe', fields: [{ key: 'secretKey', label: 'Secret key', secret: true, hint: 'sk_live_… or sk_test_… (a restricted rk_ key works too)' }, { key: 'publishableKey', label: 'Publishable key, so customers type their card on your own page', optional: true, hint: 'pk_live_… or pk_test_…, beside the secret key at Stripe' }] });
+  assert.deepEqual([...stripe.matchAll(/field-label">([^<]*)</g)].map(m => m[1]), ['Secret key', 'Publishable key (optional)', 'Name this connection']); assert.deepEqual([...stripe.matchAll(/placeholder="([^"]*)"/g)].map(m => m[1]), ['sk_live_… or sk_test_…', 'pk_live_… or pk_test_…', 'e.g. Shop SMS']);
+  assert.match(stripe, /id="evConnSays-secretKey"><b>Secret key:<\/b> A restricted rk_ key works too\.<\/p>/); assert.match(stripe, /id="evConnSays-publishableKey"><b>Publishable key:<\/b> So customers type their card on your own page\. Beside the secret key at Stripe\.<\/p>/); assert.match(stripe, /aria-describedby="evConnSays-publishableKey"/);
+  assert.match(stripe, /class="ev-conn-field is-whole">\s*<span class="ev-conn-field-label">Name this connection/, 'two keys: the name has the line under them to itself');
+  const one = draw({ label: 'GoDaddy', fields: [{ key: 'pat', label: 'Personal access token', secret: true, hint: 'developer.godaddy.com, Personal Access Tokens: a token with only domains.domain:read' }] }); assert.doesNotMatch(one, /is-whole/); assert.match(one, /placeholder=""/); assert.match(one, /<b>Personal access token:<\/b> developer\.godaddy\.com, Personal Access Tokens: a token with only domains\.domain:read\.<\/p>/, 'a hint that does not fit is never cut off in the box');
+  assert.match(draw({ label: 'Twilio', fields: [{ key: 'a', label: 'Account SID', hint: 'Starts with AC, 34 characters' }] }), /placeholder="Starts with AC, 34 characters"/); assert.doesNotMatch(draw({ label: 'T', fields: [{ key: 'a', label: 'Auth token', secret: true }] }), /evConnSays|undefined/);
+  const css = fs.readFileSync(new URL('../css/views/environment.css', import.meta.url), 'utf8'); assert.match(css, /\.ev-conn-fields \{[^}]*repeat\(2, minmax\(0, 1fr\)\)[^}]*align-items: end/); assert.match(css, /\.ev-conn-field\.is-whole \{ grid-column: 1 \/ -1; \}/); assert.match(css, /#evConnections \.ev-label-table :is\(th\.ev-actions-head, td\.ev-actions-cell\) \{ padding-left: 4px; text-align: right; \}/);
 });

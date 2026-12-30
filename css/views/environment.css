@@ -286,7 +286,13 @@ html:not([data-theme="light"]) .shipment-map .leaflet-tile-pane { filter: invert
 /* connected accounts: a provider picker, then that provider's own fields */
 .ev-conn-add { margin-top: 4px; }
 .ev-conn-add .ev-key-row .acct-select { flex: 1 1 260px; }
-.ev-conn-fields { display: grid; gap: 10px 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 12px; }
+/* two columns with every box level with the one beside it, whatever its label is; the last field takes the whole line when it would stand alone */
+.ev-conn-fields { display: grid; gap: 12px 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; margin-top: 12px; }
+.ev-conn-field.is-whole { grid-column: 1 / -1; }
+.ev-conn-fields ~ .ev-conn-says { margin: 6px 0 0; }
+.ev-conn-fields + .ev-conn-says { margin-top: 12px; }
+/* a row with one icon more than the others: every trash still stands under the one above it, and the column takes no more room than its icons */
+#evConnections .ev-label-table :is(th.ev-actions-head, td.ev-actions-cell) { padding-left: 4px; text-align: right; }
 .ev-conn-field { display: grid; gap: 5px; min-width: 0; }
 .ev-conn-field-label { font-size: .78rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 .ev-conn-field .acct-input { width: 100%; min-width: 0; }

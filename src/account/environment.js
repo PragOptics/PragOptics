@@ -2820,21 +2820,34 @@ function stripeNeedsHtml(c) {
   return `<div class="ev-conn-needs">${e(s.text)}${test}</div>`;
 }
 
+/**
+ * A field in the words of its provider, set so every box is level with the one beside it (Cameron, 2026-12-29, of Stripe's two
+ * keys): its name on one line, an example in the box when it fits there, and whatever explains it on a line of its own below.
+ */
+function connFieldWords(f) {
+  const [label, ...why] = String(f.label || '').split(', '), hint = String(f.hint || ''), at = hint.search(/[,;] | \(/), first = at < 0 ? hint : hint.slice(0, at);
+  const example = hint.length <= 32 ? hint : first.includes('…') ? first : '';
+  const rest = example === hint ? '' : example ? hint.slice(at).replace(/^[,;] | ?\(|\)$/g, '') : hint;
+  const says = [why.join(', '), rest].filter(Boolean).map(s => (/^[a-z]+(?: |$)/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s).replace(/\.$/, '') + '.').join(' ');   // an address stays as it is written
+  return { label, example, says };
+}
 function connFieldsHtml(p) {
   const e = D.escapeHtml;
   if (!p) return '';
+  const words = p.fields.map(connFieldWords);
   return `
     <div class="ev-conn-fields">
-      ${p.fields.map(f => `
+      ${p.fields.map((f, i) => `
         <label class="ev-conn-field">
-          <span class="ev-conn-field-label">${e(f.label)}${f.optional ? ' (optional)' : ''}</span>
-          <input class="acct-input" type="${f.secret ? 'password' : 'text'}" data-conn-field="${e(f.key)}" ${f.secret ? 'autocomplete="new-password"' : 'autocomplete="off"'} spellcheck="false" placeholder="${e(f.hint || '')}" value="${f.secret ? '' : e(ev.connDraft[f.key] || '')}" />
+          <span class="ev-conn-field-label">${e(words[i].label)}${f.optional ? ' (optional)' : ''}</span>
+          <input class="acct-input" type="${f.secret ? 'password' : 'text'}" data-conn-field="${e(f.key)}" ${f.secret ? 'autocomplete="new-password"' : 'autocomplete="off"'} spellcheck="false" placeholder="${e(words[i].example)}" ${words[i].says ? `aria-describedby="evConnSays-${e(f.key)}"` : ''} value="${f.secret ? '' : e(ev.connDraft[f.key] || '')}" />
         </label>`).join('')}
-      <label class="ev-conn-field">
+      <label class="ev-conn-field${p.fields.length % 2 ? '' : ' is-whole'}">
         <span class="ev-conn-field-label">Name this connection</span>
         <input class="acct-input" type="text" id="evConnLabel" maxlength="60" placeholder="e.g. Shop SMS" autocomplete="off" spellcheck="false" value="${e(ev.connDraft.label || '')}" />
       </label>
     </div>
+    ${p.fields.map((f, i) => (words[i].says ? `<p class="acct-card-note ev-conn-says" id="evConnSays-${e(f.key)}"><b>${e(words[i].label)}:</b> ${e(words[i].says)}</p>` : '')).join('')}
     <p class="acct-card-note ev-dom-door">Checked with ${e(p.label)} first, then kept in this environment's vault and never shown again.</p>`;
 }
 
@@ -2885,19 +2898,22 @@ function connStepsHtml(c) {
       : connDoorBtn(c, 'conn-microsoft-start', 'external', c.status === 'REJECTED' || c.detail?.declined || c.detail?.failed || msAwaiting(c) ? 'Connect again' : msApproved(c) ? 'Connect' : 'Sign in at Microsoft', 'Opening with Microsoft…', "Microsoft's sign-in page, for a work or school account in your organization", '', 'btn-primary')) : ''}
     ${isManagedShopify(c) && c.status !== 'ACTIVE' ? connDoorBtn(c, 'conn-shopify-show', 'link', shopifyManagedBy(c) === 'self' ? 'Approval link' : 'Supplier link', 'Getting the link…', 'Show this connection’s current link, to copy or send', '') : ''}
     ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-sync', 'refresh', 'Sync products', { out: ev.connSyncing === c.id, busyWord: 'Syncing…' }, `data-id="${e(c.id)}" data-tip="Copy the store's products into this environment's data, table supplier_products"`) : ''}
-    ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-testorder', 'send', 'Review supplier order', { out: ev.connBusy && ev.connRow === c.id, busyWord: 'Reviewing…' }, `data-id="${e(c.id)}" data-tip="Place a real Shopify order. Your supplier can fulfill and bill it."`) : ''}
-    ${isManagedPrintful(c) && ev.printfulStoreNaming ? `<button class="btn btn-sm" type="button" data-env-action="conn-printful-name" data-id="${e(c.id)}" ${ev.connBusy ? 'disabled' : ''}>${c.detail?.requestedStoreName ? 'Change store name' : 'Name store'}</button>` : ''}`.trim();
+    ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-testorder', 'send', 'Review supplier order', { out: ev.connBusy && ev.connRow === c.id, busyWord: 'Reviewing…' }, `data-id="${e(c.id)}" data-tip="Place a real Shopify order. Your supplier can fulfill and bill it."`) : ''}`.trim();
   return steps ? `<span class="act-row">${steps}</span>` : '';
 }
-/** What every row has: its check and its removal, two icons that stay in view. */
+/** What a row has, as icons that stay in view: its check, the name of a store that can have one, and its removal. */
 function connActionsHtml(c) {
   if (!canManageConnections() || c.status === 'CLOSED') return '<span class="act-row"></span>';
   const e = D.escapeHtml, testing = ev.connTesting === c.id, confirming = ev.connConfirming === c.id;
   // while its question is open right under it, the trash says nothing on hover: the bubble covered the question's last words
   const trash = iconBtn('conn-remove', 'trash', 'Remove this connection', `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky');
   const refreshAction = isManagedPrintful(c) ? 'conn-printful-refresh' : isManagedGithub(c) ? 'conn-github-app-refresh' : isManagedStripe(c) ? 'conn-stripe-refresh' : isManagedTwilio(c) ? 'conn-twilio-refresh' : isManagedShippo(c) ? 'conn-shippo-refresh' : isManagedShopify(c) ? 'conn-shopify-refresh' : isManagedMicrosoft(c) ? 'conn-microsoft-refresh' : 'conn-test';
+  // a check of Shippo is also its repair: it asks Shippo which account this is and brings back one that was put away (PO-0264)
+  const checks = isManagedShippo(c) ? 'Check with Shippo, and bring the connection back if it was put away' : isManaged(c) ? 'Check status' : 'Test the credential';
+  const naming = isManagedPrintful(c) && ev.printfulStoreNaming ? iconBtn('conn-printful-name', 'edit', c.detail?.requestedStoreName ? 'Change store name' : 'Name store', `data-id="${e(c.id)}" ${ev.connBusy ? 'disabled' : ''}`) : '';
   return `<span class="act-row">
-    ${stateIcon(refreshAction, 'check', isManaged(c) ? 'Check status' : 'Test the credential', { out: !!testing, busyWord: 'Checking…', waiting: confirming ? MS_CONFIRM_WAIT : ev.connTesting && !testing ? 'Wait for the check being made' : '' }, `data-id="${e(c.id)}"`)}
+    ${stateIcon(refreshAction, 'check', checks, { out: !!testing, busyWord: 'Checking…', waiting: confirming ? MS_CONFIRM_WAIT : ev.connTesting && !testing ? 'Wait for the check being made' : '' }, `data-id="${e(c.id)}"`)}
+    ${naming}
     ${confirming ? stateIcon('conn-remove', 'trash', 'Remove this connection', { waiting: MS_CONFIRM_WAIT }, `data-id="${e(c.id)}" data-label="${e(c.label)}"`, 'is-risky')
       : ev.connArm === c.id ? trash.replace(/ data-tip="[^"]*"/, '') : trash}</span>`;
 }
