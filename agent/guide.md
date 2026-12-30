@@ -283,7 +283,7 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Set it up now | Change | Saves or sends something for the person; the page says what happened. |
 | Finish setup or Set up storage | Change | Saves or sends something for the person; the page says what happened. |
 | Rename this table | Change | Saves or sends something for the person; the page says what happened. |
-| Delete this table | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Keep this table or Delete this table | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Save the rows | Change | Saves or sends something for the person; the page says what happened. |
 | Set the limit | Change | Saves or sends something for the person; the page says what happened. |
 | Add AI credit | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |

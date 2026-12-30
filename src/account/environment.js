@@ -842,8 +842,9 @@ function bindDataActions() {
     else if (a === 'rows-in') { ev.rowsIn = { open: true, table: '', rows: null, place: rowsPlace() }; paintData(); }
     else if (a === 'rows-in-close') { ev.rowsIn = null; paintData(); }
     else if (a === 'rows-in-go') void sendRowsIn();
-    else if (a === 'data-drop') { ev.data.naming = null; ev.data.dropping = {}; paintData(); focusFirst(dataHost(), ['[data-env-action="data-drop-close"]']); }
-    else if (a === 'data-drop-close') { ev.data.dropping = null; paintData(); focusFirst(dataHost(), ['[data-env-action="data-drop"]']); }
+    // the button stays where it was pressed (its neighbour slid under the mouse and its tip lay over the question); a second press keeps the table
+    else if (a === 'data-drop' && !ev.data.dropping) { ev.data.naming = null; ev.data.dropping = {}; paintData(); focusFirst(dataHost(), ['[data-env-action="data-drop-close"]']); }
+    else if ((a === 'data-drop' || a === 'data-drop-close') && !ev.data.dropping?.busy) { ev.data.dropping = null; paintData(); focusFirst(dataHost(), ['[data-env-action="data-drop"]']); }
     else if (a === 'data-drop-go') void dropTable();
     else if (a === 'data-name') { ev.data.dropping = null; ev.data.naming = { to: tableWord(ev.data.table) }; paintData(); const i = document.getElementById('evTableName'); i?.focus(); i?.select(); }
     else if (a === 'data-name-close') { ev.data.naming = null; paintData(); focusFirst(dataHost(), ['[data-env-action="data-name"]']); }
@@ -1301,7 +1302,7 @@ function openTableHtml() {
       <div class="ev-data-head">
         <button class="btn btn-sm ev-btn-ico" type="button" data-env-action="data-close">${ico('chevron')}<span>All tables</span></button>
         <span class="ev-name-cell">${e(o.table)}</span>
-        <span class="act-row">${mayRename() && !o.naming && !going && !leaving ? iconBtn('data-name', 'edit', 'Rename this table') : ''}${mayRename() && !o.dropping && !going && !leaving ? iconBtn('data-drop', 'trash', 'Delete this table', '', 'is-risky') : ''}${stateIcon('data-reload', 'refresh', 'Reload the rows', { out: out === 'open' || out === 'again', busyWord: 'Reading the rows…', waiting: wait })}${studioTableAction(o.table)}</span>
+        <span class="act-row">${mayRename() && !o.naming && !going && !leaving ? iconBtn('data-name', 'edit', 'Rename this table') : ''}${mayRename() && !going && !leaving ? iconBtn('data-drop', 'trash', o.dropping ? 'Keep this table' : 'Delete this table', `aria-pressed="${!!o.dropping}"${o.dropping?.busy ? ' disabled' : ''}`, `is-risky${o.dropping ? ' is-on' : ''}`) : ''}${stateIcon('data-reload', 'refresh', 'Reload the rows', { out: out === 'open' || out === 'again', busyWord: 'Reading the rows…', waiting: wait })}${studioTableAction(o.table)}</span>
       </div>${naming}${dropping}${pol ? accessHtml(t, pol) : ''}${refused}${over}${rows == null ? '<p class="acct-loading">Reading rows…</p>' : !rows.length ? (o.failed ? '' : '<p class="acct-empty">This table is empty.</p>')
     : rowsListHtml({ rows, shape: shapeOf(o), view, visuals: view === 'visuals' ? visualsBlock(rows, t) : '', said: said && { ...said, html: saidHtml(said) }, more: `${byKey}${o.after && view !== 'visuals' ? next() : ''}`, fmtDate: D.fmtDate })}`;
 }
