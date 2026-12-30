@@ -2303,7 +2303,7 @@ function subNotSubscribedHtml(data) {
         ? `You chose the ${escapeHtml(reqLabel)}, but it is not active yet. Add a payment method to finish subscribing.`
         : status === 'CANCELED'
           ? 'Your subscription has ended and you are on the Free tier. Subscribe again any time.'
-          : 'You are on Free. A paid plan adds storage, bandwidth, connected accounts and environment variables.';
+          : 'You are on Free. A paid plan adds storage, bandwidth, environment variables and connected accounts other than Shopify.';
   return `
     <section class="acct-card">
       <div class="acct-plan">

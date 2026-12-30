@@ -1,6 +1,6 @@
 # Connected accounts
 
-Your environment acts through accounts you already hold: Twilio for text messages, Shippo for shipping labels, Stripe for taking payments, GitHub for your code, Microsoft 365 for the SharePoint lists and workbooks the software imports. Connecting one means handing the platform that account's credential, or your approval at the provider, exactly once. From then on the platform uses it on your behalf, and you never see or type it again.
+Your environment acts through accounts you already hold: Twilio for text messages, Shippo for shipping labels, Stripe for taking payments, GitHub for your code, a Shopify store or supplier for the goods you sell, Microsoft 365 for the SharePoint lists and workbooks the software imports. Connecting one means handing the platform that account's credential, or your approval at the provider, exactly once. From then on the platform uses it on your behalf, and you never see or type it again.
 
 ## How a connection is made
 
@@ -13,7 +13,7 @@ It is locked away | An accepted credential goes into a vault that belongs to you
 
 ## Where the credential lives
 
-Each paid environment gets its own Azure Key Vault, made the first time you connect something. Your credentials sit behind their own boundary: nothing shared with any other customer, and closing your environment removes the vault whole.
+Each environment gets its own Azure Key Vault, made the first time something is connected to it, on Free as on every other plan. Your credentials sit behind their own boundary: nothing shared with any other customer, and closing your environment removes the vault whole.
 
 The credential is never in a page, a response, a log, or the audit trail. Your browser never holds it. When the platform needs to send a text or buy a label as you, it reads the vault itself and calls the provider; that is the whole point of a vault.
 
@@ -25,11 +25,11 @@ The credential is never in a page, a response, a log, or the audit trail. Your b
 
 ## Who can connect
 
-The owner and admins connect, test and remove. Everyone on the team can see what is connected, by name and hint only. Connected accounts are part of a paid plan: Free has no environment and no vault.
+The owner and admins connect, test and remove. Everyone on the team can see what is connected, by name and hint only. A Shopify store or supplier can be connected on every plan, Free included, and costs nothing. The other accounts on this page come with a paid plan.
 
 ## A Stripe account set up through PragOptics
 
-If you do not have a Stripe account, the card opens one for you. Press Set up Stripe through PragOptics, add your business name if you like, and you are handed to Stripe's own setup pages: your details, your bank account, Stripe's terms. When you come back, the card reads the account's state from Stripe and says it in plain words: setup incomplete (Stripe has not received your details yet), action needed (Stripe wants something, and the row names it, with the deadline when Stripe gives one), in review (Stripe is verifying what you gave, nothing to do until it answers), payments on (you can take payments while payouts wait on one more thing), or active (payments and payouts both on). Active means Stripe has verified you; the card never says it before Stripe does.
+If you do not have a Stripe account, the card opens one for you. Choose Stripe, set up through PragOptics, add your business name if you like, press Set up Stripe, and you are handed to Stripe's own setup pages: your details, your bank account, Stripe's terms. When you come back, the card reads the account's state from Stripe and says it in plain words: setup incomplete (Stripe has not received your details yet), action needed (Stripe wants something, and the row names it, with the deadline when Stripe gives one), in review (Stripe is verifying what you gave, nothing to do until it answers), payments on (you can take payments while payouts wait on one more thing), or active (payments and payouts both on). Active means Stripe has verified you; the card never says it before Stripe does.
 
 The account is yours. You sign in to it at dashboard.stripe.com like any Stripe account, you pay Stripe's fees, Stripe collects your details and bears the risk on payments, and the platform is never in your money. No credential is stored for it: the platform acts on it through Stripe's platform program with the account's id, and only for what you ask from the software. Remove takes the connection off this environment and leaves the account with you.
 
@@ -47,11 +47,20 @@ Continue setup shows only while Stripe still needs something from you and opens 
 
 ## A Shopify supplier: their store, connected to your environment
 
-Drop shipping without a middleman. Your store is here on PragOptics; your supplier already runs a Shopify store. Type their store address on the card and press Make the link for your supplier. Send them the link. They open it, see what PragOptics asks for on their own store (read products, write orders, read fulfillment), and approve. The row reads connected, and Sync products copies their catalog into this environment as plain rows, ready to put on your site.
+Drop shipping without a middleman. Your store is here on PragOptics; your supplier already runs a Shopify store. This part is free on every plan, for you and for the supplier, and you need no Shopify account.
 
-The supplier's store stays theirs and your relationship with them stays yours: their prices, their charges, their shipping and returns, agreed between you and them the way they always were. The platform is never in the money. What the platform holds is the access the supplier granted, in this environment's vault, and it uses it only to read their products and, later, to hand them your orders and bring tracking back. Remove deletes that access and the copied products. Two customers of the same supplier hold two separate approvals.
+Choose Shopify store or supplier, type the supplier's business name, press Continue, then **My supplier manages it**. The page makes a link for that supplier: email it from there, or copy it. They open it in the browser where they are signed in to Shopify, read what they are approving, and press Approve relationship. The row reads connected, and **Sync products** copies their catalog into this environment as plain rows, ready to put on your site. When the Shopify store is your own, choose **I manage this store** instead and approve it yourself.
 
-Nobody needs a Shopify account on your side: not you, not PragOptics. Only the supplier is on Shopify.
+```flow
+New order | On the supplier's row, press New order. Pick the product and the quantity, and type your customer's address.
+Prepare the order | PragOptics puts the order into the supplier's Shopify store as a draft. Nothing is charged by that.
+Pay at their checkout | The order's row opens the supplier's own Shopify checkout. You choose the shipping there, and you pay the supplier there.
+They send it | The supplier ships to your customer from their own Shopify. The row says paid, then sent, with the tracking number.
+```
+
+These are two sales. Your customer buys from you, on your store. You buy from the supplier, at the supplier's own Shopify checkout, at their price and with their shipping.
+
+The supplier's store stays theirs and your relationship with them stays yours: their prices, their charges, their shipping and returns, agreed between you and them the way they always were. The platform is never in the money. The access the supplier's store gave is kept in a vault made for that store, and the proof that this supplier approved you in your environment's own vault. PragOptics uses them only to read their products, to prepare your orders, and to read whether those orders are paid and sent. **Remove** ends the approval and deletes the copied products. Two customers of the same supplier hold two separate approvals, and the supplier can end either one from PragOptics in their Shopify admin.
 
 ## Microsoft 365: your organization's SharePoint, for the software
 

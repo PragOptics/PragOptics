@@ -470,10 +470,12 @@ async function loadConnections() {
     if (!current()) return;
     ev.connAccess = connectionAccessMode(d); ev.supplierCheckout = d.supplierCheckout === true;
     if (ev.connAccess && ev.connPick !== 'm:shopify') { ev.connPick = 'm:shopify'; ev.connDraft = {}; }
+    const heldFor = ev.shopifyLinkId;
     ev.connections = d.connections || [];
     // a held link whose row is not in the list just read is a dead link: dropped, never shown by itself (2026-12-21: a
     // removed row's link stayed on the page alone, with its Copy button, over "Nothing connected yet.")
     ({ link: ev.shopifyLink, id: ev.shopifyLinkId } = heldSupplierLink(ev.shopifyLink, ev.shopifyLinkId, ev.connections));
+    if (heldFor && !ev.shopifyLinkId) ev.connResult = '';   // what was said about that link goes with it: the row carries the answer (2026-12-30)
     ev.connProviders = d.providers || [];
     ev.printfulAvailable = Array.isArray(d.managedProviders) && d.managedProviders.includes('printful');
     ev.printfulStoreNaming = ev.printfulAvailable && d.printfulStoreNaming === true;

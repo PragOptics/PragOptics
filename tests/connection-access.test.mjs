@@ -60,3 +60,12 @@ test('a fresh read of the list drops a held link whose row is gone and keeps one
   await there.load();
   assert.equal(there.ev.shopifyLink, link); assert.equal(there.ev.shopifyLinkId, 'c-1');
 });
+// 2026-12-30: seen in the real page. The supplier had approved, the row said so, and the line above the list still read "The supplier
+// still needs to approve in Shopify". What was said about a link goes with it; anything else that was said stays.
+test('the line about a link leaves the page together with the link', async () => {
+  const said = 'Supplier approval link created and ready to share. The supplier still needs to approve in Shopify.';
+  const after = async (status, held) => { const f = connectionLoader({ connections: [{ id: 'c-1', status }], providers: [], limit: 20 }); f.ev.shopifyLink = held ? 'https://x' : ''; f.ev.shopifyLinkId = held; f.ev.connResult = said; await f.load(); return f.ev.connResult; };
+  assert.equal(await after('ACTIVE', 'c-1'), '', 'approved: the row carries it now');
+  assert.equal(await after('PENDING', 'c-1'), said, 'still waiting: it stays');
+  assert.equal(await after('ACTIVE', ''), said, 'no link was held: the line is about something else');
+});
