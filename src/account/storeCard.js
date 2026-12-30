@@ -23,7 +23,7 @@ export function setStoreContext(deps, ctx) { D = deps; X = ctx; }
 export function resetStore() { st = fresh(); }
 
 /* ---------- an order, in the ledger's own terms ---------- */
-const STAGES = [['send', 'To send'], ['bring', 'To bring'], ['fetch', 'To be picked up'], ['problem', 'The carrier reports a problem'], ['going', 'On the way'], ['review', 'Payment to look at'], ['waiting', 'Waiting for payment'], ['done', 'Delivered'], ['counter', 'Sold at the counter'], ['back', 'Refunded'], ['closed', 'Cancelled or not paid']];
+const STAGES = [['send', 'To send'], ['bring', 'To bring'], ['fetch', 'To be picked up'], ['problem', 'The carrier reports a problem'], ['going', 'On the way'], ['review', 'Payment to look at'], ['waiting', 'Waiting for payment'], ['done', 'Delivered'], ['counter', 'Sold in person'], ['back', 'Refunded'], ['closed', 'Cancelled or not paid']];
 const money = (minor, currency) => { try { const f = new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }); return f.format(Number(minor || 0) / 10 ** f.resolvedOptions().maximumFractionDigits); } catch { return String(minor); } };
 /** What an order needs next. A state this page does not know is never shown as waiting to be sent. */
 export function storeStage(o) {
@@ -110,7 +110,7 @@ export function refundInput({ amount, reason, digits = 2, max = 0 }) {
 export function storeOrdersHtml({ orders, view = '', h, more = '', can = {}, arm = '', acting = '' } = {}) {
   const list = Array.isArray(orders) ? orders : []; if (!list.length) return '<p class="adm-empty">No orders yet. They show here from the first one on.</p>';
   const dash = '<span class="adm-muted">—</span>', num = 'adm-num cell-tight', amt = (o, minor) => (minor == null ? dash : esc(money(minor, o.totals?.currency))), tip = (text, html) => (text ? `<span title="${esc(text)}">${html}</span>` : html);
-  const lines = o => (o.lines || []).map(l => `${l.name}${l.quantity > 1 ? ` ×${l.quantity}` : ''}`).join(', '), who = o => o.shippingAddress?.name || o.customerEmail || (o.channel === 'counter' ? 'At the counter' : ''), last = o => (o.shipments || [])[(o.shipments || []).length - 1] || null;
+  const lines = o => (o.lines || []).map(l => `${l.name}${l.quantity > 1 ? ` ×${l.quantity}` : ''}`).join(', '), who = o => o.shippingAddress?.name || o.customerEmail || (o.channel === 'counter' ? 'In person' : ''), last = o => (o.shipments || [])[(o.shipments || []).length - 1] || null;
   const tracking = o => { const s = last(o); if (!s?.trackingNumber) return dash; const tail = `…${esc(String(s.trackingNumber).slice(-8))}`, url = /^https:\/\//.test(s.trackingUrl || '') ? s.trackingUrl : ''; return tip(s.trackingNumber, url ? `<a class="acct-inline-link" href="${esc(url)}" target="_blank" rel="noopener">${tail}</a>` : `<code>${tail}</code>`); };
   // The buttons of the owner's own ledger: Buy label on what waits to be sent, Refund on a card payment. What the shop hands over itself is one press, asked once.
   const actions = o => {
