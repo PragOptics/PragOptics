@@ -43,6 +43,7 @@ import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth foreca
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
 import { readRows as rowsOfFile, withKeys, tableWord, sameTable, bringRows, rowsInHtml, rowsInButton, renameTable, nameHtml, deleteTable, dropHtml } from './rowsIn.js';
+import { ARCHIVE_PARTS, archivedWords } from './archiveParts.js';   // what an archive carries, the store among it (2026-12-30)
 import { createLiveWatch } from './goLiveWatch.js';   // a go-live that is still open is looked at again (2026-12-29)
 import { domainRecords } from './dnsRecordsView.js';   // a domain's records, one at a time (2026-12-22)
 import { cardErrorWords } from '../api/stripeWords.js';
@@ -3048,7 +3049,6 @@ function connectionsHtml() {
 
 /* THE ARCHIVE CARD: where this environment's work goes outside PragOptics. The owner sets it (data leaving is the owner's
  * call, server-enforced); owners, admins and Live Agents press Archive now. The nightly and weekly runs take the live lane. */
-const ARCHIVE_PARTS = [['projects', 'layers', 'Projects', 'Every project and its latest draft'], ['tables', 'database', 'Tables', 'Every table, every row, up to 20,000 a table'], ['files', 'folder', 'Files', 'Every file up to 5 MB, 60 MB in all'], ['modules', 'puzzle', 'Installs', 'The installed builds and their settings, never a secret'], ['connections', 'plug', 'Connected accounts', 'Which accounts are connected, never a credential']];
 function archiveHtml() {
   const e = D.escapeHtml;
   const a = ev.archive;
@@ -3107,7 +3107,7 @@ function archiveHtml() {
     }
   }
   const last = !a.last ? '' : a.last.ok
-    ? `<p class="acct-card-note">Last archived ${e(D.fmtDate(a.lastAt))}: ${e(countWord(Number(a.last.counts?.projects || 0), 'project', 'projects'))}, ${e(countWord(Number(a.last.counts?.rows || 0), 'row', 'rows'))}, ${e(countWord(Number(a.last.counts?.files || 0), 'file', 'files'))}, to ${a.last.url ? `<a href="${e(a.last.url)}" target="_blank" rel="noopener">${e(a.last.repo)}@${e(a.last.branch)}</a>` : e(`${a.last.repo || ''}@${a.last.branch || ''}`)}${a.last.created ? ' (repository created)' : ''}.</p>`
+    ? `<p class="acct-card-note">Last archived ${e(D.fmtDate(a.lastAt))}: ${e(archivedWords(a.last.counts))}. It went to ${a.last.url ? `<a href="${e(a.last.url)}" target="_blank" rel="noopener">${e(a.last.repo)}@${e(a.last.branch)}</a>` : e(`${a.last.repo || ''}@${a.last.branch || ''}`)}${a.last.created ? ' (repository created)' : ''}.</p>`
     : `<p class="acct-card-note acct-error-words">Last run ${e(D.fmtDate(a.lastAt))} failed: ${e(a.last.error || 'no reason given')}</p>`;
   const form = owner ? `
       <div class="ev-conn-fields">
@@ -3134,7 +3134,7 @@ function archiveHtml() {
     key: 'archive', icon: 'upload', title: 'Archive', summary, explain,
     body: `
       ${form}
-      <p class="acct-card-note ev-dom-door">Saves this environment's projects, tables, files, installs and connected accounts as one commit on your GitHub, never a password or key. An archive never deletes anything in the repository; scheduled archives save Live.</p>
+      <p class="acct-card-note ev-dom-door">Saves this environment's projects, stores, tables, files, installs and connected accounts as one commit on your GitHub, never a password or key. A store, tables and files hold your customers, so an archive with any of them goes to a private repository only. An archive never deletes anything in the repository; scheduled archives save Live.</p>
       <p class="acct-error" id="evArchiveError" hidden></p>
       ${ev.archiveStatus ? `<p class="acct-card-note" id="evArchiveStatus">${e(ev.archiveStatus)}</p>` : ''}
       ${last}`
@@ -3619,7 +3619,7 @@ async function runArchive(btn) {
   try {
     const r = await post(`${ENV_URL}/archive/run`, {});
     const c = r.result?.counts || {};
-    ev.archiveStatus = `Archived: ${countWord(Number(c.projects || 0), 'project', 'projects')}, ${countWord(Number(c.rows || 0), 'row', 'rows')}, ${countWord(Number(c.files || 0), 'file', 'files')}${r.result?.created ? '; the repository was created' : ''}.`;
+    ev.archiveStatus = `Archived: ${archivedWords(c)}.${r.result?.created ? ' The repository was created.' : ''}`;
   } catch (ex) {
     failed = errText(ex, 'The archive did not run.');
     ev.archiveStatus = '';
