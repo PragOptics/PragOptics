@@ -6,6 +6,11 @@ const OPEN = new Set(['SERVE_PENDING', 'SERVE_FAILED']), up = v => String(v || '
 /** Whether a name of these domains is still on its way to live: a domain, or the www beside it. */
 export function liveOpen(domains) { return (Array.isArray(domains) ? domains : []).some(d => OPEN.has(up(d?.serve?.status)) || OPEN.has(up(d?.serve?.www?.status))); }
 
+/** The question before a site goes live whose store takes test payments (the server's own words, code STORE_TEST_PAYMENTS), with its two answers. `lead(action, icon, words, attributes, look)` draws a button of the card. */
+export function testPaymentsHtml({ words, host, esc, lead }) {
+  return `<div class="ev-serve" role="alert"><p class="ev-serve-what">${esc(words)}</p></div><div class="act-row">${lead('domain-serve-not', 'x', 'Not yet', '', 'btn-primary')}${lead('domain-serve', 'globe', 'Put it live as it is', `data-host="${esc(host)}" data-anyway="1"`, '')}</div>`;
+}
+
 /** `ask` reads the domains again and hands them to see(); `onScreen` says whether the card still stands, `hidden` whether the page is in the background. */
 export function createLiveWatch({ ask, onScreen, hidden = () => false, later = (f, ms) => setTimeout(f, ms), stop = t => clearTimeout(t), every = 15000, most = 120 }) {
   let timer = null, asked = 0;

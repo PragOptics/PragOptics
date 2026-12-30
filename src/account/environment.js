@@ -44,7 +44,7 @@ import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
 import { readRows as rowsOfFile, withKeys, tableWord, sameTable, bringRows, rowsInHtml, rowsInButton, renameTable, nameHtml, deleteTable, dropHtml } from './rowsIn.js';
 import { ARCHIVE_PARTS, archivedWords } from './archiveParts.js';   // what an archive carries, the store among it (2026-12-30)
-import { createLiveWatch } from './goLiveWatch.js';   // a go-live that is still open is looked at again (2026-12-29)
+import { createLiveWatch, testPaymentsHtml } from './goLiveWatch.js';   // a go-live that is still open is looked at again (2026-12-29)
 import { domainRecords } from './dnsRecordsView.js';   // a domain's records, one at a time (2026-12-22)
 import { cardErrorWords } from '../api/stripeWords.js';
 import { detailsFieldsHtml, typedDetails, detailInputs, checkDetails, keepBillingDetails, markField, splitName } from './billingDetails.js';   // a renewal's billing details, no plan (2026-12-23)
@@ -1795,6 +1795,7 @@ function serveControl(d, { live: liveHosts = null } = {}) {
   // What changes, in plain lines (2026-12-11, Cameron: the faint sentence was not readable): the names it goes live at.
   const names = goesLiveAt(d.host);
   const goes = names.length ? `<p class="ev-serve-what">Goes live at: ${names.map(n => `<b>${e(n)}</b>`).join(' and ')}</p>` : '';
+  if (ev.serveAsk?.host === d.host && ev.serveBusy !== d.host) return `<div class="ev-serve">${chooser}${goes}</div>` + testPaymentsHtml({ words: ev.serveAsk.words, host: d.host, esc: e, lead: leadBtn });
   return `<div class="ev-serve">${chooser}${goes}${serveCostLine()}</div>`
     + stateLead('domain-serve', 'globe', 'Put it live', { out: ev.serveBusy === d.host, busyWord: 'Going live…' }, `data-host="${host}" data-tip="Put what you chose live at this domain, with HTTPS"`, 'btn-primary');
 }
@@ -3783,13 +3784,16 @@ async function removeDomain(host, btn = null) {
 }
 
 // Serve a published site at a verified domain over HTTPS (2026-10-20).
-async function serveDomain(host) {
+async function serveDomain(host, anyway = false) {
   const sel = document.getElementById('svs-' + host);
   const site = sel ? sel.value : '';
   if (!site) { ev.domainNote = 'Publish a site in the Studio first, then pick it here.'; return paintDomains(); }
-  ev.serveBusy = host; ev.domainNote = ''; paintDomains();
-  try { await post(`${ENV_URL}/domains/serve`, { host, site }); }
-  catch (ex) { ev.domainNote = ex?.data?.error || D.friendlyError(ex, 'Could not start serving.'); }
+  ev.serveBusy = host; ev.serveAsk = null; ev.domainNote = ''; paintDomains();
+  try { await post(`${ENV_URL}/domains/serve`, { host, site, ...(anyway ? { testPayments: 'ok' } : {}) }); }
+  catch (ex) {
+    if (ex?.data?.code === 'STORE_TEST_PAYMENTS') ev.serveAsk = { host, words: String(ex.data.error || '') };   // nothing was done yet: the card asks
+    else ev.domainNote = ex?.data?.error || D.friendlyError(ex, 'Could not start serving.');
+  }
   ev.serveBusy = ''; await loadDomains();
 }
 async function checkServeDomain(host) {
@@ -5380,7 +5384,8 @@ export function bindEnvironmentActions(deps) {
     if (a === 'domain-bind') return void bindDomain(btn.dataset.host || '');
     if (a === 'domain-studio') return void studioDomain(btn.dataset.host || '');
     if (a === 'domain-open-studio') { if (window.pragSessionActive?.() && ev.view?.tenant?.environmentId) window.pragOpenStudio({ start: 'home', environment: ev.view.tenant.environmentId, from: 'environment' }); return; }
-    if (a === 'domain-serve') return void serveDomain(btn.dataset.host || '');
+    if (a === 'domain-serve') return void serveDomain(btn.dataset.host || '', btn.dataset.anyway === '1');
+    if (a === 'domain-serve-not') { ev.serveAsk = null; return void paintDomains(); }
     if (a === 'domain-serve-check') return void checkServeDomain(btn.dataset.host || '');
     if (a === 'domain-details') return void openRenewDetails(btn.dataset.host || '');
     if (a === 'domain-details-save') return void saveRenewDetails(btn.dataset.host || '', btn);
