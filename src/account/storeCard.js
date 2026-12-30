@@ -92,6 +92,7 @@ export function labelFormHtml({ order: o, settings: s, providers = {} }) {
       <label class="acct-label" for="stService">Service</label>
       <select class="acct-input acct-select" id="stService">${services.map(([k, w]) => `<option value="${esc(k)}"${k === chosen ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select>
       ${theirs ? `<p class="acct-card-note" style="margin-top:10px">The customer chose ${esc(o.shippingVia || o.shippingCarrier)} and paid ${esc(money(o.totals?.shippingMinor || 0, o.totals?.currency))} for it.</p>` : ''}
+      ${s?.origin && String(s.origin.phone || '').replace(/\D/g, '').length < 8 ? '<p class="acct-card-note" style="margin-top:10px">FedEx and USPS make no label without your shop’s phone number. Add it in the store’s settings first: Open the store in Studio, then Settings, Delivery.</p>' : ''}
       <p class="acct-card-note" style="margin-top:10px">${test ? 'This order was paid with a test card, so its label is a test label: it costs nothing and no carrier takes it.' : 'Your Shippo account buys it and bills you. The customer is told when it is on its way.'}</p>`}
       <p class="acct-error" id="stError" hidden></p>
       <div class="acct-modal-actions"><button class="btn btn-ghost" type="button" data-st-close>${why ? 'Close' : 'Cancel'}</button>${why ? '' : '<button class="btn btn-primary" type="button" data-st-confirm>Buy label</button>'}</div>
