@@ -48,8 +48,23 @@ test('the press is written on the account, and a backend that does not know it c
   const old = free(), o = keeper(old, true); await o.run(old); assert.equal(old.user.staysFree, undefined);
 });
 test('Stay on Free writes it, and a browser that held the choice before hands it to the account at its next sign-in', () => {
-  const press = boot.slice(boot.indexOf('    function continueWithFree() {'), boot.indexOf('\n    }\n', boot.indexOf('    function continueWithFree() {')));
-  assert.match(press, /void keepFreeOnAccount\(ping\);/);
+  const press = boot.slice(boot.indexOf('function continueWithFree() {'), boot.indexOf('\n    }\n', boot.indexOf('function continueWithFree() {')));
+  assert.match(press, /keepFreeOnAccount\(ping\);/);
   const landing = boot.slice(boot.indexOf('  if (staysOnFree({'), boot.indexOf('  if (decision.mode === "wizard") {'));
   assert.match(landing, /force, chosenHere: readFreeContinue\(ping\)/); assert.match(landing, /ping\?\.user\?\.staysFree === false && readFreeContinue\(ping\)\) void keepFreeOnAccount\(ping\);/); assert.match(landing, /enterConsole\(\);/);
+});
+
+// 2026-12-30, seen on live in the review account: Stay on Free pressed from Billing, over a plan that was started and never paid. The plan was set
+// aside, but the account opened in the same moment, read the plan before that, and Billing went on saying "Finish subscribing" until the next visit.
+test('over a plan that was started, the account opens after the choice is kept, and nobody waits on an answer that does not come', async () => {
+  const at = boot.indexOf('function continueWithFree() {'); assert.ok(at > 0); const from = boot.lastIndexOf('\n', at) + 1, code = boot.slice(from, boot.indexOf('\n    }', from) + 6);
+  const run = async (billingProfile, answers) => {
+    const said = [], button = { disabled: false }; let release;
+    const go = vm.runInNewContext(code + '; continueWithFree', { cachedPing: () => ({ user: {}, billingProfile }), writeFreeContinue: () => {}, setWizardMenuVisible: () => {}, document: { querySelector: () => button },
+      keepFreeOnAccount: () => new Promise(done => { release = () => { said.push('kept'); done(); }; }), enterConsole: () => said.push('opened'), setTimeout: (f, ms) => { if (!answers) { assert.ok(ms <= 3000); said.push('waited'); f(); } } });
+    const pressed = go(); await new Promise(r => setImmediate(r)); const held = button.disabled; if (answers) { release(); } await pressed; return { said, held, after: button.disabled };
+  };
+  assert.deepEqual(await run({ requestedSubscription: { subType: 'partner' } }, true), { said: ['kept', 'opened'], held: true, after: false });
+  assert.deepEqual((await run({ requestedSubscription: { subType: 'partner' } }, false)).said, ['waited', 'opened']);
+  assert.equal((await run(null, true)).said[0], 'opened', 'with no plan started there is nothing to wait for');
 });

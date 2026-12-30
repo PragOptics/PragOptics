@@ -310,10 +310,18 @@ let idlePrivacyGate = null;
       document.body.appendChild(bar);
     }
 
-    function continueWithFree() {
+    async function continueWithFree() {
       const ping = cachedPing();
       writeFreeContinue(ping);
-      void keepFreeOnAccount(ping);
+      const kept = keepFreeOnAccount(ping);
+      // A plan that was started is set aside by that call, and the account's pages read the plan when they open: they open after the answer, or Billing
+      // goes on saying "Finish subscribing" until the next visit (2026-12-30, seen on live). Nobody waits longer than three seconds for it.
+      if (ping?.billingProfile?.requestedSubscription) {
+        const button = document.querySelector('#wizardView [data-wizard-action="continue-free"]');
+        if (button) button.disabled = true;
+        await Promise.race([kept, new Promise((go) => setTimeout(go, 3000))]);
+        if (button) button.disabled = false;
+      }
       // The wizard menu entry stays: a plan is one click away from the same
       // menu, and that route forces the wizard open regardless of this choice.
       setWizardMenuVisible(true);
