@@ -1116,6 +1116,8 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 
 /* Another name for the open table (rowsIn.js nameHtml) */
 .ev-table-name { margin: 0 0 12px; }
+/* the question before a table is deleted, and what the list says after it: room to the buttons under them */
+[data-table-drop] > .acct-card-note:first-child, #evData .ev-note[role="status"] { margin-bottom: 10px; }
 .ev-table-name .acct-add-row { flex-wrap: wrap; align-items: center; }
 .ev-table-name .acct-input { flex: 1 1 280px; min-width: 0; }
 .ev-table-name > p { margin: 8px 0 0; }

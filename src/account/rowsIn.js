@@ -106,6 +106,21 @@ export function nameHtml(s, table, going = '') {
     : `<p class="acct-card-note ev-note">${going ? `This table is on its way to the name ${to}. Some of its rows are there already.` : 'The rows, and who can see and change them, stay as they are. Whatever still writes to the old name starts a new table.'}</p>`}
   </div>`;
 }
+/** The open table goes (2026-12-29): asked again until the platform says that every row is gone. null when the person moved on meanwhile. */
+export async function deleteTable({ ask, step = () => {} }) {
+  for (let gone = 0, still = 0; ;) {
+    const d = await ask(); if (!d) return null; gone += Number(d.deleted) || 0; step(gone); if (d.done) return { table: S(d.table), deleted: gone };
+    still = d.deleted ? 0 : still + 1; if (still > 5) throw new Error('The rows are not going. Try again.');
+  }
+}
+/** The question under an open table's name. `s`: { busy, gone, error }; `going`: a delete that stopped halfway. */
+export function dropHtml(s, table, going = false) {
+  return `<div class="ev-table-name" data-table-drop>
+    <p class="acct-card-note">${going ? `<b>${esc(table)}</b> is being deleted. Some of its rows are gone already.` : `Delete <b>${esc(table)}</b> with every row in it, on Live and Sandbox? It cannot be brought back.`}</p>
+    <div class="acct-add-row">${leadBtn('data-drop-go', 'trash', s?.busy ? 'Deleting…' : going ? 'Finish deleting' : 'Delete the table', s?.busy ? 'disabled' : '', 'btn-danger')}${going ? '' : `<button class="btn btn-sm" type="button" data-env-action="data-drop-close" ${s?.busy ? 'disabled' : ''}>Keep it</button>`}</div>
+    ${s?.error ? `<p class="acct-error" role="alert">${esc(s.error)}</p>` : s?.busy ? `<p class="acct-card-note ev-note" role="status">${s.gone ? `${rowsWord(s.gone)} deleted so far…` : 'Deleting the rows…'}</p>` : ''}
+  </div>`;
+}
 /** The button that opens it, for a person who may write. */
 export const rowsInButton = () => leadBtn('rows-in', 'upload', 'Bring rows in', '');
 export { ico };

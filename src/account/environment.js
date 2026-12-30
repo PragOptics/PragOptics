@@ -42,7 +42,7 @@ import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
-import { readRows as rowsOfFile, withKeys, tableWord, sameTable, bringRows, rowsInHtml, rowsInButton, renameTable, nameHtml } from './rowsIn.js';
+import { readRows as rowsOfFile, withKeys, tableWord, sameTable, bringRows, rowsInHtml, rowsInButton, renameTable, nameHtml, deleteTable, dropHtml } from './rowsIn.js';
 import { domainRecords } from './dnsRecordsView.js';   // a domain's records, one at a time (2026-12-22)
 import { cardErrorWords } from '../api/stripeWords.js';
 import { detailsFieldsHtml, typedDetails, detailInputs, checkDetails, keepBillingDetails, markField, splitName } from './billingDetails.js';   // a renewal's billing details, no plan (2026-12-23)
@@ -789,7 +789,7 @@ import { decisionsOf, mayDecideRow, cannotDecideWords, scopeWords } from './appr
  * decision or removal that is out; changed: the rows a press changed while a read of them was out. naming: its other name while
  * the owner types it or its rows go over ({ to, busy, moved, error }). */
 const PAGE = 50;
-function noTable(table = '') { return { table, rows: null, after: '', out: '', note: '', failed: false, moreNote: '', row: '', apart: null, asking: false, place: null, from: null, said: null, sent: null, naming: null, changed: new Map() }; }
+function noTable(table = '') { return { table, rows: null, after: '', out: '', note: '', failed: false, moreNote: '', row: '', apart: null, asking: false, place: null, from: null, said: null, sent: null, naming: null, dropping: null, changed: new Map() }; }
 /** The listing's entry for the open table (its count, its policy, its canRead/canWrite); null before the listing answers. */
 function currentTable() { return (ev.tables || []).find(t => t.table === ev.data.table) || null; }
 /** The Visuals view's choices: the period and the field to count by; the field clears when another table opens (openTable). */
@@ -842,7 +842,10 @@ function bindDataActions() {
     else if (a === 'rows-in') { ev.rowsIn = { open: true, table: '', rows: null, place: rowsPlace() }; paintData(); }
     else if (a === 'rows-in-close') { ev.rowsIn = null; paintData(); }
     else if (a === 'rows-in-go') void sendRowsIn();
-    else if (a === 'data-name') { ev.data.naming = { to: tableWord(ev.data.table) }; paintData(); const i = document.getElementById('evTableName'); i?.focus(); i?.select(); }
+    else if (a === 'data-drop') { ev.data.naming = null; ev.data.dropping = {}; paintData(); focusFirst(dataHost(), ['[data-env-action="data-drop-close"]']); }
+    else if (a === 'data-drop-close') { ev.data.dropping = null; paintData(); focusFirst(dataHost(), ['[data-env-action="data-drop"]']); }
+    else if (a === 'data-drop-go') void dropTable();
+    else if (a === 'data-name') { ev.data.dropping = null; ev.data.naming = { to: tableWord(ev.data.table) }; paintData(); const i = document.getElementById('evTableName'); i?.focus(); i?.select(); }
     else if (a === 'data-name-close') { ev.data.naming = null; paintData(); focusFirst(dataHost(), ['[data-env-action="data-name"]']); }
     else if (a === 'data-name-go') void giveName();
   });
@@ -891,6 +894,19 @@ async function giveName() {
     const read = openTable(r.table); ev.data.said = { key: '', text: `${o.table} is called ${r.table} now. ${countWord(r.moved, 'row', 'rows')} came along.` }; paintData(); return void read;
   } catch (ex) {
     s.busy = false; if (!inScope()) return; s.error = ex?.sessionInvalidated ? '' : ex?.data?.error || (ex?.status ? D.friendlyError(ex, 'The table could not be renamed.') : ex?.message || 'The table could not be renamed.');
+    await readTables({ keep: true }); if (ev.data === o) paintData();
+  }
+}
+/** The open table goes with its rows (rowsIn.js deleteTable), after its question: the list is read again and says what went. */
+async function dropTable() {
+  const o = ev.data, going = !!currentTable()?.deletingSince, s = o.dropping || (going ? (o.dropping = {}) : null); if (!s || s.busy || !mayRename()) return;
+  const inScope = captureResourceRead(), table = o.table; Object.assign(s, { busy: true, gone: 0, error: '' }); paintData();
+  try {
+    const r = await deleteTable({ step: k => { s.gone = k; if (ev.data === o) paintData(); }, ask: async () => { const d = await D.apiFetch(url(tableUrl(table)), { method: 'DELETE', body: body({ confirm: table }) }); return inScope(d) ? d : null; } });
+    if (!r) return; if (ev.data === o) ev.data = noTable(); await readTables({ keep: true });
+    if (!ev.data.table) ev.data.said = { key: '', text: `${r.table} is deleted, with ${r.deleted === 1 ? 'its one row' : `all ${countWord(r.deleted, 'row', 'rows')}`}.` }; paintData();
+  } catch (ex) {
+    s.busy = false; if (!inScope()) return; s.error = ex?.sessionInvalidated ? '' : ex?.data?.error || (ex?.status ? D.friendlyError(ex, 'The table could not be deleted.') : ex?.message || 'The table could not be deleted.');
     await readTables({ keep: true }); if (ev.data === o) paintData();
   }
 }
@@ -1279,14 +1295,14 @@ function openTableHtml() {
   // why the rows, or the list of tables read with them, could not be read: where the rows are, one reason said once
   const refused = [...new Set([o.note, ev.tablesNote].filter(Boolean))].map(dataNote).join('');
   const byKey = o.byKey && !pol?.formFed && view !== 'visuals' ? '<p class="acct-card-note ev-note">This table is too long to sort by time, so its rows come in the order of their keys.</p>' : '';
-  const going = t?.renamingTo || '', naming = mayRename() && (o.naming || going) ? nameHtml(o.naming, o.table, going) : going ? `<p class="acct-card-note ev-note">This table is on its way to the name ${e(going)}. An admin or the owner finishes it here.</p>` : '';
+  const going = t?.renamingTo || '', naming = mayRename() && (o.naming || going) ? nameHtml(o.naming, o.table, going) : going ? `<p class="acct-card-note ev-note">This table is on its way to the name ${e(going)}. An admin or the owner finishes it here.</p>` : '', leaving = !!t?.deletingSince, dropping = mayRename() && (o.dropping || leaving) ? dropHtml(o.dropping, o.table, leaving) : leaving ? '<p class="acct-card-note ev-note">This table is being deleted. An admin or the owner finishes it here.</p>' : '';
   const next = () => `<div class="ev-rows-more">${stateLead('data-more', 'chevron', `Next ${PAGE} rows`, { out: out === 'more', busyWord: 'Reading…', waiting: wait })}${moreNoteHtml()}</div>`;
   return `
       <div class="ev-data-head">
         <button class="btn btn-sm ev-btn-ico" type="button" data-env-action="data-close">${ico('chevron')}<span>All tables</span></button>
         <span class="ev-name-cell">${e(o.table)}</span>
-        <span class="act-row">${mayRename() && !o.naming && !going ? iconBtn('data-name', 'edit', 'Rename this table') : ''}${stateIcon('data-reload', 'refresh', 'Reload the rows', { out: out === 'open' || out === 'again', busyWord: 'Reading the rows…', waiting: wait })}${studioTableAction(o.table)}</span>
-      </div>${naming}${pol ? accessHtml(t, pol) : ''}${refused}${over}${rows == null ? '<p class="acct-loading">Reading rows…</p>' : !rows.length ? (o.failed ? '' : '<p class="acct-empty">This table is empty.</p>')
+        <span class="act-row">${mayRename() && !o.naming && !going && !leaving ? iconBtn('data-name', 'edit', 'Rename this table') : ''}${mayRename() && !o.dropping && !going && !leaving ? iconBtn('data-drop', 'trash', 'Delete this table', '', 'is-risky') : ''}${stateIcon('data-reload', 'refresh', 'Reload the rows', { out: out === 'open' || out === 'again', busyWord: 'Reading the rows…', waiting: wait })}${studioTableAction(o.table)}</span>
+      </div>${naming}${dropping}${pol ? accessHtml(t, pol) : ''}${refused}${over}${rows == null ? '<p class="acct-loading">Reading rows…</p>' : !rows.length ? (o.failed ? '' : '<p class="acct-empty">This table is empty.</p>')
     : rowsListHtml({ rows, shape: shapeOf(o), view, visuals: view === 'visuals' ? visualsBlock(rows, t) : '', said: said && { ...said, html: saidHtml(said) }, more: `${byKey}${o.after && view !== 'visuals' ? next() : ''}`, fmtDate: D.fmtDate })}`;
 }
 const dataNote = text => `<p class="acct-error ev-data-note">${D.escapeHtml(text)}</p>`;
@@ -1316,7 +1332,7 @@ function dataHtml() {
   return cardHtml({
     key: 'data', icon: 'database', title: 'Data', summary,
     explain: explainLink('environment', 'What the environment holds'),
-    body: `${o.table && !o.row ? '' : [...new Set([ev.tablesNote, o.note].filter(Boolean))].map(dataNote).join('')}${bring}${body}`
+    body: `${o.table && !o.row ? '' : [...new Set([ev.tablesNote, o.note].filter(Boolean))].map(dataNote).join('')}${!o.table && o.said?.text ? `<p class="acct-card-note ev-note" role="status">${e(o.said.text)}</p>` : ''}${bring}${body}`
   });
 }
 

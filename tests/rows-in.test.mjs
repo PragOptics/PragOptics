@@ -2,7 +2,7 @@
 // same file twice brings nothing twice, and what the service refuses is said in its words.  node --test tests/rows-in.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readRows, withKeys, tableWord, sameTable, bringRows, rowsInHtml, renameTable, nameHtml } from '../src/account/rowsIn.js';
+import { readRows, withKeys, tableWord, sameTable, bringRows, rowsInHtml, renameTable, nameHtml, deleteTable, dropHtml } from '../src/account/rowsIn.js';
 
 test('a spreadsheet: its first row names the columns, quotes and line breaks inside a cell stay, numbers and yes or no are what they are, a leading zero stays a word', () => {
   const r = readRows('\uFEFFid,Name,Points,Zip,Active,Note\r\n1,"Buyer, Ann",1500,07302,true,"two\nlines, and ""quotes"""\r\n2,Bob,,77573,false,\r\n\r\n', 'members.csv');
@@ -61,4 +61,24 @@ test('the name is written the platform\'s way as it is typed, and the list says 
   const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8'), { tableLine } = await import('../src/account/dataPolicy.js');
   assert.match(src, /ev\.data\.naming\.to = t\.value = tableWord\(t\.value\)/);
   const policy = { read: 'viewer', write: 'member', formFed: false, studioWrite: true }; assert.match(tableLine({ table: 'Log', policy, renamingTo: 'log' }), /^on its way to the name log · Seen by/); assert.doesNotMatch(tableLine({ table: 'Log', policy }), /on its way/);
+});
+
+// A TABLE GOES (2026-12-29, Cameron: "then the old tables dont have to exist"): there was a button for a row and none for a table.
+test('a table is deleted in parts until the platform says it is gone; one that does not move is said, and a page left meanwhile hears nothing', async () => {
+  const parts = [{ deleted: 100, done: false }, { deleted: 0, done: false }, { deleted: 4, done: true, table: 'log' }], steps = []; assert.deepEqual(await deleteTable({ ask: async () => parts.shift(), step: k => steps.push(k) }), { table: 'log', deleted: 104 }); assert.deepEqual(steps, [100, 100, 104]);
+  assert.equal(await deleteTable({ ask: async () => null }), null); let n = 0; await assert.rejects(deleteTable({ ask: async () => { n++; return { deleted: 0, done: false }; } }), /not going/); assert.ok(n < 10);
+});
+test('the question names the table, says that it is every row on both lanes and for good, and offers to keep it', () => {
+  const h = dropHtml({}, 'old-log'); assert.match(h, /Delete <b>old-log<\/b> with every row in it, on Live and Sandbox\? It cannot be brought back/); assert.match(h, /data-env-action="data-drop-go"/); assert.match(h, /Delete the table/); assert.match(h, /data-env-action="data-drop-close"[^>]*>Keep it/);
+  const busy = dropHtml({ busy: true, gone: 1200 }, 'old-log'); assert.match(busy, /disabled[\s\S]*Keep it/); assert.match(busy, /1,200 rows deleted so far/); assert.match(dropHtml({ error: 'Reviews keeps its rows in this table.' }, 'x'), /role="alert">Reviews keeps/); assert.doesNotMatch(dropHtml({ error: '<img src=x>' }, '<img src=y>'), /<img/);
+  const half = dropHtml(null, 'old-log', true); assert.match(half, /Finish deleting/); assert.doesNotMatch(half, /Keep it/);
+});
+test('the page: the button stands beside the pencil for whoever may rename, the press sends the table\u2019s own name, and the list says what went', async () => {
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), at = src.indexOf('async function dropTable()'), body = src.slice(at, src.indexOf('\n}\n', at) + 2), { default: vm } = await import('node:vm');
+  const sent = [], ev = { data: { table: 'old-log', dropping: {} }, tables: [{ table: 'old-log' }] }; let scope = true, reads = 0, answers = [{ deleted: 100, done: false }, { deleted: 4, done: true, table: 'old-log' }], may = true;
+  const drop = vm.runInNewContext(body + '; dropTable', { ev, currentTable: () => ev.tables.find(t => t.table === ev.data.table) || null, mayRename: () => may, captureResourceRead: () => () => scope, paintData() {}, deleteTable, D: { apiFetch: async (u, o) => { sent.push([u, o.method, o.body]); const a = answers.shift(); if (a instanceof Error) throw a; return a; }, friendlyError: (e, w) => w }, url: u => u, tableUrl: t => '/data/' + t, body: o => JSON.stringify(o), noTable: () => ({ table: '', said: null }), readTables: async () => { reads++; ev.tables = ev.tables.filter(t => answers.length); }, countWord: (n, a, b) => n + ' ' + (n === 1 ? a : b) });
+  await drop(); assert.deepEqual(sent, [['/data/old-log', 'DELETE', '{"confirm":"old-log"}'], ['/data/old-log', 'DELETE', '{"confirm":"old-log"}']]); assert.equal(ev.data.table, ''); assert.equal(ev.data.said.text, 'old-log is deleted, with all 104 rows.'); assert.equal(reads, 1);
+  sent.length = 0; ev.data = { table: 'kept', dropping: {} }; ev.tables = [{ table: 'kept' }]; answers = [Object.assign(new Error('x'), { status: 409, data: { error: 'Reviews keeps its rows in this table.' } })]; await drop(); assert.equal(ev.data.table, 'kept'); assert.equal(ev.data.dropping.error, 'Reviews keeps its rows in this table.'); assert.equal(ev.data.dropping.busy, false);
+  may = false; sent.length = 0; answers = [{ deleted: 1, done: true, table: 'kept' }]; await drop(); assert.equal(sent.length, 0); may = true; ev.data.dropping = null; await drop(); assert.equal(sent.length, 0, 'without the question nothing is sent');
+  assert.match(src, /mayRename\(\) && !o\.dropping && !going && !leaving \? iconBtn\('data-drop', 'trash', 'Delete this table', '', 'is-risky'\)/); assert.match(src, /a === 'data-drop-go'\) void dropTable\(\)/);
 });
