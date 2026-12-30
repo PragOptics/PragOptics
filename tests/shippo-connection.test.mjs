@@ -50,3 +50,24 @@ test('a Shippo row that waits for the authorization says what to do when Shippo 
   assert.equal(connected.label, 'Connected'); assert.doesNotMatch(connected.needs, /already exists/);
   for (const stage of ['processing', 'verifying', 'awaiting_confirmation']) assert.doesNotMatch(shippoConnectionWords({ status: 'PENDING', detail: { oauthStage: stage } }).needs, /already exists/, stage);
 });
+
+// ONE PRESS OF CHECK STATUS MOVED HIS WORKING SHIPPO TO LABEL HISTORY (Cameron, 2026-12-29). The backend no longer does that, and brings such a row back on the same press; until
+// that day the page left the button without effect on exactly this row, and said one sentence twice.
+test('a connection that our own check ended can be checked again, and says what to press once', () => {
+  const again = 'Choose the intended Shippo email and start a new authorization.';
+  const row = { status: 'ACTIVE', lastError: again, detail: { managed: 'shippo-connect', oauthStage: 'intent_required', historyOnly: true, identityVerified: false, identityWarning: again, carrierAccounts: 0 } };
+  const words = shippoConnectionWords(row);
+  assert.equal(words.canCheck, true);
+  assert.equal(words.canAuthorize, false);
+  assert.match(words.needs, /Press Check status and it comes back/);
+  assert.doesNotMatch(words.needs, /start a new authorization/);
+  for (const other of [{ oauthStage: 'account_rejected' }, { oauthStage: 'account_mismatch' }, { oauthStage: 'identity_unavailable' }]) {
+    assert.equal(shippoConnectionWords({ ...row, detail: { ...row.detail, ...other } }).canCheck, false);
+  }
+  assert.equal(shippoConnectionWords({ status: 'PENDING', detail: { oauthStage: 'intent_required' } }).canCheck, false);
+});
+test('a sentence that comes from two places is said once', () => {
+  const twice = 'Shippo could not verify one merchant account. Start again to verify your chosen Shippo account.';
+  const words = shippoConnectionWords({ status: 'ACTIVE', lastError: twice, detail: { oauthStage: 'identity_unavailable', historyOnly: true, identityVerified: false, identityWarning: twice } });
+  assert.equal(words.needs.split(twice).length - 1, 1);
+});

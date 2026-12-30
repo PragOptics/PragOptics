@@ -41,6 +41,8 @@ export function shippoConnectionWords(connection = {}) {
   const review = !historyOnly && !confirmed && (active || ['verifying', 'awaiting_confirmation'].includes(stage));
   const rejected = stage === 'account_rejected';
   const newAttempt = ['account_mismatch', 'identity_unavailable', 'intent_required'].includes(stage);
+  // a connection from before the account choice existed, which a check on our side moved to label history without asking Shippo (2026-12-29); the same button brings it back
+  const endedByCheck = active && historyOnly && stage === 'intent_required';
   const intended = String(detail.intendedEmail || '').trim().toLowerCase();
   const matchesIntent = !!intended && intended === String(detail.shippoAccountEmail || '').trim().toLowerCase();
   const discovered = ['discover', 'new'].includes(detail.oauthMode);
@@ -59,7 +61,7 @@ export function shippoConnectionWords(connection = {}) {
       : disconnected ? 'This Shippo authorization is no longer available. Connect the account again.'
         : failed ? 'Shippo authorization did not finish. Review the diagnostic before trying again.'
           : `At Shippo, sign in or create the account you want this environment to use. ${SHIPPO_ACCOUNT_MADE_NOTE}`;
-  const notices = [String(connection.lastError || '').trim(), active && !verifiedIdentity ? String(detail.identityWarning || 'Check which Shippo account is connected before purchasing a label.') : ''].filter(Boolean);
+  const notices = endedByCheck ? ['Our own check ended this connection by mistake. Press Check status and it comes back.'] : [String(connection.lastError || '').trim(), active && !verifiedIdentity ? String(detail.identityWarning || 'Check which Shippo account is connected before purchasing a label.') : ''].filter(Boolean);
   const diagnostic = String(detail.oauthErrorCode || '').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 80);
   if (diagnostic && !active && !notices.some(text => text.includes(diagnostic))) notices.push(`Shippo diagnostic: ${diagnostic}${Number(detail.oauthHttpStatus) ? ` (HTTP ${Number(detail.oauthHttpStatus)})` : ''}.`);
   const previous = detail.lastAuthorizationFailure;
@@ -79,12 +81,12 @@ export function shippoConnectionWords(connection = {}) {
     identity: [identity, summary].filter(Boolean).join(' · '),
     label: historyOnly ? 'label history only' : confirmed ? 'Connected' : stage === 'verifying' ? 'verifying account' : review ? 'confirmation needed' : stage === 'account_mismatch' ? 'account mismatch' : newAttempt ? 'account selection needed' : rejected ? 'choose another account' : stage === 'preparing_storage' ? 'preparing secure connection' : stage === 'processing' ? 'processing authorization' : disconnected ? 'disconnected' : failed ? 'authorization failed' : detail.declined ? 'declined' : 'awaiting authorization',
     kind: confirmed ? 'verified' : disconnected || failed ? 'bad' : 'pending',
-    needs: notices.join(' ') || (active || canConfirm ? '' : fallback),
+    needs: [...new Set(notices)].join(' ') || (active || canConfirm ? '' : fallback),
     canAuthorize: !active && !working && !historyOnly,
     canConfirm,
     canCreateNew: canConfirm && discovered && connection.status === 'PENDING',
     canReject: review && !!detail.confirmationId,
-    canCheck: stage !== 'preparing_storage' && !newAttempt && !rejected
+    canCheck: endedByCheck || (stage !== 'preparing_storage' && !newAttempt && !rejected)
   };
 }
 
