@@ -203,3 +203,11 @@ test('an identity the provider gave is safe in the cell and in its tip, and an a
   assert.match(page([row('y', 'openai', 'ACTIVE')]).rowsHtml(), /<td class="ev-label-fill adm-muted"><span class="adm-muted">—<\/span><\/td>/);
   assert.equal(page([]).identity(row('t', 'twilio', 'PENDING', { managed: 'twilio-connect' })), 'not yet authorized', 'a Twilio account nobody authorized is not an empty cell');
 });
+
+// PO-0258, 2026-12-29: the publishable key was asked for in the store's settings only, so nobody gave it, and Cameron's test order went to Stripe's own page
+test('Stripe is connected with both of its keys in one form: the second one says that it is optional, only the first is asked for when it is empty, and the row says when both are there', () => {
+  const form = vm.runInNewContext(`${slice('function connFieldsHtml(p)', '\nfunction printfulNameStepHtml(c)')}; connFieldsHtml(p)`, { D: { escapeHtml: esc }, ev: { connDraft: {} }, p: { id: 'stripe', label: 'Stripe', fields: [{ key: 'secretKey', label: 'Secret key', secret: true, hint: 'sk_…' }, { key: 'publishableKey', label: 'Publishable key', secret: false, optional: true, hint: 'pk_…' }] } });
+  assert.match(form, /Secret key<\/span>/); assert.match(form, /Publishable key \(optional\)<\/span>/); assert.match(form, /type="password" data-conn-field="secretKey"/); assert.match(form, /type="text" data-conn-field="publishableKey"/);
+  const missing = new Function('p', 'fields', slice('  const missing = p.fields.find(', '\n') + '\n return missing;'), p = { fields: [{ key: 'secretKey' }, { key: 'publishableKey', optional: true }] }; assert.equal(missing(p, { secretKey: 'sk_live_x', publishableKey: '' }), undefined); assert.equal(missing(p, { secretKey: '', publishableKey: 'pk_live_x' }).key, 'secretKey');
+  const said = detail => page([]).identity(row('st', 'stripe', 'ACTIVE', detail)); assert.equal(said({ accountId: 'acct_1', mode: 'live', publishableKey: 'pk_live_x' }), 'acct_1 · live · both keys'); assert.equal(said({ accountId: 'acct_1', mode: 'test' }), 'acct_1 · test');
+});

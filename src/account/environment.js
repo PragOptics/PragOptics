@@ -2532,7 +2532,7 @@ function connIdentity(c) {
   const e = D.escapeHtml;
   const d = c.detail || {}, f = c.fields || {};
   if (isManagedPrintful(c)) return e(printfulConnectionWords(c).identity);
-  if (c.provider === 'stripe') return e([d.accountId, d.mode, isManagedStripe(c) ? (d.accountName || d.businessName) : ''].filter(Boolean).join(' · '));
+  if (c.provider === 'stripe') return e([d.accountId, d.mode, d.publishableKey ? 'both keys' : '', isManagedStripe(c) ? (d.accountName || d.businessName) : ''].filter(Boolean).join(' · '));
   if (isManagedTwilio(c)) return e([d.friendlyName, d.accountSid, d.type ? `${String(d.type).toLowerCase()} account` : ''].filter(Boolean).join(' · ') || 'not yet authorized');
   if (c.provider === 'twilio') return e(d.friendlyName || f.accountSid || '');
   if (isManagedShippo(c)) return e(shippoConnectionWords(c).identity);
@@ -2827,7 +2827,7 @@ function connFieldsHtml(p) {
     <div class="ev-conn-fields">
       ${p.fields.map(f => `
         <label class="ev-conn-field">
-          <span class="ev-conn-field-label">${e(f.label)}</span>
+          <span class="ev-conn-field-label">${e(f.label)}${f.optional ? ' (optional)' : ''}</span>
           <input class="acct-input" type="${f.secret ? 'password' : 'text'}" data-conn-field="${e(f.key)}" ${f.secret ? 'autocomplete="new-password"' : 'autocomplete="off"'} spellcheck="false" placeholder="${e(f.hint || '')}" value="${f.secret ? '' : e(ev.connDraft[f.key] || '')}" />
         </label>`).join('')}
       <label class="ev-conn-field">
@@ -4003,7 +4003,7 @@ async function addConnection(btn) {
   // secrets are never held in state.
   ev.connDraft = { label };
   for (const f of p.fields) if (!f.secret) ev.connDraft[f.key] = fields[f.key];
-  const missing = p.fields.find(f => !fields[f.key]);
+  const missing = p.fields.find(f => !f.optional && !fields[f.key]);   // Stripe's publishable key may stay empty (PO-0258, 2026-12-29)
   if (missing) { D.showError('evConnError', `${missing.label} is required.`); document.querySelector(`[data-conn-field="${missing.key}"]`)?.focus(); return; }
   ev.connBusy = true; ev.connResult = ''; paintConnections();
   try {
