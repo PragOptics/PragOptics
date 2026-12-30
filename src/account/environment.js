@@ -43,6 +43,7 @@ import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth foreca
 import { ensureStripeJs } from '../runtime/stripeLoader.js';
 import { ico, iconBtn, leadBtn, btnLabel, cardHtml as sharedCard, isOpen, setOpen, initCards, busy, hold, stateLead, stateIcon, copyButton, openModal } from './cards.js';
 import { readRows as rowsOfFile, withKeys, tableWord, sameTable, bringRows, rowsInHtml, rowsInButton, renameTable, nameHtml, deleteTable, dropHtml } from './rowsIn.js';
+import { createLiveWatch } from './goLiveWatch.js';   // a go-live that is still open is looked at again (2026-12-29)
 import { domainRecords } from './dnsRecordsView.js';   // a domain's records, one at a time (2026-12-22)
 import { cardErrorWords } from '../api/stripeWords.js';
 import { detailsFieldsHtml, typedDetails, detailInputs, checkDetails, keepBillingDetails, markField, splitName } from './billingDetails.js';   // a renewal's billing details, no plan (2026-12-23)
@@ -433,6 +434,7 @@ async function loadDomains(projects) {
   }
   updateProjects?.(scopedSites, scopedDomains);
   paintDomains();
+  liveWatch.see(ev.domains);
   if (projects) domRecs.again();   // the whole page was read again: so are the records it shows
   if (ev.sites == null) ev.sites = [];
   paintMail();   // the Mail card's look-per-site block reads the sites this read brought
@@ -594,6 +596,8 @@ async function setupSandbox(btn) {
   }
 }
 function paintFiles() { const h = document.getElementById('evFiles'); if (h) h.innerHTML = filesHtml(); }
+/** A go-live that is still open is asked about again while this card is on screen (goLiveWatch.js). */
+const liveWatch = createLiveWatch({ ask: () => loadDomains(), onScreen: () => !!document.getElementById('evDomains'), hidden: () => document.hidden });
 function paintDomains() {
   const h = document.getElementById('evDomains');
   if (!h) return;
@@ -1763,7 +1767,7 @@ function serveControl(d, { live: liveHosts = null } = {}) {
     }).join('') : '';
     const note = s.status === 'SERVE_FAILED'
       ? `<p class="ev-serve-what">${e(plainDomainError(s.error, d.host))}</p>${s.error ? `<details class="ev-dom-details"><summary class="adm-muted">What Azure said</summary><p class="acct-card-note">${e(s.error)}</p></details>` : ''}`
-      : `<p class="ev-serve-what">Putting it live at <b>${host}</b>.${showRecs ? ` These records go where ${e(d.host)}’s DNS is kept:` : ' The certificate takes a few minutes; this updates on its own.'}</p>${recsHtml}`;
+      : `<p class="ev-serve-what">Putting it live at <b>${host}</b>.${showRecs ? ` These records go where ${e(d.host)}’s DNS is kept. Once they are there it goes live by itself.` : ' The certificate takes a few minutes. This card shows it as soon as it is live, and closing the page stops nothing.'}</p>${recsHtml}`;
     return note
       + stateLead('domain-serve-check', 'refresh', s.status === 'SERVE_FAILED' ? 'Try again' : 'Check', { out: ev.serveBusy === d.host, busyWord: 'Checking…' }, `data-host="${host}" data-tip="Finish going live now"`, 'btn-primary')
       + unserveBtn(d);
