@@ -816,3 +816,5 @@ select.acct-input, select.adm-select, select.adm-input { background-color: var(-
 /* Explicit supplier-order review: keep long details and actions inside the dialog. */
 #evConfirmShopifyOrder .acct-modal { overflow-wrap: anywhere; }
 #evConfirmShopifyOrder .acct-modal-actions { flex-wrap: wrap; }
+#evConfirmShopifyOrder .ev-order-what { grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); margin-top: 0; }
+#evConfirmShopifyOrder .ev-reg-form + .acct-check, #evConfirmShopifyOrder .acct-check + .ev-reg-form { margin-top: 8px; }

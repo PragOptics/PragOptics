@@ -136,7 +136,7 @@ function glanceRow() {
     tile('folder', 'Files', filesN != null ? String(filesN) : '–', filesN != null ? (filesN === 1 ? 'file' : 'files') : (hm.errs.files ? 'couldn’t load' : ''), 'environment', 'files'),
     tile('globe', accountSelection(sessionStorage).workLane === 'sandbox' ? 'Live domain' : 'Domain', dom ? e(dom.host) : (hm.domains ? 'none yet' : '–'), dom ? (String(dom.status || '').toUpperCase() === 'VERIFIED' ? 'verified' : String(dom.status || '').toLowerCase()) : '', 'environment', 'domains'),
     tile('users', 'Team', teamN != null ? String(teamN) : '–', teamN != null ? (teamN === 1 ? 'person' : 'people') : (hm.errs.members === 'members' ? 'members only' : ''), 'team'),
-    tile('plug', 'Connected', connUp ? 'paid' : (connN != null ? String(connN) : '–'), connUp ? 'plans' : hm.connectionAccess ? 'Shopify review · expires ' + when(hm.connectionAccess.expiresAt) : (connN != null ? (connN === 1 ? 'account' : 'accounts') : ''), connUp ? 'subscription' : 'environment', connUp ? '' : 'connections')
+    tile('plug', 'Connected', connUp ? 'paid' : (connN != null ? String(connN) : '–'), connUp ? 'plans' : hm.connectionAccess?.expiresAt ? 'Shopify review · expires ' + when(hm.connectionAccess.expiresAt) : (connN != null ? (connN === 1 ? 'account' : 'accounts') : ''), connUp ? 'subscription' : 'environment', connUp ? '' : 'connections')
   ].join('');
   return `<p class="hm-glance-h">At a glance</p><div class="hm-glance">${tiles}</div>`;
 }
@@ -356,7 +356,7 @@ function connectionsCard() {
       <div class="hm-row-main"><p class="hm-row-t">${e(c.label || c.provider || '')}</p><p class="hm-row-s">${e([c.provider, c.status].filter(Boolean).join(' · '))}</p></div>
     </div>`).join('');
   const body = `
-    <p class="acct-card-note">The accounts this environment is connected to: payments, shipping, messaging, Microsoft 365, a registrar.</p>
+    <p class="acct-card-note">${hm.connectionAccess ? 'The Shopify stores and suppliers this environment is connected to.' : 'The accounts this environment is connected to: payments, shipping, messaging, Microsoft 365, a registrar.'}</p>
     ${upgrade ? '<p class="acct-card-note">Connected accounts are part of a paid plan.</p>' : errLine('connections')}
     ${hm.connections === null ? '' : (list.length ? `<div class="hm-list">${rows}</div>` : '<p class="acct-empty">Nothing connected yet.</p>')}
     <div class="acct-actions-row act-row">${upgrade ? goBtn('subscription', 'See the plans') : goBtn('environment', 'Open Connected accounts', 'connections')}</div>`;

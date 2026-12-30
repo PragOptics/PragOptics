@@ -141,7 +141,7 @@ test('the step an account needs stands on the line under its row, beside the sen
   assert.deepEqual(step('Google, signed in with no paying project yet'), ['conn-google-pick|Pick the project that pays']);
   assert.deepEqual(step('Google, not signed in'), ['conn-google-start|Sign in at Google']);
   assert.deepEqual(step('Shopify, the supplier has not answered'), ['conn-shopify-show|Supplier link']);
-  assert.deepEqual(step('Shopify, approved'), ['conn-shopify-sync|Sync products', 'conn-shopify-testorder|Review supplier order']);
+  assert.deepEqual(step('Shopify, approved'), ['conn-shopify-sync|Sync products', 'conn-shopify-testorder|New order']);
   assert.deepEqual(step('Twilio, not authorized yet'), ['conn-twilio-start|Authorize at Twilio']);
   assert.deepEqual(step('Printful, waiting').slice(0, 1), ['conn-printful-start|Authorize at Printful']);
   for (const [what, c, state] of STATES) {

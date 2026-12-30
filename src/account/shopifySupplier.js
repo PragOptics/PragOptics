@@ -69,6 +69,7 @@ export function supplierQuestion() {
   return 'Do you work with online dealers, and can you ship individual orders directly to our customers? If so, could you share your dealer terms and the right contact for getting started?';
 }
 
+/** What a backend from before 2026-12-30 did with an order: it put a finished one into the supplier's store. Since then an order is prepared and paid there (supplierOrders.js). */
 export function supplierOrderResult(result) {
   const order = result.order || {};
   const reference = order.name || order.supplierOrderId;

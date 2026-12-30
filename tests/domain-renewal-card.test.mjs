@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { billingDetailsHtml, checkDetails, detailsFieldsHtml, keepBillingDetails } from '../src/account/billingDetails.js';
 import * as families from '../src/account/domainFamilies.js';
+import { resolvePostLoginUI, staysOnFree } from '../src/runtime/postLoginResolver.js';
 
 const source = fs.readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -222,8 +223,9 @@ test('the name says what turns its renewal on, never that a paid plan is needed'
 
 test('an account with details and no plan is never marched to the plan wizard at sign-in, and Subscribe still opens it', () => {
   const boot = fs.readFileSync(new URL('../src/runtime/bootstrap.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  assert.match(boot, /const noPlan = ping\?\.billingProfile\?\.noPlan === true;/);
-  assert.match(boot, /\(!ping\?\.billingProfile \|\| noPlan\) &&\n    !force &&\n    \(noPlan \|\| readFreeContinue\(ping\)\)/);
+  assert.match(boot, /if \(staysOnFree\(\{ ping, decision, force, chosenHere: readFreeContinue\(ping\) \}\)\) \{/);
+  const ping = { user: {}, billingProfile: { status: 'PENDING_SUBSCRIPTION', noPlan: true } }, decision = resolvePostLoginUI({ ping });
+  assert.equal(staysOnFree({ ping, decision }), true); assert.equal(staysOnFree({ ping, decision, force: true }), false);
 });
 
 test('an address Stripe cannot place reopens the form right there, with what the account holds', () => {

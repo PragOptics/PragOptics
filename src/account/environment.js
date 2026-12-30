@@ -66,6 +66,8 @@ import { setAgentsContext, resetAgents, loadAgents, agentsAction } from './aiAge
 // THE STORE CARD (2026-12-27, PO-0219): an environment with a shop sees its orders as the platform's owner sees the platform's own, with his ledger's buttons; painted into #evStore, first (storeCard.js)
 import { setStoreContext, resetStore, loadStore, storeHtml, storeAction, storeChange, storeToggled } from './storeCard.js';
 // THE PAYMENTS CARD (2026-12-27, PO-0219): an environment with a Stripe account connected, with a store or without one, sees it as the owner's own Payments page shows the platform's; painted into #evPayments (paymentsCard.js)
+// ORDERS AT A SHOPIFY SUPPLIER (2026-12-30, PO-0039): prepared in the supplier's store, paid at that store's own Shopify checkout, listed under the connected accounts
+import { setSupplierOrdersContext, resetSupplierOrders, loadSupplierOrders, supplierOrdersHtml, supplierOrdersAction, supplierOrderPrepared } from './supplierOrders.js';
 import { setPaymentsContext, resetPayments, loadPayments, paymentsHtml, paintPayments, paymentsAction, paymentsChange, paymentsToggled } from './paymentsCard.js';
 import { setDocumentsContext, resetDocuments, loadDocuments, documentsHtml, paintDocuments, documentsAction, documentsChange, documentProfiles } from './documentsCard.js';
 // THE IMPORT CARD (2026-11-10): a folder or a repository sized, then read into records on one press with an honest timeline; painted into #evImport after Documents (importCard.js)
@@ -224,6 +226,8 @@ export async function renderEnvironment(main, deps) {
   resetVariables(); setVariablesContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view, connections: () => ev.connProviders });
   resetSharePoint(); setSharePointContext(D, { url, body, myRole, lane: () => ev.lane, view: () => ev.view });
   resetImport(); setImportContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, profiles: () => documentProfiles(), openTable: openData });
+  resetSupplierOrders(); setSupplierOrdersContext(D, { url: (path, extra) => url(path, extra), post: (path, payload) => post(path, payload), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]),
+    suppliers: () => (ev.connections || []).filter(c => isManagedShopify(c) && (c.status === 'ACTIVE' || c.detail?.authorizedAt)), manage: () => canManageConnections(), paint: () => paintConnections() });
   resetPayments(); setPaymentsContext(D, { url: (path, extra) => url(path, extra), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]),
     accounts: () => (ev.connections || []).filter(c => c.provider === 'stripe' && String(c.status || 'ACTIVE').toUpperCase() === 'ACTIVE').map(c => ({ id: c.id, name: String(c.detail?.accountName || c.detail?.businessName || c.label || 'Stripe'), mode: String(c.detail?.mode || '') })) });
   resetStore(); setStoreContext(D, { url: (path, extra) => url(path, extra), post: (path, payload) => post(path, payload),
@@ -464,7 +468,7 @@ async function loadConnections() {
     // the row reads "waiting for the supplier" forever though it is connected. The unique param defeats the cache.
     const d = await D.apiFetch(url(`${ENV_URL}/connections`, { _: Date.now() }));
     if (!current()) return;
-    ev.connAccess = connectionAccessMode(d);
+    ev.connAccess = connectionAccessMode(d); ev.supplierCheckout = d.supplierCheckout === true;
     if (ev.connAccess && ev.connPick !== 'm:shopify') { ev.connPick = 'm:shopify'; ev.connDraft = {}; }
     ev.connections = d.connections || [];
     // a held link whose row is not in the list just read is a dead link: dropped, never shown by itself (2026-12-21: a
@@ -478,6 +482,7 @@ async function loadConnections() {
     ev.connNote = '';
     if (ev.connPick === 'm:shopify') checkShopifySupplierMode();
     setTimeout(() => { handleProviderReturn(); }, 0);
+    void loadSupplierOrders();
   } catch (ex) {
     if (!current()) return;
     ev.connAccess = null; ev.connProviders = []; ev.connLimit = 0;
@@ -565,7 +570,7 @@ async function setLane(lane) {
   ev.projectInfo = null;
   ev.shippingViewId = ''; ev.shipArm = ''; ev.connUsed = null;
   try { sessionStorage.setItem(LANE_KEY, ev.lane); } catch { /* fine */ }
-  ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetStore(); resetPayments(); resetImport(); resetSharePoint(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
+  ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetStore(); resetSupplierOrders(); resetPayments(); resetImport(); resetSharePoint(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
   ev.supplierSearch = newSupplierSearch(); ev.shopifyStep = ''; ev.shopifyLabel = ''; ev.shopifyLink = ''; ev.shopifyLinkId = '';
   ev.connDraft = {}; ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = ''; ev.connBusy = false; ev.connTesting = ''; ev.connRow = '';
   ev.tables = null; ev.data = noTable();
@@ -2904,7 +2909,7 @@ function connStepsHtml(c) {
       : connDoorBtn(c, 'conn-microsoft-start', 'external', c.status === 'REJECTED' || c.detail?.declined || c.detail?.failed || msAwaiting(c) ? 'Connect again' : msApproved(c) ? 'Connect' : 'Sign in at Microsoft', 'Opening with Microsoft…', "Microsoft's sign-in page, for a work or school account in your organization", '', 'btn-primary')) : ''}
     ${isManagedShopify(c) && c.status !== 'ACTIVE' ? connDoorBtn(c, 'conn-shopify-show', 'link', shopifyManagedBy(c) === 'self' ? 'Approval link' : 'Supplier link', 'Getting the link…', 'Show this connection’s current link, to copy or send', '') : ''}
     ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-sync', 'refresh', 'Sync products', { out: ev.connSyncing === c.id, busyWord: 'Syncing…' }, `data-id="${e(c.id)}" data-tip="Copy the store's products into this environment's data, table supplier_products"`) : ''}
-    ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-testorder', 'send', 'Review supplier order', { out: ev.connBusy && ev.connRow === c.id, busyWord: 'Reviewing…' }, `data-id="${e(c.id)}" data-tip="Place a real Shopify order. Your supplier can fulfill and bill it."`) : ''}`.trim();
+    ${isManagedShopify(c) && c.status === 'ACTIVE' ? stateLead('conn-shopify-testorder', 'cart', 'New order', { out: ev.connBusy && ev.connRow === c.id, busyWord: 'Opening…' }, `data-id="${e(c.id)}" data-tip="${ev.supplierCheckout ? 'Prepare an order in this supplier’s store. You pay it at their own Shopify checkout.' : 'Place a real Shopify order. Your supplier can fulfill and bill it.'}"`) : ''}`.trim();
   return steps ? `<span class="act-row">${steps}</span>` : '';
 }
 /** What a row has, as icons that stay in view: its check, the name of a store that can have one, and its removal. */
@@ -3038,13 +3043,14 @@ function connectionsHtml() {
     body: `
       ${ev.lane === 'sandbox' ? '<p class="acct-card-note ev-note"><b>Sandbox:</b> test keys live here, in its own vault. Live has its own connections. Microsoft 365 connects on Live only, and the software reads through it from both lanes.</p>' : ''}
       ${ev.connNote ? `<p class="acct-card-note ev-note">${e(ev.connNote)}</p>` : ''}
-      ${ev.connAccess ? `<p class="acct-card-note ev-note">${e(connectionAccessNote(ev.connAccess))}</p>` : ''}
+      ${connectionAccessNote(ev.connAccess) ? `<p class="acct-card-note ev-note">${e(connectionAccessNote(ev.connAccess))}</p>` : ''}
       ${form}
       ${switchShippo && manage && !ev.connAccess ? shippoSwitchHtml(switchShippo) : ''}
       <p class="acct-error" id="evConnError" hidden></p>
       ${ev.connResult ? `<p class="acct-card-note ev-note ev-conn-result" aria-live="polite">${e(ev.connResult)}</p>` : ''}
       ${ev.shopifyLink && !(ev.connections || []).some(c => c.id === ev.shopifyLinkId) ? `<div class="ev-link-box"><code class="ev-code">${e(ev.shopifyLink)}</code>${iconBtn('domain-copy', 'copy', 'Copy the link', `data-text="${e(ev.shopifyLink)}"`)}</div>` : ''}
-      ${list}`
+      ${list}
+      ${supplierOrdersHtml()}`
   });
 }
 
@@ -4552,7 +4558,7 @@ async function confirmTestSupplierOrder(button) {
   const billing = (D.cachedPing?.() || {}).billingProfile || {};
   const address = { name: billing.customerName || billing.name || '', street1: billing.addressLine1 || '', street2: billing.addressLine2 || '',
     city: billing.city || '', state: billing.state || '', zip: billing.postalCode || '', country: billing.country || '', phone: billing.phone || '' };
-  openSupplierOrderReview({ supplier, choices, address, valid: stillHere, escape: D.escapeHtml,
+  openSupplierOrderReview({ supplier, choices, address, valid: stillHere, escape: D.escapeHtml, paysAtCheckout: ev.supplierCheckout,
     onPlace: reviewed => placeReviewedSupplierOrder(id, reviewed),
     onError: message => D.showError('evConnError', message),
     onClose: () => { if (button.isConnected) button.focus(); } });
@@ -4561,14 +4567,16 @@ async function confirmTestSupplierOrder(button) {
 async function placeReviewedSupplierOrder(id, draft) {
   if (ev.connBusy || !id || !draft?.lines?.length || !canManageConnections()) return;
   D.showError('evConnError', '');
-  ev.connBusy = true; ev.connRow = id; paintConnections();
+  ev.connBusy = true; ev.connRow = id; ev.connResult = ''; paintConnections();
+  let prepared = null;
   try {
     const result = await post(SHOPIFY_URL + '/order', { id, lines: draft.lines, ...(draft.shipTo ? { shipTo: draft.shipTo } : {}) });
-    ev.connResult = supplierOrderResult(result);
+    if (result?.order?.draftId) prepared = result; else ev.connResult = supplierOrderResult(result);
     await loadConnections();
   } catch (error) {
-    D.showError('evConnError', errText(error, 'The supplier order was not confirmed. Check supplier_orders and Shopify before submitting it again.'));
+    D.showError('evConnError', errText(error, 'The supplier order was not confirmed. Look at your orders and ask the supplier before you send it again.'));
   } finally { ev.connBusy = false; ev.connRow = ''; paintConnections(); }
+  if (prepared) supplierOrderPrepared(prepared.order, prepared.note);
 }
 
 /** Email the supplier the invite link from this environment's own mailer. Re-mints so the link sent is fresh;
@@ -5466,6 +5474,7 @@ export function bindEnvironmentActions(deps) {
     if (a === 'ship-refund-cancel') { clearTimeout(shipArmTimer); ev.shipArm = ''; paintShipping(); return; }
     if (a === 'ship-test') return void runShippingTest();
     if (supplierDiscoveryAction(a, btn)) return;
+    if (supplierOrdersAction(a, btn)) return;
     if (a === 'conn-shopify-continue') return void shopifyContinue();
     if (a === 'conn-shopify-back') return void shopifyBack();
     if (a === 'conn-shopify-self') return void shopifyConnectSelf();

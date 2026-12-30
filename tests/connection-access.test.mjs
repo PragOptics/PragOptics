@@ -10,6 +10,11 @@ test('review controls expose only the managed Shopify flow, without credential e
   assert.doesNotMatch(JSON.stringify(access), /private-/);
   assert.match(connectionAccessNote(access), /billing plan remains Free/);
 });
+test('a Free account connects Shopify and nothing else, with no end date and no word of a plan beside it', () => {
+  const access = connectionAccessMode({ access: { kind: 'shopify-free' } });
+  assert.deepEqual(access, { kind: 'shopify-free' }); assert.equal(connectionAccessNote(access), '');
+  assert.deepEqual(connectionOptions([['m:stripe','Stripe'],['m:shopify','Shopify']], [['twilio','Paste token']], access), { managed: [['m:shopify','Shopify']], credentials: [] });
+});
 test('ordinary accounts retain their controls and absent or malformed responses clear review presentation', () => {
   const managed = [['m:stripe','Stripe']], credentials = [['openai','OpenAI']];
   for (const response of [null, {}, {access:{kind:'unknown',expiresAt:'2026-12-23'}}, {access:{kind:'shopify-review',expiresAt:'invalid'}}]) {
@@ -22,15 +27,20 @@ function connectionLoader(response, pick = '') {
   const source=fs.readFileSync(new URL('../src/account/environment.js',import.meta.url),'utf8').replace(/\r\n/g,'\n');
   const start=source.indexOf('async function loadConnections()');
   const code=source.slice(start,source.indexOf('\nfunction paint()',start));
-  let checks=0,current='review-env';
+  let checks=0,orders=0,current='review-env';
   const ev={teamId:current,lane:'live',connPick:pick,connDraft:{}};
   const load=vm.runInNewContext(code+'; loadConnections',{ev,D:{apiFetch:async()=>response},ENV_URL:'/environment',url:x=>x,teamId:()=>current,connectionAccessMode,heldSupplierLink,
-    checkShopifySupplierMode:()=>{checks++;},setTimeout:()=>{},paintConnections:()=>{},paintShipping:()=>{},paintPayments:()=>{},loadShippingLabels:()=>{},paintDomains:()=>{}});
-  return {load,ev,checks:()=>checks,switchTeam:()=>{current='other-env';}};
+    checkShopifySupplierMode:()=>{checks++;},setTimeout:()=>{},paintConnections:()=>{},paintShipping:()=>{},paintPayments:()=>{},loadShippingLabels:()=>{},paintDomains:()=>{},loadSupplierOrders:()=>{orders++;}});
+  return {load,ev,checks:()=>checks,orders:()=>orders,switchTeam:()=>{current='other-env';}};
 }
 test('the native initial connection load starts Shopify setup for an auto-selected review grant',async()=>{
   const f=connectionLoader({connections:[],providers:[],limit:20,access:{kind:'shopify-review',expiresAt:'2026-12-24T12:00:00Z'}});
   await f.load();assert.equal(f.ev.connPick,'m:shopify');assert.equal(f.checks(),1);
+});
+test('a Free account opens on the Shopify setup, and the list says whether an order is paid at the supplier\u2019s checkout',async()=>{
+  const f=connectionLoader({connections:[],providers:[],limit:20,access:{kind:'shopify-free'},supplierCheckout:true});
+  await f.load();assert.equal(f.ev.connPick,'m:shopify');assert.equal(f.checks(),1);assert.equal(f.ev.supplierCheckout,true);assert.equal(f.orders(),1);
+  const before=connectionLoader({connections:[],providers:[]});await before.load();assert.equal(before.ev.supplierCheckout,false,'a backend from before says nothing about it');
 });
 test('ordinary provider selection is preserved and stale connection reads cannot start setup in another environment',async()=>{
   const paid=connectionLoader({connections:[],providers:[{id:'stripe'}]},'m:stripe');await paid.load();assert.equal(paid.ev.connPick,'m:stripe');assert.equal(paid.checks(),0);

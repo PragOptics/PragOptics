@@ -1,4 +1,21 @@
 // src/runtime/postLoginResolver.js
+
+/**
+ * Whether a sign-in that would open the plans opens the account instead, because the person stays on Free.
+ *   kept on the account     "Stay on Free", pressed once in any browser (ping.user.staysFree, 2026-12-30, PO-0039); also over a plan that was
+ *                           started and never paid, which until then opened the plans at every sign-in
+ *   details with no plan    noPlan (2026-12-23): there is nothing to finish
+ *   this browser's own      the choice as it was kept until 2026-12-30, for an account with no billing profile
+ * A payment being made, a canceled plan's page and a person who asks for the plans (force) are never passed over.
+ */
+export function staysOnFree({ ping, decision, force = false, chosenHere = false }) {
+  if (force || decision?.mode !== "wizard" || Number(decision.wizardStep) !== 1 || decision.banner) return false;
+  const bp = ping?.billingProfile;
+  const unpaid = String(bp?.status || "").toUpperCase() === "PENDING_SUBSCRIPTION" && !bp?.stripeSubscriptionId;
+  if (ping?.user?.staysFree === true && (!bp || unpaid)) return true;
+  return bp?.noPlan === true || (!bp && chosenHere);
+}
+
 export function resolvePostLoginUI({ ping }) {
   if (!ping) {
     return {

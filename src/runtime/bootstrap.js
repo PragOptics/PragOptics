@@ -27,7 +27,7 @@ let idlePrivacyGate = null;
     import { initModalControls } from '../components/modal.controller.js';
     import { loadView } from './viewLoader.js';
     import { beginHyperHelix, setHelixSpeedMul } from '../components/dna_swirl.speed.controller.js';
-    import { resolvePostLoginUI } from "../runtime/postLoginResolver.js";
+    import { resolvePostLoginUI, staysOnFree } from "../runtime/postLoginResolver.js";
     import { initFooter, wireContactLinks } from '../components/footer.js';
     import { initCookieNotice } from '../components/cookieNotice.js';
     import { initLegalViewer } from '../components/legalViewer.js';
@@ -232,6 +232,18 @@ let idlePrivacyGate = null;
       catch { /* storage blocked: the choice holds for this page only */ }
     }
 
+    // And kept with the account since 2026-12-30 (PO-0039), so another browser does not open it on the plans again. A press that
+    // could not be written there still holds in this browser, and the next sign-in here writes it (applyPostLoginResolution).
+    async function keepFreeOnAccount(ping) {
+      const token = getStoredTokens()?.access_token;
+      if (!token || !ping?.user) return;
+      try {
+        await fetchJson(`${PRAG_API_BASE}/account/preferences`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ staysFree: true }) });
+        ping.user.staysFree = true;
+        sessionStorage.setItem('pragoptics_ping', JSON.stringify(ping));
+      } catch { /* a backend from before that day, or no answer: this browser holds it */ }
+    }
+
     function cachedPing() {
       try {
         const p = JSON.parse(sessionStorage.getItem('pragoptics_ping') || 'null');
@@ -299,6 +311,7 @@ let idlePrivacyGate = null;
     function continueWithFree() {
       const ping = cachedPing();
       writeFreeContinue(ping);
+      void keepFreeOnAccount(ping);
       // The wizard menu entry stays: a plan is one click away from the same
       // menu, and that route forces the wizard open regardless of this choice.
       setWizardMenuVisible(true);
@@ -678,21 +691,12 @@ function applyPostLoginResolution({ ping, force = false }) {
   // Always start by cleaning secondary UI
   clearBillingLandingOnly();
 
-  // A Free owner who already chose "Continue with Free" goes to the console,
-  // not back to step 1. Only the first-run shape is gated: a billing profile
-  // in any state, a canceled banner, and the finalizing step (5) always win.
-  // The wizard menu entry stays visible (updateWizardMenuFromPing just set it).
-  // Billing details given with no plan (2026-12-23, a Free owner's domain renews
-  // on their card) are that choice made for good: there is nothing to finish.
-  const noPlan = ping?.billingProfile?.noPlan === true;
-  if (
-    decision.mode === "wizard" &&
-    Number(decision.wizardStep) === 1 &&
-    !decision.banner &&
-    (!ping?.billingProfile || noPlan) &&
-    !force &&
-    (noPlan || readFreeContinue(ping))
-  ) {
+  // A person who stays on Free goes to the account, not back to step 1; what is really open (a payment, a canceled plan's
+  // page) always wins: staysOnFree in postLoginResolver.js says when. The wizard menu entry stays visible
+  // (updateWizardMenuFromPing just set it).
+  if (staysOnFree({ ping, decision, force, chosenHere: readFreeContinue(ping) })) {
+    // a choice only this browser holds is handed to the account (a backend that keeps it says false until then)
+    if (ping?.user?.staysFree === false && readFreeContinue(ping)) void keepFreeOnAccount(ping);
     enterConsole();
     return;
   }
