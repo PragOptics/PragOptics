@@ -238,8 +238,10 @@ let idlePrivacyGate = null;
       const token = getStoredTokens()?.access_token;
       if (!token || !ping?.user) return;
       try {
-        await fetchJson(`${PRAG_API_BASE}/account/preferences`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ staysFree: true }) });
+        const kept = await fetchJson(`${PRAG_API_BASE}/account/preferences`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ staysFree: true }) });
         ping.user.staysFree = true;
+        // a plan that was started and never paid was set aside with it (the backend says so): nothing is left to finish
+        if (kept?.planSetAside && ping.billingProfile) { ping.billingProfile.requestedSubscription = null; ping.billingProfile.noPlan = true; }
         sessionStorage.setItem('pragoptics_ping', JSON.stringify(ping));
       } catch { /* a backend from before that day, or no answer: this browser holds it */ }
     }

@@ -143,20 +143,22 @@ function tally(d) {
     off: steps.length - live.length,
     // WHY they are off decides the sentence. Most are gated on `!paid` in setupSteps.js, but site.publish is gated on
     // the lane instead, so the copy is driven by whether the plan step is still outstanding rather than assumed.
+    // an account that chose to stay on Free is not told of a plan by its setup card (2026-12-30, PO-0039; the backend says so)
+    quiet: d.staysFree === true,
     planWaits: (() => { const p = steps.find(s => String(s?.id || '') === 'billing.plan'); return !!p && String(p.state || '') !== 'done'; })(),
     counted: steps.length > 0
   };
 }
 
 /** One category: its ring, its name, its own count and its own next step. */
-function catHtml(title, c, planWaits) {
+function catHtml(title, c, planWaits, quiet) {
   const e = D.escapeHtml;
   const complete = c.total > 0 && c.done >= c.total;
   const next = c.next && (c.next.title || c.next.id)
     ? `Next: ${linkHtml(c.next)}`
     : (complete ? 'All done' : 'Nothing waits on you');
   // the locked steps on THIS side, said next to this side's own count, so the denominator growing later is expected
-  const n = Number(c.locked) || 0;
+  const n = quiet ? 0 : Number(c.locked) || 0;
   const more = n > 0
     ? `<span class="su-more">${e(planWaits ? `${n} more with a plan` : `${n} more not on your plan`)}</span>`
     : '';
@@ -176,7 +178,7 @@ function rowHtml(d, open, t, reqComplete, allComplete) {
   const title = reqComplete ? 'Your account is set up' : 'Finish setting up your account';
   const tip = open ? 'Fold the steps away' : 'Show every step';
   const toggle = allComplete ? '' : `<button class="ev-card-toggle su-toggle" type="button" data-setup-toggle aria-expanded="${open}" aria-controls="${ID}Body" aria-label="${tip}" data-tip="${tip}">${ico('chevron')}</button>`;
-  const rings = `<div class="su-rings">${catHtml('Required', t.required, t.planWaits)}${t.optional.total || t.optional.locked ? catHtml('Optional', t.optional, t.planWaits) : ''}</div>`;
+  const rings = `<div class="su-rings">${catHtml('Required', t.required, t.planWaits, t.quiet)}${t.optional.total || t.optional.locked ? catHtml('Optional', t.optional, t.planWaits, t.quiet) : ''}</div>`;
   return `<div class="su-head ${reqComplete ? 'is-done' : ''}"><span class="su-title">${e(title)}</span>${toggle}</div>${rings}`;
 }
 
@@ -225,7 +227,7 @@ function paint(host, d, uid) {
     const total = Math.max(0, Number(d.total) || 0);
     t.required = { total, done: Math.min(total, Math.max(0, Number(d.done) || 0)), next: d.next || null, locked: 0 };
     t.optional = { total: 0, done: 0, next: null, locked: 0 };
-    t.off = 0; t.planWaits = false;
+    t.off = 0; t.planWaits = false; t.quiet = false;
   }
   // the account is SET UP once the required steps are done; optional ones are tracked, never a gate
   const reqComplete = t.required.total > 0 && t.required.done >= t.required.total;

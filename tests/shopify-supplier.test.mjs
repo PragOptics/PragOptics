@@ -269,6 +269,9 @@ test('a link whose connection is gone is never left on the page', async () => {
   assert.deepEqual(heldSupplierLink(link, 'c-1', []), { link: '', id: '' });
   assert.deepEqual(heldSupplierLink(link, 'c-1', [{ id: 'c-2' }, { id: 'c-1' }]), { link, id: 'c-1' }, 'a link whose row is there stays');
   assert.deepEqual(heldSupplierLink('', '', []), { link: '', id: '' });
+  // seen on live 2026-12-30: the supplier had approved, the row said connected, and the used link still stood under it with Email it to them
+  assert.deepEqual(heldSupplierLink(link, 'c-1', [{ id: 'c-1', status: 'PENDING' }]), { link, id: 'c-1' }, 'it waits for the supplier: the link is good');
+  for (const status of ['ACTIVE', 'REJECTED', 'CLOSED']) assert.deepEqual(heldSupplierLink(link, 'c-1', [{ id: 'c-1', status }]), { link: '', id: '' }, status + ': the link was used or has ended');
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').split('\r\n').join('\n');
   assert.match(page, /ev\.connections = d\.connections \|\| \[\];\n[^\n]*\n[^\n]*\n    \(\{ link: ev\.shopifyLink, id: ev\.shopifyLinkId \} = heldSupplierLink\(ev\.shopifyLink, ev\.shopifyLinkId, ev\.connections\)\);/, 'every fresh read of the list drops a held link whose row is gone');
@@ -292,6 +295,23 @@ function shopifyReturnPage(refresh) {
   const handle = vm.runInNewContext(source.slice(from, to) + '; handleProviderReturn', context);
   return { handle, ev, lines };
 }
+// 2026-12-30, seen on live: the supplier approved in another tab, and the customer's page went on saying "waiting for the supplier"
+// until somebody pressed the check, though its own line says the row reads connected once they approve.
+function returning({ rows, link = 'c-1', hidden = false, typed = false }) {
+  const source = readFileSync(new URL('../src/account/environment.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const at = source.indexOf('async function supplierMayHaveApproved() {'); assert.ok(at > 0);
+  const ev = { shopifyLinkId: link, connections: [{ id: 'c-1', status: 'PENDING', label: 'Hive' }], connBusy: false, connTesting: '', rowNote: null }; let reads = 0;
+  const context = { ev, document: { hidden, getElementById: () => ({ querySelectorAll: () => (typed ? [{ value: 'a@b.co', defaultValue: '' }] : [{ value: 'x', defaultValue: 'x' }]) }) }, paintConnections: () => {},
+    loadConnections: async () => { reads++; ev.connections = rows; ev.shopifyLinkId = ''; }, rowNote: (id, text) => { ev.rowNote = { id, text }; } };
+  return { back: vm.runInNewContext(source.slice(at, source.indexOf('\n}', at) + 2) + '; supplierMayHaveApproved', context), ev, reads: () => reads };
+}
+test('back on the page with a supplier\u2019s link open, the list is read once, and an approval is said on its row', async () => {
+  const yes = returning({ rows: [{ id: 'c-1', status: 'ACTIVE', label: 'Hive', detail: { name: 'Hive & Hollow' } }] }); await yes.back();
+  assert.equal(yes.reads(), 1); assert.equal(yes.ev.rowNote.text, 'Hive & Hollow approved. The store is connected.');
+  await yes.back(); assert.equal(yes.reads(), 1, 'nothing waits any more, nothing is asked');
+  const not = returning({ rows: [{ id: 'c-1', status: 'PENDING', label: 'Hive' }] }); await not.back(); assert.equal(not.reads(), 1); assert.equal(not.ev.rowNote, null);
+  for (const quiet of [{ link: '' }, { hidden: true }, { typed: true }]) { const q = returning({ rows: [], ...quiet }); await q.back(); assert.equal(q.reads(), 0, JSON.stringify(quiet)); }
+});
 test('back from Shopify, the checking line leaves once the row carries the answer', async () => {
   const page = shopifyReturnPage(async (ev, id) => { ev.rowNote = { id, text: 'pragoptics-test-supplier is connected as your own store.' }; });
   await page.handle();

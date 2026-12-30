@@ -36,7 +36,7 @@ import { projectsCard } from './home.js';
 import { sessionVersion } from './sessionPrivacy.js';
 import { openShipmentTracking, closeShipmentTracking, trackingWords } from './shippingTracking.js';
 import { shippingLabelsHtml, labelView, rememberLabelView, LABEL_LIST } from './shippingLabels.js';
-import { watchList, listHost, keepSideways, keepKeyboard, keepTyped, showAsked, focusFirst } from './listControls.js';
+import { watchList, listHost, keepSideways, keepKeyboard, keepTyped, showAsked, showSaid, focusFirst } from './listControls.js';
 import { connectionCounts, connectionsListHtml, CONNS_LIST, keysListHtml, KEYS_LIST, tagOf } from './customerLists.js';   // the API keys card's list (2026-12-07)
 import { stripeAppearance } from '../api/stripeAppearance.js';
 import { forecastHtml } from './bandwidthForecast.js';   // the bandwidth forecast's line under "Bandwidth this month" (2026-12-07)
@@ -4477,6 +4477,7 @@ async function shopifyConnectSupplier() {
     ev.shopifyLabel = ''; ev.shopifyStep = ''; ev.connBusy = false;
     ev.connResult = 'Supplier approval link created and ready to share. The supplier still needs to approve in Shopify.';
     await loadConnections();
+    showSupplierLink();
     void findSupplierContact(ev.shopifyLinkId, fields.label);
   } catch (ex) {
     ev.connBusy = false; paintConnections();
@@ -4484,6 +4485,20 @@ async function shopifyConnectSupplier() {
     if (waiting) { ev.shopifyLabel = ''; ev.shopifyStep = ''; return void shopifyShowLink(waiting.id, `A connection named ${waiting.label} is already waiting for approval.`); }
     D.showError('evConnError', errText(ex, 'Could not create the supplier link right now.'));
   }
+}
+/** A link just made or asked for stands under its row, and with other connections above it that is out of sight: it is brought into view. */
+function showSupplierLink() { showSaid(document.querySelector('#evConnections .ev-link-box')); }
+/**
+ * The person is back on this page while a supplier's link stands open on it (2026-12-30, seen on live: the store had approved in another tab and
+ * this page went on saying "waiting for the supplier"). The list is read once for each return, never on a timer, and not while something is typed.
+ */
+async function supplierMayHaveApproved() {
+  const id = ev.shopifyLinkId, card = document.getElementById('evConnections');
+  if (document.hidden || !id || !card || ev.connBusy || ev.connTesting || !(ev.connections || []).some(c => c.id === id && c.status === 'PENDING')) return;
+  if ([...card.querySelectorAll('input,textarea')].some(i => i.value !== i.defaultValue)) return;
+  await loadConnections();
+  const row = (ev.connections || []).find(c => c.id === id);
+  if (row?.status === 'ACTIVE') { rowNote(id, `${row.detail?.name || row.label} approved. The store is connected.`); paintConnections(); }
 }
 /** The supplier's published address, looked up for the person when a supplier link is shown (2026-12-21, Cameron: "WE NEED TO BE
  *  GETTING THE FUCKING CONTACT INFORMATION FOR THE USER, IF ITS NOT THEIR STORE"): one search of Shopify's public catalog for
@@ -4514,6 +4529,7 @@ async function shopifyShowLink(id, lead = '') {
     ev.connResult = (lead ? lead + ' ' : '') + supplierLinkResult(d);
     ev.connBusy = false; ev.connRow = ''; ev.connAct = '';
     await loadConnections();
+    showSupplierLink();
     const shown = (ev.connections || []).find(c => c.id === ev.shopifyLinkId);
     if (shown && shown.status !== 'ACTIVE' && shopifyManagedBy(shown) !== 'self') void findSupplierContact(shown.id, shown.label);
   } catch (ex) {
@@ -5333,6 +5349,7 @@ export function bindEnvironmentActions(deps) {
     if (variablesChange(e)) return;
     mailChange(e);
   });
+  document.addEventListener('visibilitychange', () => { void supplierMayHaveApproved(); });
   document.addEventListener('click', (e) => {
     storeToggled(e.target); paymentsToggled(e.target);
     const btn = e.target.closest('[data-env-action]');

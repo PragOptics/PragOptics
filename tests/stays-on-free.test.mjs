@@ -35,7 +35,7 @@ function keeper(ping, fail = false) {
   const start = boot.indexOf('    async function keepFreeOnAccount('), end = boot.indexOf('\n    }\n', start) + 6, sent = [], stored = {};
   assert.ok(start > 0 && end > start);
   const context = { PRAG_API_BASE: 'https://api.example/api/v1', getStoredTokens: () => ({ access_token: 't' }), lastPing: null, sessionStorage: { setItem: (k, v) => { stored[k] = v; } },
-    fetchJson: async (u, o) => { sent.push([u, o.method, JSON.parse(o.body)]); if (fail) throw new Error('an older backend'); return { ok: true, staysFree: true }; } };
+    fetchJson: async (u, o) => { sent.push([u, o.method, JSON.parse(o.body)]); if (fail) throw new Error('an older backend'); return { ok: true, staysFree: true, planSetAside: !!ping.billingProfile }; } };
   vm.createContext(context);
   return { run: vm.runInContext(boot.slice(start, end) + '; keepFreeOnAccount', context), sent, stored };
 }
@@ -43,6 +43,8 @@ test('the press is written on the account, and a backend that does not know it c
   const ping = free(), k = keeper(ping); await k.run(ping);
   assert.deepEqual(k.sent, [['https://api.example/api/v1/account/preferences', 'POST', { staysFree: true }]]);
   assert.equal(ping.user.staysFree, true); assert.equal(JSON.parse(k.stored.pragoptics_ping).user.staysFree, true);
+  const started = free({}, { status: 'PENDING_SUBSCRIPTION', requestedSubscription: { subType: 'partner' } }), s = keeper(started); await s.run(started);
+  assert.equal(started.billingProfile.noPlan, true); assert.equal(started.billingProfile.requestedSubscription, null, 'the plan that was never paid is set aside');
   const old = free(), o = keeper(old, true); await o.run(old); assert.equal(old.user.staysFree, undefined);
 });
 test('Stay on Free writes it, and a browser that held the choice before hands it to the account at its next sign-in', () => {

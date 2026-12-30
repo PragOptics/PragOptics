@@ -236,7 +236,8 @@ export function supplierContactLine(contact) {
 /** The link the page is holding, after the list has been read again: kept while its row is in the list, dropped when the row
  *  is gone. A link with no row is a dead link (2026-12-21: a removed row's link stayed on the page alone, with Copy). */
 export function heldSupplierLink(link, id, rows) {
-  const there = !!link && !!id && (Array.isArray(rows) ? rows : []).some((row) => row?.id === id);
+  // and dropped once it was used: a connected store's link opens nothing any more (2026-12-30, seen on live). A row that names no state is taken as waiting.
+  const there = !!link && !!id && (Array.isArray(rows) ? rows : []).some((row) => row?.id === id && String(row.status || 'PENDING') === 'PENDING');
   return there ? { link, id } : { link: '', id: '' };
 }
 /** A start refused because a connection of that name is already waiting: that row, or null. */
