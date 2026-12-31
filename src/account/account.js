@@ -1,3 +1,4 @@
+import { CARD_FIELDS } from '../runtime/cardFields.js';
 import { reviewAccessPanel, reviewAccessChange, reviewAccessState, reviewExpiryWords } from './reviewAccessControls.js';
 import {sessionVersion,assertSessionVersion,sessionBoundResponse} from './sessionPrivacy.js';
 // src/account/account.js
@@ -2700,7 +2701,7 @@ async function startPmUpdate(btn) {
     const stripe = window.Stripe?.(window.STRIPE_PUBLISHABLE_KEY);
     if (!stripe) throw new Error('Stripe is not available.');
     const elements = stripe.elements({ clientSecret: res.clientSecret, appearance: stripeAppearance() });
-    const el = elements.create('payment');
+    const el = elements.create('payment', CARD_FIELDS);
     const mountAt = document.getElementById('acctPmElement');
     mountAt.innerHTML = '';
     el.mount(mountAt);

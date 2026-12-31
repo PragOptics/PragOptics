@@ -11,6 +11,7 @@
 // so it can be tested end to end against sandbox Stripe before launch.
 
 import { lines, subtotal, removeItem, subscribe } from './cart.js';
+import { CARD_FIELDS } from '../runtime/cardFields.js';
 import { formatPrice, ALL_PRODUCTS, SHOP_LIVE } from './products.js';
 import { submitLaunchInterest, warmLaunchAlerts, looksLikeEmail } from './launchInterest.js';   // the sign-up lands on the platform (2026-11-15)
 import { LANE, PRAG_API_BASE, ORDERS_CLAIM_LIVE } from '../runtime/config.js';
@@ -502,7 +503,7 @@ async function mountPaymentElement() {
   if (!stripe) stripe = window.Stripe(window.STRIPE_PUBLISHABLE_KEY);
   // The element follows the site theme (one appearance for every Element).
   elements = stripe.elements({ clientSecret: state.order.clientSecret, appearance: stripeAppearance() });
-  elements.create('payment').mount(holder);
+  elements.create('payment', CARD_FIELDS).mount(holder);
 }
 
 async function submitPayment() {

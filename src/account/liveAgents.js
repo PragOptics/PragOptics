@@ -14,6 +14,7 @@
 // POST .../throttle /pricing /session /topup (the balance and sessions, auth/agentBilling.js).
 
 import { PRAG_API_BASE } from '../runtime/config.js';
+import { CARD_FIELDS } from '../runtime/cardFields.js';
 import { cardHtml as sharedCard, ico, leadBtn, iconBtn, openModal, initCards, armed } from './cards.js';
 import { explainLink } from '../components/explainer.js';
 import { avatarHtml } from './avatar.js';
@@ -545,7 +546,7 @@ async function doTopup() {
           stripe = window.Stripe?.(window.STRIPE_PUBLISHABLE_KEY);
           if (!stripe) throw new Error('Stripe is not available right now.');
           elements = stripe.elements({ clientSecret: data.clientSecret, appearance: stripeAppearance() });
-          elements.create('payment').mount(m.host.querySelector('#laTopupPayEl'));
+          elements.create('payment', CARD_FIELDS).mount(m.host.querySelector('#laTopupPayEl'));
           m.host.querySelector('#laTopupStep1').hidden = true;
           const s2 = m.host.querySelector('#laTopupStep2'); s2.hidden = false;
           const pay = s2.querySelector('[data-topup="pay"]'); if (pay) pay.textContent = `Pay ${money(amountCents)}`;

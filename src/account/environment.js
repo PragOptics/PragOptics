@@ -25,6 +25,7 @@
 // wording, dates) arrive through `deps` from account.js.
 
 import { PRAG_API_BASE, STUDIO_URL, LANE } from '../runtime/config.js';
+import { CARD_FIELDS } from '../runtime/cardFields.js';
 import { connectionAccessMode, connectionOptions, connectionAccessNote } from './connectionAccess.js';
 import { isManagedPrintful, printfulConnectionWords } from './printfulConnection.js';
 import { shippoAuthorizationUrl, shippoCanBuy, shippoConnectionWords, shippoReturnWords } from './shippoConnection.js?v=account-discovery';
@@ -1548,7 +1549,7 @@ async function aiTopup() {
           stripe = window.Stripe?.(window.STRIPE_PUBLISHABLE_KEY);
           if (!stripe) throw new Error('Stripe is not available right now.');
           elements = stripe.elements({ clientSecret: data.clientSecret, appearance: stripeAppearance() });
-          elements.create('payment').mount(m.host.querySelector('#evAiTopupPayEl'));
+          elements.create('payment', CARD_FIELDS).mount(m.host.querySelector('#evAiTopupPayEl'));
           m.host.querySelector('#evAiTopupStep1').hidden = true;
           const s2 = m.host.querySelector('#evAiTopupStep2'); s2.hidden = false;
           const pay = s2.querySelector('[data-topup="pay"]'); if (pay) pay.textContent = `Pay ${dollars(amountCents)}`;
@@ -2441,7 +2442,7 @@ async function regPay() {
     const stripe = window.Stripe?.(window.STRIPE_PUBLISHABLE_KEY);
     if (!stripe) throw new Error('Stripe is not available right now.');
     const elements = stripe.elements({ clientSecret: data.clientSecret, appearance: stripeAppearance() });
-    const el = elements.create('payment');
+    const el = elements.create('payment', CARD_FIELDS);
     el.mount('#evRegPayEl');
     r.stripe = stripe; r.elements = elements;
   } catch (ex) {
@@ -5245,7 +5246,7 @@ async function startRenewCard(host, btn) {
     if (!stripe) throw new Error('Stripe is not available.');
     const elements = stripe.elements({ clientSecret: res.clientSecret, appearance: stripeAppearance() });
     const box = renewPart('data-renew-card', host);
-    elements.create('payment').mount(box.querySelector('[data-renew-el]'));
+    elements.create('payment', CARD_FIELDS).mount(box.querySelector('[data-renew-el]'));
     renewCards.set(host, { stripe, elements });
     box.hidden = false;
     const acts = renewPart('data-renew-acts', host); if (acts) acts.hidden = true;

@@ -1,6 +1,7 @@
 // src/api/billing.js
 
 import { fetchJson } from "../api/client.js";
+import { CARD_FIELDS } from "../runtime/cardFields.js";
 import { getPricingSelection } from "../wizard/index.js";
 import { stripeAppearance } from "./stripeAppearance.js";
 import { ensureStripeJs } from "../runtime/stripeLoader.js";
@@ -142,7 +143,7 @@ export async function startPaymentStep({
   const elements = stripe.elements({ clientSecret, appearance: stripeAppearance() });
 
   document.getElementById("payment-element").innerHTML = "";
-  const paymentEl = elements.create("payment");
+  const paymentEl = elements.create("payment", CARD_FIELDS);
   paymentEl.mount("#payment-element");
 
   document.getElementById("payNowBtn").disabled = false;
