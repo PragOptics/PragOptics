@@ -851,6 +851,11 @@ select.adm-select option, select.adm-input option {
 /* Orders desk: the range toolbar, the money strip, and the ledger (its columns are further down, at "the shop orders
    ledger"; like every table it keeps the width its columns need and scrolls sideways in its frame). */
 .od-range { align-items: center; margin-left: auto; }
+/* the line above the shop's orders: what the last removal came to on the left, its buttons on the right */
+.od-remove { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; }
+.od-remove-said { flex: 1 1 260px; margin: 0; font-size: .88rem; color: var(--ink); }
+.od-remove-said.is-bad { color: var(--danger); }
+.od-remove .act-row { margin-left: auto; }
 .od-range-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted); font-weight: 600; }
 .od-date { padding: 6px 8px; font-size: .82rem; color-scheme: inherit; }
 .od-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 8px; margin: 0 0 8px; }

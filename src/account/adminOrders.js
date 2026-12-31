@@ -47,7 +47,8 @@ export function orderStageGroups(orders) {
 
 /**
  * orders: the rows the desk read; view: 'list' | 'cards'; truncated: the read left the oldest out.
- * h: { fmtDate, fmtDay, usd, linesLabel, statusPill, net, taxKept, refundable, safeUrl } from the panel.
+ * h: { fmtDate, fmtDay, usd, linesLabel, statusPill, net, taxKept, refundable, safeUrl } from the panel, and remove(id), the button
+ * that takes an order off the shop, for the platform owner alone (ordersRemove.js).
  */
 export function adminOrdersHtml({ orders, view = 'list', truncated = false, h } = {}) {
   const list = Array.isArray(orders) ? orders : [];
@@ -74,7 +75,7 @@ export function adminOrdersHtml({ orders, view = 'list', truncated = false, h } 
                  data-order="${esc(o.orderId)}" data-total="${Number(o.totalCents) || 0}"
                  data-refunded="${Number(o.refundedCents) || 0}" data-goods="${Number(o.goodsCents) || 0}"
                  title="Refund this order through Stripe (a hardware return)">${ICON.refund}Refund</button>` : '';
-    return `<span class="act-row adm-order-actions">${print}${refund}</span>`;
+    return `<span class="act-row adm-order-actions">${print}${refund}${h.remove ? h.remove(o.orderId) : ''}</span>`;
   };
   const num = 'adm-num cell-tight';
   const columns = [

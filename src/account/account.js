@@ -35,6 +35,7 @@ import { renderArrivalsBlock } from './arrivalsBlock.js';   // Not yet acknowled
 import { renderNeedsAttention } from './needsAttentionDesk.js';
 import { renderDomainsDesk } from './domainsDesk.js';   // the platform owner's Domains desk (2026-12-22)
 import { adminAiDeskHtml } from './adminAiDesk.js';
+import { createOrdersRemove, removeOrderBtn } from './ordersRemove.js';   // orders taken off the shop by the platform owner (2026-12-31)
 import { adminOrdersHtml } from './adminOrders.js';           // the shop orders ledger, grouped by what each order needs next (2026-12-07)
 import { listView, rememberListView } from './recordList.js';
 import { listHost, watchList, keepSideways, keepKeyboard } from './listControls.js';   // a named list's own filter and List or Cards, answered once for the panel
@@ -111,6 +112,7 @@ const ADMIN_CATALOG_GOODS_URL = `${PRAG_API_BASE}/admin/catalog/goods`;
 const ADMIN_ORDERS_URL = `${PRAG_API_BASE}/admin/orders`;
 const ADMIN_ORDER_LABEL_URL = `${PRAG_API_BASE}/admin/orders/label`;
 const ADMIN_ORDER_REFUND_URL = `${PRAG_API_BASE}/admin/orders/refund`;
+const ADMIN_ORDERS_REMOVE_URL = `${PRAG_API_BASE}/admin/orders/remove`;
 const STRIPE_WH_SYNC_URL = `${PRAG_API_BASE}/admin/stripe/webhook-sync`;
 const SHIPPO_WH_SYNC_URL = `${PRAG_API_BASE}/admin/shippo/webhook-sync`;
 const BILLING_RECONCILE_URL = `${PRAG_API_BASE}/admin/billing/reconcile`;
@@ -3970,8 +3972,19 @@ function paintAdminOrders() {
   if (!host) return;
   host.innerHTML = adminOrdersHtml({
     orders: odLast.orders || [], view: listView('admin-orders'), truncated: odLast.truncated === true,
-    h: { fmtDate, fmtDay, usd: usdCents, linesLabel: orderLinesLabel, statusPill: orderStatusPill, net: odNet, taxKept: odTaxKept, refundable: orderRefundable, safeUrl }
+    h: { fmtDate, fmtDay, usd: usdCents, linesLabel: orderLinesLabel, statusPill: orderStatusPill, net: odNet, taxKept: odTaxKept, refundable: orderRefundable, safeUrl, ...(isOwner() ? { remove: removeOrderBtn } : {}) }
   });
+  ordersRemove().draw();
+}
+
+// orders taken off the shop by the platform owner (ordersRemove.js, 2026-12-31)
+let _ordersRemove = null;
+function ordersRemove() {
+  return _ordersRemove || (_ordersRemove = createOrdersRemove({
+    place: () => document.getElementById('admOrdersDone'), shown: () => odLast.orders || [], owner: isOwner, usd: usdCents,
+    paid: o => (orderRefundable(o) ? Math.max(0, (Number(o.totalCents) || 0) - (Number(o.refundedCents) || 0)) : 0),
+    reload: () => loadAdminOrders(odActiveStatus()), apiFetch, url: ADMIN_ORDERS_REMOVE_URL, friendlyError
+  }));
 }
 
 /* An order can be refunded when it carries a captured payment (paid or later)
@@ -4011,10 +4024,12 @@ async function renderAdminOrders(main) {
     </header>
     <p class="adm-note">Orders placed with PragOptics. Customer-owned stores keep their orders in their own environment’s Store operations.</p>
     <p class="adm-error" id="admOrdersError" hidden></p>
+    <div id="admOrdersDone"></div>
     <div id="admOrdersSummary"></div>
     <div id="admOrdersBody"><p class="adm-note">Loading…</p></div>
     <div id="admLabelsBody"></div>
   `;
+  ordersRemove().forget();
   loadAdminOrders('');
   loadLabelsAndQueue();
 }
@@ -4934,6 +4949,7 @@ function bindOnce() {
       if (admAct.dataset.admAction === 'lane-dev') laneSwitch(admAct, 'dev', 'data-adm-action');
       if (admAct.dataset.admAction === 'order-label') buyOrderLabel(admAct);
       if (admAct.dataset.admAction === 'order-refund') openOrderRefund(admAct);
+      if (ordersRemove().handles(admAct.dataset.admAction)) void ordersRemove().handle(admAct.dataset.admAction, admAct);
       if (shipDesk().handles(admAct.dataset.admAction)) shipDesk().handle(admAct.dataset.admAction, admAct);
       if (admAct.dataset.admAction === 'orders-view' && ['list', 'cards'].includes(admAct.dataset.value)) { rememberListView('admin-orders', admAct.dataset.value); paintAdminOrders(); }
       if (admAct.dataset.admAction === 'orders-export') exportOrdersCsv();

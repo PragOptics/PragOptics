@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 911 controls in 93 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 914 controls in 94 template files.
 
 ## What an assistant never does on its own
 
@@ -462,6 +462,8 @@ Who: Platform staff only. How it works: [docs/explain/needs-attention.md](https:
 | Reset: let them go on or Reset | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Buy label | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Refund | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
+| Remove this order from the shop | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Remove all … | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Send through Amazon | Change | Saves or sends something for the person; the page says what happened. |
 | Take down | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Suspend for the community standards | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
@@ -469,7 +471,7 @@ Who: Platform staff only. How it works: [docs/explain/needs-attention.md](https:
 | Save review expiry | Change | Saves or sends something for the person; the page says what happened. |
 | Revoke review access | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 
-Controls that only show or open something: … Reading…; Acknowledge; Acknowledge all; Allow publishing again; Allow publishing again on …; Close for cause; Done; Email … again; Go back to Microsoft; Keep it on; Lift the suspension; Look it up; Open; Open your Amazon account; Print; Read Azure again; Receipt; Refresh; Show the other; Take every site down (live and sandbox); Turn it off.
+Controls that only show or open something: … Reading…; Acknowledge; Acknowledge all; Allow publishing again; Allow publishing again on …; Close for cause; Done; Email … again; Go back to Microsoft; Keep it on; Lift the suspension; Look it up; Open; Open your Amazon account; Print; Put it back or Put them back; Read Azure again; Receipt; Refresh; Show the other; Take every site down (live and sandbox); Turn it off.
 
 ## About this guide
 
