@@ -164,3 +164,35 @@ test('another box chosen: the weight is worked out for it; a weight somebody typ
   const f = open(); f['#stBox'].value = 'l'; f['#stBox'].say('change'); assert.deepEqual([f['#stPounds'].value, f['#stOunces'].value], ['8', '12']); f['#stOunces'].value = '3'; f['#stOunces'].say('input'); f['#stBox'].value = 's'; f['#stBox'].say('change'); assert.deepEqual([f['#stPounds'].value, f['#stOunces'].value], ['8', '3'], 'what the scale said stays');
   const g = open(); weighs({ $: () => null }, o, { boxes }); g['#stBox'].value = 'gone'; g['#stBox'].say('change'); assert.equal(g['#stPounds'].value, '4');
 });
+
+// 2026-12-30: the first real order of a store whose goods Printful makes stood here under "To send", with a button that buys a label for a parcel Printful sends, and with $38.73 as what is left of it. $3.72 was.
+const sleeve = (status, printful, more = {}) => order('p', status, { lines: [{ lineId: 'l1', name: 'Laptop Sleeve', quantity: 1, production: 'printful' }], totals: { currency: 'USD', subtotalMinor: 3200, discountMinor: 0, pointsMinor: 0, shippingMinor: 829, taxMinor: 332, totalMinor: 4361 }, payment: { status: 'PAID', method: 'stripe', paidMinor: 4361, refundedMinor: 0, feeMinor: 156, mode: 'live' }, ...(printful ? { printful } : {}), ...more });
+const billed = { minor: 3501, currency: 'USD' }, press = (html, action) => (html.match(new RegExp(`data-env-action="${action}"`, 'g')) || []).length;
+test('what Printful makes it also sends: no label is offered for it and it does not wait for the shop, unless Printful asks something of it; once Printful has cancelled, it is the shop’s to send', () => {
+  const draw = (o, can = { fulfill: true, finance: true }) => storeOrdersHtml({ orders: [o], h, can });
+  const made = draw(sleeve('PAID', { status: 'pending', cost: billed })); assert.equal(storeStage(sleeve('PAID', { status: 'pending' })), 'printful'); assert.match(made, /Made by Printful/); assert.match(made, /Printful makes it/); assert.deepEqual([press(made, 'store-buy'), press(made, 'store-studio'), press(made, 'store-refund')], [0, 0, 1]);
+  assert.match(draw(sleeve('PAID', null)), /on its way to Printful/); assert.match(draw(sleeve('PAID', { status: 'draft', due: true })), /on its way to Printful/); assert.match(draw(sleeve('PARTIALLY_REFUNDED', { status: 'pending' })), /Made by Printful/);
+  for (const [p, words] of [[{ status: 'draft' }, /waits for your release/], [{ status: 'refused' }, /look at Printful/], [{ status: 'onhold' }, /look at Printful/], [{ status: 'draft', stuck: true }, /look at Printful/]]) { const html = draw(sleeve('PAID', p)); assert.match(html, words); assert.deepEqual([press(html, 'store-buy'), press(html, 'store-studio')], [0, 1], p.status); }
+  assert.equal(storeStage(sleeve('PAID', { status: 'canceled' })), 'send'); assert.equal(press(draw(sleeve('PAID', { status: 'canceled' })), 'store-buy'), 1);
+  assert.deepEqual([storeStage(sleeve('FULFILLED', { status: 'fulfilled' }, { shipments: [ship('shipped')] })), storeStage(sleeve('FULFILLED', { status: 'fulfilled' }, { shipments: [ship('delivered')] })), storeStage(sleeve('REFUNDED', { status: 'canceled' }))], ['going', 'done', 'back']);
+  const looks = draw(sleeve('PAID', null), {}); assert.match(looks, /Made by Printful/); assert.doesNotMatch(looks, /on its way|your release/, 'who sends nothing out is not sent what Printful says: it is not guessed at');
+});
+
+test('an order of both: the shop packs, weighs and hands over its own part only, and when that has left nothing waits for it', async () => {
+  const lines = [{ lineId: 'own', name: 'Gauge', quantity: 1, weightGrams: 400, production: 'in_house' }, { lineId: 'theirs', name: 'Tee', quantity: 9, weightGrams: 0, production: 'printful' }], both = (status, more) => order('m', status, { lines, printful: { status: 'pending', cost: billed }, ...more });
+  assert.equal(storeStage(both('PAID')), 'send'); assert.equal(storeStage(both('PARTIALLY_FULFILLED', { shipments: [ship('shipped', { lines: [{ lineId: 'own', quantity: 1 }] })] })), 'printful'); assert.equal(storeStage(both('PAID', { method: 'local_delivery' })), 'bring');
+  const p = packed(both('PAID'), [{ id: 's', holds: 2, emptyOz: 1 }, { id: 'l', holds: 12, emptyOz: 9 }]); assert.deepEqual([p.box.id, p.weightOz], ['s', 16]);
+  const w = shopWorld({}); await w.open(); await storeDo('done', { ...both('PAID', { method: 'local_delivery' }), version: 4 }); assert.deepEqual(w.posted[0][1].lines, [{ lineId: 'own', quantity: 1 }]);
+});
+
+test('what is left of an order counts Printful’s bill; one that is not known is not taken for none; a test order moves no money and is not in the figures', () => {
+  const m = storeMoney(sleeve('PAID', { status: 'pending', cost: billed })); assert.deepEqual([m.made, m.net], [3501, 372]); assert.equal(storeMoney(sleeve('PAID', null)).net, null, 'not asked yet'); assert.equal(storeMoney(sleeve('PAID', { status: 'pending' })).net, null, 'or not for this person to see'); assert.equal(storeMoney(sleeve('PAID', { status: 'pending', cost: { minor: 3501, currency: 'EUR' } })).net, null, 'nor is another currency taken off');
+  assert.deepEqual([storeMoney(sleeve('PAID', { status: 'draft', test: true, cost: billed })).made, storeMoney(sleeve('PAID', { status: 'canceled', cost: billed })).made], [0, undefined]);
+  const tried = sleeve('PAID', { status: 'draft', test: true, cost: billed }, { id: 't', payment: { status: 'PAID', method: 'stripe', paidMinor: 4906, refundedMinor: 0, feeMinor: 172, mode: 'test' } }), t = storeTotals([sleeve('PAID', { status: 'pending', cost: billed }), tried]); assert.deepEqual([t.orders, t.paid, t.made, t.net, t.tests], [1, 4361, 3501, 372, 1]);
+  const html = storeOrdersHtml({ orders: [sleeve('PAID', { status: 'pending', cost: billed })], h, can: { finance: true } }); assert.match(html, /-\$35\.01/); assert.match(html, /\$3\.72/); assert.match(html, /less Printful’s bill \$35\.01/); assert.doesNotMatch(storeOrdersHtml({ orders: [order('a', 'PAID')], h, can: { finance: true } }), /Printful/, 'a shop of its own goods sees nothing of it');
+});
+
+test('the card says how many orders wait for the shop: not the ones Printful makes, not the test ones; and gives the page’s money without them', async () => {
+  const w = shopWorld({ orders: [sleeve('PAID', { status: 'pending', cost: billed }), sleeve('PAID', { status: 'draft', test: true }, { id: 't', payment: { status: 'PAID', method: 'stripe', paidMinor: 4906, refundedMinor: 0, feeMinor: 172, mode: 'test' } })] }); await w.open(); assert.match(el.innerHTML, /nothing waiting/); assert.match(el.innerHTML, /1 paid order on this page: \$43\.61 paid · \$3\.32 tax to pay · \$1\.56 to Stripe · \$35\.01 to Printful · \$3\.72 net\. One test order is not counted here\./);
+  const x = shopWorld({ orders: [sleeve('PAID', { status: 'refused' })] }); await x.open(); assert.match(el.innerHTML, /1 order to look after/); assert.match(el.innerHTML, /not known for 1/);
+});
