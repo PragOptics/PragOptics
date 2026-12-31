@@ -15,6 +15,7 @@ let isBound = false;
    ====================================================== */
 
 export function openLoginModal(mode = "login") {
+  window.pragWay?.end();   // the page has a question: the stage of a page on its way goes (runtime/way.js)
   if (hasActiveMfa()) return;
   if (accessToken() && typeof window.isAccessTokenValid === 'function' && !window.isAccessTokenValid()) {
     if (window.invalidateSession?.('signin') === true) return;

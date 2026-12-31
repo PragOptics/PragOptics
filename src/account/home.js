@@ -101,6 +101,7 @@ async function load() {
   // Studio work waiting (item 8, 2026-12-06) rides on the approvals read: the access asked for and the changes sent for review
   hm.studioRequests = Array.isArray(ap?.studio) ? ap.studio : null;
   paint();
+  globalThis.window?.pragWay?.end();   // Home stands: the ring of a page on its way goes (runtime/way.js)
 }
 
 function paint() {

@@ -28,6 +28,9 @@
        page reloads once, then says so with a Reload button instead of staying empty; it stands down once the start has
        finished (startWatch.js, after bootstrap.js). A classic external script before the stylesheets and modules. -->
   <script src="./src/runtime/startGuard.js"></script>
+  <!-- The way between the site and the Studio (2026-12-30): a page that opens on the account shows a ring with words from its first frame until the
+       section stands, and Open in the studio shows the Studio's opening picture from the press. A classic external script, before the modules. -->
+  <script src="./src/runtime/way.js"></script>
 
   <title>PragOptics&trade;</title>
   <meta name="description" content="PragOptics is a programmable control plane for web, workflows, and data. Build, deploy, and automate solutions with one API. Hardware you can buy, proven designs you can build or print, and software that is free to run.">
@@ -129,6 +132,7 @@
 
 <!-- IMPORTANT: use ONLY ONE dna-loader (components version) -->
 <link rel="stylesheet" href="./css/components/dna-loader.css">
+<link rel="stylesheet" href="./css/components/way.css">
 
 <!-- ===== CSS: Views ===== -->
 <link rel="stylesheet" href="./css/views/billing-landing.css">

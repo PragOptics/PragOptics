@@ -4793,6 +4793,7 @@ function showSection(id) {
       // the view-only note rides on the pane itself (a CSS ::before), so a desk that rewrites its own markup can never drop it
       main.classList.toggle('is-view-only', viewOnly() && OPERATOR_DESKS.has(id));
       paintSection(id, main);
+      wayDone(id);
       paintEnvLine();
     }
     return;
@@ -4817,11 +4818,12 @@ function showSection(id) {
   const main = document.getElementById('acctMain');
   if (!main) return;
   // the role on the team in view is not known yet: nothing of Licensing is read until it is
-  if (id === 'licensing' && TEAM_ON && roleInView() === null) return void waitForLicensingRole(main);
+  if (id === 'licensing' && TEAM_ON && roleInView() === null) { window.pragWay?.end(); return void waitForLicensingRole(main); }
   // a role read that failed (or a team picked since) is asked again on the next section; Team and Environment read the view themselves
   if (TEAM_ON && id !== 'team' && id !== 'environment' && id !== 'ai' && roleInView() === null) ensureTeamRole();
   // Let the section read its workflow intent before consuming the scroll note.
   paintSection(id, main);
+  wayDone(id);
   consumeOpenCard(id);
   paintEnvLine();
   // the setup checklist at the top of every customer section (setup.js): mounted after the section's first paint, which
@@ -4831,6 +4833,10 @@ function showSection(id) {
 
 // The sections of the panel that carry the setup checklist: every customer section, never an internal desk.
 const SETUP_SECTIONS = new Set(ACCOUNT_SECTIONS.map(s => s.id));
+
+/** THE PAGE STANDS (PO-0276): the ring a page on its way to the account shows since its first frame goes once there is something to read. Home and Environment have nothing but one line until their first
+ *  read is back, so they say it themselves (home.js, environment.js). From here on the Studio's picture is fetched ahead, so it is there at the press. */
+function wayDone(id) { if (id !== 'home' && id !== 'environment') window.pragWay?.end(); window.pragWay?.ready(); }
 
 /** The section's own paint into main (each writes its shell at once and reads into it after). */
 function paintSection(id, main) {

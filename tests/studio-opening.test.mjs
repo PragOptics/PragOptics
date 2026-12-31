@@ -7,15 +7,24 @@ const source=readFileSync(new URL('../src/runtime/bootstrap.js',import.meta.url)
 const start=source.indexOf('async function goToSoftware('),end=source.indexOf('\n    }',start)+6;
 function fixture(){
  const values=new Map([['pragoptics_team_id','environment-a'],['pragoptics_env_lane','sandbox']]),targets=[],messages=[];let token='synthetic',response;
- const context={openingStudio:false,beginHyperHelix:()=>()=>{},STUDIO_URL:'https://studio.example.test',PRAG_API_BASE:'https://dev.example.test/v1',LANE:'dev',URLSearchParams,AbortSignal,
+ const stage=[];
+ const context={openingStudio:false,window:{pragWay:{show:(way,words)=>stage.push('shown: '+way+(words?.step?' / '+words.step:'')),end:()=>stage.push('gone')}},STUDIO_URL:'https://studio.example.test',PRAG_API_BASE:'https://dev.example.test/v1',LANE:'dev',URLSearchParams,AbortSignal,
   sessionStorage:{getItem:k=>values.get(k)},accountSelection,accessToken:()=>token,isSessionActive:()=>true,
   showStatusModal:m=>messages.push(m),location:{assign:u=>targets.push(u)},fetch:async()=>response||{ok:true,status:200,json:async()=>({code:'x'.repeat(43)})}};
  vm.createContext(context);vm.runInContext(source.slice(start,end),context);
- return {context,targets,messages,values,setToken:t=>token=t,setResponse:r=>response=r};
+ return {context,targets,messages,values,stage,setToken:t=>token=t,setResponse:r=>response=r};
 }
 test('Open Studio transfers the actual environment, work area, platform lane and selected project together',async()=>{
  const f=fixture();await f.context.goToSoftware('https://studio.example.test','project=project-a');assert.equal(f.targets.length,1);
  const p=new URLSearchParams(new URL(f.targets[0]).hash.slice(1));assert.equal(p.get('team'),'environment-a');assert.equal(p.get('workLane'),'sandbox');assert.equal(p.get('lane'),'dev');assert.equal(p.get('project'),'project-a');
+});
+// Until 2026-12-30 the page went out of focus while the code was made, came back, and then left.
+test('the Studio\'s picture stands from the press, before the code is asked for, until the page has left; a refusal takes it away before it says why; signed out it stands too',async()=>{
+ const f=fixture();let during=null;f.context.fetch=async()=>{during=[...f.stage];return {ok:true,status:200,json:async()=>({code:'x'.repeat(43)})};};await f.context.goToSoftware('https://studio.example.test','project=project-a');
+ assert.deepEqual(during,['shown: studio / Carrying your sign-in over…']);assert.deepEqual(f.stage,during,'nothing takes it away: the page leaves with it');assert.equal(f.targets.length,1);
+ const no=fixture();no.setResponse({ok:false,status:403,json:async()=>({})});await no.context.goToSoftware();assert.deepEqual(no.stage,['shown: studio / Carrying your sign-in over…','gone']);
+ const bad=fixture();await bad.context.goToSoftware('https://studio.example.test',{project:'a/b',environment:'environment-a'});assert.deepEqual(bad.stage,[],'a press that cannot go anywhere shows its reason, not a journey');
+ const out=fixture();out.context.isSessionActive=()=>false;await out.context.goToSoftware('https://studio.example.test','');assert.deepEqual(out.stage,['shown: studio']);assert.equal(out.targets.length,1);
 });
 test('a refused signed-in Studio transfer stays on the account and exposes the exact HTTP failure',async()=>{
  const f=fixture();f.setResponse({ok:false,status:403,json:async()=>({})});await f.context.goToSoftware();assert.equal(f.targets.length,0);assert.match(f.messages.at(-1).message,/HTTP 403/);

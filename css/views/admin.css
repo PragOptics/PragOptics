@@ -57,6 +57,14 @@
 /* the loading line and the note are one voice (2026-10-05): .acct-loading lives here with .adm-note, since the desks'
    .od-note, .od-warn and .adm-frozen-count below have to outrank it and account.css loads after this file */
 .acct-loading, .adm-note { color: var(--muted); font-size: .86rem; }
+/* a line that waits turns a ring beside its words (2026-12-30); a section that has nothing else yet turns a large one in the middle */
+.acct-loading::before {
+  content: ""; display: inline-block; box-sizing: border-box; width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ink) 18%, transparent); border-top-color: var(--brand-600); animation: waySpin .8s linear infinite;
+}
+:is(#evBody, #hmBody) > .acct-loading:only-child { display: grid; place-items: center; align-content: center; gap: 14px; min-height: 46vh; font-size: 1rem; }
+:is(#evBody, #hmBody) > .acct-loading:only-child::before { width: 46px; height: 46px; margin: 0; border-width: 3px; }
+@media (prefers-reduced-motion: reduce) { .acct-loading::before { animation-duration: 2.4s; } }
 .adm-note {
   margin: 0 0 14px;
   line-height: 1.55;

@@ -26,6 +26,7 @@
   }
 
   function notice() {
+    if (window.pragWay) window.pragWay.end();   // nothing stands over the notice (way.js)
     if (document.getElementById("startFailed")) return;
     var host = document.getElementById("main") || document.body;
     if (!host) return;

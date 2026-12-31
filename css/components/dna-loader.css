@@ -270,6 +270,24 @@ body.is-processing header {
   pointer-events: none;
 }
 
+/* A RING IN THE MIDDLE (2026-12-30): every wait of the site is seen. The veil alone only took the page a little out of focus. It comes in after a sixth of a second, so an answer that is there at once never makes it blink. */
+body.is-processing::before {
+  content: "";
+  position: fixed;
+  left: calc(50% - 23px);
+  top: calc(50% - 23px);
+  z-index: 12001;
+  box-sizing: border-box;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-top-color: var(--brand-600);
+  pointer-events: none;
+  animation: waySpin .8s linear infinite, waitIn .16s ease .16s both;
+}
+@keyframes waitIn { from { opacity: 0; } to { opacity: 1; } }
+
 /* The processing veil: a fixed overlay that BLURS what's behind it instead of
    filtering the content itself. backdrop-filter reads the pixels underneath
    without changing their layout, so nothing reflows. */

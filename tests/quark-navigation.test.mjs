@@ -24,7 +24,7 @@ function fixture(destination){
   explainLink:()=>"",checkShopifySupplierMode:noop,load:async()=>{},canManageConnections:()=>true,
   confirmTestSupplierOrder:button=>reviews.push(button.dataset.id)};
  vm.createContext(context);
- vm.runInContext(nativeFunction(account,'showSection')+'\n'+nativeFunction(account,'paintSection')+'\n'+nativeFunction(account,'consumeOpenCard')+'\nasync '+nativeFunction(environment,'renderEnvironment'),context);
+ vm.runInContext(nativeFunction(account,'showSection')+'\nfunction wayDone() {}\n'+nativeFunction(account,'paintSection')+'\n'+nativeFunction(account,'consumeOpenCard')+'\nasync '+nativeFunction(environment,'renderEnvironment'),context);
  return {context,notes,reviews,opens,timers};
 }
 

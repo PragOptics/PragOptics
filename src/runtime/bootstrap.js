@@ -26,7 +26,7 @@ let idlePrivacyGate = null;
     import { initWizardForms } from '../wizard/forms.controller.js';
     import { initModalControls } from '../components/modal.controller.js';
     import { loadView } from './viewLoader.js';
-    import { beginHyperHelix, setHelixSpeedMul } from '../components/dna_swirl.speed.controller.js';
+    import { setHelixSpeedMul } from '../components/dna_swirl.speed.controller.js';
     import { resolvePostLoginUI, staysOnFree } from "../runtime/postLoginResolver.js";
     import { initFooter, wireContactLinks } from '../components/footer.js';
     import { initCookieNotice } from '../components/cookieNotice.js';
@@ -913,7 +913,6 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       const dest = /^account(\?|$)/.test(to) ? to : "account";
       const other = (lane === 'dev' || lane === 'live') && lane !== LANE ? lane : null;
       let failure = '';
-      const finishTransition = beginHyperHelix();
       try {
         const { tokens, ping } = await redeemStudioSession({ apiBase: other ? apiBaseOf(other) : PRAG_API_BASE, code, lane: other });
         if (other) {
@@ -934,8 +933,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
         uncoverSession();
       } catch (error) {
         failure = `Studio could not transfer your session. Sign in to continue on the ${LANE} platform. (${error.code || 'HANDOFF_UNAVAILABLE'})`;
-      } finally {
-        finishTransition();
+        window.pragWay?.end();
       }
       location.hash = "#" + dest;
       routeToAccountOnLoad();
@@ -983,10 +981,11 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       const shop = named && /^[A-Za-z0-9_-]{1,64}$/.test(params.get('environment') || '') ? { team: params.get('environment'), workLane: params.get('workLane') === 'sandbox' ? 'sandbox' : 'live' } : selection;
       params.set('team', shop.team); params.set('workLane', shop.workLane);
       let target = `${base}/#${params}`;
+      const way = window.pragWay;   // the Studio's opening picture, from this press until the page has left (runtime/way.js, PO-0276)
       if (token && isSessionActive()) {
         if (openingStudio) return;
         openingStudio = true;
-        const finishTransition = beginHyperHelix();
+        way?.show('studio', { step: 'Carrying your sign-in over…' });
         try {
           const res = await fetch(`${PRAG_API_BASE}/auth/software/handoff`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) });
           const d = await res.json().catch(() => ({}));
@@ -995,13 +994,13 @@ window.applyPostLoginResolution = applyPostLoginResolution;
           if (signIn(accessToken()) !== signIn(token) || current.team !== selection.team || current.workLane !== selection.workLane) throw new Error('Your account or environment changed. Open Studio again.');
           target = `${base}/#handoff=${encodeURIComponent(d.code)}&api=${encodeURIComponent(PRAG_API_BASE)}&lane=${encodeURIComponent(LANE)}&${params}`;
         } catch (error) {
+          way?.end();
           showStatusModal({ mode: 'error', message: error.name === 'TimeoutError' ? 'Studio did not answer in time. Try Open Studio again.' : error.message });
           return;
         } finally {
           openingStudio = false;
-          finishTransition();
         }
-      }
+      } else way?.show('studio');
       location.assign(target);
     }
     window.pragGoToSoftware = goToSoftware;

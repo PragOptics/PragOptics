@@ -318,15 +318,17 @@ async function loadNow() {
     ev.resourceTeam = requestedTeam === ev.teamId ? requestedTeam : null;
     // a member or viewer only uses live; a stale sandbox pick (or a role change) falls back to live
     if (!canUseSandbox() && ev.lane === 'sandbox') { ev.lane = 'live'; try { sessionStorage.setItem(LANE_KEY, 'live'); } catch { /* ignore */ } }
-    if (!ev.view.tenant) { host.innerHTML = emptyHtml(ev.view); return; }
+    if (!ev.view.tenant) { host.innerHTML = emptyHtml(ev.view); window.pragWay?.end(); return; }
     domRecs.belongTo(`${ev.view.tenant.environmentId} ${ev.view.membership?.userId || ''}`);
     paint();
+    window.pragWay?.end();   // the Environment stands: the ring of a page on its way goes (runtime/way.js)
     if (['READY', 'SUSPENDED'].includes(phaseOf(ev.view.tenant))) {
       if (ev.lane === 'sandbox' && !laneReady(ev.view.tenant)) return;   // the setup card is all there is
       const projects = loadStudioProjects(requestedTeam);
       await Promise.all([projects, loadFiles(), loadTables(), loadMail(), loadDecisions(), ...(ev.lane === 'live' ? [loadDomains(projects)] : []), loadKeys(), loadConnections().then(() => Promise.all([loadVariables(), loadSharePoint(), loadPayments()])), loadArchive(), loadDocuments(), loadImport(), loadStore()]);
     }
   } catch (ex) {
+    window.pragWay?.end();
     host.innerHTML = '';
     if (ex?.status === 404 && !ex?.data?.needsTenant) {
       host.innerHTML = `<p class="acct-empty">The environment routes are not on this lane yet. Deploy the backend that carries them, then reload.</p>`;
