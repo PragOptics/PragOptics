@@ -6,6 +6,8 @@
  *   teamSiteAsk(extra)          what such a link asks for, null when it is another kind of link, { bad: true } when a part of it is not what it has to be
  *   teamSiteReturn(...)         the address to go back to, made by the platform; anything else than the page that asked is refused
  *   pendingTeamSite(session)    the team site a sign-in was begun for, for the line in the sign-in window that says where one goes on to
+ *   forgetWay(session)          a sign-in that was begun to go on somewhere (the Studio, a team site) and was not finished is over: its note goes. It stayed in the tab, and the next page that opened there with a live
+ *                               sign-in was sent on to the Studio, whatever its address said (seen on live, 2026-12-30)
  */
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/, WORD = /^[A-Za-z0-9_-]{32,64}$/;
 export const EXTRA_KEY = 'pragoptics_software_extra', VISIT_KEY = 'pragoptics_team_visit';
@@ -18,6 +20,10 @@ export function teamSiteAsk(extra) {
   return { environment, store, nonce, back, host: to.host, workLane: q.get('workLane') === 'sandbox' ? 'sandbox' : 'live', again: q.get('again') === '1' };
 }
 export function pendingTeamSite(session) { try { return session.getItem('pragoptics_return_to') === 'software' ? teamSiteAsk(session.getItem(EXTRA_KEY) || '') : null; } catch { return null; } }
+
+export function forgetWay(session, { teamOnly = false } = {}) {
+  try { if (session.getItem('pragoptics_return_to') !== 'software' || (teamOnly && !pendingTeamSite(session))) return false; for (const k of ['pragoptics_return_to', EXTRA_KEY, VISIT_KEY]) session.removeItem(k); return true; } catch { return false; }
+}
 
 /** Throws with words a person can act on; `other` is true when another account is the way on. */
 export async function teamSiteReturn({ ask, api, token, fetchImpl = fetch }) {

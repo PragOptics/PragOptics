@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { teamSiteAsk, teamSiteReturn, pendingTeamSite, EXTRA_KEY, VISIT_KEY } from '../src/runtime/teamSite.js';
+import { teamSiteAsk, teamSiteReturn, pendingTeamSite, forgetWay, EXTRA_KEY, VISIT_KEY } from '../src/runtime/teamSite.js';
 
 const b64 = v => Buffer.from(v).toString('base64url'), STORE = 'd66e3768-0dde-43a8-95ec-0613e214c9f7', NONCE = 'n'.repeat(43), CODE = 'c'.repeat(43), BACK = 'https://team.salsa.example/', link = (more = {}) => new URLSearchParams({ start: 'team', environment: 'environment-a', store: STORE, nonce: NONCE, back: b64(BACK), ...more }).toString();
 const answers = (status, body) => { const sent = []; return { sent, fetchImpl: async (u, init) => { sent.push([u, init]); if (status instanceof Error) throw status; return { ok: status < 400, status, json: async () => body }; } }; };
@@ -28,6 +28,12 @@ test('a refusal says what is wrong: another account is asked for only when that 
 test('the sign-in window says where one goes on to, and only while a team site waits for it', () => {
   const s = m => ({ getItem: k => m[k] ?? null }); assert.equal(pendingTeamSite(s({ pragoptics_return_to: 'software', [EXTRA_KEY]: link() })).host, 'team.salsa.example'); assert.equal(pendingTeamSite(s({ pragoptics_return_to: 'environment', [EXTRA_KEY]: link() })), null); assert.equal(pendingTeamSite(s({ pragoptics_return_to: 'software', [EXTRA_KEY]: 'project=a' })), null); assert.equal(pendingTeamSite(s({})), null);
   assert.match(readFileSync(new URL('../views/modals/modals.view.html', import.meta.url), 'utf8'), /<p id="loginGoesOn" class="login-goes-on" hidden>You go on to <b><\/b> after this\.<\/p>/);
+});
+
+test('a sign-in that was given up leaves nothing noted: the next page that opens signed in goes where its address says', () => {
+  const box = m => ({ m: new Map(Object.entries(m)), getItem(k) { return this.m.get(k) ?? null; }, removeItem(k) { this.m.delete(k); } }), team = box({ pragoptics_return_to: 'software', [EXTRA_KEY]: link(), [VISIT_KEY]: '1', cart: 'x' }); assert.ok(forgetWay(team)); assert.deepEqual([...team.m.keys()], ['cart']);
+  const studio = box({ pragoptics_return_to: 'software', [EXTRA_KEY]: 'project=a' }); assert.equal(forgetWay(studio, { teamOnly: true }), false, 'closing the window forgets a team site only'); assert.ok(forgetWay(studio)); const other = box({ pragoptics_return_to: 'environment' }); assert.equal(forgetWay(other), false); assert.equal(other.m.size, 1, 'a way inside this site stays');
+  const boot = readFileSync(new URL('../src/runtime/bootstrap.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'); assert.match(boot, /forgetWay\(sessionStorage\);[^\n]*\n\s*applyPostLoginResolution\(\{ ping: storedPing \}\);/); assert.match(readFileSync(new URL('../src/components/modal.controller.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'), /case "login-close":\n\s*forgetWay\(sessionStorage, \{ teamOnly: true \}\);/);
 });
 
 /* ---------- the page itself ---------- */

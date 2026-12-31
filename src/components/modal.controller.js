@@ -1,3 +1,4 @@
+import { forgetWay } from '../runtime/teamSite.js';
 export function initModalControls() {
   document.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-modal-action]");
@@ -17,6 +18,7 @@ export function initModalControls() {
         break;
 
       case "login-close":
+        forgetWay(sessionStorage, { teamOnly: true });   // closed by hand: whoever signs in later stays on this site
         window.closeLoginModal?.();
         break;
     }

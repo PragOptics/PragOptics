@@ -5,7 +5,7 @@ let idlePrivacyGate = null;
     
     import { initDnaSwirl, registerLegacyGlobals } from './router.js';
     import { logout, accessToken, forgetSession } from './session.js';
-    import { teamSiteAsk, teamSiteReturn, EXTRA_KEY, VISIT_KEY } from './teamSite.js';
+    import { teamSiteAsk, teamSiteReturn, forgetWay, EXTRA_KEY, VISIT_KEY } from './teamSite.js';
     import { openLoginModal, closeLoginModal } from '../ui/login.modal.js';
     import { submitNativeLogin } from '../auth/native.js';
     import { initStarfield } from '../components/starfield.js';
@@ -351,6 +351,7 @@ let idlePrivacyGate = null;
 
       if (storedTokens?.access_token && storedPing) {
         window.setConsoleAuthenticated?.();
+        forgetWay(sessionStorage);   // a page that opens signed in goes where its address says, not where a sign-in that was given up wanted to go (runtime/teamSite.js)
         applyPostLoginResolution({ ping: storedPing });
       }
     } catch {
