@@ -131,7 +131,7 @@ test('nobody but the platform owner sees it, a lane without it shows nothing, an
   await open(Object.assign(new Error('What Amazon says could not be read just now.'), { status: 502 }));
   assert.match(words(host()), /^Amazon What Amazon says could not be read just now\.$/);
   const acct = readFileSync(new URL('../src/account/account.js', import.meta.url), 'utf8');
-  assert.match(acct, /if \(isOwner\(\)\) loadAmazonMail\(main\.querySelector\('#admAmazonMailBlock'\), \{ apiFetch, url: ADMIN_AMAZON_MAIL_URL, statCard, friendlyError \}\);/);
+  assert.match(acct, /owner: isOwner\(\),/); assert.match(acct, /amazon: onRead => loadAmazonMail\(main\.querySelector\('#admAmazonMailBlock'\), \{ apiFetch, url: ADMIN_AMAZON_MAIL_URL, statCard, friendlyError, onRead \}\)/);   // the part Email of Cost and usage is the owner's (cost-desk.test.mjs)
   assert.match(acct, /\/admin\/amazon-mail`/);
 });
 

@@ -1,4 +1,4 @@
-// WHAT THE PLATFORM COSTS AND BRINGS, ON THE OPERATOR'S OVERVIEW (2026-12-31, PO-0281; src/account/azureCostCard.js). Cameron: "IT
+// WHAT THE PLATFORM COSTS AND BRINGS, THE FIVE CARDS OF COST AND USAGE (2026-12-31, PO-0281; src/account/azureCostCard.js). Cameron: "IT
 // NEEDS TO BE A LIVE FORCAST SO I CAN SEE THIS IN REAL TIME AND NEVER HAVE TO ASK FOR IT AGAIN"; "STOP WEAVING CURRENT COST INTO
 // FORECAST COST". Pressed the way a person does (small-page.mjs), with answers in the server's own shape.
 import test from 'node:test';
@@ -58,8 +58,8 @@ test('the amount over all Free accounts, before it is reached and after', () => 
 
 /* ---------- on the page ---------- */
 async function overview({ canSet = true, answers = {} } = {}) {
-  const page = smallPage('<div id="admCostBlock"></div>'), asked = [], state = { profit: profit(), parts: parts(), jobs: jobs(), free: free() }; let hold = null;
-  const card = createAzureCostCard({ host: page.one('#admCostBlock'), statCard, canSet, clock: t => t, friendlyError: (e, word) => e.said || word, urls: { profit: '/profit', parts: '/parts', jobs: '/jobs', free: '/free' },
+  const page = smallPage('<div id="desk"><div data-cost-place="profit"></div><div data-cost-place="current"></div><div data-cost-place="forecast"></div><div data-cost-place="programs"></div><div data-cost-place="free"></div></div>'), asked = [], state = { profit: profit(), parts: parts(), jobs: jobs(), free: free() }; let hold = null;
+  const card = createAzureCostCard({ host: page.one('#desk'), statCard, canSet, clock: t => t, friendlyError: (e, word) => e.said || word, urls: { profit: '/profit', parts: '/parts', jobs: '/jobs', free: '/free' },
     apiFetch: async (url, o = {}) => { const what = /^\/(\w+)/.exec(url)[1], body = o.body ? JSON.parse(o.body) : null; asked.push([o.method || 'GET', url, body]); if (hold) await hold; const a = answers[`${o.method || 'GET'} ${what}`]; if (a instanceof Error) throw a; return a ? a(body, state) : state[what]; } });
   await card.load(); await page.settle();
   return { page, asked, state, slow() { let go; hold = new Promise(r => { go = r; }); return () => { hold = null; go(); }; } };
@@ -68,7 +68,7 @@ const cardOf = (page, key) => page.one(`[data-cost-card="${key}"]`);
 
 test('the five cards read what is theirs; one that cannot be read says so and leaves the others standing', async () => {
   const { page, asked } = await overview(); assert.deepEqual(asked.map(a => a[1]).sort(), ['/free', '/jobs', '/parts', '/profit']);
-  assert.deepEqual(page.all('[data-cost-card]').map(c => page.words(c.querySelector('h3'))), ['Profit and loss, live', 'Current', 'Forecast', 'Background programs', 'Free accounts']);
+  assert.deepEqual(page.all('[data-cost-card]').map(c => page.words(c.querySelector('h3'))), ['Profit and loss, live', 'Azure bill, current', 'Azure bill, forecast', 'Background programs', 'Free accounts']);
   const b = await overview({ answers: { 'GET profit': new Error('x'), 'GET jobs': new Error('x') } });
   assert.match(b.page.words(cardOf(b.page, 'profit')), /could not be read/); assert.match(b.page.words(cardOf(b.page, 'programs')), /could not be read/); assert.match(b.page.words(cardOf(b.page, 'current')), /Used so far/);
 });

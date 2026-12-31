@@ -1,6 +1,6 @@
 // src/account/amazonMail.js
 //
-// AMAZON ON THE PLATFORM OWNER'S OVERVIEW (PO-0186; Cameron, 2026-12-25: "the overview that i would have to go to amazon for, from
+// AMAZON, FOR THE PLATFORM OWNER, UNDER COST AND USAGE, EMAIL (costDesk.js; until 2026-12-31 on the Overview) (PO-0186; Cameron, 2026-12-25: "the overview that i would have to go to amazon for, from
 // my own platform admin"). What Amazon's email service says of the platform's own email, asked when the page opens
 // (GET v1/admin/amazon-mail): where it stands, how many went out against Amazon's own limit, how many arrived, how many bounced or
 // were reported as spam against what Amazon allows, the last two weeks by day, each address that is not emailed any more with
@@ -113,8 +113,8 @@ const allMail = a => (a.dev ? "all of dev's email" : 'every email of the platfor
 const ASKS = { on: 'Send it all through Amazon?', off: 'Send it all through Microsoft?', again: 'Email it again?' };
 const DID = { on: (_, a) => `Switched. Within a minute, ${allMail(a)} goes through Amazon.`, off: (_, a) => `Switched back. Within a minute, ${allMail(a)} goes through Microsoft.`, again: address => `${address} is emailed again from now on.` };
 
-/** Reads and draws it into `host`, and answers its presses. A lane without the route, or anybody but the platform owner, sees nothing. */
-export async function loadAmazonMail(host, { apiFetch, url, statCard, friendlyError }) {
+/** Reads and draws it into `host`, and answers its presses; onRead is told what Amazon answered, null when nothing came. A lane without the route, or anybody but the platform owner, sees nothing. */
+export async function loadAmazonMail(host, { apiFetch, url, statCard, friendlyError, onRead = () => {} }) {
   if (!host) return;
   const draw = (a, said) => { keepSideways(host, () => keepTyped(host, () => { host.innerHTML = amazonCardHtml(a, { statCard, said }); })); if (said) showSaid(host.querySelector('[data-amz-said]')); };
   const plain = text => `<div class="adm-card"><h3 class="adm-card-h">Amazon</h3>${text}</div>`;
@@ -149,6 +149,6 @@ export async function loadAmazonMail(host, { apiFetch, url, statCard, friendlyEr
       if (line) { line.textContent = friendlyError(ex, 'Amazon did not take that just now. Nothing was changed.'); line.hidden = !line.textContent; line.classList.add('acct-error'); showSaid(line); }
     }
   });
-  try { draw((await apiFetch(url)).amazon, ''); }
-  catch (ex) { host.innerHTML = ex?.status === 404 || ex?.status === 403 ? '' : plain(`<p class="adm-empty">${esc(friendlyError(ex, 'What Amazon says could not be read just now.'))}</p>`); }
+  try { const { amazon } = await apiFetch(url); draw(amazon, ''); onRead(amazon); }
+  catch (ex) { onRead(null); host.innerHTML = ex?.status === 404 || ex?.status === 403 ? '' : plain(`<p class="adm-empty">${esc(friendlyError(ex, 'What Amazon says could not be read just now.'))}</p>`); }
 }

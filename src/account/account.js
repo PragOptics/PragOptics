@@ -34,7 +34,7 @@ import { renderInterestBlock, interestCount } from './interestDesk.js';
 import { renderArrivalsBlock } from './arrivalsBlock.js';   // Not yet acknowledged: every arrival he has not acted on, one block on the Overview (2026-11-15; the count lives in the block, no tile repeats it)   // Launch interest: the shop's Notify me sign-ups, on the Catalog desk and the Overview (2026-11-15)
 import { renderNeedsAttention } from './needsAttentionDesk.js';
 import { renderDomainsDesk } from './domainsDesk.js';   // the platform owner's Domains desk (2026-12-22)
-import { AI_DESK_TITLE, adminAiDeskHtml } from './adminAiDesk.js';
+import { adminAiDeskHtml } from './adminAiDesk.js';
 import { adminOrdersHtml } from './adminOrders.js';           // the shop orders ledger, grouped by what each order needs next (2026-12-07)
 import { listView, rememberListView } from './recordList.js';
 import { listHost, watchList, keepSideways, keepKeyboard } from './listControls.js';   // a named list's own filter and List or Cards, answered once for the panel
@@ -46,7 +46,7 @@ import { renderAgreementNotice } from './agreementNotice.js';
 import { renderCustomerEmails, wentWords } from './customerEmails.js';
 import { mailTenantsCardHtml } from './notifyWords.js';
 import { loadAmazonMail } from './amazonMail.js';
-import { createAzureCostCard } from './azureCostCard.js';   // what Azure costs on the Overview, current and forecast apart (2026-12-31)
+import { renderCostDesk } from './costDesk.js';   // everything about cost and usage in one section (2026-12-31)
 import { renderSetup, markSetupStale } from './setup.js';
 import { billingDetailsHtml, editBillingDetails, cancelBillingDetails, saveBillingDetails } from './billingDetails.js';
 import { loadBandwidthCard, bandwidthAction } from './bandwidth.js';
@@ -362,8 +362,8 @@ function friendlyError(ex, fallback, { passwordFlow = false } = {}) {
 /* ---------- shell ---------- */
 
 const ICONS = {
-  // the platform's AI desk: a chip with the spark of the AI tab in it (2026-12-26, it was the one entry of the rail without an icon)
-  aidesk: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><path d="M12 8.300c.4 2.400 1.300 3.300 3.700 3.700-2.400.4-3.300 1.300-3.700 3.700-.4-2.400-1.300-3.300-3.700-3.700 2.400-.4 3.300-1.300 3.700-3.700Z"/>',
+  // Cost and usage (2026-12-31): three columns on their line
+  costs:        '<path d="M3 21h18"/><path d="M7 21v-7"/><path d="M12 21V5"/><path d="M17 21V10"/>',
   home:         '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   profile:      '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
   approvals:    '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
@@ -410,6 +410,7 @@ const ACCOUNT_SECTIONS = [
 
 const INTERNAL_SECTIONS = [
   { id: 'overview',   label: 'Overview' },
+  { id: 'costs',      label: 'Cost and usage' },   // 2026-12-31, Cameron: "i want cost and usage all in one section"; what was the AI desk is its part AI
   { id: 'attention',  label: 'Needs attention' },
   { id: 'users',      label: 'Users' },
   { id: 'tenants',    label: 'Tenants' },
@@ -423,8 +424,7 @@ const INTERNAL_SECTIONS = [
   { id: 'payments',   label: 'Payments' },
   { id: 'warranty',   label: 'Warranty' },
   { id: 'inventory',  label: 'Inventory' },
-  { id: 'catalog',    label: 'Catalog' },
-  { id: 'aidesk',     label: 'AI desk' }   // the operator's platform-wide AI desk; 'ai' is the customer's own AI tab (2026-11-02)
+  { id: 'catalog',    label: 'Catalog' }
 ];
 
 // Team, Environment and Tenants ride the tenant spine, which reaches live
@@ -2927,22 +2927,21 @@ function statCard(n, label, hint, accent) {
     </div>`;
 }
 
-/** The operator's AI section (2026-09-19): the month's spend against the platform ceiling, every owner who spent, the provider and its lanes. */
-async function renderAdminAi(main) {
-  main.innerHTML = `
-    <header class="adm-sec-head"><h2 class="adm-sec-title">${AI_DESK_TITLE}</h2></header>
-    <p class="acct-error" id="admAiError" hidden></p>
-    <div id="admAiBody"><p class="acct-loading">Loading…</p></div>`;
+/** The part AI of Cost and usage (2026-09-19; until 2026-12-31 a page of its own): the month's spend against the platform ceiling, every owner who spent, the provider and its lanes. */
+async function loadAdminAi() {
   const host = document.getElementById('admAiBody');
+  if (!host) return null;
   try {
     const data = await apiFetch(ADMIN_AI_URL);
     host.innerHTML = adminAiDeskHtml(data, { statCard, tierPill, platformLane: LANE });
+    return data;
   } catch (ex) {
-    host.innerHTML = '';
-    if (ex?.status === 404) { host.innerHTML = '<p class="adm-empty">The AI desk is not on this lane yet.</p>'; return; }
-    showError('admAiError', friendlyError(ex, 'The month could not be read right now.'));
+    host.innerHTML = costPartFailed('AI', ex, 'What AI costs could not be read just now.');
+    return null;
   }
 }
+/** A part of Cost and usage that could not be read: its card says so under its name. */
+function costPartFailed(name, ex, words) { return `<div class="adm-card adm-cost"><h3 class="adm-card-h">${escapeHtml(name)}</h3><p class="adm-empty">${escapeHtml(friendlyError(ex, words))}</p></div>`; }
 
 async function renderOverview(main) {
   main.innerHTML = `
@@ -2951,11 +2950,7 @@ async function renderOverview(main) {
       ${statCard('…', 'Users')}${statCard('…', 'Active')}
       ${statCard('…', 'Codes available')}${statCard('…', 'Codes claimed')}${statCard('…', 'Launch interest')}
     </div>
-    <div id="admCostBlock"></div>
-    <div id="admCostAlertBlock"></div>
-    <div id="admMailTenantsBlock"></div>
-    <div id="admAmazonMailBlock"></div>
-    <div class="adm-card">
+    <div class="adm-card" style="margin-top:12px;">
       <h3 class="adm-card-h">Integrations</h3>
       <p class="adm-note">Each sync sets the provider to send exactly the events the platform handles, no more and none missing.</p>
       <div class="adm-actions-row">
@@ -2979,14 +2974,8 @@ async function renderOverview(main) {
       <pre class="muted adm-pre" id="admReconcileResult" hidden></pre>
     </div>
     <div id="admArrivalsBlock"></div>
-    <div id="admUsageBlock"></div>
   `;
   renderArrivalsBlock(main.querySelector('#admArrivalsBlock'), teamDeps());
-  loadAdminUsage();
-  loadAzureCost();
-  loadCostAlert();
-  if (isOwner()) loadMailTenants();
-  if (isOwner()) loadAmazonMail(main.querySelector('#admAmazonMailBlock'), { apiFetch, url: ADMIN_AMAZON_MAIL_URL, statCard, friendlyError });
   const grid = main.querySelector('#admOverviewGrid');
   try {
     const [users, avail, claimed, interest] = await Promise.all([
@@ -3018,14 +3007,14 @@ async function renderOverview(main) {
 /** Notify and Platform mail (PO-0121, PO-0137), for the platform owner: each mail tenant's day against its stop; a lane without the route shows nothing. */
 async function loadMailTenants() {
   const host = document.getElementById('admMailTenantsBlock');
-  if (!host) return;
-  try { host.innerHTML = mailTenantsCardHtml(await apiFetch(ADMIN_MAIL_TENANTS_URL), { statCard, e: escapeHtml }); }
-  catch (ex) { host.innerHTML = ex?.status === 404 || ex?.status === 403 ? '' : `<div class="adm-card"><h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-empty">${escapeHtml(friendlyError(ex, 'Could not read the mail tenants.'))}</p></div>`; }
+  if (!host) return null;
+  try { const d = await apiFetch(ADMIN_MAIL_TENANTS_URL); host.innerHTML = mailTenantsCardHtml(d, { statCard, e: escapeHtml }); return d; }
+  catch (ex) { host.innerHTML = ex?.status === 404 || ex?.status === 403 ? '' : `<div class="adm-card"><h3 class="adm-card-h">Notify and Platform mail</h3><p class="adm-empty">${escapeHtml(friendlyError(ex, 'Could not read the mail tenants.'))}</p></div>`; return null; }
 }
 
 async function loadAdminUsage() {
   const host = document.getElementById('admUsageBlock');
-  if (!host) return;
+  if (!host) return null;
   try {
     const d = await apiFetch(ADMIN_USAGE_URL);
     host.innerHTML = `
@@ -3041,19 +3030,32 @@ async function loadAdminUsage() {
         </div>
       ` : ''}
     `;
+    return d;
   } catch (ex) {
-    host.innerHTML = '';
+    host.innerHTML = costPartFailed('API calls', ex, 'The API calls could not be read just now.');
+    return null;
   }
 }
 
-/* ---------- what Azure costs: current, forecast, the background programs and the Free accounts (azureCostCard.js) ---------- */
-function loadAzureCost() {
-  const host = document.getElementById('admCostBlock');
-  if (!host) return;
-  createAzureCostCard({
-    host, apiFetch, statCard, friendlyError, clock: utcClockToLocal, canSet: isOwner(), lane: LANE,
-    urls: { profit: `${PRAG_API_BASE}/admin/profit-loss`, parts: `${ADMIN_COSTS_URL}/parts`, jobs: `${PRAG_API_BASE}/admin/jobs`, free: `${PRAG_API_BASE}/admin/free-plan` }
-  }).load();
+/* ---------- cost and usage, one section (2026-12-31; costDesk.js) ---------- */
+/** The part a link, the assistant or a reload names, taken once: the kept card, as for every section. */
+function costPartAsked() {
+  try {
+    const want = JSON.parse(sessionStorage.getItem('pragoptics_open_card') || 'null');
+    if (want?.section !== 'costs') return '';
+    sessionStorage.removeItem('pragoptics_open_card');
+    return String(want.card || '');
+  } catch { return ''; }
+}
+function renderCosts(main) {
+  const start = costPartAsked(), onPart = part => { try { history.replaceState(null, '', `#account?section=costs&card=${encodeURIComponent(part)}`); } catch { /* the part still opens */ } };
+  if (start) onPart(start);
+  void renderCostDesk(main, {
+    apiFetch, statCard, friendlyError, clock: utcClockToLocal, canSet: isOwner(), owner: isOwner(), lane: LANE, start, onPart,
+    urls: { profit: `${PRAG_API_BASE}/admin/profit-loss`, parts: `${ADMIN_COSTS_URL}/parts`, jobs: `${PRAG_API_BASE}/admin/jobs`, free: `${PRAG_API_BASE}/admin/free-plan` },
+    calls: loadAdminUsage, ai: loadAdminAi, alert: loadCostAlert, tenants: loadMailTenants,
+    amazon: onRead => loadAmazonMail(main.querySelector('#admAmazonMailBlock'), { apiFetch, url: ADMIN_AMAZON_MAIL_URL, statCard, friendlyError, onRead })
+  });
 }
 
 /* ---------- cost alert (the platform's own, on top of the Azure budget) ---------- */
@@ -4748,7 +4750,12 @@ function teamDeps() {
   return { apiFetch: viewApiFetch, escapeHtml, friendlyError, showError, fmtDate, cachedPing, isAdmin, teamPicked: syncLicensingNav, grantAgent: grantAgentFlag, enterAgentEnv, exitAgentEnv };
 }
 
+/** A section that is a part of another one now: the AI desk stands in Cost and usage since 2026-12-31. A link, a reload and the assistant may still name it. */
+const MOVED_SECTIONS = { aidesk: { section: 'costs', card: 'ai' } };
+function movedTo(id) { const to = MOVED_SECTIONS[id]; if (!to) return id; keepOpenCard(to.section, to.card); return to.section; }
+
 function showSection(id) {
+  id = movedTo(id);
   // AGENT PORTAL: only the portal's own sections can open, however the id was reached. The Exit lives in the shell, not
   // the section list, so the portal can never trap you. The setup checklist is never rendered inside a customer's env.
   if (agentMode()) {
@@ -4826,6 +4833,7 @@ function paintSection(id, main) {
   if (id === 'agentdesk')    return void renderAgentDesk(main, teamDeps());
   if (id === 'builds')       return void renderMyBuilds(main, teamDeps());
   if (id === 'overview')     return void renderOverview(main);
+  if (id === 'costs')        return void renderCosts(main);
   if (id === 'users')        return void renderUsers(main);
   if (id === 'tenants')      return void renderTenants(main, teamDeps());
   if (id === 'domains')      return void renderDomainsDesk(main, teamDeps());
@@ -4839,7 +4847,6 @@ function paintSection(id, main) {
   if (id === 'warranty')     return void renderWarranty(main);
   if (id === 'inventory')    return renderSoon(main, 'Inventory', 'Physical stock levels for hardware, cases, and screwdrivers will live here.');
   if (id === 'catalog')      return void renderCatalog(main);
-  if (id === 'aidesk')       return void renderAdminAi(main);
 }
 
 function showError(id, message) {
@@ -5175,6 +5182,7 @@ function consumeOpenCard(sectionId) {
 }
 
 export function presetAccountSection(id) {
+  id = movedTo(id);
   const all = [...customerSections(), ...internalSections()];
   if (!all.some(s => s.id === id)) return;
   // Render immediately only when the panel is actually on screen. When the

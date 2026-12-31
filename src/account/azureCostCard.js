@@ -1,6 +1,6 @@
 // src/account/azureCostCard.js
 //
-// WHAT AZURE COSTS, ON THE OPERATOR'S OVERVIEW (2026-12-31, PO-0281). Cameron: "I DONT WANT TO HAVE TO ASK YOU, I WANT TO SEE IT
+// WHAT THE PLATFORM COSTS AND BRINGS: FIVE CARDS OF THE SECTION COST AND USAGE (2026-12-31, PO-0281; costDesk.js). Cameron: "I DONT WANT TO HAVE TO ASK YOU, I WANT TO SEE IT
 // IN MY PLATFORM FRONT END FROM MY ADMIN PANE"; "WHY IS THERE NO FORECAST THERE"; "STOP FUCKING WEAVING CURRENT COST INTO
 // FORECAST COST". Until that day the card showed one sum and Azure's own names of its resource groups.
 //
@@ -21,7 +21,7 @@
 // The server counts and calculates (auth/profitLoss.js, auth/azureCostParts.js, auth/timedJobs.js, auth/freePlan.js); this file
 // only draws: the website's code is public, so no price and no measure of the platform stands in it. The profit and loss is
 // read once a minute while its tab is in view, and at once when the person comes back to it; the other cards are read when the
-// Overview opens, on Refresh, and after a press.
+// section opens, on Refresh, and after a press.
 //
 //   profitHtml, currentHtml, forecastHtml, programsHtml, freeHtml   data in, HTML out (tested flat)
 //   createAzureCostCard({ host, ... })                              the five on the page: load(refresh), and every press inside them
@@ -35,9 +35,9 @@ import { iconBtn, leadBtn, busy } from './cards.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const count = n => (Number(n) || 0).toLocaleString('en-US');
-const monthWord = m => MONTHS[Number(String(m || '').slice(5, 7)) - 1] || '';
+export const monthWord = m => MONTHS[Number(String(m || '').slice(5, 7)) - 1] || '';
 /** "December 31" from "2026-12-31": a day of Azure's bill, the same day wherever it is read. */
-const dayWord = d => (/^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? `${monthWord(d)} ${Number(String(d).slice(8, 10))}` : '');
+export const dayWord = d => (/^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? `${monthWord(d)} ${Number(String(d).slice(8, 10))}` : '');
 /** A moment in the reader's own time: "December 31, 8:43 AM". */
 const momentWord = iso => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? '' : `${MONTHS[t.getMonth()]} ${t.getDate()}, ${t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`; };
 const signed = n => (Math.abs(n) < 0.005 ? money(0) : `${n > 0 ? '+' : ''}${money(n)}`);
@@ -205,7 +205,7 @@ export function programsHtml(j, { view = '', ui = {}, clock = t => `${t} UTC`, l
     title: p => esc(p.name), actions: toggle, under
   });
   const side = lane === 'dev' ? ['Dev', 'Live'] : ['Live', 'Dev'];
-  return `<p class="adm-note">What the server does by itself, with nobody pressing anything. The cost is inside "Platform server" in the two cards above; here it is each program's running time at Azure's price. ${j.countedFrom ? `Runs are counted since ${esc(momentWord(j.countedFrom))}.` : ''} These are the programs of ${side[0]}; ${side[1]} runs its own, seen and set there.</p>
+  return `<p class="adm-note">What the server does by itself, with nobody pressing anything. The cost is inside "Platform server" of the Azure bill; here it is each program's running time at Azure's price. ${j.countedFrom ? `Runs are counted since ${esc(momentWord(j.countedFrom))}.` : ''} These are the programs of ${side[0]}; ${side[1]} runs its own, seen and set there.</p>
     ${view ? list() : listHost('admin-cost-programs', list)}
     <p class="adm-note">Two timers start all of them, ${count(j.strikesADay)} times a day over the three copies of the server. By themselves the timers come to ${esc(money(j.timers.usd))} in ${esc(next)} (forecast). Programs that start together share the server's time, so the list comes to more than the bill does.</p>`;
 }
@@ -223,14 +223,15 @@ export function freeHtml(f, { ui = {} } = {}) {
 
 /* ---------- on the page ---------- */
 
-const CARDS = [['profit', 'Profit and loss, live'], ['current', 'Current'], ['forecast', 'Forecast'], ['programs', 'Background programs'], ['free', 'Free accounts']];
+const CARDS = [['profit', 'Profit and loss, live'], ['current', 'Azure bill, current'], ['forecast', 'Azure bill, forecast'], ['programs', 'Background programs'], ['free', 'Free accounts']];
 /**
- * host: an empty element; apiFetch(url, options); urls: { profit, parts, jobs, free }; canSet: the platform owner; clock(hh:mm UTC).
+ * host: holds one element [data-cost-place="<card>"] for each card; apiFetch(url, options); urls: { profit, parts, jobs, free };
+ * canSet: the platform owner; clock(hh:mm UTC); onRead('profit' | 'bill' | 'programs' | 'free', answer or null): told after each reading.
  */
 const AGAIN_MS = 60 * 1000;
-export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyError, clock, canSet = false, lane = 'live' }) {
+export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyError, clock, canSet = false, lane = 'live', onRead = () => {} }) {
   const ui = { canSet, busy: '', asking: '', said: null }, got = {};
-  host.innerHTML = CARDS.map(([key, title]) => `<section class="adm-card adm-cost" data-cost-card="${key}"><div class="adm-cost-head"><h3 class="adm-card-h">${esc(title)}</h3>${key === 'current' ? iconBtn({ cost: 'refresh' }, 'refresh', 'Read Azure again') : ''}</div><div data-cost-body="${key}"><p class="acct-loading">Reading…</p></div></section>`).join('');
+  for (const [key, title] of CARDS) host.querySelector(`[data-cost-place="${key}"]`).innerHTML = `<section class="adm-card adm-cost" data-cost-card="${key}"><div class="adm-cost-head"><h3 class="adm-card-h">${esc(title)}</h3>${key === 'current' ? iconBtn({ cost: 'refresh' }, 'refresh', 'Read Azure again') : ''}</div><div data-cost-body="${key}"><p class="acct-loading">Reading…</p></div></section>`;
   const body = key => host.querySelector(`[data-cost-body="${key}"]`);
   const paint = (key, html) => { const b = body(key); if (b) keepSideways(b, () => keepKeyboard(b, () => { b.innerHTML = html; })); };
   const refused = (key, ex, word) => paint(key, `<p class="adm-note">${esc(friendlyError(ex, word))}</p>`);
@@ -247,8 +248,8 @@ export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyEr
     free() { paint('free', freeHtml(got.free, { ui })); }
   };
   const read = async (what, url, cards, word) => {
-    try { got[what] = await apiFetch(url); draw[what](); }
-    catch (ex) { for (const key of cards) refused(key, ex, word); }
+    try { got[what] = await apiFetch(url); draw[what](); onRead(what, got[what]); }
+    catch (ex) { for (const key of cards) refused(key, ex, word); onRead(what, null); }
   };
   const load = refresh => Promise.all([
     read('profit', urls.profit, ['profit'], 'The profit and loss could not be read.'),
@@ -263,7 +264,7 @@ export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyEr
     if (!host.isConnected) { clearInterval(timer); document.removeEventListener('visibilitychange', back); return; }
     if (document.visibilityState !== 'visible' || !got.profit || ui.busy || Date.now() - readAt < AGAIN_MS - 1000 || document.activeElement?.matches?.('[data-cost-size]')) return;
     readAt = Date.now();
-    try { got.profit = await apiFetch(urls.profit); if (!ui.busy) draw.profit(); } catch { /* the next minute asks again */ }
+    try { got.profit = await apiFetch(urls.profit); onRead('profit', got.profit); if (!ui.busy) draw.profit(); } catch { /* the next minute asks again */ }
   };
   const back = () => { again(); }, timer = setInterval(again, AGAIN_MS);
   timer?.unref?.();
@@ -272,7 +273,7 @@ export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyEr
   /** One setting sent: the row says so while it is on its way, and afterwards what holds now. */
   async function set(key, body, done) {
     Object.assign(ui, { busy: key, asking: '', said: null }); draw.programs();
-    try { got.programs = await apiFetch(urls.jobs, { method: 'POST', body: JSON.stringify({ key, ...body }) }); ui.said = { key, text: done }; }
+    try { got.programs = await apiFetch(urls.jobs, { method: 'POST', body: JSON.stringify({ key, ...body }) }); onRead('programs', got.programs); ui.said = { key, text: done }; }
     catch (ex) { ui.said = { key, bad: true, text: friendlyError(ex, 'That was not saved. The program runs as before.') }; }
     ui.busy = ''; draw.programs();
   }
@@ -291,7 +292,7 @@ export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyEr
       const text = String(host.querySelector('#admFreeAmount')?.value ?? '').trim(), dollars = Number(text);
       if (!text || !Number.isFinite(dollars) || dollars < 0) { ui.said = { key: 'free', bad: true, text: 'Give an amount in dollars, 0 or more.' }; draw.free(); return; }
       const done = busy(btn, 'Saving…');
-      try { got.free = await apiFetch(urls.free, { method: 'POST', body: JSON.stringify({ ceilingUsd: dollars }) }); ui.said = { key: 'free', text: `Saved: ${money(got.free.ceilingCents / 100)} a month.` }; }
+      try { got.free = await apiFetch(urls.free, { method: 'POST', body: JSON.stringify({ ceilingUsd: dollars }) }); onRead('free', got.free); ui.said = { key: 'free', text: `Saved: ${money(got.free.ceilingCents / 100)} a month.` }; }
       catch (ex) { ui.said = { key: 'free', bad: true, text: friendlyError(ex, 'The amount was not saved.') }; }
       done(); draw.free();
     }
@@ -302,7 +303,7 @@ export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyEr
       Object.assign(ui, { busy: 'profit', said: null });
       const body = { freePerPaying: v('#admPlFree'), partner: v('#admPlPartner') || 0, super: v('#admPlSuper') || 0, yearly: v('#admPlYear') || 0 };
       draw.profit();
-      try { got.profit = await apiFetch(urls.profit, { method: 'POST', body: JSON.stringify(body) }); readAt = Date.now(); }
+      try { got.profit = await apiFetch(urls.profit, { method: 'POST', body: JSON.stringify(body) }); onRead('profit', got.profit); readAt = Date.now(); }
       catch (ex) { ui.said = { key: 'profit', bad: true, text: friendlyError(ex, 'That was not saved. The table stands as before.') }; }
       ui.busy = ''; draw.profit(); return;
     }

@@ -23,10 +23,9 @@ const amount = value => `<span title="${esc(aiMoney(value))}">${esc(aiMoneyShort
 const each = value => (value == null || !Number.isFinite(Number(value)) ? 'Unavailable' : `<span title="${esc(aiMoney(value))}">${esc((Number(value) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 4, maximumFractionDigits: 4 }))}</span>`);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = m => { const x = /^(\d{4})-(\d{2})$/.exec(String(m || '')); return x ? `${MONTHS[Number(x[2]) - 1] || ''} ${x[1]}` : String(m || ''); };
-export const AI_DESK_TITLE = 'AI desk';
 
 /**
- * THE AI DESK (made over 2026-12-26, PO-0215; Cameron: "that has no logo or icon, and the whole page is shit"). In the order the platform's owner asks: what came
+ * WHAT AI COSTS AND BRINGS, a part of Cost and usage (costDesk.js; until 2026-12-31 a page of its own, the AI desk) (made over 2026-12-26, PO-0215; Cameron: "that has no logo or icon, and the whole page is shit"). In the order the platform's owner asks: what came
  * in, what it cost and what stays; how near the monthly stop is; who uses it; what each model costs; and how it is counted, folded at the end.
  */
 export function adminAiDeskHtml(d, { statCard, tierPill, platformLane }) {

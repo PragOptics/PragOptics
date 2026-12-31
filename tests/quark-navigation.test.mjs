@@ -9,7 +9,7 @@ function nativeFunction(source,name){const start=source.indexOf('function '+name
 function fixture(destination){
  const notes=new Map([['pragoptics_open_card',JSON.stringify(destination)]]),reviews=[],opens=[],timers=[];
  const main={innerHTML:''},noop=()=>{},role=()=> 'owner';
- const context={sessionStorage:{getItem:k=>notes.get(k)||null,removeItem:k=>notes.delete(k)},
+ const context={sessionStorage:{getItem:k=>notes.get(k)||null,setItem:(k,v)=>notes.set(k,v),removeItem:k=>notes.delete(k)},
   agentMode:()=>false,cachedPing:()=>({}),isAdmin:()=>false,INTERNAL_SECTIONS:[],isRoster:()=>false,liveAgentsHidden:()=>false,
   TEAM_ON:true,TEAM_IDS:new Set(),licensingBlocked:()=>false,roleInView:role,ensureTeamRole:noop,
   activeSection:'home',location:{hash:'#account?section=home'},history:{replaceState:noop},
@@ -24,7 +24,7 @@ function fixture(destination){
   explainLink:()=>"",checkShopifySupplierMode:noop,load:async()=>{},canManageConnections:()=>true,
   confirmTestSupplierOrder:button=>reviews.push(button.dataset.id)};
  vm.createContext(context);
- vm.runInContext(nativeFunction(account,'showSection')+'\nfunction wayDone() {}\n'+nativeFunction(account,'paintSection')+'\n'+nativeFunction(account,'consumeOpenCard')+'\nasync '+nativeFunction(environment,'renderEnvironment'),context);
+ vm.runInContext(account.split(/\r?\n/).filter(l=>/^(const MOVED_SECTIONS|function movedTo)/.test(l)).join('\n')+'\n'+nativeFunction(account,'keepOpenCard')+'\n'+nativeFunction(account,'showSection')+'\nfunction wayDone() {}\n'+nativeFunction(account,'paintSection')+'\n'+nativeFunction(account,'consumeOpenCard')+'\nasync '+nativeFunction(environment,'renderEnvironment'),context);
  return {context,notes,reviews,opens,timers};
 }
 
@@ -44,6 +44,11 @@ test('a linked card comes up under the site’s bar, and the row it names to the
  f.context.document.getElementById=id=>id==='evData'?card:null;f.context.showTop=(el,{within})=>moves.push((el===card?'card':'row')+' to the top, unless in the first '+within);
  f.context.activeSection='environment';f.context.consumeOpenCard('environment');f.timers.shift().fn();
  assert.deepEqual(moves,['card to the top, unless in the first 0.2','lit is-flash','row to the center','lit is-flash']);
+});
+
+test('the AI desk of before 2026-12-31 leads to its part of Cost and usage, by a link and by the assistant',()=>{
+ const f=fixture(null),seen=[];f.context.renderCosts=()=>seen.push(JSON.parse(f.notes.get('pragoptics_open_card')));
+ f.context.showSection('aidesk');assert.deepEqual(seen,[{section:'costs',card:'ai',row:''}]);assert.equal(f.context.activeSection,'costs');
 });
 
 test('ordinary supplier card navigation never starts an order review',async()=>{

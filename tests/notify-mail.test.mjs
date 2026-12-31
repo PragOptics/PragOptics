@@ -156,7 +156,7 @@ test('the Licensing tab: a domain that is not ready for mail says what it waits 
   assert.equal(seatWaitWords(0), '');
 });
 
-test('wired: the Mail card, the Overview, the Tenants desk, the Licensing tab and the desk\'s return from Microsoft', () => {
+test('wired: the Mail card, Cost and usage, the Tenants desk, the Licensing tab and the desk\'s return from Microsoft', () => {
   const card = read('../src/account/mailCard.js');
   assert.match(card, /\$\{ENV_URL\}\/notices/, 'the card reads v1/environment/notices');
   assert.match(card, /noticePartHtml\(/);
@@ -164,7 +164,7 @@ test('wired: the Mail card, the Overview, the Tenants desk, the Licensing tab an
   const acct = read('../src/account/account.js');
   assert.match(acct, /\/admin\/mail-tenants`/);
   assert.doesNotMatch(acct, /free-mailers|loadFreeMailers|admFreeMailersBlock/);
-  assert.match(acct, /if \(isOwner\(\)\) loadMailTenants\(\)/, 'the Overview reads the mail tenants for the platform owner only');
+  assert.match(acct, /owner: isOwner\(\),[^\n]*\n[^\n]*\n[^\n]*tenants: loadMailTenants/, 'Cost and usage reads the mail tenants for the platform owner only (its part Email, cost-desk.test.mjs)');
   const team = read('../src/account/team.js');
   assert.match(team, /notifyLine\(t, e\)/);
   assert.match(team, /head: 'Notify', table: false/);
