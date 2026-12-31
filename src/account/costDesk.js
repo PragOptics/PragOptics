@@ -53,8 +53,8 @@ const FIGURES = {
   },
   /** The owner's budget and when he is emailed; a level already passed this month is said. */
   alert(d) {
-    const a = d.alert, levels = [...a.thresholds].map(Number).sort((x, y) => x - y), passed = Math.max(0, ...(a.firedBands || []).map(Number));
-    return { value: a.amountUsd ? `$${count(a.amountUsd)}` : 'No budget', sub: !a.enabled ? 'alerts are off' : `${passed ? `${passed} percent passed; ` : ''}emails you at ${levels.join(', ')} percent`, warn: !a.enabled || passed >= 100 };
+    const a = d.alert, levels = [...a.thresholds].map(Number).sort((x, y) => x - y), told = Math.max(0, ...(a.firedBands || []).map(Number)), next = levels.find(l => l > told);
+    return { value: a.amountUsd ? `$${count(a.amountUsd)}` : 'No budget', sub: !a.enabled ? 'alerts are off' : told ? `emailed you at ${told} percent; ${next ? `next at ${next} percent` : 'that was the last level'}` : `emails you at ${levels.join(', ')} percent`, warn: !a.enabled || told >= 100 };
   },
   forecast(d) { const m = d.forecast?.months?.[0]; return m ? { value: money(m.bill), sub: `${monthWord(m.month)}'s bill with tax, around ${dayWord(m.billOn)}` } : null; },
   programs(d) {

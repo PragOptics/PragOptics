@@ -25,7 +25,7 @@ test('each figure says what it is, of which month, and what it is measured again
   assert.deepEqual(costFigure('profit', profit()), { value: '-$75.24', sub: 'a month now, everyone using everything; -$47.75 with nobody there', warn: true });
   assert.deepEqual(costFigure('azure', parts()), { value: '$123.11', sub: 'so far in December, before tax; 82 percent of your $150', warn: false });
   assert.deepEqual(costFigure('azure', parts({ total: 151 })).warn, true); assert.equal(costFigure('azure', parts({ total: 20 })).sub, 'so far in December, before tax');
-  assert.deepEqual(costFigure('alert', alert), { value: '$150', sub: '80 percent passed; emails you at 50, 80, 100 percent', warn: false }); assert.deepEqual(costFigure('alert', { alert: { ...alert.alert, enabled: false } }), { value: '$150', sub: 'alerts are off', warn: true });
+  assert.deepEqual(costFigure('alert', alert), { value: '$150', sub: 'emailed you at 80 percent; next at 100 percent', warn: false }); assert.equal(costFigure('alert', { alert: { ...alert.alert, firedBands: [] } }).sub, 'emails you at 50, 80, 100 percent'); assert.deepEqual(costFigure('alert', { alert: { ...alert.alert, firedBands: [50, 80, 100] } }), { value: '$150', sub: 'emailed you at 100 percent; that was the last level', warn: true }); assert.deepEqual(costFigure('alert', { alert: { ...alert.alert, enabled: false } }), { value: '$150', sub: 'alerts are off', warn: true });
   assert.deepEqual(costFigure('forecast', parts()), { value: '$133.55', sub: "December's bill with tax, around January 8" });
   assert.deepEqual(costFigure('programs', jobs()), { value: '1 of 2 on', sub: 'none failed in December', warn: false }); assert.deepEqual(costFigure('programs', jobs({ failed: 2 })), { value: '1 of 2 on', sub: '1 failed at least once in December', warn: true });
   assert.deepEqual(costFigure('calls', calls), { value: '29,924', sub: 'in December; no account near its limit', warn: false });
@@ -52,7 +52,7 @@ async function section({ owner = true, start = '', bill = parts(), fail = {} } =
 test('the section opens on the live profit and loss, with every figure at the top, and each thing is read once', async () => {
   const w = await section(); assert.deepEqual(w.seen(), ['profit']); assert.match(w.page.words(w.page.one('[data-cu-panel="profit"]')), /Profit and loss, live.*-75\.24/);
   assert.deepEqual(w.page.all('[data-cu-part]').map(t => t.dataset.cuPart), ['profit', 'azure', 'alert', 'forecast', 'programs', 'calls', 'free', 'ai', 'email']);
-  assert.match(w.tile('alert'), /Cost alert \$150 80 percent passed/); assert.match(w.tile('azure'), /Azure bill, current \$123\.11/); assert.match(w.tile('forecast'), /Azure bill, forecast \$133\.55/); assert.match(w.tile('calls'), /API calls 29,924/); assert.match(w.tile('ai'), /AI \$0\.02/); assert.match(w.tile('email'), /Email 35 .*33 Amazon, 2 Microsoft/);
+  assert.match(w.tile('alert'), /Cost alert \$150 emailed you at 80 percent/); assert.match(w.tile('azure'), /Azure bill, current \$123\.11/); assert.match(w.tile('forecast'), /Azure bill, forecast \$133\.55/); assert.match(w.tile('calls'), /API calls 29,924/); assert.match(w.tile('ai'), /AI \$0\.02/); assert.match(w.tile('email'), /Email 35 .*33 Amazon, 2 Microsoft/);
   assert.deepEqual([...w.asked].sort(), ['/free', '/jobs', '/parts', '/profit', 'ai', 'alert', 'amazon', 'calls', 'tenants']);
 });
 
