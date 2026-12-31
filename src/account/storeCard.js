@@ -37,7 +37,7 @@ function unsent(o) {
 /** Where Printful's part of an order stands, in the words of the store's desk; `press`: it waits for somebody of the shop. The store tells it only to those who send orders out (`sees`): for others nothing is guessed. */
 export function atPrintful(o, sees = true) {
   const p = o.printful; if (!sees) return { word: 'paid', press: false };
-  if (['refused', 'failed', 'onhold'].includes(p?.status) || p?.stuck && p.status === 'draft') return { word: 'look at Printful', press: true, bad: true };
+  if (['refused', 'failed', 'onhold'].includes(p?.status) || p?.elsewhere || p?.stuck && p.status === 'draft') return { word: 'look at Printful', press: true, bad: true };
   if (!p || p.due && p.status === 'draft') return { word: 'on its way to Printful', press: false };
   return p.status === 'draft' && !p.test ? { word: 'waits for your release', press: true } : { word: p.test ? 'not made' : 'Printful makes it', press: false };
 }
