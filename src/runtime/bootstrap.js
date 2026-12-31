@@ -4,7 +4,8 @@ let idlePrivacyGate = null;
     /*bootsrap.js*/
     
     import { initDnaSwirl, registerLegacyGlobals } from './router.js';
-    import { logout, accessToken } from './session.js';
+    import { logout, accessToken, forgetSession } from './session.js';
+    import { teamSiteAsk, teamSiteReturn, EXTRA_KEY, VISIT_KEY } from './teamSite.js';
     import { openLoginModal, closeLoginModal } from '../ui/login.modal.js';
     import { submitNativeLogin } from '../auth/native.js';
     import { initStarfield } from '../components/starfield.js';
@@ -944,6 +945,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
     // address itself from STUDIO_URL and adds this lane's API base and name, so the studio redeems the code on the lane
     // the person is signed in on and talks to that lane after. The plain address when the mint fails (the studio asks for a sign-in).
     async function goToSoftware(url, extra = "") {
+      const team = teamSiteAsk(extra); if (team) return goToTeamSite(team, extra);   // a store's team site, not the Studio (PO-0279, runtime/teamSite.js)
       const base = String(url || STUDIO_URL).replace(/\/+$/, "");
       const more = /^[A-Za-z0-9_=&-]{1,240}$/.test(String(extra || "")) ? String(extra) : "";
       const selection = accountSelection(sessionStorage), token = accessToken();
@@ -1003,6 +1005,21 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       } else way?.show('studio');
       location.assign(target);
     }
+    /* BACK TO A STORE'S TEAM SITE, SIGNED IN (PO-0279, 2026-12-30; runtime/teamSite.js). A sign-in that was made for it alone (VISIT_KEY) leaves nothing behind here: on the tablet of a shop's counter nobody finds the
+     * whole account open one page back. Whoever was signed in in this tab before stays so, and is asked who they are only when the team site says so (Sign Out was pressed there). */
+    async function goToTeamSite(ask, extra) {
+      const forVisit = () => { try { return sessionStorage.getItem(VISIT_KEY) === '1'; } catch { return false; } }, over = () => { try { sessionStorage.removeItem(VISIT_KEY); } catch { /* it ends with the tab */ } };
+      if (ask.bad) return showStatusModal({ mode: 'error', message: 'This link to a team site is not complete. Open the team site again, then press Sign In.' });
+      const token = accessToken(); if (!token || !isSessionActive()) return askForTeamSite(extra);
+      const way = window.pragWay; if (openingStudio) return; openingStudio = true; way?.show('account', { say: `Going on to ${ask.host}`, step: 'Carrying your sign-in over…' });
+      try { const back = await teamSiteReturn({ ask, api: PRAG_API_BASE, token }); if (forVisit()) { over(); forgetSession(); } location.replace(back); }
+      catch (error) { way?.end(); if (error.other) { over(); forgetSession(); askForTeamSite(extra); } showStatusModal({ mode: 'error', message: error.message }); }
+      finally { openingStudio = false; }
+    }
+    function askForTeamSite(extra) {
+      try { sessionStorage.setItem('pragoptics_return_to', 'software'); sessionStorage.setItem(EXTRA_KEY, extra); sessionStorage.setItem(VISIT_KEY, '1'); } catch { /* the sign-in still opens; it lands on the account after */ }
+      setTimeout(() => { openLoginModal('login'); }, 50);
+    }
     window.pragGoToSoftware = goToSoftware;
     window.pragOpenStudio = (extra) => routeToSoftwareOnLoad(extra);
     window.pragSessionActive = () => isSessionActive();   // the shop's studio door asks before choosing the handoff
@@ -1024,6 +1041,13 @@ window.applyPostLoginResolution = applyPostLoginResolution;
     function landOnSoftware() {
       let extra = "";
       try { const q = String(location.hash || "").replace(/^#software\??/i, ""); if (/^[A-Za-z0-9_=&-]{1,240}$/.test(q)) extra = q; } catch { extra = ""; }
+      let long = ""; try { long = String(location.hash || "").replace(/^#software\??/i, ""); } catch { long = ""; }
+      const team = long.length <= 900 && teamSiteAsk(long);   // it carries the way back, so it is longer than the Studio's own words
+      if (team) {
+        try { history.replaceState(null, "", location.pathname + location.search); } catch { /* the address keeps the hash */ }
+        if (team.again) forgetSession();   // Sign Out was pressed there: whoever comes now says who they are
+        void goToTeamSite(team, long); return;
+      }
       if (isSessionActive()) { goToSoftware(STUDIO_URL, extra); return; }
       try {
         sessionStorage.setItem("pragoptics_return_to", "software");

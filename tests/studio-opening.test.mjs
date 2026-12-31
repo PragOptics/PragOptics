@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {accountSelection} from '../src/runtime/accountContext.js';
+import {teamSiteAsk} from '../src/runtime/teamSite.js';
 const source=readFileSync(new URL('../src/runtime/bootstrap.js',import.meta.url),'utf8');
 const start=source.indexOf('async function goToSoftware('),end=source.indexOf('\n    }',start)+6;
 function fixture(){
  const values=new Map([['pragoptics_team_id','environment-a'],['pragoptics_env_lane','sandbox']]),targets=[],messages=[];let token='synthetic',response;
  const stage=[];
- const context={openingStudio:false,window:{pragWay:{show:(way,words)=>stage.push('shown: '+way+(words?.step?' / '+words.step:'')),end:()=>stage.push('gone')}},STUDIO_URL:'https://studio.example.test',PRAG_API_BASE:'https://dev.example.test/v1',LANE:'dev',URLSearchParams,AbortSignal,
+ const context={teamSiteAsk,openingStudio:false,window:{pragWay:{show:(way,words)=>stage.push('shown: '+way+(words?.step?' / '+words.step:'')),end:()=>stage.push('gone')}},STUDIO_URL:'https://studio.example.test',PRAG_API_BASE:'https://dev.example.test/v1',LANE:'dev',URLSearchParams,AbortSignal,
   sessionStorage:{getItem:k=>values.get(k)},accountSelection,accessToken:()=>token,isSessionActive:()=>true,
   showStatusModal:m=>messages.push(m),location:{assign:u=>targets.push(u)},fetch:async()=>response||{ok:true,status:200,json:async()=>({code:'x'.repeat(43)})}};
  vm.createContext(context);vm.runInContext(source.slice(start,end),context);

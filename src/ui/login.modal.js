@@ -4,6 +4,7 @@ import {accessToken} from '../runtime/session.js';
 
 import { PRAG_API_BASE, LANE } from "../runtime/config.js";
 import { showDevelopmentIndicators, signInTitle } from '../components/platformLaneBadge.js';
+import { pendingTeamSite } from '../runtime/teamSite.js';
 import { getAgreementAck } from "../runtime/state.js";
 import { finalizeAuth } from "../auth/twoFactorFlow.js";
 import { hasActiveMfa } from './mfaLayer.js';
@@ -27,6 +28,9 @@ export function openLoginModal(mode = "login") {
   if (!modal || !mask) return;
 
   modal.dataset.act = mode;
+  // begun at a store's team site: the window says where one goes on to (PO-0279, runtime/teamSite.js)
+  const goesOn = modal.querySelector("#loginGoesOn"), team = pendingTeamSite(sessionStorage);
+  if (goesOn) { goesOn.hidden = !team?.host; goesOn.querySelector("b").textContent = team?.host || ""; }
 
   modal.classList.add("is-open");
   mask.classList.add("is-open");

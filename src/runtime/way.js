@@ -63,6 +63,8 @@
     var hash = String(location.hash || ""), carried = /^#handoff=/.test(hash), kept = !!sessionStorage.getItem("pragoptics_tokens");
     var to = carried ? decodeURIComponent((/[#&]to=([^&]*)/.exec(hash) || [])[1] || "") : hash;
     if (carried || (kept && /^#account(\?|$)/.test(hash))) show("account", { say: /[?&]section=environment(&|$)/.test(to) ? "Opening your environment" : "Opening your account", step: carried ? "Carrying your sign-in over…" : "Reading it from the platform…" });
+    // on the way to a store's team site (runtime/teamSite.js) it is not the Studio that opens; after Sign Out there the sign-in is asked for, and that is no wait
+    else if (kept && /^#software\?(.*&)?start=team(&|$)/.test(hash)) { if (!/[?&]again=1(&|$)/.test(hash)) show("account", { say: "Going on to your team site", step: "Carrying your sign-in over…" }); }
     else if (kept && /^#software(\?|$)/.test(hash)) show("studio", { step: "Carrying your sign-in over…" });
   } catch (e) { /* an address nothing can be read from opens the page as it is */ }
 })();

@@ -21,12 +21,17 @@ export function accessToken() {
   catch { return ""; }
 }
 
-export function logout() {
+/** This tab's session, gone; the page stays where it is. */
+export function forgetSession() {
   for (const k of SESSION_KEYS) {
     try { sessionStorage.removeItem(k); } catch {}
   }
   clearLaneRouting(sessionStorage, localStorage);
   sessionChanged();
+}
+
+export function logout() {
+  forgetSession();
 
   // Return user to PragOptics in a signed-out state
   window.location.replace('/');
