@@ -4,10 +4,11 @@
 // in one section, you have shit scattered across the front end in the overview page." Until that day nine cards of it stood on
 // the Overview, among the accounts and the integrations, and what AI costs had a page of its own.
 //
-// At the top stand eight figures, one for each thing that costs or is used. Each is the way into its part, and the part opens
-// under them; the others stay out of sight. The Overview shows the same eight figures, each leading here (overviewDesk.js):
+// At the top stand nine figures, one for each thing that costs or is used. Each is the way into its part, and the part opens
+// under them; the others stay out of sight. The Overview shows the same nine figures, each leading here (overviewDesk.js):
 //   Profit and loss       the live table at every size
-//   Azure bill, current   what Azure has counted, by part and by day, and the alert on the budget
+//   Azure bill, current   what Azure has counted, by part and by day
+//   Cost alert            the budget a month and the levels he is emailed at
 //   Azure bill, forecast  this month whole and the next one whole, with tax
 //   Background programs   what the server does by itself, its price, and the switch
 //   API calls             the month's calls of all accounts, who makes the most, and who is near the limit
@@ -30,7 +31,8 @@ import { createAzureCostCard, monthWord, dayWord } from './azureCostCard.js';
 /** key, name, icon, and the hosts of the cards that make up the part, in their order. */
 export const COST_PARTS = [
   { key: 'profit', name: 'Profit and loss', icon: 'dollar', hosts: ['data-cost-place="profit"'] },
-  { key: 'azure', name: 'Azure bill, current', icon: 'card', hosts: ['data-cost-place="current"', 'id="admCostAlertBlock"'] },
+  { key: 'azure', name: 'Azure bill, current', icon: 'card', hosts: ['data-cost-place="current"'] },
+  { key: 'alert', name: 'Cost alert', icon: 'bell', hosts: ['id="admCostAlertBlock"'] },
   { key: 'forecast', name: 'Azure bill, forecast', icon: 'clock', hosts: ['data-cost-place="forecast"'] },
   { key: 'programs', name: 'Background programs', icon: 'refresh', hosts: ['data-cost-place="programs"'] },
   { key: 'calls', name: 'API calls', icon: 'activity', hosts: ['id="admUsageBlock"'] },
@@ -48,6 +50,11 @@ const FIGURES = {
   azure(d) {
     const share = d.budgetUsd ? Math.round(d.total / d.budgetUsd * 100) : 0;
     return { value: money(d.total), sub: `so far in ${monthWord(d.month)}, before tax${share >= 80 ? `; ${share} percent of your $${count(d.budgetUsd)}` : ''}`, warn: share >= 100 };
+  },
+  /** The owner's budget and when he is emailed; a level already passed this month is said. */
+  alert(d) {
+    const a = d.alert, levels = [...a.thresholds].map(Number).sort((x, y) => x - y), passed = Math.max(0, ...(a.firedBands || []).map(Number));
+    return { value: a.amountUsd ? `$${count(a.amountUsd)}` : 'No budget', sub: !a.enabled ? 'alerts are off' : `${passed ? `${passed} percent passed; ` : ''}emails you at ${levels.join(', ')} percent`, warn: !a.enabled || passed >= 100 };
   },
   forecast(d) { const m = d.forecast?.months?.[0]; return m ? { value: money(m.bill), sub: `${monthWord(m.month)}'s bill with tax, around ${dayWord(m.billOn)}` } : null; },
   programs(d) {
@@ -124,5 +131,5 @@ export function renderCostDesk(main, deps) {
     host: desk, apiFetch: deps.apiFetch, statCard: deps.statCard, friendlyError: deps.friendlyError, clock: deps.clock, canSet: deps.canSet, lane: deps.lane, urls: deps.urls,
     onRead: (what, d) => { if (what !== 'bill') return figure(what, d); for (const key of ['azure', 'forecast']) figure(key, d?.ok === false ? null : d); }
   });
-  return Promise.all([cards.load(), deps.alert(), read('calls', deps.calls), read('ai', deps.ai), ...(deps.owner ? [read('email', email)] : [])]);
+  return Promise.all([cards.load(), read('alert', deps.alert), read('calls', deps.calls), read('ai', deps.ai), ...(deps.owner ? [read('email', email)] : [])]);
 }

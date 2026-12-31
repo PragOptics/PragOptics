@@ -18,12 +18,14 @@ const parts = (over = {}) => ({ ok: true, month: '2026-12', daysInMonth: 31, thr
 const jobs = (over = {}) => ({ ok: true, month: '2026-12', next: { month: '2027-01', days: 31 }, countedFrom: '', timers: { starts: 1, usd: 1 }, strikesADay: 1152, copies: 3, jobs: [{ key: 'a', side: 'customers', name: 'A', what: 'x', whenOff: 'y', paces: [], every: 5, off: false, pace: 0, starts: 1, seconds: 1, failed: 0, usd: 0, last: null, expected: null, ...over }, { key: 'b', side: 'platform', name: 'B', what: 'x', whenOff: 'y', paces: [], every: 5, off: true, pace: 0, starts: 0, seconds: 0, failed: 0, usd: 0, last: null, expected: null }] });
 const free = { ok: true, month: '2026-12', ceilingCents: 1000, usedCents: 52, pages: 1, calls: 1, trafficGb: 1, full: false, startsAgain: 'January 1' };
 const calls = { ok: true, month: '2026-12', meteredUsers: 6, totals: { apiCalls: 29924 }, nearBaseCap: 0, top: [] };
+const alert = { alert: { enabled: true, amountUsd: 150, thresholds: [100, 50, 80], firedBands: [50, 80] } };
 const ai = { month: '2026-12', money: { costCents: 2.11, revenueCents: 4.22, marginCents: 2.11 }, cap: {} };
 
 test('each figure says what it is, of which month, and what it is measured against; current and forecast never share one', () => {
   assert.deepEqual(costFigure('profit', profit()), { value: '-$75.24', sub: 'a month now, everyone using everything; -$47.75 with nobody there', warn: true });
   assert.deepEqual(costFigure('azure', parts()), { value: '$123.11', sub: 'so far in December, before tax; 82 percent of your $150', warn: false });
   assert.deepEqual(costFigure('azure', parts({ total: 151 })).warn, true); assert.equal(costFigure('azure', parts({ total: 20 })).sub, 'so far in December, before tax');
+  assert.deepEqual(costFigure('alert', alert), { value: '$150', sub: '80 percent passed; emails you at 50, 80, 100 percent', warn: false }); assert.deepEqual(costFigure('alert', { alert: { ...alert.alert, enabled: false } }), { value: '$150', sub: 'alerts are off', warn: true });
   assert.deepEqual(costFigure('forecast', parts()), { value: '$133.55', sub: "December's bill with tax, around January 8" });
   assert.deepEqual(costFigure('programs', jobs()), { value: '1 of 2 on', sub: 'none failed in December', warn: false }); assert.deepEqual(costFigure('programs', jobs({ failed: 2 })), { value: '1 of 2 on', sub: '1 failed at least once in December', warn: true });
   assert.deepEqual(costFigure('calls', calls), { value: '29,924', sub: 'in December; no account near its limit', warn: false });
@@ -40,7 +42,7 @@ async function section({ owner = true, start = '', bill = parts(), fail = {} } =
   const read = (name, d, id, text) => async () => { asked.push(name); if (fail[name]) { if (id) put(id, 'not read'); return null; } if (id) put(id, text); return d; };
   await renderCostDesk(page.one('#acctMain'), { statCard, clock: t => t, friendlyError: (e, w) => w, canSet: owner, owner, lane: 'live', start, onPart: p => opened.push(p), urls: { profit: '/profit', parts: '/parts', jobs: '/jobs', free: '/free' },
     apiFetch: async url => { asked.push(url); if (fail[url]) throw new Error('x'); return { '/profit': profit(), '/parts': bill, '/jobs': jobs(), '/free': free }[url]; },
-    alert: read('alert', {}, 'admCostAlertBlock', 'Cost alert'), calls: read('calls', calls, 'admUsageBlock', 'Top consumers'), ai: read('ai', ai, 'admAiBody', 'Who uses it'), tenants: read('tenants', { tenants: [{ last24: 2 }, { last24: 0 }] }, 'admMailTenantsBlock', 'Notify and Platform mail'),
+    alert: read('alert', alert, 'admCostAlertBlock', 'Email me when spend reaches'), calls: read('calls', calls, 'admUsageBlock', 'Top consumers'), ai: read('ai', ai, 'admAiBody', 'Who uses it'), tenants: read('tenants', { tenants: [{ last24: 2 }, { last24: 0 }] }, 'admMailTenantsBlock', 'Notify and Platform mail'),
     amazon: async on => { asked.push('amazon'); put('admAmazonMailBlock', 'Amazon'); on(fail.amazon ? null : { sent24: 33 }); } });
   await page.settle();
   const seen = () => page.all('[data-cu-panel]').filter(p => !p.hidden).map(p => p.dataset.cuPanel), tile = key => page.words(page.one(`[data-cu-part="${key}"]`));
@@ -49,18 +51,18 @@ async function section({ owner = true, start = '', bill = parts(), fail = {} } =
 
 test('the section opens on the live profit and loss, with every figure at the top, and each thing is read once', async () => {
   const w = await section(); assert.deepEqual(w.seen(), ['profit']); assert.match(w.page.words(w.page.one('[data-cu-panel="profit"]')), /Profit and loss, live.*-75\.24/);
-  assert.deepEqual(w.page.all('[data-cu-part]').map(t => t.dataset.cuPart), ['profit', 'azure', 'forecast', 'programs', 'calls', 'free', 'ai', 'email']);
-  assert.match(w.tile('azure'), /Azure bill, current \$123\.11/); assert.match(w.tile('forecast'), /Azure bill, forecast \$133\.55/); assert.match(w.tile('calls'), /API calls 29,924/); assert.match(w.tile('ai'), /AI \$0\.02/); assert.match(w.tile('email'), /Email 35 .*33 Amazon, 2 Microsoft/);
+  assert.deepEqual(w.page.all('[data-cu-part]').map(t => t.dataset.cuPart), ['profit', 'azure', 'alert', 'forecast', 'programs', 'calls', 'free', 'ai', 'email']);
+  assert.match(w.tile('alert'), /Cost alert \$150 80 percent passed/); assert.match(w.tile('azure'), /Azure bill, current \$123\.11/); assert.match(w.tile('forecast'), /Azure bill, forecast \$133\.55/); assert.match(w.tile('calls'), /API calls 29,924/); assert.match(w.tile('ai'), /AI \$0\.02/); assert.match(w.tile('email'), /Email 35 .*33 Amazon, 2 Microsoft/);
   assert.deepEqual([...w.asked].sort(), ['/free', '/jobs', '/parts', '/profit', 'ai', 'alert', 'amazon', 'calls', 'tenants']);
 });
 
 test('a press on a figure opens its part alone and tells the address; the arrow keys go along them', async () => {
   const w = await section(), words = key => w.page.words(w.page.one(`[data-cu-panel="${key}"]`));
-  for (const [key, has] of [['azure', /Azure bill, current.*Used so far in December.*Cost alert/], ['forecast', /Azure bill, forecast.*nothing of it has been used or billed/], ['programs', /Background programs/], ['calls', /Top consumers/], ['free', /Free accounts/], ['ai', /Who uses it/], ['email', /Notify and Platform mail.*Amazon/]]) {
+  for (const [key, has] of [['azure', /Azure bill, current.*Used so far in December/], ['alert', /Email me when spend reaches/], ['forecast', /Azure bill, forecast.*nothing of it has been used or billed/], ['programs', /Background programs/], ['calls', /Top consumers/], ['free', /Free accounts/], ['ai', /Who uses it/], ['email', /Notify and Platform mail.*Amazon/]]) {
     await w.page.press(`[data-cu-part="${key}"]`); assert.deepEqual(w.seen(), [key]); assert.match(words(key), has);
     assert.deepEqual(w.page.all('[data-cu-part]').filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.dataset.cuPart), [key]);
   }
-  assert.deepEqual(w.opened, ['azure', 'forecast', 'programs', 'calls', 'free', 'ai', 'email']);
+  assert.deepEqual(w.opened, ['azure', 'alert', 'forecast', 'programs', 'calls', 'free', 'ai', 'email']);
   assert.doesNotMatch(words('azure'), /forecast/i, 'no word of a forecast among what is counted');
   w.page.send('keydown', w.page.one('[data-cu-part="email"]'), { key: 'ArrowRight' }); assert.deepEqual(w.seen(), ['profit']); w.page.send('keydown', w.page.one('[data-cu-part="profit"]'), { key: 'ArrowLeft' }); assert.deepEqual(w.seen(), ['email']);
 });
@@ -81,10 +83,10 @@ test('an agent reads the section without Email, which is the platform owner\'s',
 
 test('the Overview shows the platform as a whole: the cost figures, what waits and the accounts, each a button that opens its page; a closed account is no user', async () => {
   const { renderOverviewFigures, accountFigure } = await import('../src/account/overviewDesk.js'), page = smallPage('<div id="h"></div>'), asked = [];
-  const users = { users: [{ status: 'ACTIVE', tier: 'user' }, { status: 'ACTIVE', tier: 'partner' }, { status: 'ACTIVE', tier: 'free' }, { status: 'CLOSED', tier: 'free' }, { status: 'closed', tier: 'user' }] }, A = { '/admin/profit-loss': profit(), '/admin/costs/parts': parts(), '/admin/jobs': jobs(), '/admin/free-plan': free, '/admin/usage/overview': calls, '/admin/ai/usage': ai, '/admin/mail-tenants': { tenants: [{ last24: 2 }] }, '/admin/amazon-mail': { amazon: { sent24: 33 } }, '/admin/needs-attention': { items: [{}, {}] }, '/admin/support': { reports: [] }, '/admin/anomalies': { reports: [{}] }, '/admin/builds': { builds: [{ status: 'pending' }, { status: 'draft', ready: true }, { status: 'published' }] }, '/admin/orders': { orders: [] }, '/admin/users': users, '/admin/tenants': { tenants: [{}, {}] } };
+  const users = { users: [{ status: 'ACTIVE', tier: 'user' }, { status: 'ACTIVE', tier: 'partner' }, { status: 'ACTIVE', tier: 'free' }, { status: 'CLOSED', tier: 'free' }, { status: 'closed', tier: 'user' }] }, A = { '/admin/profit-loss': profit(), '/admin/costs/parts': parts(), '/admin/costs/alert': alert, '/admin/jobs': jobs(), '/admin/free-plan': free, '/admin/usage/overview': calls, '/admin/ai/usage': ai, '/admin/mail-tenants': { tenants: [{ last24: 2 }] }, '/admin/amazon-mail': { amazon: { sent24: 33 } }, '/admin/needs-attention': { items: [{}, {}] }, '/admin/support': { reports: [] }, '/admin/anomalies': { reports: [{}] }, '/admin/builds': { builds: [{ status: 'pending' }, { status: 'draft', ready: true }, { status: 'published' }] }, '/admin/orders': { orders: [] }, '/admin/users': users, '/admin/tenants': { tenants: [{}, {}] } };
   let kept = null; await renderOverviewFigures(page.one('#h'), { base: '', owner: true, codesUrl: '/codes', interest: async () => 2, onUsers: d => { kept = d; }, apiFetch: async u => { const p = u.split('?')[0]; asked.push(p); if (p === '/codes') return { codes: u.includes('AVAILABLE') ? [{}, {}, {}] : [{}] }; if (p === '/admin/anomalies') throw new Error('x'); return A[p]; } }); await page.settle();
   const t = k => page.words(page.one(`[data-ov="${k}"]`)); assert.match(t('users'), /Users 3 2 paying, 1 Free/); assert.equal(kept, users); assert.match(t('cost-profit'), /-\$75\.24/); assert.match(t('cost-azure'), /\$123\.11/); assert.match(t('cost-email'), /35/); assert.match(t('attention'), /2 items are open/); assert.match(t('support'), /0 no request is open/); assert.match(t('reports'), /\? could not be read just now/); assert.match(t('builds'), /1 waits for your review/); assert.match(t('codes'), /3 free to use, 1 claimed/); assert.match(t('interest'), /2 waiting for a product/); assert.match(t('tenants'), /2 customer environments/);
-  const all = page.all('[data-ov]'); assert.equal(all.length, 17); assert.ok(all.every(b => b.tagName === 'BUTTON' && b.dataset.acctSection)); assert.deepEqual(all.slice(0, 8).map(b => `${b.dataset.acctSection}:${b.dataset.acctCard}`), ['profit', 'azure', 'forecast', 'programs', 'calls', 'free', 'ai', 'email'].map(k => `costs:${k}`)); assert.equal(accountFigure('users', {}), null);
+  const all = page.all('[data-ov]'); assert.equal(all.length, 18); assert.match(t('cost-alert'), /\$150/); assert.ok(all.every(b => b.tagName === 'BUTTON' && b.dataset.acctSection)); assert.deepEqual(all.slice(0, 9).map(b => `${b.dataset.acctSection}:${b.dataset.acctCard}`), ['profit', 'azure', 'alert', 'forecast', 'programs', 'calls', 'free', 'ai', 'email'].map(k => `costs:${k}`)); assert.equal(accountFigure('users', {}), null);
 });
 
 test('the section Cost and usage stands under the Overview in the menu, and the old AI desk leads there', () => {

@@ -3037,12 +3037,14 @@ function renderCosts(main) {
 /* ---------- cost alert (the platform's own, on top of the Azure budget) ---------- */
 async function loadCostAlert() {
   const host = document.getElementById('admCostAlertBlock');
-  if (!host) return;
+  if (!host) return null;
   try {
     const d = await apiFetch(ADMIN_COST_ALERT_URL);
     renderCostAlert(host, (d && d.alert) || {});
+    return d;
   } catch (ex) {
     host.innerHTML = `<div class="adm-card" style="margin-top:12px;"><h3 class="adm-card-h">Cost alert</h3><p class="adm-note">${escapeHtml(friendlyError(ex, 'Could not read the cost alert.'))}</p></div>`;
+    return null;
   }
 }
 function costAlertRowHtml(pct) {

@@ -68,7 +68,7 @@ export function renderOverviewFigures(host, { apiFetch, base, owner = false, cod
   return Promise.all([
     cost(['profit'], () => ask('/admin/profit-loss')),
     cost(['azure', 'forecast'], async () => { const d = await ask('/admin/costs/parts'); return d?.ok === false ? null : d; }),
-    cost(['programs'], () => ask('/admin/jobs')), cost(['free'], () => ask('/admin/free-plan')),
+    cost(['alert'], () => ask('/admin/costs/alert')), cost(['programs'], () => ask('/admin/jobs')), cost(['free'], () => ask('/admin/free-plan')),
     cost(['calls'], () => ask('/admin/usage/overview')), cost(['ai'], () => ask('/admin/ai/usage')),
     ...(owner ? [cost(['email'], async () => {
       const [t, a] = await Promise.all([ask('/admin/mail-tenants').catch(() => null), ask('/admin/amazon-mail').catch(() => null)]), l = t?.tenants;
