@@ -214,10 +214,13 @@ export function programsHtml(j, { view = '', ui = {}, clock = t => `${t} UTC`, l
 
 export function freeHtml(f, { ui = {} } = {}) {
   const used = money(f.usedCents / 100), most = money(f.ceilingCents / 100), part = f.ceilingCents > 0 ? Math.min(100, f.usedCents / f.ceilingCents * 100) : 100;
-  return `<p class="adm-note">Free accounts pay nothing. In ${esc(monthWord(f.month))} all of them together have cost the platform <strong>${esc(used)}</strong> of the <strong>${esc(most)}</strong> you allow a month: ${count(f.pages)} scanned pages and ${count(f.calls)} AI calls, and ${Number(f.trafficGb || 0).toFixed(1)} GB of website traffic.</p>
+  const share = Math.floor(f.incomeCents * f.percent / 100), of = [['Scanned pages and AI calls', `${count(f.pages)} ${Number(f.pages) === 1 ? 'page' : 'pages'}, ${count(f.calls)} ${Number(f.calls) === 1 ? 'call' : 'calls'}`, f.pagesAndAiCents], ['API calls', count(f.apiCalls), f.apiCents], ['Stored data', `${Number(f.storedGb || 0).toFixed(2)} GB`, f.storedCents], ['Website traffic', `${Number(f.trafficGb || 0).toFixed(2)} GB`, f.trafficCents]];
+  return `<p class="adm-note">Free accounts pay nothing. In ${esc(monthWord(f.month))} all of them together have cost you <strong>${esc(used)}</strong> of the <strong>${esc(most)}</strong> they may cost.</p>
     <span class="adm-cost-bar${f.full ? ' is-over' : ''}" role="img" aria-label="${Math.round(part)} percent of the amount used"><i style="width:${part.toFixed(1)}%"></i></span>
-    <p class="adm-note">${f.full ? `The amount is reached. Free scanned pages and free AI calls have stopped for Free accounts until ${esc(f.startsAgain)}.` : `At ${esc(most)} the free scanned pages and the free AI calls stop for Free accounts until ${esc(f.startsAgain)}.`} Nothing else of the Free plan stops, and paid plans never meet it.</p>
-    ${ui.canSet ? `<div class="adm-actions-row adm-cost-amount"><label class="adm-ca-field" for="admFreeAmount"><span class="adm-ca-flabel">Allowed a month, all Free accounts together</span><span class="adm-ca-amt"><span class="adm-ca-amt-sign">$</span><input class="adm-input adm-ca-amtin" id="admFreeAmount" type="number" min="0" step="1" inputmode="decimal" value="${esc(String(f.ceilingCents / 100))}"></span></label>${leadBtn({ cost: 'free-save' }, 'check', 'Save')}</div>` : ''}
+    <div class="adm-table-scroll"><table class="adm-table"><thead><tr><th>Under their accounts</th><th class="adm-num">Used</th><th class="adm-num">Cost</th></tr></thead><tbody>${of.map(([name, much, cents]) => `<tr><td>${esc(name)}</td><td class="adm-num">${esc(much)}</td><td class="adm-num">${esc(small((Number(cents) || 0) / 100))}</td></tr>`).join('')}</tbody></table></div>
+    <p class="adm-note"><strong>The limit:</strong> ${esc(money(f.floorCents / 100))} a month, or ${esc(String(f.percent))} percent of the month's income once that is more. Your income is ${esc(money(f.incomeCents / 100))} a month, ${esc(String(f.percent))} percent of it is ${esc(money(share / 100))}, so the limit is ${esc(most)}.</p>
+    <p class="adm-note">${f.full ? `The limit is reached. All of this has stopped for Free accounts until ${esc(f.startsAgain)}.` : `At the limit all of this stops for Free accounts until ${esc(f.startsAgain)}.`} They can still sign in and subscribe, and paid plans notice nothing. The Studio and FNM open without an account, so they are not in it.${f.countedAt ? ` API calls and stored data are added up every hour, last ${esc(momentWord(f.countedAt))}.` : ' API calls and stored data are added up every hour; the first time is still to come.'}</p>
+    ${ui.canSet ? `<div class="adm-actions-row adm-cost-amount"><label class="adm-ca-field" for="admFreeAmount"><span class="adm-ca-flabel">At least, a month</span><span class="adm-ca-amt"><span class="adm-ca-amt-sign">$</span><input class="adm-input adm-ca-amtin" id="admFreeAmount" type="number" min="0" step="1" inputmode="decimal" value="${esc(String(f.floorCents / 100))}"></span></label><label class="adm-ca-field" for="admFreePercent"><span class="adm-ca-flabel">Percent of the income</span><input class="adm-input adm-ca-amtin" id="admFreePercent" type="number" min="0" max="100" step="1" inputmode="decimal" value="${esc(String(f.percent))}"></label>${leadBtn({ cost: 'free-save' }, 'check', 'Save')}</div>` : ''}
     ${ui.said?.key === 'free' ? `<p class="${ui.said.bad ? 'acct-error' : 'adm-note'}" role="status">${esc(ui.said.text)}</p>` : ''}`;
 }
 
@@ -289,10 +292,11 @@ export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyEr
     if (what === 'program-keep') { ui.asking = ''; draw.programs(); return; }
     if (what === 'program-off') { set(key, { off: true, pace: program(key).pace }, 'It is off since now.'); return; }
     if (what === 'free-save') {
-      const text = String(host.querySelector('#admFreeAmount')?.value ?? '').trim(), dollars = Number(text);
+      const text = String(host.querySelector('#admFreeAmount')?.value ?? '').trim(), dollars = Number(text), part = String(host.querySelector('#admFreePercent')?.value ?? '').trim();
       if (!text || !Number.isFinite(dollars) || dollars < 0) { ui.said = { key: 'free', bad: true, text: 'Give an amount in dollars, 0 or more.' }; draw.free(); return; }
+      if (!part || !(Number(part) >= 0 && Number(part) <= 100)) { ui.said = { key: 'free', bad: true, text: 'Give the percentage as a number from 0 to 100.' }; draw.free(); return; }
       const done = busy(btn, 'Saving…');
-      try { got.free = await apiFetch(urls.free, { method: 'POST', body: JSON.stringify({ ceilingUsd: dollars }) }); onRead('free', got.free); ui.said = { key: 'free', text: `Saved: ${money(got.free.ceilingCents / 100)} a month.` }; }
+      try { got.free = await apiFetch(urls.free, { method: 'POST', body: JSON.stringify({ ceilingUsd: dollars, percent: Number(part) }) }); onRead('free', got.free); ui.said = { key: 'free', text: `Saved. The limit is ${money(got.free.ceilingCents / 100)} a month now.` }; }
       catch (ex) { ui.said = { key: 'free', bad: true, text: friendlyError(ex, 'The amount was not saved.') }; }
       done(); draw.free();
     }

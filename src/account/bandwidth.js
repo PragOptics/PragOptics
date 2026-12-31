@@ -158,6 +158,7 @@ function pausedHtml(d) {
   if (isFree(d)) {
     // a free site is paused on its own (its files set aside, a notice page in their place): a paid plan brings it back now
     const allow = num(d.allowanceBytes) > 0 ? gbWords(d.allowanceBytes) : '1 GB';
+    if (d.pausedFor === 'free') return `<p class="acct-error bw-paused" role="status">Your free site is paused until <span data-bw-live="clears">${esc(clearsWords(d.clearsAt))}</span>, because this month's free use is used up for all Free accounts together. Every file is kept, and the site comes back by itself. On a paid plan it comes back within the hour.</p>`;
     return `<p class="acct-error bw-paused" role="status">Your free site is paused until <span data-bw-live="clears">${esc(clearsWords(d.clearsAt))}</span>, because it served this month's ${esc(allow)}. Every file is kept, and visitors see a page that says it will be back. A paid plan brings it back now.</p>`;
   }
   const p = d.payg || {};

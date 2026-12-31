@@ -1059,6 +1059,7 @@ select.adm-select option, select.adm-input option {
 .adm-cost { margin-top: 12px; }
 .adm-cost-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .adm-cost .adm-stat-grid { margin-bottom: 14px; }
+.adm-cost .adm-table-scroll + .adm-note { margin-top: 14px; }
 .adm-cost-sub { margin: 18px 0 8px; font-size: .84rem; font-weight: 700; color: var(--ink); }
 /* the sentence under a row: what the part is for, or where its price comes from */
 .adm-cost-what { margin: 0; padding: 0 0 10px; max-width: 96ch; font-size: .82rem; line-height: 1.5; color: var(--muted); }

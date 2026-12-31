@@ -23,7 +23,7 @@ const parts = (over = {}) => ({ ok: true, currency: 'USD', month: '2026-12', day
     parts: [{ key: 'front-door', name: 'Front Door', aDay: 1.1389, free: 0, basis: 'fixed', months: [35.19, 35.31] }, { key: 'server', name: 'Platform server, running time', aDay: 0.25, free: 2.6, basis: 'worked-out', why: 'Two timers start all background programs.', countedFrom: '2027-01-03', months: [12.65, 5.15] }] }, ...over });
 const job = (key, over = {}) => ({ key, side: 'customers', name: `Program ${key}`, what: 'It does this.', whenOff: 'Then this stops.', clock: 'people', aDay: 288, every: 5, paces: [10, 15, 30, 60, 360, 1440], off: false, pace: 0, starts: 29, seconds: 4, failed: 0, usd: 0.0002, expected: { runs: 8928, usd: 0.06 }, last: null, ...over });
 const jobs = (over = [{}, {}]) => ({ ok: true, month: '2026-12', next: { month: '2027-01', days: 31 }, countedFrom: '2026-12-31T14:43:00.000Z', timers: { starts: 35712, usd: 1.86 }, strikesADay: 1152, copies: 3, jobs: [job('stores', over[0]), job('vaults', { side: 'platform', every: undefined, at: ['04:40'], paces: [], ...over[1] })] });
-const free = (over = {}) => ({ ok: true, month: '2026-12', ceilingCents: 1000, usedCents: 250, pages: 7000, calls: 12, trafficGb: 3.21, full: false, startsAgain: 'January 1', ...over });
+const free = (over = {}) => ({ ok: true, month: '2026-12', ceilingCents: 1000, floorCents: 1000, percent: 10, incomeCents: 6400, usedCents: 250, pagesAndAiCents: 228, pages: 7000, calls: 12, apiCalls: 5000, apiCents: 17.1, storedGb: 1.07, storedCents: 4.9, trafficGb: 3.21, trafficCents: 0, countedAt: '2026-12-31T19:10:00Z', full: false, startsAgain: 'January 1', ...over });
 
 test('the profit and loss: every size with its Free accounts, a loss marked as one, cents only where they count', () => {
   const html = profitHtml(profit(), { ui: { canSet: true } }), t = text(html);
@@ -52,7 +52,8 @@ test('each program: whose work it is, how often, what it cost and its forecast a
 });
 
 test('the amount over all Free accounts, before it is reached and after', () => {
-  assert.match(text(freeHtml(free(), { ui: { canSet: true } })), /have cost the platform \$2\.50 of the \$10\.00 you allow a month/); assert.match(text(freeHtml(free({ full: true }))), /have stopped for Free accounts until January 1/);
+  const t = text(freeHtml(free(), { ui: { canSet: true } })); for (const w of ['have cost you $2.50 of the $10.00 they may cost', 'Scanned pages and AI calls 7,000 pages, 12 calls $2.28', 'API calls 5,000 $0.17', 'Stored data 1.07 GB $0.05', 'Website traffic 3.21 GB $0.00', 'The limit: $10.00 a month, or 10 percent of the month\'s income once that is more. Your income is $64.00 a month, 10 percent of it is $6.40, so the limit is $10.00.', 'At the limit all of this stops for Free accounts until January 1. They can still sign in and subscribe, and paid plans notice nothing.']) assert.ok(t.includes(w), `${w} | ${t}`);
+  assert.match(text(freeHtml(free({ full: true }))), /The limit is reached\. All of this has stopped for Free accounts until January 1/); assert.match(text(freeHtml(free({ incomeCents: 750000, ceilingCents: 75000, countedAt: '' }))), /10 percent of it is \$750\.00, so the limit is \$750\.00\..*the first time is still to come/);
   assert.doesNotMatch(freeHtml(free()), /<input/);
 });
 
@@ -97,7 +98,8 @@ test('turning a program off says first what stops, and only the second press doe
 
 test('the amount for Free accounts: a number is saved and said, letters are not sent', async () => {
   const w = await overview({ answers: { 'POST free': b => free({ ceilingCents: b.ceilingUsd * 100 }) } });
-  w.page.type('#admFreeAmount', '25'); await w.page.press('[data-cost-action="free-save"]'); assert.deepEqual(w.asked.at(-1), ['POST', '/free', { ceilingUsd: 25 }]); assert.match(w.page.words(cardOf(w.page, 'free')), /Saved: \$25\.00 a month\./);
+  w.page.type('#admFreeAmount', '25'); await w.page.press('[data-cost-action="free-save"]'); assert.deepEqual(w.asked.at(-1), ['POST', '/free', { ceilingUsd: 25, percent: 10 }]); assert.match(w.page.words(cardOf(w.page, 'free')), /Saved\. The limit is \$25\.00 a month now\./);
+  w.page.type('#admFreePercent', '15'); await w.page.press('[data-cost-action="free-save"]'); assert.equal(w.asked.at(-1)[2].percent, 15); const k = w.asked.length; w.page.type('#admFreePercent', '150'); await w.page.press('[data-cost-action="free-save"]'); assert.equal(w.asked.length, k); assert.match(w.page.words(cardOf(w.page, 'free')), /percentage as a number from 0 to 100/); w.page.type('#admFreePercent', '10');
   const n = w.asked.length; w.page.type('#admFreeAmount', 'lots', { letters: true }); await w.page.press('[data-cost-action="free-save"]'); assert.equal(w.asked.length, n); assert.match(w.page.words(cardOf(w.page, 'free')), /Give an amount in dollars/);
 });
 
