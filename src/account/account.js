@@ -46,6 +46,7 @@ import { renderAgreementNotice } from './agreementNotice.js';
 import { renderCustomerEmails, wentWords } from './customerEmails.js';
 import { mailTenantsCardHtml } from './notifyWords.js';
 import { loadAmazonMail } from './amazonMail.js';
+import { renderOverviewFigures } from './overviewDesk.js';   // the whole platform on one page, every figure a way in (2026-12-31)
 import { renderCostDesk } from './costDesk.js';   // everything about cost and usage in one section (2026-12-31)
 import { renderSetup, markSetupStale } from './setup.js';
 import { billingDetailsHtml, editBillingDetails, cancelBillingDetails, saveBillingDetails } from './billingDetails.js';
@@ -2946,10 +2947,8 @@ function costPartFailed(name, ex, words) { return `<div class="adm-card adm-cost
 async function renderOverview(main) {
   main.innerHTML = `
     <header class="adm-sec-head"><h2 class="adm-sec-title">Overview</h2></header>
-    <div class="adm-stat-grid" id="admOverviewGrid">
-      ${statCard('…', 'Users')}${statCard('…', 'Active')}
-      ${statCard('…', 'Codes available')}${statCard('…', 'Codes claimed')}${statCard('…', 'Launch interest')}
-    </div>
+    <div id="admOverviewFigures"></div>
+    <div id="admArrivalsBlock"></div>
     <div class="adm-card" style="margin-top:12px;">
       <h3 class="adm-card-h">Integrations</h3>
       <p class="adm-note">Each sync sets the provider to send exactly the events the platform handles, no more and none missing.</p>
@@ -2973,35 +2972,12 @@ async function renderOverview(main) {
       </div>
       <pre class="muted adm-pre" id="admReconcileResult" hidden></pre>
     </div>
-    <div id="admArrivalsBlock"></div>
   `;
   renderArrivalsBlock(main.querySelector('#admArrivalsBlock'), teamDeps());
-  const grid = main.querySelector('#admOverviewGrid');
-  try {
-    const [users, avail, claimed, interest] = await Promise.all([
-      apiFetch(`${USERS_URL}?limit=1000`).catch(() => null),
-      apiFetch(`${LIST_URL}?status=AVAILABLE&limit=1000`).catch(() => ({ codes: [] })),
-      apiFetch(`${LIST_URL}?status=CLAIMED&limit=1000`).catch(() => ({ codes: [] })),
-      interestCount(apiFetch).catch(() => null)   // the shop's Notify me sign-ups (2026-11-15)
-    ]);
-    const all = users?.users || [];
-    if (users) {
-      cache.users = all;
-      cache.usersTruncated = users.truncated === true;
-    }
-    const active = all.filter(u => String(u.status).toUpperCase() === 'ACTIVE').length;
-    const subscribed = all.filter(u => !['free', '', 'none'].includes(String(u.tier).toLowerCase())).length;
-    grid.innerHTML =
-      statCard(users ? all.length + (users.truncated ? '+' : '') : '?', 'Users', users ? `${active} active in this list` : 'could not be read') +
-      statCard(users ? subscribed : '?', 'Subscribed', users?.truncated ? 'paid tiers in this list' : users ? 'paid tiers' : 'could not be read') +
-      statCard((avail.codes || []).length + (avail.truncated ? '+' : ''), 'Codes available',
-        avail.truncated ? 'capped at first 1000' : '') +
-      statCard((claimed.codes || []).length + (claimed.truncated ? '+' : ''), 'Codes claimed',
-        claimed.truncated ? 'capped at first 1000' : '') +
-      statCard(interest == null ? '?' : interest, 'Launch interest', interest == null ? 'could not be read' : 'waiting for a product');
-  } catch (ex) {
-    grid.innerHTML = `<p class="adm-empty">${escapeHtml(friendlyError(ex, 'Could not load overview.'))}</p>`;
-  }
+  void renderOverviewFigures(main.querySelector('#admOverviewFigures'), {
+    apiFetch, base: PRAG_API_BASE, owner: isOwner(), codesUrl: LIST_URL, interest: () => interestCount(apiFetch),   // the shop's Notify me sign-ups (2026-11-15)
+    onUsers: d => { cache.users = d.users || []; cache.usersTruncated = d.truncated === true; }
+  });
 }
 
 /** Notify and Platform mail (PO-0121, PO-0137), for the platform owner: each mail tenant's day against its stop; a lane without the route shows nothing. */

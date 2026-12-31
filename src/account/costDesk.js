@@ -5,7 +5,7 @@
 // the Overview, among the accounts and the integrations, and what AI costs had a page of its own.
 //
 // At the top stand eight figures, one for each thing that costs or is used. Each is the way into its part, and the part opens
-// under them; the others stay out of sight. Nothing about cost or usage of the platform stands anywhere else:
+// under them; the others stay out of sight. The Overview shows the same eight figures, each leading here (overviewDesk.js):
 //   Profit and loss       the live table at every size
 //   Azure bill, current   what Azure has counted, by part and by day, and the alert on the budget
 //   Azure bill, forecast  this month whole and the next one whole, with tax
@@ -28,7 +28,7 @@ import { aiMoneyShort } from './adminAiDesk.js';
 import { createAzureCostCard, monthWord, dayWord } from './azureCostCard.js';
 
 /** key, name, icon, and the hosts of the cards that make up the part, in their order. */
-const PARTS = [
+export const COST_PARTS = [
   { key: 'profit', name: 'Profit and loss', icon: 'dollar', hosts: ['data-cost-place="profit"'] },
   { key: 'azure', name: 'Azure bill, current', icon: 'card', hosts: ['data-cost-place="current"', 'id="admCostAlertBlock"'] },
   { key: 'forecast', name: 'Azure bill, forecast', icon: 'clock', hosts: ['data-cost-place="forecast"'] },
@@ -82,7 +82,7 @@ const partHtml = p => `<div role="tabpanel" id="cuPart-${p.key}" aria-labelledby
  *   calls, ai, alert, tenants, amazon      the panel's own readers: each draws its card into its host and answers what it read
  */
 export function renderCostDesk(main, deps) {
-  const parts = PARTS.filter(p => !p.owner || deps.owner), sent = { amazon: null, microsoft: null };
+  const parts = COST_PARTS.filter(p => !p.owner || deps.owner), sent = { amazon: null, microsoft: null };
   main.innerHTML = `<header class="adm-sec-head"><h2 class="adm-sec-title">Cost and usage</h2></header>
     <div data-cost-desk>
       <div class="cu-tiles" role="tablist" aria-label="Cost and usage">${parts.map(tileHtml).join('')}</div>

@@ -1145,3 +1145,7 @@ html[data-theme="light"] .adm-cost { --cost-server: #6a4ce2; --cost-storage: #f4
 @container (max-width: 760px) { .cu-tile-h svg { display: none; } }
 @container (max-width: 600px) { .cu-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cu-tile-h { align-items: flex-end; min-height: 2.6em; } }
 @container (max-width: 360px) { .cu-tile { padding: 11px 11px 10px; } .cu-tile-v { font-size: 1.1rem; } }
+
+/* the Overview: the same figures in groups, every one the way into its page (2026-12-31, overviewDesk.js) */
+.ov { display: grid; gap: 18px; }
+.ov-h { margin: 0 0 8px; font-size: .84rem; font-weight: 700; color: var(--ink); }
