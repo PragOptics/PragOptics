@@ -978,7 +978,9 @@ window.applyPostLoginResolution = applyPostLoginResolution;
       }
       // The address of one shop's counter names its own environment and work area (PO-0222, 2026-12-27): a cashier who also
       // works elsewhere lands in that shop, whatever this tab had chosen before. The Studio and the API still check the person.
-      const shop = params.get('start') === 'counter' && /^[A-Za-z0-9_-]{1,64}$/.test(params.get('environment') || '') ? { team: params.get('environment'), workLane: params.get('workLane') === 'sandbox' ? 'sandbox' : 'live' } : selection;
+      // So does the address of its desk when it is a link (2026-12-30: the word Team on a shop's website leads to its orders); the Store card's button, which hands over an object, keeps the work area it was pressed in.
+      const named = params.get('start') === 'counter' || (params.get('start') === 'store' && typeof extra === 'string');
+      const shop = named && /^[A-Za-z0-9_-]{1,64}$/.test(params.get('environment') || '') ? { team: params.get('environment'), workLane: params.get('workLane') === 'sandbox' ? 'sandbox' : 'live' } : selection;
       params.set('team', shop.team); params.set('workLane', shop.workLane);
       let target = `${base}/#${params}`;
       if (token && isSessionActive()) {

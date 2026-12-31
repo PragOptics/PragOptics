@@ -58,6 +58,13 @@ test('the Store card\'s button carries its store to the Studio; an id with anyth
  const p=new URLSearchParams(new URL(f.targets[0]).hash.slice(1));assert.deepEqual([p.get('start'),p.get('store'),p.get('environment'),p.get('team'),p.get('workLane'),p.get('lane')],['store',store,'environment-a','environment-a','sandbox','dev']);
  for(const bad of ['a/b','',undefined]){const no=fixture();await no.context.goToSoftware('https://studio.example.test',{start:'store',store:bad,environment:'environment-a'});assert.equal(no.targets.length,0,String(bad));}
 });
+// Cameron, 2026-12-30, on a store's refund: "why is this not on her team site accessible from her website". The word Team there opened the Point of Sale alone; the desk with its orders could not be linked, because only the counter's address named its own shop.
+test('the address of a shop\'s desk, set behind a word on its website, opens that shop\'s desk, whatever environment the tab had chosen; the Store card keeps the work area it was pressed in',async()=>{
+ const shop='11111111-2222-3333-4444-555555555555',store='99999999-8888-7777-6666-555555555555';
+ for(const area of ['live','sandbox']){const f=fixture();await f.context.goToSoftware('https://studio.example.test',`start=store&environment=${shop}&store=${store}`+(area==='sandbox'?'&workLane=sandbox':''));
+  const p=new URLSearchParams(new URL(f.targets[0]).hash.slice(1));assert.deepEqual([p.get('start'),p.get('environment'),p.get('store'),p.get('team'),p.get('workLane')],['store',shop,store,shop,area]);}
+ const card=fixture();await card.context.goToSoftware('https://studio.example.test',{start:'store',store,environment:'environment-a'});const c=new URLSearchParams(new URL(card.targets[0]).hash.slice(1));assert.deepEqual([c.get('start'),c.get('team'),c.get('workLane')],['store','environment-a','sandbox']);
+});
 test('the address of a shop\'s counter opens that shop, whatever environment the tab had chosen, and is carried whole',async()=>{
  const shop='11111111-2222-3333-4444-555555555555',store='99999999-8888-7777-6666-555555555555';
  for(const area of ['live','sandbox']){
