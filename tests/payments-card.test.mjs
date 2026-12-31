@@ -45,11 +45,18 @@ test('no Stripe account connected: no card, and nothing is read. Connected, with
 
 test('two accounts: a chooser, and the one chosen is the one read; a page that was left takes no late answer', async () => {
   const w = world({ accounts: [{ id: 'c-1', name: 'Sandbox', mode: 'test' }, { id: 'c-2', name: 'Shop', mode: 'live' }], answer: u => view({ mode: /c-2/.test(u) ? 'live' : 'test' }) }); await loadPayments(); await w.open();
-  assert.match(el.innerHTML, /id="evPayPick"/); assert.match(el.innerHTML, /TEST/);
-  assert.equal(paymentsChange({ target: { id: 'evPayPick', value: 'c-2' } }), true); await wait(); assert.equal(w.asked.at(-1), 'payments/overview?connectionId=c-2'); assert.match(el.innerHTML, /LIVE/); assert.match(el.innerHTML, /Shop · live/);
+  assert.match(el.innerHTML, /id="evPayPick"/); assert.match(el.innerHTML, /LIVE/);
+  assert.equal(paymentsChange({ target: { id: 'evPayPick', value: 'c-1' } }), true); await wait(); assert.equal(w.asked.at(-1), 'payments/overview?connectionId=c-1'); assert.match(el.innerHTML, /TEST/); assert.match(el.innerHTML, /Sandbox · test mode/);
   assert.equal(paymentsChange({ target: { id: 'evStorePick', value: 'x' } }), false);
   let release; const held = new Promise(r => { release = r; }), late = world({ accounts: [{ id: 'c-1', name: 'Sandbox', mode: 'test' }], answer: () => held }); await loadPayments(); await late.open(); assert.equal(late.asked.length, 1);
   late.leave(); release(view()); await wait(); assert.doesNotMatch(el.innerHTML, /\$123\.45/, 'another team or lane is on the page by now');
+});
+
+// 2026-12-30: a shop that had begun on Stripe's sandbox took real money, and its card went on opening on the sandbox, which was connected first.
+test('the account that takes real money is the one the card opens on, however late it was connected; each is named with its mode', async () => {
+  const two = [{ id: 'c-1', name: 'stripe sandbox', mode: 'test' }, { id: 'c-2', name: 'Stripe', mode: 'live' }], w = world({ accounts: two, answer: u => view({ mode: /c-2/.test(u) ? 'live' : 'test' }) }); await loadPayments(); assert.match(el.innerHTML, /Stripe · live/); await w.open(); assert.equal(w.asked.length, 1); assert.match(w.asked[0], /c-2/);
+  assert.match(el.innerHTML, /<option value="c-1">stripe sandbox · test mode<\/option>/); assert.match(el.innerHTML, /<option value="c-2" selected>Stripe · live<\/option>/);
+  const tests = world({ accounts: [{ id: 'c-1', name: 'One', mode: 'test' }, { id: 'c-3', name: 'Two', mode: 'test' }] }); await loadPayments(); await tests.open(); assert.match(tests.asked[0], /c-1/, 'with no live account the first stands, as it did');
 });
 
 test('who may not see the money reads that; a Stripe that does not answer is said with its own words', async () => {

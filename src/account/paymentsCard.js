@@ -34,13 +34,15 @@ export function paymentsBodyHtml(d, h) {
 
 const helpers = () => ({ fmtDate: D.fmtDate, usd: c => money(c, 'USD'), safeUrl: u => (/^https:\/\//.test(String(u || '')) ? u : '') });
 const accountsNow = () => X?.accounts?.() || [];
-const shownOf = accounts => accounts.find(a => a.id === st.id) || accounts[0];
+/** The account somebody chose; until then the one that takes real money. A shop begins on Stripe's sandbox, so its live account is the later one (2026-12-30). */
+const shownOf = accounts => accounts.find(a => a.id === st.id) || accounts.find(a => a.mode === 'live') || accounts[0];
+const named = (name, mode) => [name, mode === 'test' ? 'test mode' : mode === 'live' ? 'live' : ''].filter(Boolean).join(' · ');
 export function paymentsHtml() {
   const accounts = accountsNow(); if (!accounts.length) return '';
   const shown = shownOf(accounts), mode = st.view?.mode || shown.mode;
-  const pick = accounts.length > 1 ? `<select class="acct-input acct-select" id="evPayPick" aria-label="Which Stripe account">${accounts.map(a => `<option value="${esc(a.id)}"${a.id === shown.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select>` : '';
+  const pick = accounts.length > 1 ? `<select class="acct-input acct-select" id="evPayPick" aria-label="Which Stripe account">${accounts.map(a => `<option value="${esc(a.id)}"${a.id === shown.id ? ' selected' : ''}>${esc(named(a.name, a.mode))}</option>`).join('')}</select>` : '';
   const inside = st.view ? paymentsBodyHtml(st.view, helpers()) : st.note ? `<p class="acct-error">${esc(st.note)}</p>` : '<p class="acct-loading">Loading from Stripe…</p>';
-  return cardHtml({ key: CARD, open: false, icon: 'card', title: 'Payments', summary: esc([shown.name, mode === 'test' ? 'test mode' : mode === 'live' ? 'live' : ''].filter(Boolean).join(' · ')),
+  return cardHtml({ key: CARD, open: false, icon: 'card', title: 'Payments', summary: esc(named(shown.name, mode)),
     body: `<div class="act-row ev-key-row" role="group" aria-label="Stripe account">${pick}${iconBtn('pay-refresh', 'refresh', st.busy ? 'Reading Stripe…' : 'Read it again', st.busy ? 'disabled' : '')}</div>${inside}` });
 }
 export function paintPayments() { const el = document.getElementById('evPayments'); if (el) el.innerHTML = paymentsHtml(); }
