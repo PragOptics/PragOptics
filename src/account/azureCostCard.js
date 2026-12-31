@@ -75,7 +75,7 @@ export function profitHtml(d, { ui = {}, lane = 'live' } = {}) {
 
 /* ---------- Current ---------- */
 
-const TONES = [['fixed', 'Fixed prices'], ['server', 'Platform server, running time'], ['storage', 'Platform server, storage requests'], ['studio', 'Studio'], ['other', 'Everything else']];
+const TONES = [['fixed', 'Fixed prices'], ['server', 'Platform server, running time'], ['storage', 'Platform server, storage requests'], ['studio', 'Studio and FNM'], ['other', 'Everything else']];
 /** Up to when Azure has counted: its days are UTC and its newest one is only partly in. */
 const countedTo = d => (d.through ? new Date(Date.UTC(Number(d.month.slice(0, 4)), Number(d.month.slice(5, 7)) - 1, d.through, d.whole >= d.through ? 24 : d.hoursOfLast)).toISOString() : '');
 
