@@ -1020,17 +1020,18 @@ select.adm-select option, select.adm-input option {
 /* the shop orders ledger (adminOrders.js, 2026-12-07): one table per stage, so its columns are fixed and line up from
    stage to stage. Ten columns (the items under the customer, the tracking under the status): Date, Customer, Goods,
    Ship, Tax, Total, Fee, Label, Net, Status, then the actions.
-   2026-12-22: the ledger is as wide as its columns need (78rem: the figures' and the status's own widths, 61rem,
+   2026-12-22: the ledger is as wide as its columns need (81rem since Remove stands beside Refund, 2026-12-31: the figures' and the status's own widths, 64rem,
    and 17rem for the customer) and its frame scrolls sideways. Until then its minimum was 52rem while the fixed columns alone added up
    to 57.8rem, so in any frame under about 1000px the customer and the items were left 34px (measured that morning). */
-#accountView .adm-orders-list .ev-label-table { table-layout: fixed; min-width: 78rem; }
+#accountView .adm-orders-list .ev-label-table { table-layout: fixed; min-width: 81rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(1) { width: 3.7rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(3) { width: 5.4rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(4), #accountView .adm-orders-list .ev-label-table th:nth-child(5) { width: 4.5rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(6), #accountView .adm-orders-list .ev-label-table th:nth-child(9) { width: 5.8rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(7), #accountView .adm-orders-list .ev-label-table th:nth-child(8) { width: 4.4rem; }
 #accountView .adm-orders-list .ev-label-table th:nth-child(10) { width: 9.3rem; }
-#accountView .adm-orders-list .ev-label-table th.ev-actions-head { width: 13.2rem; }
+/* Buy label, Refund and Remove side by side (103, 90 and 36px, 6px between them, 6px at each end, measured on the live desk 2026-12-31) */
+#accountView .adm-orders-list .ev-label-table th.ev-actions-head { width: 16.2rem; }
 /* a fixed column cuts what is longer than it: only the customer's address can be (its whole text is in the tip and on the card) */
 #accountView .adm-orders-list .ev-label-table td { overflow: hidden; text-overflow: ellipsis; }
 #accountView .adm-orders-list .ev-label-table td.ev-actions-cell { overflow: visible; }

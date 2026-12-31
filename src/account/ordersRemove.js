@@ -62,7 +62,7 @@ export function createOrdersRemove({ place, shown, owner, paid, usd, reload, api
       if (!owner()) return;
       if (action === 'orders-put-back') { if (said?.back?.length) await send(btn, said.back, true); return; }
       const ids = action === 'order-remove' ? [btn.dataset.order].filter(Boolean) : shown().map(o => o.orderId);
-      if (!ids.length || !armed(btn, ids.length === 1 ? 'Remove this order?' : `Remove all ${orders(ids.length)}?`)) return;
+      if (!ids.length || !armed(btn, ids.length === 1 ? 'Remove this order?' : `Remove all ${orders(ids.length)}?`, { keep: ids.length === 1 ? 'Keep it' : 'Keep them' })) return;
       await send(btn, ids, false);
     }
   };

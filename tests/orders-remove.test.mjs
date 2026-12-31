@@ -26,7 +26,7 @@ const ALL = '[data-adm-action="orders-remove-all"]', BACK = '[data-adm-action="o
 
 test('all at once: the first press only asks, the second shows that it works, and the line says what went and that no money moved; put back brings them back', async () => {
   const w = desk(); assert.match(w.line(), /Remove all 3/);
-  await w.page.press(ALL); assert.equal(w.asked.length, 0, 'nothing is sent by the first press'); assert.match(w.line(), /Remove all 3 orders\?/); assert.match(w.line(), /Keep it/);
+  await w.page.press(ALL); assert.equal(w.asked.length, 0, 'nothing is sent by the first press'); assert.match(w.line(), /Remove all 3 orders\?/); assert.match(w.line(), /Keep them/);
   const go = w.slow(); await w.page.press(ALL); assert.match(w.line(), /Removing…/); assert.equal(w.page.one(ALL).disabled, true); go(); await w.page.settle();
   assert.deepEqual(w.asked, [['POST', '/remove', { orderIds: ['a', 'b', 'c'] }]]); assert.deepEqual(w.rows(), []);
   assert.match(w.line(), /^3 orders removed\. \$35\.75 was paid on them and is not refunded by this\./); assert.equal(w.page.all(ALL).length, 0, 'nothing left to remove');
