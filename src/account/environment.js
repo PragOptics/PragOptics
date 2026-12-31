@@ -55,6 +55,7 @@ import { steady, showTop, placeOf } from './steadyView.js';
 import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
 import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf, nameDay, renewalStanding, renewalWords } from './domainFamilies.js';
+import { siteChoices, isTeamSite } from './siteChoices.js';
 import { rowShape, statusOf } from './dataColumns.js';
 import { modelsListHtml, budgetListHtml, MODELS_LIST, BUDGET_LIST } from './aiLists.js';   // the AI card's two lists (2026-12-25)
 import { ROW_VIEWS, rowStanding, rowName, rowsListHtml, rowActsHtml, rowDetailHtml, saidHtml } from './dataRows.js';
@@ -1721,7 +1722,7 @@ function siteKindWord(k) {
 function siteFacts(x) {
   const info = ev.projectInfo?.get(x.project) || {};
   const name = info.name || (x.slug === 'root' ? 'Main site' : x.slug);
-  return { name, kind: siteKindWord(info.kind), addr: String(x.address || '').replace(/\/+$/, ''), slug: x.slug };
+  return { name, kind: isTeamSite(x) ? 'team site' : siteKindWord(info.kind), addr: String(x.address || '').replace(/\/+$/, ''), slug: x.slug };
 }
 function hostOnly(u) { return String(u || '').replace(/^https?:\/\//, '').replace(/\/+$/, ''); }
 /** What putting a site live costs: $0 to serve, drawn from the plan's monthly bandwidth allowance (COST-MODEL §9). */
@@ -1786,7 +1787,7 @@ function serveControl(d, { live: liveHosts = null } = {}) {
   // Not live yet: choose which published website to put live, with its clean facts and the cost.
   // Only real sites (tied to a project, plus the root site) are offered -- an orphan leftover publish
   // like "first-site" is not a website you'd put on a domain, so it never clutters the chooser.
-  const facts = (ev.sites || []).filter(x => x.project || x.slug === 'root').map(siteFacts);
+  const facts = siteChoices(ev.sites, d.host).map(siteFacts);   // the public website first at the domain itself, a team site first at a name under it
   if (!facts.length) return `<p class="ev-serve-what">Nothing is published yet. Publish from the Studio and it can go live here.</p>`
     + leadBtn('domain-open-studio', 'globe', 'Open the Studio', '', 'btn-primary');
   let chooser;
