@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 908 controls in 92 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 909 controls in 92 template files.
 
 ## What an assistant never does on its own
 
@@ -289,7 +289,7 @@ Who: Members of the team in view; some changes are the owner's or an admin's. Ho
 | Add AI credit | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Pay | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Take it off ? Press again to confirm. … | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
-| Take it off this domain (it stays published at its own address) | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
+| Take it off this domain (nobody opens it until it has an address again) or Take it off this domain (it stays published at its own address) | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Try again or Check | Change | Saves or sends something for the person; the page says what happened. |
 | Put it live | Change | Saves or sends something for the person; the page says what happened. |
 | Manage its DNS here | Change | Saves or sends something for the person; the page says what happened. |

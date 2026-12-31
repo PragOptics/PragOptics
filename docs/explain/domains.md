@@ -62,9 +62,13 @@ While the Studio is at a name, the path for what you published is hidden: discon
 
 Anything you published from the Studio, a website, a web app or anything else, can open at a verified name. On the name's row the card shows **Published**, what it will put live (a dropdown when you published more than one); **Now at**, a link to its own address, where it is published today; and **Goes live at**, the names that will open it: the name and its www, or the name alone for any other subdomain. Press **Put it live**. The card reads "Putting it live at" the name while it works, and **Check** asks again; if it does not finish, it says why and the button reads **Try again**. The x icon takes it off the name after asking once; it stays published at its share address.
 
-Everything published is public at its own address.
+Everything you put online for everyone is public at its own address.
 
 Nothing published yet? The card offers **Open the Studio**.
+
+### A site for your team only
+
+A website or app you put online from the Studio with **Put it online for your team** has no address of its own, so it opens nowhere until a name of yours serves it. The card marks it **for your team only**. Whoever opens the name sees one button, **Sign In**. The people of this environment sign in with their own PragOptics account, in any role, and stay signed in there for twelve hours; everybody else is turned away, and no file of the site leaves before that. Somebody you take off the team is out within five minutes. To sign out on a shared computer, open the name with `/_team/out` behind it.
 
 Going live costs nothing. Its visitors count against your plan's monthly bandwidth; past that, the site pauses until the first of the month, or the overage is billed at $0.20 per GB if you turn that on.
 

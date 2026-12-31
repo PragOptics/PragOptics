@@ -64,6 +64,15 @@ test('publication and draft status compare actual server timestamps',()=>{
  assert.doesNotMatch(render({...site,publishedAt:'2026-12-04T19:00:00Z'}),/Saved after the last publication/);
 });
 
+test('a project that is online for the team only says so, with the address its people open, and never counts as public or as a draft',()=>{
+ const project={id:'site-one',kind:'website',name:'Handbook',version:4},own={project:project.id,slug:'handbook',team:true},open={project:project.id,slug:'shop',publishedAt:'2026-12-04T17:00:00Z'};
+ const render=(sites,domains=[])=>{const f=fixture({projects:[project],sites});f.hm.domains=domains;return f.projectsCard().body;};
+ assert.match(render([own]),/For your team <span class="adm-muted">· no address yet<\/span>/);assert.doesNotMatch(render([own]),/unpublished|Public/);
+ const at=[{host:'team.example.com',serve:{status:'SERVING',site:'handbook'}}];assert.match(render([own],at),/For your team at <a href="https:\/\/team\.example\.com"/);
+ for(const sites of [[own,open],[open,own]]){const both=render(sites,[...at,{host:'example.com',serve:{status:'SERVING',site:'shop'}}]);assert.match(both,/Public at <a href="https:\/\/example\.com"/);assert.match(both,/For your team at <a href="https:\/\/team\.example\.com"/);}
+ const lost=fixture({projects:[],sites:[own]});assert.match(lost.cleanupSection(),/For the team only/);assert.doesNotMatch(lost.cleanupSection(),/Public site/);
+});
+
 test('the Home creation action follows the environment membership and ignores a different work area',async()=>{
  for(const [role,lane] of [['agent','sandbox'],['viewer','sandbox'],['member','live']]){
   const selection={team:'customer',workLane:'sandbox'},hm={};

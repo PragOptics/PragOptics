@@ -55,7 +55,7 @@ import { steady, showTop, placeOf } from './steadyView.js';
 import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
 import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf, nameDay, renewalStanding, renewalWords } from './domainFamilies.js';
-import { siteChoices, isTeamSite } from './siteChoices.js';
+import { siteChoices, isTeamSite, forTeam } from './siteChoices.js';
 import { rowShape, statusOf } from './dataColumns.js';
 import { modelsListHtml, budgetListHtml, MODELS_LIST, BUDGET_LIST } from './aiLists.js';   // the AI card's two lists (2026-12-25)
 import { ROW_VIEWS, rowStanding, rowName, rowsListHtml, rowActsHtml, rowDetailHtml, saidHtml } from './dataRows.js';
@@ -433,7 +433,7 @@ async function loadDomains(projects) {
     ev.serving = d.serving || null;
     ev.registrations = d.registrations || [];
     // a site's mail look rides its row (2026-11-03, the Mail card reads it; older lanes carry none)
-    try { const s = await D.apiFetch(publishUrl); scopedSites = s.sites || []; ev.sites = scopedSites.map(x => ({ slug: String(x.slug || ''), address: String(x.address || ''), project: String(x.project || ''), mailTheme: x.mailTheme && typeof x.mailTheme === 'object' ? x.mailTheme : null })); } catch { ev.sites = ev.sites || []; }
+    try { const s = await D.apiFetch(publishUrl); scopedSites = s.sites || []; ev.sites = scopedSites.map(x => ({ slug: String(x.slug || ''), address: String(x.address || ''), project: String(x.project || ''), ...(forTeam(x) ? { team: true } : {}), mailTheme: x.mailTheme && typeof x.mailTheme === 'object' ? x.mailTheme : null })); } catch { ev.sites = ev.sites || []; }
     // The saved-project picker shares its one scoped index with the site's domain and mail labels.
     await projects;
   } catch (ex) {
@@ -1725,7 +1725,7 @@ function siteKindWord(k) {
 function siteFacts(x) {
   const info = ev.projectInfo?.get(x.project) || {};
   const name = info.name || (x.slug === 'root' ? 'Main site' : x.slug);
-  return { name, kind: isTeamSite(x) ? 'team site' : siteKindWord(info.kind), addr: String(x.address || '').replace(/\/+$/, ''), slug: x.slug };
+  return { name, team: forTeam(x), kind: forTeam(x) ? 'for your team only' : isTeamSite(x) ? 'team site' : siteKindWord(info.kind), addr: String(x.address || '').replace(/\/+$/, ''), slug: x.slug };
 }
 function hostOnly(u) { return String(u || '').replace(/^https?:\/\//, '').replace(/\/+$/, ''); }
 /** What putting a site live costs: $0 to serve, drawn from the plan's monthly bandwidth allowance (COST-MODEL §9). */
@@ -1743,7 +1743,7 @@ function unserveBtn(d) {
   const e = D.escapeHtml;
   return ev.domArm === `unserve:${d.host}`
     ? `<button class="btn btn-sm btn-ico is-armed" type="button" data-env-action="domain-unserve" data-host="${e(d.host)}" aria-label="Take it off ${e(d.host)}? Press again to confirm.">${ico('x')}<span>Take it off ${e(d.host)}?</span></button>${iconBtn('domain-arm-cancel', 'x', 'Keep it', '', 'btn-arm-cancel')}`
-    : iconBtn('domain-unserve', 'x', 'Take it off this domain (it stays published at its own address)', `data-host="${e(d.host)}"`, 'is-risky');
+    : iconBtn('domain-unserve', 'x', d.serve?.team ? 'Take it off this domain (nobody opens it until it has an address again)' : 'Take it off this domain (it stays published at its own address)', `data-host="${e(d.host)}"`, 'is-risky');
 }
 function serveControl(d, { live: liveHosts = null } = {}) {
   const e = D.escapeHtml;
@@ -1761,6 +1761,7 @@ function serveControl(d, { live: liveHosts = null } = {}) {
     return `
       <div class="ev-serve">
         <p class="ev-serve-what">${f ? `<b>${e(f.name)}</b> <span class="adm-muted">(${e(f.kind)})</span>` : 'Your website'} is <b>live</b> at ${at}.</p>
+        ${s.team ? '<p class="ev-serve-what">Only the people of this environment open it, after they sign in.</p>' : ''}
         ${shared ? `<p class="acct-card-note ev-note">Published copy: <a href="${e(shared)}" target="_blank" rel="noopener">${e(hostOnly(shared))}</a></p>` : ''}
       </div>
       <div class="act-row">
@@ -1797,7 +1798,7 @@ function serveControl(d, { live: liveHosts = null } = {}) {
   if (facts.length === 1) {
     const f = facts[0];
     chooser = `
-      <p class="ev-serve-what">Published: <b>${e(f.name)}</b> (${e(f.kind)})</p>
+      <p class="ev-serve-what">Published: <b>${e(f.name)}</b> (${e(f.kind)})</p>${f.team ? '<p class="ev-serve-what">It has no other address. Only the people of this environment open it, after they sign in.</p>' : ''}
       ${f.addr ? `<p class="ev-serve-what">Now at: <a href="${e(/^https?:\/\//.test(f.addr) ? f.addr : `https://${f.addr}`)}" class="acct-inline-link" target="_blank" rel="noopener" title="${e(hostOnly(f.addr))}">its own address</a></p>` : ''}
       <input type="hidden" id="svs-${host}" value="${e(f.slug)}" />`;
   } else {

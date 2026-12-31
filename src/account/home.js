@@ -157,7 +157,7 @@ function cleanupSection() {
       ? `<button class="btn btn-sm is-risky" type="button" data-home-action="remove-site" data-slug="${e(s.slug)}">${ico('trash')}<span>Remove for good?</span></button><button class="btn btn-sm" type="button" data-home-action="remove-cancel">${ico('x')}<span>Keep</span></button>`
       : `<button class="btn btn-sm is-risky" type="button" data-home-action="remove-arm" data-slug="${e(s.slug)}">${ico('trash')}<span>Remove</span></button>`;
     const address = /^https?:\/\//i.test(String(s.address || '')) ? `<a class="btn btn-sm" href="${e(s.address)}" target="_blank" rel="noopener">Open site</a>` : '';
-    return `<div class="hm-row hm-row-sub"><div class="hm-row-main"><p class="hm-row-t">${e(s.slug || 'site')} <span class="acct-tag">${s.project ? 'no project here' : 'published independently'}</span></p><p class="hm-row-s adm-muted">Public site${s.publishedAt ? ` · ${e(when(s.publishedAt))}` : ''}${s.files != null ? ` · ${e(count(s.files, 'file', 'files'))}` : ''}.</p></div><div class="hm-row-act act-row">${address}${act}</div></div>`;
+    return `<div class="hm-row hm-row-sub"><div class="hm-row-main"><p class="hm-row-t">${e(s.slug || 'site')} <span class="acct-tag">${s.project ? 'no project here' : 'published independently'}</span></p><p class="hm-row-s adm-muted">${s.team === true ? 'For the team only' : 'Public site'}${s.publishedAt ? ` · ${e(when(s.publishedAt))}` : ''}${s.files != null ? ` · ${e(count(s.files, 'file', 'files'))}` : ''}.</p></div><div class="hm-row-act act-row">${address}${act}</div></div>`;
   }).join('');
   return `<p class="hm-glance-h">Published sites to review</p><p class="adm-note">No Studio project here builds these live sites. Open one to see what it is before you remove it.</p><div class="hm-list">${rows}</div>`;
 }
@@ -175,7 +175,8 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
   const e = deps.escapeHtml, list = model.projects || [];
   // Join each project to its published site (site.project === project.id) and to a serving domain.
   const siteOf = {};
-  for (const s of (model.sites || [])) { if (s && s.project && !siteOf[s.project]) siteOf[s.project] = s; }
+  const teamOf = {};   // the same project can be online for everyone and, under a name of its own, for the team only (PO-0282)
+  for (const s of (model.sites || [])) { const by = s && s.team === true ? teamOf : siteOf; if (s && s.project && !by[s.project]) by[s.project] = s; }
   const liveHostOf = {};
   for (const d of (model.domains || [])) { const sv = d && d.serve; if (sv && sv.status === 'SERVING' && sv.site) liveHostOf[sv.site] = d.host; }
   // Names are labels, not identities. Distinct projects remain visible even
@@ -184,7 +185,8 @@ export function projectsCard(model = hm, deps = D, renderCard = card) {
   for (const project of list) { const key=String(project.name || '').trim().toLowerCase(); names.set(key,(names.get(key)||0)+1); }
   const identity = project => names.get(String(project.name || '').trim().toLowerCase()) > 1 ? ` · ${String(project.id || '').slice(0,8)}` : '';
   const isSite = p => String(p.kind || '').toLowerCase() === 'website';
-  const stateLine = (p) => {
+  const stateLine = p => { const own = teamOf[p.id], h = own ? liveHostOf[own.slug] : '', team = own ? `${ico('lock', 13)} For your team ${h ? `at <a href="https://${e(h)}" target="_blank" rel="noopener">${e(h)}</a>` : '<span class="adm-muted">· no address yet</span>'}` : ''; return own && !siteOf[p.id] ? team : openLine(p) + (team ? `<br>${team}` : ''); };
+  const openLine = (p) => {
     const site = siteOf[p.id], host = site ? liveHostOf[site.slug] : '';
     const latest = Number(p.version);
     const savedLater = site && Date.parse(p.updatedAt) > Date.parse(site.publishedAt);
@@ -293,7 +295,7 @@ function sitesCard() {
       <div class="hm-row-main">
         <p class="hm-row-t">${e(s.slug || 'site')} <span class="acct-tag">not from a project</span></p>
         <p class="hm-row-s">${s.address ? `<a href="${e(s.address)}" target="_blank" rel="noopener">${e(hostOnly(s.address))}</a>` : ''}${s.publishedAt ? ` · published ${e(when(s.publishedAt))}` : ''}${s.files != null ? ` · ${e(count(s.files, 'file', 'files'))}` : ''}</p>
-        <p class="hm-row-s adm-muted">This public site has no matching project in the available list. Review its address and purpose in Studio.</p>
+        <p class="hm-row-s adm-muted">This ${s.team === true ? 'site for the team' : 'public site'} has no matching project in the available list. Review its address and purpose in Studio.</p>
       </div>
     </div>`).join('');
   const body = `
