@@ -65,7 +65,7 @@ const FIGURES = {
     const near = Number(d.nearBaseCap) || 0;
     return { value: count(d.totals.apiCalls), sub: `in ${monthWord(d.month)}; ${near ? `${count(near)} ${near === 1 ? 'account' : 'accounts'}` : 'no account'} near ${near > 1 ? 'their' : 'its'} limit`, warn: near > 0 };
   },
-  free(d) { return { value: money(d.usedCents / 100), sub: `in ${monthWord(d.month)}, of the ${money(d.ceilingCents / 100)} you allow`, warn: !!d.full }; },
+  free(d) { return { value: money(d.usedCents / 100), sub: d.full ? `the limit of ${money(d.ceilingCents / 100)} is reached: all are stopped until ${d.startsAgain}` : `${d.resetAt ? 'since your reset' : `in ${monthWord(d.month)}`}, of the ${money(d.ceilingCents / 100)} you allow`, warn: !!d.full }; },
   ai(d) {
     const m = d.money || {}, cost = m.costCents ?? d.cap?.totalCents;
     return cost == null ? null : { value: aiMoneyShort(cost), sub: `cost in ${monthWord(d.month)}; ${aiMoneyShort(m.revenueCents)} charged`, warn: Number(m.marginCents) < 0 };

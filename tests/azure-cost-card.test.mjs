@@ -103,6 +103,15 @@ test('the amount for Free accounts: a number is saved and said, letters are not 
   const n = w.asked.length; w.page.type('#admFreeAmount', 'lots', { letters: true }); await w.page.press('[data-cost-action="free-save"]'); assert.equal(w.asked.length, n); assert.match(w.page.words(cardOf(w.page, 'free')), /Give an amount in dollars/);
 });
 
+test('when all Free accounts are stopped he can let them go on: it asks once, shows that it works, and says what came back; a refusal changes nothing', async () => {
+  const w = await overview({ answers: { 'POST free': () => free({ usedCents: 0, monthCents: 1002, full: false, resetAt: '2026-12-31T22:20:00Z', sites: { back: 2, left: 0 } }) } }), btn = '[data-cost-action="free-reset"]', words = () => w.page.words(cardOf(w.page, 'free'));
+  await w.page.press(btn); assert.equal(w.asked.filter(a => a[0] === 'POST').length, 0, 'the first press only asks'); assert.match(words(), /Start the count again at \$0\.00\?/);
+  const go = w.slow(); await w.page.press(btn); assert.match(words(), /Resetting…/); go(); await w.page.settle();
+  assert.deepEqual(w.asked.at(-1), ['POST', '/free', { reset: true }]); assert.match(words(), /Reset\. Free accounts go on, up to \$10\.00 more this month\. 2 paused websites are back\./); assert.match(words(), /You reset it on December 31.*Since then they have cost \$0\.00, in the whole month \$10\.02\./);
+  assert.match(text(freeHtml(free({ full: true }), { ui: { canSet: true } })), /Reset: let them go on/); assert.doesNotMatch(freeHtml(free({ full: true })), /free-reset/, 'an agent cannot');
+  const f = await overview({ answers: { 'POST free': new Error('x') } }); await f.page.press(btn); await f.page.press(btn); assert.match(f.page.words(cardOf(f.page, 'free')), /It was not reset\. Everything stands as before\./);
+});
+
 test('Refresh asks Azure again; Azure saying no leaves the last bill standing with the reason', async () => {
   const w = await overview(); w.state.parts = parts({ stale: true, lastQueryError: { message: 'Azure rate-limited the cost query. Try again later.', providerStatus: 429 } });
   await w.page.press('[data-cost-action="refresh"]'); assert.ok(w.asked.some(a => a[1] === '/parts?refresh=1')); assert.match(w.page.words(cardOf(w.page, 'current')), /rate-limited.*429/); assert.match(w.page.words(cardOf(w.page, 'current')), /Used so far/);

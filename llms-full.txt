@@ -223,7 +223,7 @@ Barely. ML-KEM-768 adds about 1.1 KB to the first message in each direction of t
 
 ## The guide for AI assistants to pragoptics.com (https://pragoptics.com/agent/)
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 910 controls in 93 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 911 controls in 93 template files.
 
 #### What an assistant never does on its own
 
@@ -682,6 +682,7 @@ Who: Platform staff only. How it works: [docs/explain/needs-attention.md](https:
 | Control | Kind | What the press does |
 |---|---|---|
 | Save | Change | Saves or sends something for the person; the page says what happened. |
+| Reset: let them go on or Reset | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 | Buy label | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Refund | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Send through Amazon | Change | Saves or sends something for the person; the page says what happened. |

@@ -29,7 +29,7 @@
 import { esc, money } from '../ui/words.js';
 import { recordListHtml } from './recordList.js';
 import { listHost, keepSideways, keepKeyboard, showAsked } from './listControls.js';
-import { iconBtn, leadBtn, busy } from './cards.js';
+import { iconBtn, leadBtn, armed, busy } from './cards.js';
 
 /* ---------- words ---------- */
 
@@ -220,7 +220,8 @@ export function freeHtml(f, { ui = {} } = {}) {
     <div class="adm-table-scroll"><table class="adm-table"><thead><tr><th>Under their accounts</th><th class="adm-num">Used</th><th class="adm-num">Cost</th></tr></thead><tbody>${of.map(([name, much, cents]) => `<tr><td>${esc(name)}</td><td class="adm-num">${esc(much)}</td><td class="adm-num">${esc(small((Number(cents) || 0) / 100))}</td></tr>`).join('')}</tbody></table></div>
     <p class="adm-note"><strong>The limit:</strong> ${esc(money(f.floorCents / 100))} a month, or ${esc(String(f.percent))} percent of the month's income once that is more. Your income is ${esc(money(f.incomeCents / 100))} a month, ${esc(String(f.percent))} percent of it is ${esc(money(share / 100))}, so the limit is ${esc(most)}.</p>
     <p class="adm-note">${f.full ? `The limit is reached. All of this has stopped for Free accounts until ${esc(f.startsAgain)}.` : `At the limit all of this stops for Free accounts until ${esc(f.startsAgain)}.`} They can still sign in and subscribe, and paid plans notice nothing. The Studio and FNM open without an account, so they are not in it.${f.countedAt ? ` API calls and stored data are added up every hour, last ${esc(momentWord(f.countedAt))}.` : ' API calls and stored data are added up every hour; the first time is still to come.'}</p>
-    ${ui.canSet ? `<div class="adm-actions-row adm-cost-amount"><label class="adm-ca-field" for="admFreeAmount"><span class="adm-ca-flabel">At least, a month</span><span class="adm-ca-amt"><span class="adm-ca-amt-sign">$</span><input class="adm-input adm-ca-amtin" id="admFreeAmount" type="number" min="0" step="1" inputmode="decimal" value="${esc(String(f.floorCents / 100))}"></span></label><label class="adm-ca-field" for="admFreePercent"><span class="adm-ca-flabel">Percent of the income</span><input class="adm-input adm-ca-amtin" id="admFreePercent" type="number" min="0" max="100" step="1" inputmode="decimal" value="${esc(String(f.percent))}"></label>${leadBtn({ cost: 'free-save' }, 'check', 'Save')}</div>` : ''}
+    ${f.resetAt ? `<p class="adm-note">You reset it on ${esc(momentWord(f.resetAt))}. Since then they have cost ${esc(used)}, in the whole month ${esc(money((Number(f.monthCents) || 0) / 100))}.</p>` : ''}
+    ${ui.canSet ? `<div class="adm-actions-row adm-cost-amount"><label class="adm-ca-field" for="admFreeAmount"><span class="adm-ca-flabel">At least, a month</span><span class="adm-ca-amt"><span class="adm-ca-amt-sign">$</span><input class="adm-input adm-ca-amtin" id="admFreeAmount" type="number" min="0" step="1" inputmode="decimal" value="${esc(String(f.floorCents / 100))}"></span></label><label class="adm-ca-field" for="admFreePercent"><span class="adm-ca-flabel">Percent of the income</span><input class="adm-input adm-ca-amtin" id="admFreePercent" type="number" min="0" max="100" step="1" inputmode="decimal" value="${esc(String(f.percent))}"></label>${leadBtn({ cost: 'free-save' }, 'check', 'Save')}${leadBtn({ cost: 'free-reset' }, 'undo', f.full ? 'Reset: let them go on' : 'Reset', `data-tip="${esc(`Starts the count again at $0.00. If Free accounts are stopped, they go on at once, and may cost up to ${most} more this month.`)}"`, f.full ? 'btn-primary' : '')}</div>` : ''}
     ${ui.said?.key === 'free' ? `<p class="${ui.said.bad ? 'acct-error' : 'adm-note'}" role="status">${esc(ui.said.text)}</p>` : ''}`;
 }
 
@@ -291,6 +292,16 @@ export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyEr
     }
     if (what === 'program-keep') { ui.asking = ''; draw.programs(); return; }
     if (what === 'program-off') { set(key, { off: true, pace: program(key).pace }, 'It is off since now.'); return; }
+    if (what === 'free-reset') {
+      if (!armed(btn, got.free.full ? 'Let all Free accounts go on?' : 'Start the count again at $0.00?', { keep: 'Not now' })) return;
+      const done = busy(btn, 'Resetting…');
+      try {
+        got.free = await apiFetch(urls.free, { method: 'POST', body: JSON.stringify({ reset: true }) }); onRead('free', got.free);
+        const { back = 0, left = 0 } = got.free.sites || {};
+        ui.said = { key: 'free', text: `Reset. Free accounts go on, up to ${money(got.free.ceilingCents / 100)} more this month.${left ? ' Their paused websites are all back within the hour.' : back ? ` ${count(back)} paused ${back === 1 ? 'website is' : 'websites are'} back.` : ''}` };
+      } catch (ex) { ui.said = { key: 'free', bad: true, text: friendlyError(ex, 'It was not reset. Everything stands as before.') }; }
+      done(); draw.free(); return;
+    }
     if (what === 'free-save') {
       const text = String(host.querySelector('#admFreeAmount')?.value ?? '').trim(), dollars = Number(text), part = String(host.querySelector('#admFreePercent')?.value ?? '').trim();
       if (!text || !Number.isFinite(dollars) || dollars < 0) { ui.said = { key: 'free', bad: true, text: 'Give an amount in dollars, 0 or more.' }; draw.free(); return; }

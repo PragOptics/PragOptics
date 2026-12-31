@@ -31,6 +31,7 @@ test('each figure says what it is, of which month, and what it is measured again
   assert.deepEqual(costFigure('calls', calls), { value: '29,924', sub: 'in December; no account near its limit', warn: false });
   assert.equal(costFigure('calls', { ...calls, nearBaseCap: 1 }).sub, 'in December; 1 account near its limit'); assert.equal(costFigure('calls', { ...calls, nearBaseCap: 2 }).sub, 'in December; 2 accounts near their limit');
   assert.deepEqual(costFigure('free', free), { value: '$0.52', sub: 'in December, of the $10.00 you allow', warn: false });
+  assert.deepEqual(costFigure('free', { ...free, full: true, usedCents: 1000 }), { value: '$10.00', sub: 'the limit of $10.00 is reached: all are stopped until January 1', warn: true }); assert.equal(costFigure('free', { ...free, resetAt: '2026-12-31T22:00:00Z' }).sub, 'since your reset, of the $10.00 you allow');
   assert.deepEqual(costFigure('ai', ai), { value: '$0.02', sub: 'cost in December; $0.04 charged', warn: false });
   assert.deepEqual(costFigure('email', { amazon: 33, microsoft: 2 }), { value: '35', sub: 'in the last 24 hours: 33 Amazon, 2 Microsoft' });
   assert.equal(costFigure('email', { amazon: 33, microsoft: null }).sub, 'in the last 24 hours: 33 Amazon; Microsoft not read'); assert.equal(costFigure('email', { amazon: null, microsoft: null }), null);
