@@ -77,18 +77,6 @@ export function topConsumersHtml({ rows, view = '', h } = {}) {
     title: u => esc(u.email || '')
   });
 }
-/** rows: Azure cost by resource group, month to date; h: { money }. */
-export function costGroupsHtml({ rows, view = '', h } = {}) {
-  return recordListHtml({
-    name: 'admin-cost-groups', noun: 'resource groups', view,
-    columns: [
-      { head: 'Resource group', card: false, cls: 'ev-label-fill', headCls: 'ev-label-fill', cell: r => `<span title="${esc(r.name)}">${esc(r.name)}</span>` },
-      { head: 'Cost', headCls: 'adm-num', cls: NUM, cell: r => esc(h.money(r.cost)) }
-    ],
-    groups: [{ key: 'groups', rows: Array.isArray(rows) ? rows : [], empty: 'No cost recorded yet this month.' }],
-    title: r => esc(r.name)
-  });
-}
 
 /* ---------- Payments (read from Stripe; read-only by design) ---------- */
 

@@ -1054,3 +1054,68 @@ select.adm-select option, select.adm-input option {
 .ai-desk-how ul { margin: 10px 0 0; padding-left: 1.2em; display: grid; gap: 8px; color: var(--muted); font-size: .9rem; line-height: 1.5; }
 @container (max-width: 760px) { .ai-desk .ai-desk-sums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ai-desk-stop { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .ai-desk .ai-desk-sums { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ai-desk-stop { grid-template-columns: 1fr; } }
+
+/* ---------- what the platform costs and brings (2026-12-31, src/account/azureCostCard.js) ---------- */
+.adm-cost { margin-top: 12px; }
+.adm-cost-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.adm-cost .adm-stat-grid { margin-bottom: 14px; }
+.adm-cost-sub { margin: 18px 0 8px; font-size: .84rem; font-weight: 700; color: var(--ink); }
+/* the sentence under a row: what the part is for, or where its price comes from */
+.adm-cost-what { margin: 0; padding: 0 0 10px; max-width: 96ch; font-size: .82rem; line-height: 1.5; color: var(--muted); }
+#accountView .adm-cost-list .ev-note-row[data-under="what"] td { padding-top: 0; background: none; }
+#accountView .adm-cost-list tr:has(+ .ev-note-row[data-under="what"]) td { border-bottom: 0; padding-bottom: 3px; }
+/* the admin tables dim their fourth and fifth column (dates and ids, once); here those are amounts like the others */
+#accountView .adm-cost .adm-table tbody td { color: var(--ink); }
+#accountView .adm-cost-list tr.is-sum td { font-weight: 700; border-top: 1px solid var(--border); }
+#accountView .adm-cost-list tr.is-bill td { font-size: .92rem; font-weight: 800; }
+/* one table, the names of its lines in view while the sizes scroll */
+#accountView .adm-pl { width: max-content; min-width: 100%; }
+#accountView .adm-pl :is(th, td) { padding: 7px 14px; text-align: right; white-space: nowrap; }
+#accountView .adm-pl :is(thead th, tbody td, thead td) { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-variant-numeric: tabular-nums; font-size: .82rem; letter-spacing: 0; text-transform: none; }
+#accountView .adm-pl thead th { font-weight: 800; color: var(--ink); border-bottom: 0; }
+#accountView .adm-pl thead tr.is-free :is(th, td) { color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+#accountView .adm-pl :is(th[scope="row"], thead th:first-child) { position: sticky; left: 0; z-index: 1; text-align: left; font-family: inherit; font-size: .84rem; font-weight: 500; color: var(--ink); background: var(--card-ground); border-right: 1px solid var(--border); }
+#accountView .adm-pl thead th:first-child { font-weight: 800; }
+#accountView .adm-pl tbody :is(th, td) { border-bottom: 1px solid color-mix(in srgb, var(--ink) 5%, transparent); }
+#accountView .adm-pl tr.is-sum :is(th, td) { font-weight: 800; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+#accountView .adm-pl tr.is-result :is(th, td) { font-weight: 800; padding-block: 10px; }
+#accountView .adm-pl tr.is-result td { font-size: .9rem; }
+#accountView .adm-cost .adm-pl tbody td.is-plus { color: var(--ok-text); }
+#accountView .adm-cost .adm-pl tbody td.is-minus { color: var(--danger); }
+#accountView .adm-cost .adm-pl tbody tr.is-carry :is(th, td) { color: var(--muted); }
+.adm-pl-set { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 22px; margin: 14px 0; }
+.adm-pl-in { width: 9.5em; }
+/* each day of the month: fixed prices at the foot, what moves with use above; the four hues were held against each other for color blindness on both grounds */
+.adm-cost { --cost-fixed: color-mix(in srgb, var(--ink) 34%, transparent); --cost-server: #9887ef; --cost-storage: #e76624; --cost-studio: #00a888; --cost-other: #338ced; }
+html[data-theme="light"] .adm-cost { --cost-server: #6a4ce2; --cost-storage: #f47230; --cost-studio: #00b894; --cost-other: #257de0; }
+.adm-cost-days { margin: 0 0 18px; }
+.adm-cost-plot { position: relative; height: 170px; margin: 0 0 24px; padding-left: 46px; }
+.adm-cost-line { position: absolute; left: 46px; right: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+.adm-cost-line i { position: absolute; right: 100%; top: -.7em; margin-right: 8px; font: 500 .7rem/1.4 ui-monospace, Consolas, monospace; color: var(--muted); white-space: nowrap; }
+.adm-cost-cols { position: relative; display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); gap: 3px; height: 100%; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--border); }
+.adm-cost-day { position: relative; display: flex; flex-direction: column-reverse; gap: 2px; height: 100%; border-radius: 4px; transition: background 120ms ease; }
+.adm-cost-day:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.adm-cost-day > span { display: block; min-height: 1px; }
+.adm-cost-day > span:last-of-type { border-radius: 4px 4px 0 0; }
+.adm-cost-day.is-partly > span { opacity: .55; }
+.adm-cost-day b { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); font: 500 .7rem/1 ui-monospace, Consolas, monospace; color: var(--muted); }
+.adm-cost [data-tone="fixed"] { background: var(--cost-fixed); }
+.adm-cost [data-tone="server"] { background: var(--cost-server); }
+.adm-cost [data-tone="storage"] { background: var(--cost-storage); }
+.adm-cost [data-tone="studio"] { background: var(--cost-studio); }
+.adm-cost [data-tone="other"] { background: var(--cost-other); }
+.adm-cost-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: .78rem; color: var(--muted); }
+.adm-cost-key span { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 3px; vertical-align: -1px; }
+.adm-cost-gift { margin: 0 0 12px; font-size: .84rem; }
+.adm-cost-gift p { margin: 0 0 5px; line-height: 1.5; color: var(--muted); }
+.adm-cost-gift strong { color: var(--ink); }
+.adm-cost-bar { display: block; height: 8px; margin: 0 0 12px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.adm-cost-bar i { display: block; height: 100%; border-radius: 4px; background: var(--brand-600); }
+.adm-cost-bar.is-over i { background: var(--gold-soft); }
+.adm-cost-amount { align-items: flex-end; gap: 14px; }
+#accountView select.adm-cost-pace { min-width: 10rem; padding-block: 5px; }
+/* on a frame too narrow for both, the names wrap in a narrow column and the amounts have the room */
+@container tframe (max-width: 620px) {
+  #accountView .adm-pl :is(th[scope="row"], thead th:first-child) { width: 7.4rem; min-width: 7.4rem; max-width: 7.4rem; padding: 7px 8px 7px 10px; font-size: .74rem; line-height: 1.3; white-space: normal; }
+  #accountView .adm-pl :is(th, td) { padding-inline: 10px; }
+}

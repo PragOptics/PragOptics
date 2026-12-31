@@ -23,7 +23,7 @@
 <main class="container">
 <article class="prose">
 <h1>The guide for AI assistants to pragoptics.com</h1>
-<p>This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 882 controls in 89 template files.</p>
+<p>This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 884 controls in 90 template files.</p>
 <h2>What an assistant never does on its own</h2>
 <p>Four kinds of press belong to the person. An assistant reads out what the press will do, and the person presses it:</p>
 <ul>
@@ -219,7 +219,7 @@
 <tr><td>Put it on the board as v… or Submit it for review as v…</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
 <tr><td>Send report</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
 </tbody></table></div>
-<p>Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Apply changes; Available; Cancel; Cancel at period end; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy; Copy every minted code; Copy the account id; Copy the account id of …; Copy the raw inventory as plain text; Count the owners; Done; Download invoice as a PDF …; Dry run; Enter the code we emailed to it; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Its versions: every one on record, and what is not on the board; Keep them as they are or Cancel; Labeled; List; Manage …; Mint codes; Never mind; Not now; it stays on the Licensing tab; Open Billing; Open community standards; Paid; Put it on the board as v…; Reactivate; Read Azure spend again; Read it again or Read it with the AI; Reconcile; Redeem warranty; Refresh; Reopen; Report an anomaly; Resume; Resume redemption; Retract; Roll back to this version; Run now; Search all accounts; Shipped; Show … more; Show all or Show the first; Snapshot row from; Switch environment; the warranty page; Try again; Unfreeze phone changes; View invoice …; What changed against the version on the board.</p>
+<p>Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Apply changes; Available; Cancel; Cancel at period end; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy; Copy every minted code; Copy the account id; Copy the account id of …; Copy the raw inventory as plain text; Count the owners; Done; Download invoice as a PDF …; Dry run; Enter the code we emailed to it; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Its versions: every one on record, and what is not on the board; Keep them as they are or Cancel; Labeled; List; Manage …; Mint codes; Never mind; Not now; it stays on the Licensing tab; Open Billing; Open community standards; Paid; Put it on the board as v…; Reactivate; Read it again or Read it with the AI; Reconcile; Redeem warranty; Refresh; Reopen; Report an anomaly; Resume; Resume redemption; Retract; Roll back to this version; Run now; Search all accounts; Shipped; Show … more; Show all or Show the first; Snapshot row from; Switch environment; the warranty page; Try again; Unfreeze phone changes; View invoice …; What changed against the version on the board.</p>
 <h3>Home (everything the environment holds, with the way in)</h3>
 <p>Who: A signed-in person; the server checks their role on every press. How it works: <a href="https://pragoptics.com/docs/explain/home.md">docs/explain/home.md</a>.</p>
 <div class="table-scroll"><table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
@@ -391,9 +391,10 @@
 <tr><td>Remove the agent badge</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
 </tbody></table></div>
 <p>Controls that only show or open something: Cancel; Continue; Mark it done; Open this environment; Show earlier cases; Stop and log time; Take it.</p>
-<h3>Staff desks (orders, shipping, conduct, interest, needs attention, platform lists, arrivals, review access)</h3>
+<h3>Staff desks (what the platform costs and brings, orders, shipping, conduct, interest, needs attention, platform lists, arrivals, review access)</h3>
 <p>Who: Platform staff only. How it works: <a href="https://pragoptics.com/docs/explain/needs-attention.md">docs/explain/needs-attention.md</a>.</p>
 <div class="table-scroll"><table><thead><tr><th>Control</th><th>Kind</th><th>What the press does</th></tr></thead><tbody>
+<tr><td>Save</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
 <tr><td>Buy label</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
 <tr><td>Refund</td><td>Money</td><td>Moves money or changes what is billed. The person presses it, after reading the amount shown.</td></tr>
 <tr><td>Send through Amazon</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
@@ -403,7 +404,7 @@
 <tr><td>Save review expiry</td><td>Change</td><td>Saves or sends something for the person; the page says what happened.</td></tr>
 <tr><td>Revoke review access</td><td>Remove</td><td>Removes, ends or transfers something. The person presses it, after reading what will happen.</td></tr>
 </tbody></table></div>
-<p>Controls that only show or open something: Acknowledge; Acknowledge all; Allow publishing again; Allow publishing again on …; Close for cause; Done; Email … again; Go back to Microsoft; Lift the suspension; Look it up; Open; Open your Amazon account; Print; Receipt; Refresh; Show the other; Take every site down (live and sandbox).</p>
+<p>Controls that only show or open something: Acknowledge; Acknowledge all; Allow publishing again; Allow publishing again on …; Close for cause; Done; Email … again; Go back to Microsoft; Keep it on; Lift the suspension; Look it up; Open; Open your Amazon account; Print; Read Azure again; Receipt; Refresh; Show the other; Take every site down (live and sandbox); Turn it off.</p>
 <h2>About this guide</h2>
 <p>Generated from the site's code by scripts/gen-agent-guide.mjs and pinned by tests/agent-guide.test.mjs. The Studio has its own guide at <a href="https://studio.pragoptics.com/agent/index.html">https://studio.pragoptics.com/agent/index.html</a>. What PragOptics is: <a href="https://pragoptics.com/what-is-pragoptics/">https://pragoptics.com/what-is-pragoptics/</a>.</p>
 </article>

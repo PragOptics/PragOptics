@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adminUsersHtml, userGroups, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml, tenantBandwidth, bandwidthWords, tenantBandwidthCell, tenantBandwidthLine, bandwidthResetButton, bandwidthResetDone } from '../src/account/platformLists.js';
+import { adminUsersHtml, userGroups, topConsumersHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml, tenantBandwidth, bandwidthWords, tenantBandwidthCell, tenantBandwidthLine, bandwidthResetButton, bandwidthResetDone } from '../src/account/platformLists.js';
 import { iconBtn } from '../src/account/cards.js';
 
 // the panel's own helpers, as account.js passes them; simple stand-ins here
@@ -36,14 +36,11 @@ test('Users are grouped by the state of the account, each with its count; an emp
   assert.doesNotMatch(adminUsersHtml({ users: [{ userId: 'x"y', email: evil, status: evil, role: evil }], h: { ...h, statusPill: () => '', roleLabel: r => r } }), /<img/);
 });
 
-test('Overview: the top consumers and the Azure spend by resource group are lists', () => {
+test('Overview: the top consumers are a list (what Azure costs has its own cards since 2026-12-31: azure-cost-card.test.mjs)', () => {
   const top = topConsumersHtml({ rows: [{ email: 'big@example.test', tier: 'enterprise', apiCalls: 90210, apiPctOfBase: 91 }, { email: 'small@example.test', tier: 'free', apiCalls: 12, apiPctOfBase: 3 }], h });
   assert.deepEqual(heads(top), ['Account', 'Tier', 'API calls', '% of base']);
   assert.match(top, /class="[^"]*adm-money-neg[^"]*">91%/); assert.doesNotMatch(top, /adm-money-neg[^"]*">3%/);
   assert.match(top, /data-list="admin-top-consumers"/);
-  const cost = costGroupsHtml({ rows: [{ name: 'rg-pragoptics-live', cost: 81.5 }, { name: evil, cost: 2 }], h });
-  assert.deepEqual(heads(cost), ['Resource group', 'Cost']);
-  assert.ok(cost.includes('$81.50') && cost.includes('rg-pragoptics-live') && !cost.includes('<img'));
 });
 
 const charges = [

@@ -40,12 +40,13 @@ import { listView, rememberListView } from './recordList.js';
 import { listHost, watchList, keepSideways, keepKeyboard } from './listControls.js';   // a named list's own filter and List or Cards, answered once for the panel
 import { routingListHtml, ROUTING_LIST } from './routingList.js';   // who hears about what, on the Notifications desk (2026-12-25)
 import { myOrdersHtml } from './customerLists.js';          // a person's purchases, grouped by where each stands (2026-12-07)
-import { adminUsersHtml, USERS_LIST, topConsumersHtml, costGroupsHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml } from './platformLists.js';   // the platform desks' tables on the shared list (2026-12-07)
+import { adminUsersHtml, USERS_LIST, topConsumersHtml, chargesHtml, payoutsHtml, warrantyCodesHtml, catalogPlansHtml, catalogGoodsHtml } from './platformLists.js';   // the platform desks' tables on the shared list (2026-12-07)
 import { createAdminShipping } from './adminShipping.js';   // the shop orders desk's labels and print queue, drawn as a customer's Shipping card draws theirs (2026-12-07)
 import { renderAgreementNotice } from './agreementNotice.js';
 import { renderCustomerEmails, wentWords } from './customerEmails.js';
 import { mailTenantsCardHtml } from './notifyWords.js';
 import { loadAmazonMail } from './amazonMail.js';
+import { createAzureCostCard } from './azureCostCard.js';   // what Azure costs on the Overview, current and forecast apart (2026-12-31)
 import { renderSetup, markSetupStale } from './setup.js';
 import { billingDetailsHtml, editBillingDetails, cancelBillingDetails, saveBillingDetails } from './billingDetails.js';
 import { loadBandwidthCard, bandwidthAction } from './bandwidth.js';
@@ -2950,6 +2951,8 @@ async function renderOverview(main) {
       ${statCard('…', 'Users')}${statCard('…', 'Active')}
       ${statCard('…', 'Codes available')}${statCard('…', 'Codes claimed')}${statCard('…', 'Launch interest')}
     </div>
+    <div id="admCostBlock"></div>
+    <div id="admCostAlertBlock"></div>
     <div id="admMailTenantsBlock"></div>
     <div id="admAmazonMailBlock"></div>
     <div class="adm-card">
@@ -2977,12 +2980,10 @@ async function renderOverview(main) {
     </div>
     <div id="admArrivalsBlock"></div>
     <div id="admUsageBlock"></div>
-    <div id="admCostBlock"></div>
-    <div id="admCostAlertBlock"></div>
   `;
   renderArrivalsBlock(main.querySelector('#admArrivalsBlock'), teamDeps());
   loadAdminUsage();
-  loadAdminCosts();
+  loadAzureCost();
   loadCostAlert();
   if (isOwner()) loadMailTenants();
   if (isOwner()) loadAmazonMail(main.querySelector('#admAmazonMailBlock'), { apiFetch, url: ADMIN_AMAZON_MAIL_URL, statCard, friendlyError });
@@ -3045,47 +3046,14 @@ async function loadAdminUsage() {
   }
 }
 
-/* ---------- Azure spend (whole subscription, admin only) ---------- */
-async function loadAdminCosts(force) {
+/* ---------- what Azure costs: current, forecast, the background programs and the Free accounts (azureCostCard.js) ---------- */
+function loadAzureCost() {
   const host = document.getElementById('admCostBlock');
   if (!host) return;
-  try {
-    const d = await apiFetch(force ? `${ADMIN_COSTS_URL}?refresh=1` : ADMIN_COSTS_URL);
-    if (d && d.ok === false && d.needsSetup) {
-      host.innerHTML = `
-        <div class="adm-card" style="margin-top:12px;">
-          <h3 class="adm-card-h">Azure spend</h3>
-          <p class="adm-note">${escapeHtml(d.message || 'Azure cost is not available yet.')}</p>
-          <div class="adm-actions-row">${iconBtn({ adm: 'cost-refresh' }, 'refresh', 'Read Azure spend again')}</div>
-        </div>`;
-      return;
-    }
-    const rows = d.byResourceGroup || [];
-    const asOf = d.asOf ? new Date(d.asOf).toLocaleString() : '';
-    const sub = d.cached ? `as of ${asOf}${d.stale ? ', stale' : ''}` : `as of ${asOf}`;
-    host.innerHTML = `
-      <div class="adm-card" style="margin-top:12px;">
-        <div class="adm-actions-row" style="justify-content:space-between;align-items:center;">
-          <h3 class="adm-card-h">Azure spend this month</h3>
-          ${iconBtn({ adm: 'cost-refresh' }, 'refresh', 'Read Azure spend again')}
-        </div>
-        <div class="adm-stat-grid" style="margin-top:8px;">
-          ${statCard(money(d.total), `Total, ${escapeHtml(d.month || '')} (${escapeHtml(d.currency || 'USD')})`, escapeHtml(sub))}
-        </div>
-        ${d.lastQueryError ? `<p class="acct-error" role="status">${escapeHtml(d.lastQueryError.message || 'The latest Azure cost query failed.')} ${d.lastQueryError.providerStatus ? `Azure HTTP ${escapeHtml(String(d.lastQueryError.providerStatus))}.` : ''}</p>` : ''}
-        ${rows.length ? `
-          ${listHost('admin-cost-groups', () => costGroupsHtml({ rows, h: { money } }))}
-          <p class="adm-note">The whole Azure subscription, month to date, by resource group. Refresh reads it again.</p>
-        ` : `<p class="adm-note">No cost recorded yet this month.</p>`}
-      </div>`;
-  } catch (ex) {
-    host.innerHTML = `
-      <div class="adm-card" style="margin-top:12px;">
-        <h3 class="adm-card-h">Azure spend</h3>
-        <p class="adm-note">${escapeHtml(friendlyError(ex, 'Could not read Azure cost.'))}</p>
-        <div class="adm-actions-row">${iconBtn({ adm: 'cost-refresh' }, 'refresh', 'Read Azure spend again')}</div>
-      </div>`;
-  }
+  createAzureCostCard({
+    host, apiFetch, statCard, friendlyError, clock: utcClockToLocal, canSet: isOwner(), lane: LANE,
+    urls: { profit: `${PRAG_API_BASE}/admin/profit-loss`, parts: `${ADMIN_COSTS_URL}/parts`, jobs: `${PRAG_API_BASE}/admin/jobs`, free: `${PRAG_API_BASE}/admin/free-plan` }
+  }).load();
 }
 
 /* ---------- cost alert (the platform's own, on top of the Azure budget) ---------- */
@@ -4990,11 +4958,6 @@ function bindOnce() {
         const t = document.getElementById('odTo'); if (t) t.value = '';
         const done = busy(admAct, 'Loading every order…', { hold: [...document.querySelectorAll('[data-adm-orders]')], why: 'Loading…' });
         loadAdminOrders(odActiveStatus()).finally(done);
-      }
-      if (admAct.dataset.admAction === 'cost-refresh' && !admAct.disabled) {
-        // the card paints anew with the answer; until then its refresh turns and says so
-        busy(admAct, 'Reading Azure spend…');
-        loadAdminCosts(true);
       }
       if (admAct.dataset.admAction === 'cost-alert-add-row') {
         const rows = document.getElementById('admCostAlertRows');

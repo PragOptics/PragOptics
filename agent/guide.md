@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 882 controls in 89 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 884 controls in 90 template files.
 
 ## What an assistant never does on its own
 
@@ -245,7 +245,7 @@ Who: A signed-in person; the server checks their role on every press; the staff 
 | Put it on the board as v… or Submit it for review as v… | Change | Saves or sends something for the person; the page says what happened. |
 | Send report | Change | Saves or sends something for the person; the page says what happened. |
 
-Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Apply changes; Available; Cancel; Cancel at period end; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy; Copy every minted code; Copy the account id; Copy the account id of …; Copy the raw inventory as plain text; Count the owners; Done; Download invoice as a PDF …; Dry run; Enter the code we emailed to it; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Its versions: every one on record, and what is not on the board; Keep them as they are or Cancel; Labeled; List; Manage …; Mint codes; Never mind; Not now; it stays on the Licensing tab; Open Billing; Open community standards; Paid; Put it on the board as v…; Reactivate; Read Azure spend again; Read it again or Read it with the AI; Reconcile; Redeem warranty; Refresh; Reopen; Report an anomaly; Resume; Resume redemption; Retract; Roll back to this version; Run now; Search all accounts; Shipped; Show … more; Show all or Show the first; Snapshot row from; Switch environment; the warranty page; Try again; Unfreeze phone changes; View invoice …; What changed against the version on the board.
+Controls that only show or open something: All; ALL or All or OPEN or Open or Closed; All time: drop the date range; Apply changes; Available; Cancel; Cancel at period end; Cards; Claimed; Close report; Closed accounts cannot be changed; Confirm; Continue; Copy; Copy every minted code; Copy the account id; Copy the account id of …; Copy the raw inventory as plain text; Count the owners; Done; Download invoice as a PDF …; Dry run; Enter the code we emailed to it; Exit and go back to your own account …; Export CSV: every row below with every money column; Finish authentication; I have saved these; I\u2019m back; Its versions: every one on record, and what is not on the board; Keep them as they are or Cancel; Labeled; List; Manage …; Mint codes; Never mind; Not now; it stays on the Licensing tab; Open Billing; Open community standards; Paid; Put it on the board as v…; Reactivate; Read it again or Read it with the AI; Reconcile; Redeem warranty; Refresh; Reopen; Report an anomaly; Resume; Resume redemption; Retract; Roll back to this version; Run now; Search all accounts; Shipped; Show … more; Show all or Show the first; Snapshot row from; Switch environment; the warranty page; Try again; Unfreeze phone changes; View invoice …; What changed against the version on the board.
 
 ### Home (everything the environment holds, with the way in)
 
@@ -450,12 +450,13 @@ Who: The account asking for help; the desk is for platform staff and rostered Li
 
 Controls that only show or open something: Cancel; Continue; Mark it done; Open this environment; Show earlier cases; Stop and log time; Take it.
 
-### Staff desks (orders, shipping, conduct, interest, needs attention, platform lists, arrivals, review access)
+### Staff desks (what the platform costs and brings, orders, shipping, conduct, interest, needs attention, platform lists, arrivals, review access)
 
 Who: Platform staff only. How it works: [docs/explain/needs-attention.md](https://pragoptics.com/docs/explain/needs-attention.md).
 
 | Control | Kind | What the press does |
 |---|---|---|
+| Save | Change | Saves or sends something for the person; the page says what happened. |
 | Buy label | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Refund | Money | Moves money or changes what is billed. The person presses it, after reading the amount shown. |
 | Send through Amazon | Change | Saves or sends something for the person; the page says what happened. |
@@ -465,7 +466,7 @@ Who: Platform staff only. How it works: [docs/explain/needs-attention.md](https:
 | Save review expiry | Change | Saves or sends something for the person; the page says what happened. |
 | Revoke review access | Remove | Removes, ends or transfers something. The person presses it, after reading what will happen. |
 
-Controls that only show or open something: Acknowledge; Acknowledge all; Allow publishing again; Allow publishing again on …; Close for cause; Done; Email … again; Go back to Microsoft; Lift the suspension; Look it up; Open; Open your Amazon account; Print; Receipt; Refresh; Show the other; Take every site down (live and sandbox).
+Controls that only show or open something: Acknowledge; Acknowledge all; Allow publishing again; Allow publishing again on …; Close for cause; Done; Email … again; Go back to Microsoft; Keep it on; Lift the suspension; Look it up; Open; Open your Amazon account; Print; Read Azure again; Receipt; Refresh; Show the other; Take every site down (live and sandbox); Turn it off.
 
 ## About this guide
 
