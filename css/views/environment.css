@@ -1144,3 +1144,8 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 /* its orders are the owner's ledger (css/views/admin.css, .adm-orders-list) with that ledger's own room for its buttons, Buy label and Refund (2026-12-27), and a little less for the state, so the list fits its card */
 #accountView .st-orders-list .ev-label-table { min-width: 71rem; }
 #accountView .st-orders-list .ev-label-table th:nth-last-child(2) { width: 8.4rem; }
+/* goods Printful makes (2026-12-30): its bill stands where the label does, or beside it in a shop of both, and the state has room for its words */
+#accountView .st-orders-list.is-printful .ev-label-table th:nth-child(8), #accountView .st-orders-list.is-both .ev-label-table th:nth-child(10) { width: 5.8rem; }
+#accountView .st-orders-list.is-both .ev-label-table { min-width: 77rem; }
+#accountView .st-orders-list:is(.is-printful, .is-both) .ev-label-table th:nth-last-child(2) { width: 10.8rem; }
+#accountView .st-orders-list.is-printful .ev-label-table th.ev-actions-head { width: 11.8rem; }

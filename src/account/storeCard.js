@@ -39,7 +39,7 @@ export function atPrintful(o, sees = true) {
   const p = o.printful; if (!sees) return { word: 'paid', press: false };
   if (['refused', 'failed', 'onhold'].includes(p?.status) || p?.stuck && p.status === 'draft') return { word: 'look at Printful', press: true, bad: true };
   if (!p || p.due && p.status === 'draft') return { word: 'on its way to Printful', press: false };
-  return p.status === 'draft' && !p.test ? { word: 'waits for your release', press: true } : { word: p.test ? 'nothing is made' : 'Printful makes it', press: false };
+  return p.status === 'draft' && !p.test ? { word: 'waits for your release', press: true } : { word: p.test ? 'not made' : 'Printful makes it', press: false };
 }
 /** What an order needs next. A state this page does not know is never shown as waiting to be sent. */
 export function storeStage(o) {
@@ -156,6 +156,8 @@ export function storeOrdersHtml({ orders, view = '', h, more = '', can = {}, arm
     const back = can.finance && refundable(o) && arm !== `done:${o.id}` ? leadBtn('store-refund', 'undo', 'Refund', `${id} ${busy} data-tip="Refund this order through the shop’s Stripe"`, 'is-danger') : '';
     return `<span class="act-row adm-order-actions">${l?.labelId && l.connectionId ? iconBtn('store-label', 'external', 'Open the label PDF', id) : ''}${s?.trackingNumber ? iconBtn('store-track', 'search', 'Check tracking', id) : ''}${buy}${done}${look}${back}</span>`;
   };
+  // where Printful makes everything there is no label to pay: its bill stands in that column's place; a shop of both has both
+  const theirs = list.some(printed), both = theirs && list.some(o => !printed(o) || (o.shipments || []).some(s => s.label));
   const columns = [
     { head: 'Date', cls: 'adm-muted cell-tight', cell: o => tip(h.fmtDate(o.createdAt), esc(shortDay(o.createdAt))) },
     { head: 'Customer', cls: 'od-ellip', card: false, cell: o => `<span class="ev-label-main" title="${esc(`${who(o)} · ${lines(o)}`)}">${esc(who(o))}</span><span class="ev-label-sub">${esc(o.number)} · ${esc(lines(o))}</span>` },
@@ -165,13 +167,13 @@ export function storeOrdersHtml({ orders, view = '', h, more = '', can = {}, arm
     { head: 'Tax', headCls: 'adm-num', cls: num, cell: o => (o.totals?.taxMinor ? amt(o, o.totals.taxMinor) : dash) },
     { head: 'Total', headCls: 'adm-num', cls: num, cell: o => `${amt(o, o.totals?.totalMinor || 0)}${o.payment?.refundedMinor ? `<div class="adm-muted adm-money-neg">-${amt(o, o.payment.refundedMinor)}</div>` : ''}` },
     { head: 'Fee', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => { const m = storeMoney(o); return m.fee ? tip('What Stripe took of this payment', `-${amt(o, m.fee)}`) : o.payment?.method === 'stripe' && m.paid ? tip('Not known for this order', '?') : dash; } },
-    { head: 'Label', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => { const m = storeMoney(o), test = (o.shipments || []).some(s => s.label?.test); return m.label ? `-${amt(o, m.label)}` : test ? tip('A test label costs nothing', 'test') : dash; } },
-    ...(list.some(printed) ? [{ head: 'Printful', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => { const m = storeMoney(o); return !printed(o) ? dash : m.made ? tip('Printful’s bill: making it, sending it and its tax', `-${amt(o, m.made)}`) : m.made === 0 ? tip('Nothing is made for a test order', 'test') : tip('Not known for this order', '?'); } }] : []),
+    ...(!theirs || both ? [{ head: 'Label', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => { const m = storeMoney(o), test = (o.shipments || []).some(s => s.label?.test); return m.label ? `-${amt(o, m.label)}` : test ? tip('A test label costs nothing', 'test') : dash; } }] : []),
+    ...(theirs ? [{ head: 'Printful', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => { const m = storeMoney(o); return !printed(o) || !m.paid ? dash : m.made ? tip('Printful’s bill: making it, sending it and its tax', `-${amt(o, m.made)}`) : m.made === 0 ? tip('Nothing is made for a test order', 'test') : tip('Not known for this order', '?'); } }] : []),
     { head: 'Net', headCls: 'adm-num', cls: num, cell: o => { const m = storeMoney(o); return m.net == null ? dash : tip(`Paid ${money(m.paid, o.totals?.currency)}${m.refunded ? ` less refunds ${money(m.refunded, o.totals?.currency)}` : ''}${m.taxOwed ? ` less tax owed ${money(m.taxOwed, o.totals?.currency)}` : ''}${m.fee ? ` less Stripe's fee ${money(m.fee, o.totals?.currency)}` : ''}${m.label ? ` less the label ${money(m.label, o.totals?.currency)}` : ''}${m.made ? ` less Printful’s bill ${money(m.made, o.totals?.currency)}` : ''}`, amt(o, m.net)); } },
     { head: 'Status', cls: 'cell-tight', card: false, cell: o => `${stateTag(o, !!can.fulfill)}${last(o)?.trackingNumber ? `<span class="ev-label-sub">${tracking(o)}</span>` : ''}` },
     { head: 'Tracking', table: false, cell: tracking }
   ];
-  return recordListHtml({ name: 'store-orders', noun: 'orders', cls: 'adm-orders-list st-orders-list', view, tableCls: 'adm-table--orders', groups: storeStageGroups(list), columns, actions, title: o => esc(who(o) || o.number), marks: o => stateTag(o, !!can.fulfill), more });
+  return recordListHtml({ name: 'store-orders', noun: 'orders', cls: `adm-orders-list st-orders-list${both ? ' is-both' : theirs ? ' is-printful' : ''}`, view, tableCls: 'adm-table--orders', groups: storeStageGroups(list), columns, actions, title: o => esc(who(o) || o.number), marks: o => stateTag(o, !!can.fulfill), more });
 }
 
 /* ---------- the card ---------- */
