@@ -33,7 +33,7 @@ function fixture(rows, manage = true) {
   const requests = [], notes = [], reads = [];
   const ctx = createContext({ ev, shippoAuthorizationUrl, shippoCanBuy, shippoConnectionWords, canManageConnections: () => manage,
     sessionVersion: () => 1, ENV_URL: '/environment', D: { escapeHtml: esc, showError() {}, apiFetch: async u => { reads.push(u); return { labels: [] }; } },
-    url: (path, q) => path + '?' + new URLSearchParams(q), paintConnections() {}, loadConnections() {}, paintShipping() {},
+    url: (path, q) => path + '?' + new URLSearchParams(q), paintConnections() {}, loadConnections() {}, paintShipping() {}, storeConnected() {},
     rowNote: (...args) => notes.push(args), errText: e => e.message, post: async (p, b) => { requests.push({ p, b }); return ctx.answer; },
     cardHtml: ({body}) => body, shippingLabelsHtml: () => '<section>Existing labels</section>', shipInput: () => '',
     explainLink: () => '', stateLead: action => action, shipFromBilling: () => ({}), setTimeout, clearTimeout, shipArmTimer: null,

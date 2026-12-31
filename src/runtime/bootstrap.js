@@ -963,7 +963,7 @@ window.applyPostLoginResolution = applyPostLoginResolution;
         if (extra.from === 'home') params.set('from', 'home');
         if (['new','home'].includes(extra.start)) params.set('start', extra.start);
         // one store's own screens (PO-0235): the Store card names the store it shows
-        else if (extra.start === 'store') { if (!/^[A-Za-z0-9_-]{1,64}$/.test(extra.store || '')) return refuse('This store could not be opened from here. Open Studio home, then Commerce studio.'); params.set('start', 'store'); params.set('store', extra.store); }
+        else if (extra.start === 'store') { if (!/^[A-Za-z0-9_-]{1,64}$/.test(extra.store || '')) return refuse('This store could not be opened from here. Open Studio home, then Commerce studio.'); params.set('start', 'store'); params.set('store', extra.store); if (/^(catalog|settings|page)$/.test(extra.tab || '')) params.set('tab', extra.tab); }
         else if (workspace || project) {
           const id = workspace || project;
           if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return refuse('This project could not be opened from here. Open it from Studio home.');

@@ -5,10 +5,14 @@
  * (paymentsCard.js), labels and their tracking the Shipping card: one account for each.
  *
  * Everything is done through the store's own door, the one its desk in Studio uses, so the store's rules decide: who may do it, the order's version, a test label for a test order. The rest
- * of a shop's work (products, settings, a sale at the counter) is that desk. The card is there only for an environment with a store, and its orders are read when it stands open. */
+ * of a shop's work (products, settings, a sale at the counter) is that desk. Its orders are read when it stands open.
+ * SETTING IT UP HAPPENS HERE TOO (PO-0282, 2026-12-31; storeSetup.js draws it, PragOpticsBE auth/storeSetup.js knows it): an environment on a plan that has no store is asked one thing, where its products come
+ * from, and a store on its way says one thing at a time that is a person's to do. */
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { esc, countWord } from '../ui/words.js';
-import { cardHtml, iconBtn, leadBtn, isOpen, openModal } from './cards.js';
+import { cardHtml, iconBtn, leadBtn, isOpen, setOpen, openModal } from './cards.js';
+import { chooseHtml, walkHtml, besideHtml, saleHtml, saleChanges, policiesHtml, policiesInput, taxRowHtml, nameHtml, nameInput, changesHtml, comingWords } from './storeSetup.js';
+import { explainLink } from '../components/explainer.js';
 import { recordListHtml } from './recordList.js';
 import { listHost } from './listControls.js';
 import { openShipmentTracking } from './shippingTracking.js';
@@ -16,9 +20,9 @@ import { openShipmentTracking } from './shippingTracking.js';
 const CARD = 'environment:store';
 const COMMERCE = `${PRAG_API_BASE}/environment/commerce`;
 let D = null;   // apiFetch, fmtDate, friendlyError
-let X = null;   // url(path, extra), post(path, payload), scope() (changes with the session, the team and the lane), can(): what this person may do, { fulfill, finance }, openLabel(transactionId, connectionId), track(connectionId, transactionId), openStudio(storeId): that store's own screens in the Studio
+let X = null;   // url(path, extra), post(path, payload), scope() (changes with the session, the team and the lane), can(): what this person may do, { fulfill, finance }, openLabel(transactionId, connectionId), track(connectionId, transactionId), openStudio(storeId, tab): that store's own screens in the Studio; for the setup: sells() whether this plan has a store, business() the name and email it starts with, connect(account) the way to connect one
 let st = fresh();
-function fresh() { return { stores: null, storeId: '', orders: null, next: '', note: '', said: '', busy: false, arm: '', acting: '' }; }
+function fresh() { return { stores: null, storeId: '', orders: null, next: '', note: '', said: '', busy: false, arm: '', acting: '', setup: null, work: '', picked: '', problems: [], requestId: '' }; }
 export function setStoreContext(deps, ctx) { D = deps; X = ctx; }
 export function resetStore() { st = fresh(); }
 
@@ -183,14 +187,24 @@ function totalsLine() {
   const parts = [`${money(t.paid, c)} paid`, t.refunded ? `${money(t.refunded, c)} refunded` : '', t.taxOwed ? `${money(t.taxOwed, c)} tax to pay` : '', t.fee ? `${money(t.fee, c)} to Stripe` : '', t.label ? `${money(t.label, c)} for labels` : '', t.made ? `${money(t.made, c)} to Printful` : '', `${money(t.net, c)} net`].filter(Boolean);
   return `<p class="acct-card-note">${esc(`${countWord(t.orders, 'paid order', 'paid orders')} on this page: ${parts.join(' · ')}${t.unknown ? `. ${(st.orders || []).some(printed) ? 'What Stripe or Printful takes' : 'Stripe\'s fee'} is not known for ${t.unknown}, so ${t.unknown === 1 ? 'it is' : 'they are'} not in the net.` : tests ? '.' : ''}${tests ? ` ${tests}` : ''}`)}</p>`;
 }
+const explain = () => explainLink('store', 'How your store works');
+const notes = () => `${st.said ? `<p class="acct-card-note ev-row-note" role="status">${esc(st.said)}</p>` : ''}${st.note ? `<p class="acct-error">${esc(st.note)}</p>` : ''}`;
 export function storeHtml() {
-  if (!st.stores?.length) return '';
-  const store = st.stores.find(s => s.id === st.storeId) || st.stores[0], todo = (st.orders || []).filter(o => { const s = storeStage(o); return !tried(o) && (['send', 'bring', 'fetch', 'review', 'problem'].includes(s) || s === 'printful' && X.can?.().fulfill && atPrintful(o).press); }).length;
-  const pick = st.stores.length > 1 ? `<select class="acct-input acct-select" id="evStorePick" aria-label="Which store">${st.stores.map(s => `<option value="${esc(s.id)}"${s.id === store.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : '';
-  const orders = st.orders ? `${listHost('store-orders', () => storeOrdersHtml({ orders: st.orders, h: helpers(), can: X.can?.() || {}, arm: st.arm, acting: st.acting, more: st.next ? `<div class="ev-key-row">${leadBtn('store-more', 'refresh', st.busy ? 'Loading…' : 'Earlier orders', st.busy ? 'disabled' : '')}</div>` : '' }))}${totalsLine()}` : st.note ? '' : '<p class="acct-loading">Loading the orders…</p>';
-  return cardHtml({ key: CARD, open: false, icon: 'cart', title: 'Store', summary: esc(st.orders ? `${store.name} · ${todo ? countWord(todo, 'order to look after', 'orders to look after') : 'nothing waiting'}` : store.name),
+  if (!st.stores) return ''; const can = X.can?.() || {}, s = st.setup, manage = !!can.manage;
+  // no store yet: one question, for whoever may make one, on a plan that has one
+  if (!st.stores.length) return !manage || !X.sells?.() ? '' : cardHtml({ key: CARD, open: false, icon: 'cart', title: 'Store', summary: st.work ? 'being made' : 'not set up', explain: explain(), body: `${chooseHtml({ work: st.work, picked: st.picked })}${notes()}` });
+  const store = st.stores.find(x => x.id === st.storeId) || st.stores[0];
+  const pick = st.stores.length > 1 ? `<select class="acct-input acct-select" id="evStorePick" aria-label="Which store">${st.stores.map(x => `<option value="${esc(x.id)}"${x.id === store.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : '';
+  const orders = st.orders ? `${listHost('store-orders', () => storeOrdersHtml({ orders: st.orders, h: helpers(), can, arm: st.arm, acting: st.acting, more: st.next ? `<div class="ev-key-row">${leadBtn('store-more', 'refresh', st.busy ? 'Loading…' : 'Earlier orders', st.busy ? 'disabled' : '')}</div>` : '' }))}${totalsLine()}` : st.note ? '' : '<p class="acct-loading">Loading the orders…</p>';
+  // on its way: the steps of it, and under them the orders it has already (a shop tries itself before it opens); one that is there and holds nothing yet is asked the one question
+  if (manage && s && !s.finished) {
+    const tools = `<div class="act-row st-tools" role="group" aria-label="This store">${pick}${leadBtn('store-name', 'edit', 'Name and email')}${leadBtn('store-studio', 'external', 'Open the store in Studio')}${iconBtn('store-look', 'refresh', 'Read it again')}</div>`;
+    return cardHtml({ key: CARD, open: false, icon: 'cart', title: 'Store', summary: esc(!s.source ? 'not set up' : `${s.done} of ${s.total} done`), explain: explain(), body: `${s.source ? walkHtml(s, { work: st.work, arm: st.arm, problems: st.problems, tools }) : chooseHtml({ work: st.work, picked: st.picked })}${notes()}${st.orders?.length ? orders : ''}` });
+  }
+  const todo = (st.orders || []).filter(o => { const at = storeStage(o); return !tried(o) && (['send', 'bring', 'fetch', 'review', 'problem'].includes(at) || at === 'printful' && can.fulfill && atPrintful(o).press); }).length;
+  return cardHtml({ key: CARD, open: false, icon: 'cart', title: 'Store', summary: esc(st.orders ? `${store.name} · ${todo ? countWord(todo, 'order to look after', 'orders to look after') : 'nothing waiting'}` : store.name), explain: explain(),
     body: `<div class="act-row ev-key-row" role="group" aria-label="This store">${pick}${iconBtn('store-refresh', 'refresh', 'Read it again')}${leadBtn('store-studio', 'external', 'Open the store in Studio')}</div>
-      ${st.said ? `<p class="acct-card-note ev-row-note" role="status">${esc(st.said)}</p>` : ''}${st.note ? `<p class="acct-error">${esc(st.note)}</p>` : ''}${orders}` });
+      ${besideHtml(s, { work: st.work, problems: st.problems, can: manage })}${notes()}${orders}` });
 }
 export function paintStore() { const el = document.getElementById('evStore'); if (el) el.innerHTML = storeHtml(); }
 
@@ -200,7 +214,90 @@ export async function loadStore() {
   const at = X.scope(), mine = st;
   try { const d = await D.apiFetch(X.url(`${COMMERCE}/stores`)); if (st !== mine || X.scope() !== at) return; st.stores = d.result?.stores || []; if (!st.stores.some(s => s.id === st.storeId)) st.storeId = st.stores[0]?.id || ''; }
   catch { if (st === mine) st.stores = []; }
-  paintStore(); if (st.storeId && isOpen(CARD, false)) await loadOrders();
+  paintStore(); await Promise.all([st.storeId && isOpen(CARD, false) ? loadOrders() : null, loadSetup()]);
+}
+
+/* ---------- setting it up (PO-0282): the platform says what stands and does all it can; a press here does the one thing that is a person's ---------- */
+const manages = () => !!X.can?.().manage, HOUR = 3600000;
+/** What stands of the shown store's setup, for whoever may do something about it. A part that is the platform's own goes on by itself; a store that follows Printful is looked through again when an hour has passed. */
+async function loadSetup() {
+  if (!st.storeId || !manages()) return; const at = X.scope(), mine = st, id = st.storeId, here = () => st === mine && X.scope() === at && st.storeId === id;
+  try { const s = await send('setup.read', {}); if (!here()) return; st.setup = s; } catch { return; }   // a lane that does not know it yet: the card is as it was
+  paintStore(); await goOn();
+}
+async function goOn() {
+  const s = st.setup; if (!s || st.work) return; const now = s.steps.find(x => !x.done);
+  if (!s.finished && s.chosen && now?.ours) return runSetup({}, comingWords(s));
+  if (s.finished && s.follow?.on && isOpen(CARD, false) && Date.now() - Number(s.follow.at || 0) > HOUR) return runSetup({ again: true }, 'Looking at what Printful has now…');
+}
+/** Everything the platform can do now, in as many parts as it takes; what it says of each product is kept for the person. */
+async function runSetup(input, words) {
+  const at = X.scope(), mine = st, id = st.storeId, here = () => st === mine && X.scope() === at && st.storeId === id; st.work = words; st.note = ''; st.said = ''; st.problems = []; paintStore(); let from = 0, brought = 0, out = null; const problems = [];
+  try { do { out = await send('setup.run', { ...input, from }); if (!here()) return null; brought += out.brought || 0; problems.push(...(out.problems || [])); st.setup = out; from = out.more; if (from !== null) { st.work = comingWords(out); paintStore(); } } while (from !== null); }
+  catch (ex) { if (!here()) return null; st.note = said(ex, 'That could not be finished just now. Press Go on in a moment.'); }
+  st.work = ''; st.problems = problems; if (out?.finished && brought) st.said = `${countWord(brought, 'product is', 'products are')} new or renewed from Printful.`; paintStore(); return out;
+}
+/** Where the products come from, said: the store is made when there is none, and everything that needs nobody is done. */
+async function choose(source) {
+  if (st.work || !manages()) return; const at = X.scope(), mine = st, here = () => st === mine && X.scope() === at; st.picked = source; st.work = 'Making your store…'; st.note = ''; paintStore();
+  if (!st.stores.length) {
+    const b = X.business(); st.requestId ||= newId();
+    try { const d = await X.post(`${COMMERCE}/stores`, { name: b.name, contactEmail: b.email, currency: 'USD', launchState: 'draft', checkoutMode: 'quote', requestId: st.requestId }); if (!here()) return; st.stores = [{ id: d.result.storeId, name: b.name }]; st.storeId = d.result.storeId; }
+    catch (ex) { if (!here()) return; st.work = ''; st.picked = ''; st.note = said(ex, 'Your store could not be made just now. Try again in a moment.'); paintStore(); return; }
+  }
+  const out = await runSetup({ source }, 'Making your store…'); if (!out && here()) { st.picked = ''; await loadSetup(); }
+}
+/** An account was connected somewhere else on this page, or on the way back from its own site: the store goes on by itself. True when it was waiting for one. */
+export async function storeConnected() {
+  let waited = ''; try { waited = sessionStorage.getItem('pragoptics_store_waits') || ''; sessionStorage.removeItem('pragoptics_store_waits'); } catch { /* nothing kept */ }
+  if (!waited || !st.storeId || !manages()) return false; setOpen(CARD, true); paintStore(); document.getElementById('evStore')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); await loadSetup(); return true;
+}
+/** One change of the store's settings, on what stands now. */
+async function change(patch) { const s = await read('settings.read'); return send('settings.save', { ...patch(s), version: s.version }); }
+/** A window over the page: `onGo` answers the words said afterwards, or throws; `at` handles its other presses. */
+function openWindow(html, { focus = '', onGo, at = null, word = 'Saving…' }) {
+  const scope = X.scope(), mine = st, id = st.storeId, here = () => st === mine && X.scope() === scope && st.storeId === id; let out = false;
+  const m = openModal('evStoreAct', html, { focus, onKey: e => { if (e.key === 'Escape' && !out) m.close(); }, onClick: async e => {
+    if (out) return; if (e.target.closest('[data-st-close]')) { m.close(); return; } const other = e.target.closest('[data-env-action]'); if (other && at) { at(other.dataset.envAction, other, m); return; } const go = e.target.closest('[data-st-confirm]'); if (!go || go.disabled) return;
+    const err = m.$('#stError'), fail = text => { if (err) { err.textContent = text; err.hidden = !text; } }; fail(''); out = true; const says = go.textContent; go.disabled = true; go.setAttribute('aria-busy', 'true'); go.innerHTML = `<span class="way-spin st-spin" aria-hidden="true"></span> ${esc(word)}`;
+    try { const words = await onGo(m); m.close(); if (!here()) return; st.said = typeof words === 'string' ? words : ''; await loadSetup(); }
+    catch (ex) { out = false; go.disabled = false; go.removeAttribute('aria-busy'); go.textContent = says; fail(ex?.said || said(ex, 'That could not be saved. Try again in a moment.') || 'Sign in again, then press once more.'); if (ex?.at) m.$(ex.at)?.focus?.(); }
+  } }); return m;
+}
+const refuse = (words, at = '') => Object.assign(new Error(words), { said: words, at });
+/** Something is read before a window can open: the press says so meanwhile. */
+async function reading(btn, work) {
+  const at = X.scope(), mine = st, id = st.storeId; if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); } st.note = '';
+  try { const out = await work(); if (st !== mine || X.scope() !== at || st.storeId !== id) return null; paintStore(); return out; } catch (ex) { if (st === mine && X.scope() === at) { st.note = said(ex, 'That could not be read just now. Try again in a moment.'); paintStore(); } return null; }
+}
+async function openSale(btn) {
+  const goods = await reading(btn, async () => { const all = []; let after = ''; do { const d = await send('catalog.list', { includeDrafts: true, limit: 100, ...(after ? { after } : {}) }); all.push(...(d.products || [])); after = d.nextAfter || ''; } while (after && all.length < 1000); return all; }); if (!goods) return;
+  const currency = st.setup?.store?.currency || 'USD', ticked = m => [...m.host.querySelectorAll('[data-st-good]:checked')].map(x => x.dataset.stGood);
+  openWindow(saleHtml(goods, minor => money(minor, currency)), { at: (a, _b, m) => { if (a === 'store-all' || a === 'store-none') m.host.querySelectorAll('[data-st-good]:not(:disabled)').forEach(x => { x.checked = a === 'store-all'; }); },
+    onGo: async m => { const c = saleChanges(goods, ticked(m)), wrong = []; for (const [ids, on] of [[c.on, true], [c.off, false]]) for (let i = 0; i < ids.length; i += 200) wrong.push(...((await send('setup.sale', { ids: ids.slice(i, i + 200), on })).problems || [])); st.problems = wrong; return !c.on.length && !c.off.length ? '' : [c.on.length ? `${countWord(c.on.length, 'product is', 'products are')} on sale now.` : '', c.off.length ? `${countWord(c.off.length, 'product is', 'products are')} off sale.` : ''].filter(Boolean).join(' '); } });
+}
+async function openPolicies(btn) {
+  const s = await reading(btn, () => read('settings.read')); if (!s) return; const value = (m, k) => m.$(`#st_${k}`)?.value;
+  openWindow(policiesHtml(s), { at: (a, b, m) => { if (a === 'store-tax-add') { m.$('#stTaxes').insertAdjacentHTML('beforeend', taxRowHtml()); m.$('#stTaxes').lastElementChild?.querySelector('select')?.focus(); } if (a === 'store-tax-remove') b.closest('.st-tax')?.remove(); },
+    onGo: async m => { const taxes = [...m.host.querySelectorAll('.st-tax')].map(r => ({ id: r.dataset.stTax, region: r.querySelector('select').value, rate: r.querySelector('input').value })), got = policiesInput({ terms: value(m, 'terms'), privacyPolicy: value(m, 'privacyPolicy'), returnPolicy: value(m, 'returnPolicy'), taxes, had: s.taxRules || [] }); if (got.error) throw refuse(got.error, got.at); await change(() => got.patch); return ''; } });
+}
+function openName() { const s = st.setup?.store || {}; openWindow(nameHtml({ name: s.name, email: s.email }), { focus: '#stName', onGo: async m => { const got = nameInput({ name: m.$('#stName')?.value, email: m.$('#stEmail')?.value }); if (got.error) throw refuse(got.error, got.at); await change(() => got.patch); const shown = st.stores.find(x => x.id === st.storeId); if (shown) shown.name = got.patch.name; return ''; } }); }
+/** What would change if the store followed Printful: read product by product while the window stands, and only the last press changes anything. */
+async function openChanges() {
+  const scope = X.scope(), mine = st, id = st.storeId; let c = null, asked = 0, open = true; const m = openWindow(changesHtml(null), { word: 'Taking it over…', onGo: async () => { await change(s => ({ printful: { ...(s.printful || {}), follow: true } })); setTimeout(() => void runSetup({ again: true }, 'Taking over what Printful has…'), 0); return ''; } }), shut = m.close; m.close = () => { open = false; shut(); };
+  const alive = () => open && st === mine && X.scope() === scope && st.storeId === id && m.host.querySelector('.st-window'), draw = () => { const keep = m.host.querySelector('.st-window'); if (!keep) return; const top = keep.scrollTop; m.host.innerHTML = changesHtml(c, { asked }); const next = m.host.querySelector('.st-window'); if (next) next.scrollTop = top; };
+  try { let from = 0; do { const part = await send('printful.compare', { from }); if (!alive()) return; c = { ...part, products: [...(c?.products || []), ...part.products], untouched: (c?.untouched || 0) + part.untouched }; from = part.more; asked = from ?? part.total; draw(); } while (from !== null); }
+  catch (ex) { if (!alive()) return; const err = m.$('#stError'); if (err) { err.textContent = said(ex, 'Printful could not be read just now. Try again in a moment.'); err.hidden = false; } m.host.querySelector('.st-work')?.remove(); }
+}
+async function openTheStore() {
+  const at = X.scope(), mine = st; clearTimeout(armTimer); st.arm = ''; st.work = 'Opening your store…'; st.note = ''; paintStore();
+  try { await change(() => ({ launchState: 'open' })); if (st !== mine || X.scope() !== at) return; st.work = ''; st.said = 'Your store is open.'; await loadSetup(); if (!st.orders) await loadOrders(); } catch (ex) { if (st !== mine || X.scope() !== at) return; st.work = ''; st.note = said(ex, 'Your store could not be opened just now. Try again in a moment.'); paintStore(); }
+}
+function go(what, btn) {
+  if (st.work) return; const to = /^connect-(\w+)$/.exec(what)?.[1];
+  if (to) { try { sessionStorage.setItem('pragoptics_store_waits', to); } catch { /* then a press on Go on does it */ } X.connect(to); return; }
+  if (what === 'sale') void openSale(btn); else if (what === 'policies') void openPolicies(btn); else if (what === 'open') { if (st.arm === 'open') void openTheStore(); else ask('open'); }
+  else if (what === 'page') X.openStudio(st.storeId, 'page'); else if (what === 'desk-delivery') X.openStudio(st.storeId, 'settings'); else if (what === 'desk-products') X.openStudio(st.storeId, 'catalog');
 }
 async function loadOrders(more = false) {
   if (st.busy || !st.storeId) return; const at = X.scope(), mine = st, id = st.storeId; st.busy = true; st.note = ''; if (more) paintStore();
@@ -268,7 +365,12 @@ async function openForm(kind, o) {
 /** A press in the card. True when it was one of its own. */
 export function storeAction(a, btn) {
   if (!a?.startsWith('store-')) return false; const o = (st.orders || []).find(x => x.id === btn.dataset.id);
-  if (a === 'store-refresh') { st.said = ''; void loadOrders(); }
+  if (a === 'store-refresh') { st.said = ''; void loadOrders(); void loadSetup(); }
+  else if (a === 'store-source') void choose(btn.dataset.source);
+  else if (a === 'store-go') go(btn.dataset.do, btn);
+  else if (a === 'store-look') { if (!st.work) { const s = st.setup; if (s && !s.finished && s.source) void runSetup({ source: s.source, again: !s.goods?.onSale }, 'Looking at what is there…'); else void loadSetup(); } }
+  else if (a === 'store-name') openName();
+  else if (a === 'store-changes') void openChanges();
   else if (a === 'store-more') void loadOrders(true);
   else if (a === 'store-studio') X.openStudio(((st.stores || []).find(s => s.id === st.storeId) || (st.stores || [])[0])?.id || '');   // the store this card shows (PO-0235)
   else if (a === 'store-label' && o) { const l = (o.shipments || []).at(-1)?.label; if (l) X.openLabel(l.labelId, l.connectionId); }
@@ -280,7 +382,7 @@ export function storeAction(a, btn) {
   else if (a === 'store-refund' && o) void openForm('refund', o);
   return true;
 }
-export function storeChange(e) { if (e.target?.id !== 'evStorePick') return false; st.storeId = e.target.value; st.orders = null; st.next = ''; paintStore(); void loadOrders(); return true; }
+export function storeChange(e) { if (e.target?.id !== 'evStorePick') return false; st.storeId = e.target.value; st.orders = null; st.next = ''; st.setup = null; st.problems = []; st.said = ''; paintStore(); void loadOrders(); void loadSetup(); return true; }
 /** The card was opened: what it shows is read now, not before. */
 export function storeToggled(target) { if (target?.closest?.(`[data-card-toggle="${CARD}"], [data-card-head="${CARD}"]`)) setTimeout(() => { if (isOpen(CARD, false)) storeOpened(); }, 0); }
-export function storeOpened() { if (st.storeId && !st.orders && !st.busy) void loadOrders(); }
+export function storeOpened() { if (st.storeId && !st.orders && !st.busy) void loadOrders(); void goOn(); }

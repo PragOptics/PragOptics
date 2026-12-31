@@ -34,6 +34,7 @@ const DOCS = {
   keys:        { title: 'API keys' },
   connections: { title: 'Connected accounts' },
   variables:   { title: 'Environment variables' },
+  store:       { title: 'Your store' },
   domains:     { title: 'Connecting a domain' },
   licensing:   { title: 'Licenses and mailboxes' },
   sharepoint:  { title: 'SharePoint sites' },

@@ -1,0 +1,58 @@
+# Your store
+
+Sell from your website. You say where your products come from, and PragOptics does everything that needs nobody. What is left is shown one step at a time, with one button.
+
+## Where your products come from
+
+```flow
+Printful makes them | Shirts, bottles and bags with your design. You connect your Printful account once. Printful prints, packs and sends each order and bills your Printful account for it.
+A supplier sends them | You sell another shop's goods. The supplier approves you once in their own store. You need no Shopify store.
+I send them myself | Your own goods. You buy the labels here, on your own Shippo account.
+```
+
+If you press the wrong one, press another. That works as long as your store holds no products.
+
+## What PragOptics does by itself
+
+Your store gets the name of your environment and your email. You can change both with Name and email.
+
+When Printful is connected, every finished product comes in with its sizes, colors, pictures and your price at Printful. Customers pay Printful's own price for sending, worked out for each order. When a supplier has approved you, their products come in at the price they ask.
+
+Terms, privacy and returns are written for your store: who makes the goods, who gets the address, how a customer pays and what they can send back.
+
+Nothing goes on sale and nothing opens until you press for it.
+
+## What is yours to do
+
+```flow
+Connect Stripe | Customers pay into your own Stripe account. PragOptics is never in your money.
+Choose what goes on sale | Tick the products customers can buy. A product without a price cannot be ticked.
+Read your policies | Change what you like, and add the states where you have a sales tax permit, with your rate. No state means that no sales tax is collected.
+Open the store | From your press on, customers can order.
+Put it on your website | The Studio puts the store on a page of its own. You see it there before it is online.
+```
+
+If you send your goods yourself or a supplier does, you also say how orders reach your customers and what that costs. That is done in your store's own screens in the Studio.
+
+## Your store follows Printful
+
+A product you add, change or delete at Printful is so in your store too.
+
+```flow
+A new product | It comes in and is not on sale until you say so.
+A new price | It comes with the product. A price you set in the store stays until the same price changes at Printful.
+A size that cannot be made | It cannot be ordered until Printful can make it again.
+A deleted product | It comes off sale. It stays in your store, and so do its orders.
+```
+
+Your names, your words and what is on sale stay yours. Printful tells your store when something changes, and this card looks again when you open it after an hour.
+
+A store that was open before it could follow Printful does not start by itself. See what would change shows you the whole list first, and nothing changes until you press Follow Printful.
+
+## When your store is open
+
+This card shows its orders: what each one needs next, what it brought and what it cost, and where its parcel is. You buy a label, check tracking and refund here. Products, settings and sales in person are in your store's own screens in the Studio, or on the team page of your own domain.
+
+## Who can do this
+
+The owner, an admin and a delegated agent set a store up. Members look after orders. Only the owner and an admin refund.

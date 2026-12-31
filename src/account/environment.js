@@ -66,7 +66,7 @@ import { setMailContext, resetMail, loadMail, mailHtml, paintMail, mailAction, m
 import { setAgentsContext, resetAgents, loadAgents, agentsAction } from './aiAgentsCard.js';
 // THE DOCUMENTS CARD (2026-11-10): scanned pages, photos and PDFs read by the environment's AI into records; painted into #evDocuments after Files (documentsCard.js)
 // THE STORE CARD (2026-12-27, PO-0219): an environment with a shop sees its orders as the platform's owner sees the platform's own, with his ledger's buttons; painted into #evStore, first (storeCard.js)
-import { setStoreContext, resetStore, loadStore, storeHtml, storeAction, storeChange, storeToggled } from './storeCard.js';
+import { setStoreContext, resetStore, loadStore, storeHtml, storeAction, storeChange, storeToggled, storeConnected } from './storeCard.js';
 // THE PAYMENTS CARD (2026-12-27, PO-0219): an environment with a Stripe account connected, with a store or without one, sees it as the owner's own Payments page shows the platform's; painted into #evPayments (paymentsCard.js)
 // ORDERS AT A SHOPIFY SUPPLIER (2026-12-30, PO-0039): prepared in the supplier's store, paid at that store's own Shopify checkout, listed under the connected accounts
 import { setSupplierOrdersContext, resetSupplierOrders, loadSupplierOrders, supplierOrdersHtml, supplierOrdersAction, supplierOrderPrepared } from './supplierOrders.js';
@@ -234,9 +234,12 @@ export async function renderEnvironment(main, deps) {
     accounts: () => (ev.connections || []).filter(c => c.provider === 'stripe' && String(c.status || 'ACTIVE').toUpperCase() === 'ACTIVE').map(c => ({ id: c.id, name: String(c.detail?.accountName || c.detail?.businessName || c.label || 'Stripe'), mode: String(c.detail?.mode || '') })) });
   resetStore(); setStoreContext(D, { url: (path, extra) => url(path, extra), post: (path, payload) => post(path, payload),
     // who may do what to an order is the store's own rule (the backend's commerceRules ROLES); the card offers what the door would take
-    can: () => ({ fulfill: ['owner', 'admin', 'agent', 'member'].includes(myRole()) && !paused(), finance: ['owner', 'admin'].includes(myRole()) && !paused() }), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]), openLabel: (id, connection) => void openShippingLabel(id, connection), track: (connectionId, transactionId) => post(`${ENV_URL}/shipping/track`, { connectionId, transactionId }, ev.lane),
+    can: () => ({ fulfill: ['owner', 'admin', 'agent', 'member'].includes(myRole()) && !paused(), finance: ['owner', 'admin'].includes(myRole()) && !paused(), manage: canManageConnections() }), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]),
+    // setting one up (PO-0282): a store comes with a paid plan; it starts with the environment's name and its person's email, and both can be changed on the card
+    sells: () => String(ev.view?.tenant?.tier || 'free').toLowerCase() !== 'free', connect: kind => connectForStore(kind),
+    business: () => { const u = (D.cachedPing?.() || {}).user || {}; return { name: String(ev.view?.tenant?.organizationName || u.displayName || 'My store').trim().slice(0, 120), email: String(u.email || '') }; }, openLabel: (id, connection) => void openShippingLabel(id, connection), track: (connectionId, transactionId) => post(`${ENV_URL}/shipping/track`, { connectionId, transactionId }, ev.lane),
     // the store's own screens in the Studio (orders, products, settings), not Studio Home (PO-0235, found on live 2026-12-28)
-    openStudio: (store = '') => { if (window.pragSessionActive?.() && ev.view?.tenant?.environmentId) window.pragOpenStudio({ ...(store ? { start: 'store', store } : { start: 'home' }), environment: ev.view.tenant.environmentId, from: 'environment' }); } });
+    openStudio: (store = '', tab = '') => { if (window.pragSessionActive?.() && ev.view?.tenant?.environmentId) window.pragOpenStudio({ ...(store ? { start: 'store', store, ...(tab ? { tab } : {}) } : { start: 'home' }), environment: ev.view.tenant.environmentId, from: 'environment' }); } });
   resetDocuments(); setDocumentsContext(D, { tableAction: name => studioTableAction(name), url, body, myRole, lane: () => ev.lane, view: () => ev.view, files: () => ev.files, tables: () => ev.tables, reloadTables: () => tablesAgain().then(paintData), openRow: openData });
   ev.domTab = ev.domTab || 'connect'; initCards();
   // A link that names a card (/#account?section=environment&card=connections) opens that card; account.js scrolls to it.
@@ -4046,6 +4049,7 @@ async function addConnection(btn) {
     const d = await post(`${ENV_URL}/connections`, { provider: p.id, label, fields });
     ev.connPick = ''; ev.connDraft = {}; ev.connResult = d.note || `${d.connection?.label || p.label} is connected and verified.`;
     await loadConnections();
+    void storeConnected();   // the store's setup may be waiting for this one (PO-0282)
   } catch (ex) {
     ev.connBusy = false; paintConnections();
     // The provider's own sentence when it rejected the credential; the field
@@ -4072,6 +4076,19 @@ async function testConnection(id) {
   await loadConnections();
 }
 
+/**
+ * THE STORE'S SETUP ASKS FOR AN ACCOUNT (PO-0282, 2026-12-31): its door under Connected accounts, opened at the right place. Printful needs one press there and nothing typed when the platform knows the store's name, so that
+ * press is made here. When it is connected, the Store card goes on by itself (storeConnected).
+ */
+function connectForStore(kind) {
+  const rows = ev.connections || [], show = () => { setOpen('environment:connections', true); paintConnections(); const at = document.getElementById('evConnections'); at?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return at; };
+  if (kind === 'printful') {
+    const row = rows.find(isManagedPrintful); if (!row) { ev.connPick = 'm:printful'; ev.connDraft.printfulName ||= String(ev.view?.tenant?.organizationName || '').trim().slice(0, 120); }
+    show(); void startPrintfulConnect(row?.id || ''); return;
+  }
+  ev.connPick = kind === 'supplier' ? 'm:shopify' : kind === 'shippo' ? 'm:shippo' : (ev.connProviders || []).some(p => p.id === 'stripe') ? 'stripe' : 'm:stripe';
+  if (kind === 'supplier') checkShopifySupplierMode(); show()?.querySelector('.ev-conn-add input, .ev-conn-add button')?.focus?.({ preventScroll: true });
+}
 /** Name the store before leaving for Printful; a provider read verifies the actual saved name after approval. */
 async function startPrintfulConnect(id = '') {
   if (ev.connBusy) return;
@@ -5053,6 +5070,7 @@ async function handleProviderReturn() {
   ev.connResult = progress;
   paintConnections();
   await back.refresh(r.id);
+  if ((ev.connections || []).some(c => c.id === r.id && c.status === 'ACTIVE')) void storeConnected();   // the store's setup may be waiting for this one (PO-0282)
   if ((shippo || (r.provider === 'printful' && r.outcome === 'return')) && ev.connResult === progress) {
     ev.connResult = '';
     paintConnections();
