@@ -814,6 +814,8 @@ select.adm-select option, select.adm-input option {
 .rp-diag { font-size: .8rem; color: var(--ink); border-collapse: collapse; }
 .rp-diag td { padding: 2px 12px 2px 0; vertical-align: top; white-space: nowrap; }
 .rp-note { margin-top: 10px; }
+.rp-fail { margin: 10px 0 0; }
+.rp-done { margin: 0 0 12px; font-size: .88rem; color: var(--ink); }
 .rp-ai { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); }
 .rp-ai-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 6px; }
 .rp-note textarea { width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.5; }

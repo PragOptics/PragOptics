@@ -3843,7 +3843,7 @@ function rpDiagHtml(c) {
 function rpCardHtml(r) {
   const open = String(r.status).toUpperCase() === 'OPEN';
   return `
-    <div class="adm-card rp-card" data-rp-id="${escapeHtml(r.id)}">
+    <div class="adm-card rp-card" data-rp-id="${escapeHtml(r.id)}" data-rp-kind="${escapeHtml(r.kind || rpKind)}">
       <div class="rp-head">
         <code>${escapeHtml(r.ref)}</code>
         ${rpStatusPill(r.status)}
@@ -3866,6 +3866,7 @@ function rpCardHtml(r) {
         ${r.note ? `<div class="rp-note"><div class="adm-muted">Note to the reporter</div><pre class="adm-pre">${escapeHtml(r.note)}</pre></div>` : ''}
         <div class="adm-muted" style="margin-top:8px">Closed ${escapeHtml(fmtDate(r.closedAt))}${r.closedBy ? ` by ${escapeHtml(r.closedBy)}` : ''}</div>
         <div class="adm-actions-row"><button class="btn btn-sm btn-lead" type="button" data-rp-reopen="${escapeHtml(r.id)}">${ico('undo')}<span>Reopen</span></button></div>`}
+      <p class="adm-error rp-fail" role="alert" hidden></p>
     </div>`;
 }
 
@@ -3891,17 +3892,21 @@ function rpAiHtml(r) {
       <div class="adm-actions-row">${btn}</div>
     </div>`;
 }
+/** The list a report was read from. The Support desk also holds the messages of people without an account (kind "contact"), which the
+ *  server keeps apart: until 2026-12-31 every press there said "support", so such a message could not be closed or read by the AI. */
+function rpKindOf(btn) { return btn.closest('[data-rp-kind]')?.dataset.rpKind || rpKind; }
+/** What went wrong stands in the report's own card, under the button that was pressed: the line at the top is out of sight there. */
+function rpFail(btn, text) {
+  const p = btn.closest('.rp-card')?.querySelector('.rp-fail');
+  if (p) { p.textContent = text; p.hidden = !text; } else showError('rpError', text);
+}
 async function rpAnalyze(btn) {
-  const id = btn.dataset.rpAnalyze;
-  const orig = btnLabel(btn);
-  btn.disabled = true; btnLabel(btn, 'Reading…');
+  const id = btn.dataset.rpAnalyze, done = busy(btn, 'Reading…');
+  rpFail(btn, '');
   try {
-    await apiFetch(ADMIN_ANOMALY_ANALYZE_URL, { method: 'POST', body: JSON.stringify({ id, kind: rpKind }) });
+    await apiFetch(ADMIN_ANOMALY_ANALYZE_URL, { method: 'POST', body: JSON.stringify({ id, kind: rpKindOf(btn) }) });
     await loadReports();
-  } catch (ex) {
-    showError('rpError', friendlyError(ex, 'The AI could not read it.'));
-    btn.disabled = false; btnLabel(btn, orig);
-  }
+  } catch (ex) { done(); rpFail(btn, friendlyError(ex, 'The AI could not read it.')); }
 }
 
 /** Which desk is on screen: the anomaly reports or the support requests (2026-09-22). */
@@ -3921,6 +3926,7 @@ async function renderDesk(main) {
       ? 'Support requests customers send from their account, and messages anyone sends through Write to us without an account (CM- references). Each says which lane it came from. Close with a note and the answer goes to them by email with their reference.'
       : 'Anomaly reports customers file from their account. Each carries the page details they agreed to send and the lane it came from. Close with a note and the reporter gets the note by email with their reference.'}</p>
     <p class="adm-error" id="rpError" hidden></p>
+    <p class="rp-done" id="rpDone" role="status" hidden></p>
     <div id="rpBody"><p class="adm-note">Loading…</p></div>
   `;
   await loadReports();
@@ -3945,15 +3951,15 @@ async function loadReports() {
 }
 
 async function rpPatch(btn, id, patch) {
-  const orig = btnLabel(btn);
-  btn.disabled = true; btnLabel(btn, 'Working…');
+  const closing = patch.status === 'CLOSED', ref = btn.closest('.rp-card')?.querySelector('code')?.textContent || 'It';
+  const done = busy(btn, closing ? 'Closing…' : 'Opening…');
+  rpFail(btn, '');
   try {
-    await apiFetch(ADMIN_ANOMALY_PATCH_URL, { method: 'POST', body: JSON.stringify({ id, kind: rpKind, ...patch }) });
-    await loadReports();
-  } catch (ex) {
-    showError('rpError', friendlyError(ex, 'Could not update the report.'));
-    btn.disabled = false; btnLabel(btn, orig);
-  }
+    await apiFetch(ADMIN_ANOMALY_PATCH_URL, { method: 'POST', body: JSON.stringify({ id, kind: rpKindOf(btn), ...patch }) });
+  } catch (ex) { done(); rpFail(btn, friendlyError(ex, closing ? 'It was not closed. Press again.' : 'It was not opened again. Press again.')); return; }
+  await loadReports();
+  const said = document.getElementById('rpDone');
+  if (said) { said.textContent = closing ? `${ref} is closed.${patch.note ? ' Your note goes to them by email.' : ''}` : `${ref} is open again.`; said.hidden = false; }
 }
 
 function rpCloseReport(btn) {
