@@ -47,7 +47,7 @@ export function walkHtml(v, { work = null, arm = false, picked = {}, fault = nul
   const now = v?.now, at = work || (now?.kind === 'working' ? now : null);
   if (!v || at) return { body: `${banner(spin, 'We are on it', (at || LOOKING).title, (at || LOOKING).words, 'Nothing to do')}${v ? strip(v.steps) + lines(v.lines) : ''}`, foot: '' };
   const [icon, over, tag] = TURN[now.turn] || TURN.yours;
-  return { body: `${banner(ico(icon), over, now.title, now.words, tag)}${todoHtml(now.todo)}${strip(v.steps)}${lines(v.lines)}${nothingToChoose(v) ? `<p class="acct-card-note gw-pays">Your Google account has no ${now.pick === 'account' ? 'billing account' : 'project'} to choose from.</p>` : choicesHtml(v.choices, picked)}${now.turn === 'done' ? '<p class="acct-card-note gw-pays">Which AI answers first is your choice, on the AI page.</p>' : ''}${besideHtml(v, { arm })}`, foot: pressesHtml(v) };
+  return { body: `${banner(ico(icon), over, now.title, now.words, tag)}${todoHtml(now.todo)}${strip(v.steps)}${now.todo?.length ? '' : lines(v.lines)}${nothingToChoose(v) ? `<p class="acct-card-note gw-pays">Your Google account has no ${now.pick === 'account' ? 'billing account' : 'project'} to choose from.</p>` : choicesHtml(v.choices, picked)}${now.turn === 'done' ? '<p class="acct-card-note gw-pays">Which AI answers first is your choice, on the AI page.</p>' : ''}${besideHtml(v, { arm })}`, foot: pressesHtml(v) };
 }
 
 /**

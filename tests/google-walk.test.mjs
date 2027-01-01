@@ -2,6 +2,7 @@
 // what is the platform's to do and what is the person's at Google, the free tier said before it is taken, and the account's row, which says the same as the window. Nothing reaches Google.
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { smallPage } from './small-page.mjs';
 import { esc } from '../src/ui/words.js';
 
@@ -51,7 +52,7 @@ test('back from Google the window opens by itself; one press, and the row says c
   assert.ok(win(), 'the window opens by itself'); assert.match(said(), /Your next step\s*Ready to set up\s*PragOptics makes a project\./); assert.match(said(), /Google will bill Shop card \(USD\)\./); assert.equal(words(btn('setup-pay')), 'Set it up'); assert.equal(page.all('.gw-window select').length, 0, 'with nothing to choose nothing is asked'); assert.deepEqual(presses(), [null], 'a look, nothing pressed');
   let go; hold = new Promise(r => { go = r; }); script = [WORKING, WORKING, DONE]; await page.press(btn('setup-pay')); assert.match(said(), /We are on it\s*Setting it up at Google/, 'said at the press, before anything has answered'); assert.equal(page.all('.gw-foot button').length, 0); hold = null; go(); await page.settle();
   assert.match(said(), /Your project is being made/); for (let i = 0; i < 20 && !/Gemini answers/.test(said()); i++) { await new Promise(r => setTimeout(r, 6)); await page.settle(); }
-  assert.match(said(), /Done\s*Gemini answers for you\s*Google bills Shop card for it\./); assert.match(said(), /Which AI answers first is your choice/); assert.deepEqual(presses(), [null, { do: 'start', project: 'new', account: ACC.id }, null, null]); assert.equal(page.one('.gw-foot').hidden, true, 'nothing is left to press but the X');
+  assert.match(said(), /Done\s*Gemini answers for you\s*Google bills Shop card for it\./); assert.match(said(), /Which AI answers first is your choice/); assert.deepEqual(presses(), [null, { do: 'start', project: 'new', account: ACC.id }, null, null]); assert.equal(page.one('.gw-foot').hidden, true, 'nothing is left to press but the X'); assert.match(readFileSync(new URL('../css/views/environment.css', import.meta.url), 'utf8'), /\.gw-foot\[hidden\] \{ display: none !important; \}/, 'and no empty strip stays in its place');
   await page.press('.gw-window [aria-label="Close"]'); assert.equal(win(), null); await page.settle(); assert.match(card(), /connected/); assert.match(card(), /owner@shop\.test · project PragOptics assistants/); assert.equal(page.all('[data-env-action="conn-google-walk"]').length, 0); assert.equal(page.all('#evConnProvider option').some(o => o.value === 'm:google'), false, 'the door is gone from the picker');
 });
 
@@ -62,7 +63,7 @@ test('from the picker to Google: what will be done there is said first, with no 
 
 test('a payment method is the person’s at Google: its page in another tab, one look when they are back, and no other', async () => {
   rows = [row('PENDING', { setup: { stage: 'billing', stop: { kind: 'billing' }, made: true, name: 'PragOptics assistants' } })]; script = [BILLING]; await goOn();
-  assert.match(card(), /needs a payment method/); const out = page.one('[data-gw-leave]'); assert.equal(out.getAttribute('href'), 'https://aistudio.google.com/projects'); assert.equal(out.getAttribute('target'), '_blank'); assert.equal(out.getAttribute('rel'), 'noopener noreferrer'); assert.match(said(), /Your part at Google/); assert.deepEqual(page.all('.gw-todo li').map(words), ['Press Set up billing beside it.', 'Come back here.']);
+  assert.match(card(), /needs a payment method/); const out = page.one('[data-gw-leave]'); assert.equal(out.getAttribute('href'), 'https://aistudio.google.com/projects'); assert.equal(out.getAttribute('target'), '_blank'); assert.equal(out.getAttribute('rel'), 'noopener noreferrer'); assert.match(said(), /Your part at Google/); assert.deepEqual(page.all('.gw-todo li').map(words), ['Press Set up billing beside it.', 'Come back here.']); assert.equal(page.all('.gw-window .lic-wiz-steps').length, 0, 'one list to follow, not two');
   page.send('visibilitychange', page.body); await page.settle(); assert.equal(presses().length, 1, 'back at once: nothing can have changed');
   skew += 60000; out.click(); page.send('visibilitychange', page.body); await page.settle(); assert.equal(presses().length, 1, 'the same a moment after leaving for Google');
   skew += 60000; document.visibilityState = 'hidden'; page.send('visibilitychange', page.body); await page.settle(); assert.equal(presses().length, 1, 'leaving asks nothing');
@@ -110,7 +111,7 @@ test('a step of the setup list opens the account’s own door, also from another
   await open(); assert.equal(page.one('#evConnProvider').value, '', 'asked once, opened once'); const noDoor = () => { assert.equal(page.one('#evConnProvider').value, ''); assert.equal(page.all('[data-env-action="conn-google-start"]').length, 0); };
   rows = [row('ACTIVE', { projectId: 'p' })]; elsewhere('google'); await open(); noDoor(); askConnectionDoor('anything'); assert.equal(page.one('#evConnProvider').value, '');
   rows = []; elsewhere('google'); await open('admin'); noDoor(); doors = []; elsewhere('google'); await open(); noDoor();
-  const { readFileSync } = await import('node:fs'), setup = readFileSync(new URL('../src/account/setup.js', import.meta.url), 'utf8'), account = readFileSync(new URL('../src/account/account.js', import.meta.url), 'utf8'); assert.match(setup, /data-conn-door=/); assert.match(account, /if \(nav\.dataset\.connDoor\) askConnectionDoor\(nav\.dataset\.connDoor\);/);
+  const setup = readFileSync(new URL('../src/account/setup.js', import.meta.url), 'utf8'), account = readFileSync(new URL('../src/account/account.js', import.meta.url), 'utf8'); assert.match(setup, /data-conn-door=/); assert.match(account, /if \(nav\.dataset\.connDoor\) askConnectionDoor\(nav\.dataset\.connDoor\);/);
 });
 
 test('the row says what is left, whose it is, and when the account stopped answering; removing it says what stays at Google', async () => {
