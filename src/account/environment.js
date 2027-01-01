@@ -5056,7 +5056,7 @@ async function handleProviderReturn() {
   ev.connResult = progress;
   paintConnections();
   await back.refresh(r.id);
-  if ((ev.connections || []).some(c => c.id === r.id && c.status === 'ACTIVE')) void storeConnected();   // the store's setup may be waiting for this one (PO-0282)
+  if ((ev.connections || []).some(c => c.id === r.id && c.status === 'ACTIVE')) void storeConnected(r.provider);   // the store's setup may be waiting for this one (PO-0282); what Printful makes goes into the store by itself
   if ((shippo || (r.provider === 'printful' && r.outcome === 'return')) && ev.connResult === progress) {
     ev.connResult = '';
     paintConnections();

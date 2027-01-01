@@ -227,15 +227,17 @@ async function loadSetup() {
 }
 async function goOn() {
   const s = st.setup; if (!s || st.work) return; const now = s.steps.find(x => !x.done);
+  // Printful is connected and this store has nothing of it yet: it comes in by itself, none of it on sale (2027-01-01). With several stores nobody can know which of them is meant, so each of those offers it (besideHtml)
+  if (s.follow?.joins && st.stores.length === 1) { setOpen(CARD, true); return runSetup(s.source ? { joins: true } : { source: 'printful' }, 'Your Printful products are coming into your store…'); }
   if (!s.finished && s.chosen && now?.ours) return runSetup({}, comingWords(s));
   if (s.finished && s.follow?.on && isOpen(CARD, false) && Date.now() - Number(s.follow.at || 0) > HOUR) return runSetup({ again: true }, 'Looking at what Printful has now…');
 }
 /** Everything the platform can do now, in as many parts as it takes; what it says of each product is kept for the person. */
 async function runSetup(input, words) {
-  const at = X.scope(), mine = st, id = st.storeId, here = () => st === mine && X.scope() === at && st.storeId === id; st.work = words; st.note = ''; st.said = ''; st.problems = []; paintStore(); let from = 0, brought = 0, out = null; const problems = [];
+  const at = X.scope(), mine = st, id = st.storeId, here = () => st === mine && X.scope() === at && st.storeId === id; st.work = words; st.note = ''; st.said = ''; st.problems = []; paintStore(); let from = 0, brought = 0, out = null; const problems = [], had = st.setup?.source === 'printful';   // some of Printful's were there already
   try { do { out = await send('setup.run', { ...input, from }); if (!here()) return null; brought += out.brought || 0; problems.push(...(out.problems || [])); st.setup = out; from = out.more; if (from !== null) { st.work = comingWords(out); paintStore(); } } while (from !== null); }
   catch (ex) { if (!here()) return null; st.note = said(ex, 'That could not be finished just now. Press Go on in a moment.'); }
-  st.work = ''; st.problems = problems; if (out?.finished && brought) st.said = `${countWord(brought, 'product is', 'products are')} new or renewed from Printful.`; paintStore(); return out;
+  st.work = ''; st.problems = problems; if (out && input.joins) st.said = brought ? (had ? `${countWord(brought, 'product is', 'products are')} new or changed from your Printful. A new one is not on sale until you say so.` : `${countWord(brought, 'product', 'products')} came in from your Printful. None of them is on sale until you say so.`) : st.note ? '' : 'Your Printful is connected to your store. What you finish there comes in by itself.'; else if (out?.finished && brought) st.said = `${countWord(brought, 'product is', 'products are')} new or renewed from Printful.`; paintStore(); return out;
 }
 /** Where the products come from, said: the store is made when there is none, and everything that needs nobody is done. */
 async function choose(source) {
@@ -247,10 +249,14 @@ async function choose(source) {
   }
   const out = await runSetup({ source }, 'Making your store…'); if (!out && here()) { st.picked = ''; await loadSetup(); }
 }
-/** An account was connected somewhere else on this page, or on the way back from its own site: the store goes on by itself. True when it was waiting for one. */
-export async function storeConnected() {
+/**
+ * An account was connected somewhere else on this page, or on the way back from its own site: the store goes on by itself. True when it was waiting for one, and always for Printful: whoever connects it has a store for what it
+ * makes, so one is made when there is none (a draft: nothing is online, nothing is on sale), and one that is there gets its products (2027-01-01).
+ */
+export async function storeConnected(provider = '') {
+  const printful = provider === 'printful'; if (printful && !st.stores) await loadStore(); if (printful && manages() && st.stores && !st.stores.length && X.sells?.()) { setOpen(CARD, true); paintStore(); document.getElementById('evStore')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); await choose('printful'); return true; }
   let waited = ''; try { waited = sessionStorage.getItem('pragoptics_store_waits') || ''; sessionStorage.removeItem('pragoptics_store_waits'); } catch { /* nothing kept */ }
-  if (!waited || !st.storeId || !manages()) return false; setOpen(CARD, true); paintStore(); document.getElementById('evStore')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); await loadSetup(); return true;
+  if (!waited && !printful || !st.storeId || !manages()) return false; setOpen(CARD, true); paintStore(); document.getElementById('evStore')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); await loadSetup(); return true;
 }
 /** One change of the store's settings, on what stands now. */
 async function change(patch) { const s = await read('settings.read'); return send('settings.save', { ...patch(s), version: s.version }); }

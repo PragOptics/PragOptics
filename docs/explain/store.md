@@ -47,7 +47,9 @@ A deleted product | It comes off sale. It stays in your store, and so do its ord
 
 Your names, your words and what is on sale stay yours. Printful tells your store when something changes, and this card looks again when you open it after an hour.
 
-A store that was open before it could follow Printful does not start by itself. See what would change shows you the whole list first, and nothing changes until you press Follow Printful.
+You had a store before you connected Printful? Then everything Printful has comes into it the moment you connect, and none of it is on sale until you say so. What you sell already stays as it is. What Printful makes comes by parcel, so a customer cannot choose to pick it up at your shop.
+
+Several stores in one account are asked one by one, because nobody can know which of them you mean. See what would change shows you the whole list, and nothing changes until you press Follow Printful. You can switch following off in the store's settings, in Studio, and it stays off.
 
 ## When your store is open
 

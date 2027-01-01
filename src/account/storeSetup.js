@@ -43,7 +43,7 @@ export function walkHtml(s, { work = '', arm = '', problems = [], tools = '' } =
   const again = !work && now?.ours ? `<div class="acct-actions-row">${leadBtn('store-look', 'refresh', 'Go on', '', 'btn-primary btn-lg')}</div>` : '', hint = !work && now?.press && HINT[now.press.do] ? `<p class="lic-hint">${esc(HINT[now.press.do])}</p>` : '';
   return `${head}${strip(s.steps)}${lines(s.lines)}${problemsHtml(problems)}${press(now, { work, arm })}${again}${hint}${ours || !tools ? '' : tools}`;
 }
-/** An open store: what waits beside its orders. Following Printful is offered, never switched on by itself, to a store that was there before. */
+/** An open store: what waits beside its orders. Following Printful is offered where it does not start by itself: to each of several stores, and where somebody switched it off. */
 export function besideHtml(s, { work = '', problems = [], can = false, arm = '' } = {}) {
   if (!s) return ''; const out = [], row = (icon, words, button) => out.push(`<div class="st-beside">${ico(icon, 16)}<p class="acct-card-note">${words}</p>${button}</div>`);
   if (work) return `<p class="acct-card-note st-work" role="status">${spin} <span>${esc(work)}</span></p>`; if (!can) return '';
