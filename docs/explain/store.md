@@ -55,4 +55,4 @@ This card shows its orders: what each one needs next, what it brought and what i
 
 ## Who can do this
 
-The owner, an admin and a delegated agent set a store up. Members look after orders. Only the owner and an admin refund.
+The owner, an admin and a delegated agent set a store up. Members look after orders. Refunds are the owner's, and for whoever the owner turns on Give money back on the Team tab: a role, or the agent who helps you. An admin has it until you turn it off.

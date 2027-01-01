@@ -32,8 +32,12 @@ your ledger with what it cost.
 
 ```ladder
 They can | Connect accounts, set up your domain and mail, run licensing, do the developer work.
+You can add | Giving your customers' money back, taking inventory out as an expense, approving what your site shows, choosing who opens each project. You turn each one on yourself, on the Team tab, under What each role can do.
 They cannot | Touch your billing, buy a domain, close your account, change your team, or read a password or secret.
 ```
+
+What you turn on lasts as long as the request and ends when you close it. A new
+request starts without it.
 
 Every action is recorded against their name and your environment, so you always
 know what was done, and by whom.
