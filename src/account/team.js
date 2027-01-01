@@ -49,7 +49,7 @@ const ROLE_RANK = { owner: 5, admin: 4, developer: 3, member: 2, viewer: 1, gues
 const ACTION_LABEL = {
   'invite.create': 'Invited', 'invite.accept': 'Joined', 'invite.revoke': 'Invite withdrawn',
   'member.patch': 'Changed', 'member.remove': 'Removed', 'member.leave': 'Left', 'tenant.rename': 'Renamed',
-  'team.scopes.set': 'Changed what roles can do', 'data.table.rename': 'Renamed a table',
+  'team.scopes.set': 'Changed what roles can do', 'agent.scopes.set': 'Changed what the agent can do', 'data.table.rename': 'Renamed a table',
   'requests.create': 'Asked the owner',
   'licensing.account.open': 'Opened the licensing account',
   'licensing.account.rename': 'Renamed the licensing account',
@@ -149,7 +149,7 @@ const AUTHORIZE_LABEL = {
 
 // The roles the owner gives permissions to (2026-09-23). The owner holds every one and is never a row; a viewer holds none.
 const SCOPE_ROLES = ['admin', 'developer', 'member'];
-const ROLE_PLURAL = { admin: 'Admins', developer: 'Developers', member: 'Members' };
+const ROLE_PLURAL = { admin: 'Admins', developer: 'Developers', member: 'Members', agent: 'Your agent' };
 // Permissions the server's catalog carries that grant nothing yet: none since Pax8 Part 2 (2026-09-27), when "Manage
 // domains and mail" gained its controls on the Licensing tab (connect the tenant, add domains, switch mail). A switch
 // listed here stays off the card; what the server stores for it is sent back untouched on every save.
@@ -670,6 +670,11 @@ function describeEvent(ev) {
     out.detail = `for ${REQUEST_KIND[d.kind] || 'a change'}`;
     return out;
   }
+  if (a === 'agent.scopes.set') {
+    const words = (list, lead) => (Array.isArray(list) && list.length ? [`${lead} ${list.map(scopeWord).join(', ')}`] : []);
+    out.detail = [...words(d.changed?.gave, 'turned on:'), ...words(d.changed?.took, 'turned off:')].join('; ');
+    return out;
+  }
   if (a === 'team.scopes.set') {
     const parts = [];
     for (const r of SCOPE_ROLES) {
@@ -750,7 +755,13 @@ const A_ROLE = { admin: 'an Admin', developer: 'a Developer', member: 'a Member'
 function scopeCatalog(list) {
   return (Array.isArray(list) ? list : [])
     .filter(s => s && typeof s.id === 'string' && s.id)
-    .map(s => ({ id: s.id, label: String(s.label || s.id), description: String(s.description || '') }));
+    .map(s => ({ id: s.id, label: String(s.label || s.id), description: String(s.description || ''), agent: s.agent !== false }));
+}
+/** The agents of open requests with what each may do, as the server answers the owner and administrators (PO-0292). */
+function scopeAgents(list, catalog) {
+  const ids = new Set(catalog.map(s => s.id));
+  return (Array.isArray(list) ? list : []).filter(x => x && x.userId)
+    .map(x => ({ userId: String(x.userId), email: String(x.email || ''), since: x.since || null, scopes: (Array.isArray(x.scopes) ? x.scopes : []).filter(id => ids.has(id)) }));
 }
 function scopeRoles(roles, catalog) {
   const ids = new Set(catalog.map(s => s.id));
@@ -762,10 +773,14 @@ function scopeRoles(roles, catalog) {
 function scopeAsk(role, s) {
   const d = s.description.trim();
   const first = (d.match(/^(.*?[^.\s])\.(?:\s|$)/)?.[1] || d.replace(/\.+$/, '') || s.label).trim();
-  return `Let ${ROLE_PLURAL[role]}: ${first}?`;
+  return `Let ${role === 'agent' ? 'your agent' : ROLE_PLURAL[role]}: ${first}?`;
 }
-function scopeDomId(role, id) { return `tmSc-${role}-${id}`.replace(/[^a-z0-9_-]/gi, '-'); }
-function scopeBtn(role, id) { return document.querySelector(`[data-team-action="scope"][data-role="${CSS.escape(role)}"][data-scope="${CSS.escape(id)}"]`); }
+// whose switch it is: a role's, or ("agent:<user id>") the one agent's who works on an open request
+const holderKey = (role, agent = '') => (agent ? `${role}:${agent}` : role);
+function scopeDomId(holder, id) { return `tmSc-${holder}-${id}`.replace(/[^a-z0-9_-]/gi, '-'); }
+function scopeBtn(role, id, agent = '') { return document.querySelector(`[data-team-action="scope"][data-role="${CSS.escape(role)}"][data-agent="${CSS.escape(agent)}"][data-scope="${CSS.escape(id)}"]`); }
+/** What stands turned on for a role, or for that agent. */
+function scopesHeld(sc, role, agent = '') { return (agent ? sc?.agents?.find(x => x.userId === agent)?.scopes : sc?.roles?.[role]) || []; }
 
 /** The permissions a role holds that the card shows (a later one the server stores is left out of the counts). */
 function shownOf(sc, role) {
@@ -776,14 +791,14 @@ function shownOf(sc, role) {
 /** Read what each role can do. Never throws: the card carries its own error and Try again, and the rest of Team loads. */
 async function fetchScopes() {
   try {
-    const r = await D.apiFetch(url(SCOPES_URL));
+    const r = await D.apiFetch(url(SCOPES_URL, { agents: 1 }));
     const all = scopeCatalog(r?.catalog);
     const catalog = all.filter(s => !LATER_SCOPES.has(s.id));
     const role = tm.view?.membership?.role;
     tm.scopes = {
       catalog, all, labels: Object.fromEntries(all.map(s => [s.id, s.label])),
       // every id the server stores is kept (a later permission included), so a save sends back what it did not change
-      roles: scopeRoles(r?.roles, all),
+      roles: scopeRoles(r?.roles, all), agents: scopeAgents(r?.agents, all),
       canEdit: typeof r?.canEdit === 'boolean' ? r.canEdit : role === 'owner'
     };
     tm.scopesFor = scopesKey();
@@ -804,14 +819,14 @@ function paintScopes() {
 }
 
 /** One permission's switch for one role: a real switch for the owner, a marked state for everyone else. */
-function scopeSwitchHtml(role, s, on, edit) {
+function scopeSwitchHtml(role, s, on, edit, agent = '') {
   const e = D.escapeHtml;
-  const plural = ROLE_PLURAL[role];
+  const plural = ROLE_PLURAL[role], holder = holderKey(role, agent);
   const track = '<span class="tm-sw-track" aria-hidden="true"><span class="tm-sw-thumb"></span></span>';
   if (!edit) {
     return `<span class="tm-sw is-static ${on ? 'is-on' : ''}" role="img" aria-label="${e(on ? `${plural} can do this` : `${plural} cannot do this`)}" data-tip="${e(on ? `On: ${plural} can do this. Only the owner changes it.` : `Off: ${plural} cannot do this. Only the owner changes it.`)}"><span class="tm-sw-word">${on ? 'On' : 'Off'}</span>${track}</span>`;
   }
-  const key = `${role}|${s.id}`;
+  const key = `${holder}|${s.id}`;
   const saving = tm.scopesBusy === key;
   // one change at a time on the tab: another switch's save, or a member change, holds this one
   const waiting = teamBusy() && !saving;
@@ -821,33 +836,35 @@ function scopeSwitchHtml(role, s, on, edit) {
     : waiting ? WAIT_TIP
     : on ? `On: ${plural} can do this. Press to turn it off; it saves at once.`
     : `Off: ${plural} cannot do this. Press to give it to them; it asks you first.`;
-  return `<button class="btn tm-sw ${shown ? 'is-on' : ''} ${saving ? 'is-saving' : ''}" type="button" role="switch" aria-checked="${shown ? 'true' : 'false'}" data-team-action="scope" data-role="${e(role)}" data-scope="${e(s.id)}" aria-label="${e(`${plural}: ${s.label}${saving ? '. Saving…' : ''}`)}" aria-describedby="${e(scopeDomId(role, s.id))}-d" data-tip="${e(tip)}" ${saving ? 'aria-busy="true"' : ''} ${teamBusy() ? 'disabled' : ''}><span class="tm-sw-word">${e(word)}</span>${track}</button>`;
+  return `<button class="btn tm-sw ${shown ? 'is-on' : ''} ${saving ? 'is-saving' : ''}" type="button" role="switch" aria-checked="${shown ? 'true' : 'false'}" data-team-action="scope" data-role="${e(role)}" data-agent="${e(agent)}" data-scope="${e(s.id)}" aria-label="${e(`${plural}: ${s.label}${saving ? '. Saving…' : ''}`)}" aria-describedby="${e(scopeDomId(holder, s.id))}-d" data-tip="${e(tip)}" ${saving ? 'aria-busy="true"' : ''} ${teamBusy() ? 'disabled' : ''}><span class="tm-sw-word">${e(word)}</span>${track}</button>`;
 }
 
-function scopeRoleHtml(role, sc, mine) {
-  const e = D.escapeHtml;
-  const have = shownOf(sc, role);
+/** One block of switches: a role's, or the agent's of an open request (`agent`), which end with the request. */
+function scopeRoleHtml(role, sc, mine, agent = null) {
+  const e = D.escapeHtml, who = agent?.userId || '', holder = holderKey(role, who);
+  const list = agent ? sc.catalog.filter(s => s.agent) : sc.catalog, ids = new Set(list.map(s => s.id));
+  const have = scopesHeld(sc, role, who).filter(id => ids.has(id));
   const isMine = role === mine;
   // a failed save shows on the team it was made for; once painted it counts as seen (renderTeam lets it go then)
   const err = tm.scopesSaveError && tm.scopesSaveError.team === tm.teamId ? tm.scopesSaveError : null;
   return `
-    <div class="tm-scope-role ${isMine ? 'is-mine' : ''}" role="group" aria-labelledby="tmScRole-${role}">
+    <div class="tm-scope-role ${isMine ? 'is-mine' : ''} ${agent ? 'is-agent' : ''}" role="group" aria-labelledby="${e(scopeDomId(holder, 'head'))}">
       <div class="tm-scope-role-head">
-        <h4 class="tm-scope-role-h" id="tmScRole-${role}">${e(cap(role))}</h4>
+        <h4 class="tm-scope-role-h" id="${e(scopeDomId(holder, 'head'))}">${e(agent ? `Your agent${agent.email ? `, ${agent.email}` : ''}` : cap(role))}</h4>
         ${isMine ? '<span class="acct-tag is-primary">Your role</span>' : ''}
-        <span class="adm-muted tm-scope-count">${e(String(have.length))} of ${e(String(sc.catalog.length))} on</span>
+        <span class="adm-muted tm-scope-count">${e(String(have.length))} of ${e(String(list.length))} on</span>
       </div>
-      <p class="tm-scope-role-note">${e(ROLE_HELP[role] || '')}</p>
+      <p class="tm-scope-role-note">${e(agent ? 'The person from PragOptics who works on your request. What is on here stays on until you close the request. A new request starts without what you added.' : ROLE_HELP[role] || '')}</p>
       <ul class="tm-scope-list">
-        ${sc.catalog.map(s => {
+        ${list.map(s => {
           const on = have.includes(s.id);
-          const id = scopeDomId(role, s.id);
+          const id = scopeDomId(holder, s.id);
           return `
           <li class="tm-scope ${on ? 'is-on' : ''}">
             <span class="tm-scope-label" id="${e(id)}-l">${e(s.label)}${isMine && on ? ' <span class="acct-tag is-verified">You can</span>' : ''}</span>
-            <div class="tm-scope-ctl">${scopeSwitchHtml(role, s, on, sc.canEdit)}</div>
+            <div class="tm-scope-ctl">${scopeSwitchHtml(role, s, on, sc.canEdit, who)}</div>
             <span class="tm-scope-desc" id="${e(id)}-d">${e(s.description)}</span>
-            ${err && err.key === `${role}|${s.id}` ? ((err.seen = true), `<p class="acct-error tm-scope-err" role="alert">${e(err.text)}</p>`) : ''}
+            ${err && err.key === `${holder}|${s.id}` ? ((err.seen = true), `<p class="acct-error tm-scope-err" role="alert">${e(err.text)}</p>`) : ''}
           </li>`;
         }).join('')}
       </ul>
@@ -871,7 +888,7 @@ function scopesHtml() {
   const mine = SCOPE_ROLES.includes(me) ? me : '';
   const total = SCOPE_ROLES.reduce((n, r) => n + shownOf(sc, r).length, 0);
   const summary = sc.canEdit
-    ? (total ? `${total} turned on` : 'all off: only you')
+    ? [total ? `${total} turned on` : 'all off: only you', sc.agents.length ? 'your agent' : ''].filter(Boolean).join(', and ')
     : mine ? `your role: ${shownOf(sc, mine).length} of ${sc.catalog.length}` : '';
   const lead = me === 'owner'
     ? (sc.canEdit
@@ -888,31 +905,32 @@ function scopesHtml() {
   return cardHtml({ key: 'team:scopes', icon: 'shield', title, summary: e(summary), body: `
     <p class="acct-card-note tm-scopes-lead ev-note">${e(lead)}</p>
     ${yours ? `<p class="tm-scopes-yours">${ico(shownOf(sc, mine).length ? 'checkCircle' : 'info')}<span>${e(yours)}</span></p>` : ''}
-    <div class="tm-scopes">${SCOPE_ROLES.map(r => scopeRoleHtml(r, sc, mine)).join('')}</div>` });
+    <div class="tm-scopes">${sc.agents.map(x => scopeRoleHtml('agent', sc, mine, x)).join('')}${SCOPE_ROLES.map(r => scopeRoleHtml(r, sc, mine)).join('')}</div>` });
 }
 
 /** The owner pressed a switch. On: asks once, then saves. Off: saves at once. One save at a time; every switch waits for it. */
 async function saveScope(btn) {
   const sc = tm.scopes;
   if (!sc?.canEdit || teamBusy() || btn.disabled) return;
-  const role = btn.dataset.role, id = btn.dataset.scope;
+  const role = btn.dataset.role, agent = btn.dataset.agent || '', id = btn.dataset.scope;
   const s = sc.catalog.find(x => x.id === id);
-  if (!SCOPE_ROLES.includes(role) || !s) return;
-  const on = sc.roles[role].includes(id);
+  if (!s || (agent ? role !== 'agent' || !sc.agents.some(x => x.userId === agent) : !SCOPE_ROLES.includes(role))) return;
+  const held = scopesHeld(sc, role, agent), on = held.includes(id);
   if (!on && !armed(btn, scopeAsk(role, s), { keep: 'Leave it off', ms: 12000 })) return;
-  const roles = {};
-  for (const r of SCOPE_ROLES) roles[r] = sc.roles[r].filter(x => !(r === role && x === id));
-  if (!on) roles[role].push(id);
-  const key = `${role}|${id}`, team = tm.teamId;
+  const next = on ? held.filter(x => x !== id) : [...held, id];
+  const roles = agent ? null : Object.fromEntries(SCOPE_ROLES.map(r => [r, r === role ? next : sc.roles[r]]));
+  const key = `${holderKey(role, agent)}|${id}`, team = tm.teamId;
   tm.scopesBusy = key; tm.scopesTarget = !on; tm.scopesSaved = ''; tm.scopesSaveError = null;
   // the switch says Saving…; the other switches, the member controls and the team picker wait until the answer
   paintScopes(); applyLocks();
   try {
-    const r = await D.apiFetch(url(SCOPES_URL), { method: 'PUT', body: body({ roles }) });
+    const r = await D.apiFetch(url(SCOPES_URL), { method: 'PUT', body: body(agent ? { agent: { userId: agent, scopes: next } } : { roles }) });
     // the team may have been re-read while the save was out: the answer lands on what the card shows now, and only
     // when the card still shows the team it was saved for
     if (tm.scopes && tm.teamId === team) {
-      tm.scopes.roles = scopeRoles(r?.roles && typeof r.roles === 'object' ? r.roles : roles, tm.scopes.all || tm.scopes.catalog);
+      const known = tm.scopes.all || tm.scopes.catalog;
+      if (agent) tm.scopes.agents = Array.isArray(r?.agents) ? scopeAgents(r.agents, known) : tm.scopes.agents.map(x => (x.userId === agent ? { ...x, scopes: next } : x));
+      else tm.scopes.roles = scopeRoles(r?.roles && typeof r.roles === 'object' ? r.roles : roles, known);
       tm.scopesSaved = key;
     }
   } catch (ex) {
@@ -924,13 +942,13 @@ async function saveScope(btn) {
   }
   paintScopes(); applyLocks();
   // the switch was redrawn under the keyboard: give its focus back, unless the person has moved on
-  if (!document.activeElement || document.activeElement === document.body) scopeBtn(role, id)?.focus({ preventScroll: true });
+  if (!document.activeElement || document.activeElement === document.body) scopeBtn(role, id, agent)?.focus({ preventScroll: true });
   if (tm.scopesSaved === key) {
     setTimeout(() => {
       if (tm.scopesSaved !== key) return;
       tm.scopesSaved = '';
-      const b = scopeBtn(role, id), w = b?.querySelector(':scope > .tm-sw-word');
-      if (w && b.dataset.armed !== '1' && !tm.scopesBusy) w.textContent = tm.scopes?.roles?.[role]?.includes(id) ? 'On' : 'Off';
+      const b = scopeBtn(role, id, agent), w = b?.querySelector(':scope > .tm-sw-word');
+      if (w && b.dataset.armed !== '1' && !tm.scopesBusy) w.textContent = scopesHeld(tm.scopes, role, agent).includes(id) ? 'On' : 'Off';
     }, 1600);
   }
 }

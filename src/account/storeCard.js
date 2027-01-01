@@ -20,7 +20,7 @@ import { openShipmentTracking } from './shippingTracking.js';
 const CARD = 'environment:store';
 const COMMERCE = `${PRAG_API_BASE}/environment/commerce`;
 let D = null;   // apiFetch, fmtDate, friendlyError
-let X = null;   // url(path, extra), post(path, payload), scope() (changes with the session, the team and the lane), can(): what this person may do, { fulfill, finance }, openLabel(transactionId, connectionId), track(connectionId, transactionId), openStudio(storeId, tab): that store's own screens in the Studio; for the setup: sells() whether this plan has a store, business() the name and email it starts with, connect(account) the way to connect one
+let X = null;   // url(path, extra), post(path, payload), scope() (changes with the session, the team and the lane), can(): what this person may do, { fulfill, finance, refund }, openLabel(transactionId, connectionId), track(connectionId, transactionId), openStudio(storeId, tab): that store's own screens in the Studio; for the setup: sells() whether this plan has a store, business() the name and email it starts with, connect(account) the way to connect one
 let st = fresh();
 function fresh() { return { stores: null, storeId: '', orders: null, next: '', note: '', said: '', busy: false, arm: '', acting: '', setup: null, work: '', picked: '', problems: [], requestId: '' }; }
 export function setStoreContext(deps, ctx) { D = deps; X = ctx; }
@@ -157,7 +157,7 @@ export function storeOrdersHtml({ orders, view = '', h, more = '', can = {}, arm
       ? `${leadBtn('store-done', 'check', `${hand}?`, `${id} aria-label="${hand}? Press again to confirm."`, 'is-armed')}${iconBtn('store-keep', 'x', 'Keep it', '', 'btn-arm-cancel')}`
       : leadBtn('store-done', 'check', hand, `${id} ${busy} data-tip="${stage === 'bring' ? 'It is with the customer, who is told' : 'The customer has it'}"`, 'btn-primary');
     const look = can.fulfill && (stage === 'review' || stage === 'printful' && atPrintful(o).press) ? leadBtn('store-studio', 'external', 'Open', `${id} data-tip="Look at this ${stage === 'review' ? 'payment' : 'order'} in the store, in Studio"`) : '';
-    const back = can.finance && refundable(o) && arm !== `done:${o.id}` ? leadBtn('store-refund', 'undo', 'Refund', `${id} ${busy} data-tip="Refund this order through the shop’s Stripe"`, 'is-danger') : '';
+    const back = can.refund && refundable(o) && arm !== `done:${o.id}` ? leadBtn('store-refund', 'undo', 'Refund', `${id} ${busy} data-tip="Refund this order through the shop’s Stripe"`, 'is-danger') : '';
     return `<span class="act-row adm-order-actions">${l?.labelId && l.connectionId ? iconBtn('store-label', 'external', 'Open the label PDF', id) : ''}${s?.trackingNumber ? iconBtn('store-track', 'search', 'Check tracking', id) : ''}${buy}${done}${look}${back}</span>`;
   };
   // where Printful makes everything there is no label to pay: its bill stands in that column's place; a shop of both has both

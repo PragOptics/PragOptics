@@ -234,7 +234,9 @@ export async function renderEnvironment(main, deps) {
     accounts: () => (ev.connections || []).filter(c => c.provider === 'stripe' && String(c.status || 'ACTIVE').toUpperCase() === 'ACTIVE').map(c => ({ id: c.id, name: String(c.detail?.accountName || c.detail?.businessName || c.label || 'Stripe'), mode: String(c.detail?.mode || '') })) });
   resetStore(); setStoreContext(D, { url: (path, extra) => url(path, extra), post: (path, payload) => post(path, payload),
     // who may do what to an order is the store's own rule (the backend's commerceRules ROLES); the card offers what the door would take
-    can: () => ({ fulfill: ['owner', 'admin', 'agent', 'member'].includes(myRole()) && !paused(), finance: ['owner', 'admin'].includes(myRole()) && !paused(), manage: canManageConnections() }), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]),
+    can: () => ({ fulfill: ['owner', 'admin', 'agent', 'member'].includes(myRole()) && !paused(), finance: ['owner', 'admin'].includes(myRole()) && !paused(),
+      // giving money back is a switch of the Team tab (PO-0292); a server that does not know it yet goes by the role
+      refund: !paused() && (myRole() === 'owner' || (Array.isArray(ev.view?.scopes) ? ev.view.scopes.includes('refund_orders') : myRole() === 'admin')), manage: canManageConnections() }), scope: () => JSON.stringify([sessionVersion(), ev.teamId || '', ev.lane]),
     // setting one up (PO-0282): a store comes with a paid plan; it starts with the environment's name and its person's email, and both can be changed on the card
     sells: () => String(ev.view?.tenant?.tier || 'free').toLowerCase() !== 'free', connect: kind => connectForStore(kind),
     business: () => { const u = (D.cachedPing?.() || {}).user || {}; return { name: String(ev.view?.tenant?.organizationName || u.displayName || 'My store').trim().slice(0, 120), email: String(u.email || '') }; }, openLabel: (id, connection) => void openShippingLabel(id, connection), track: (connectionId, transactionId) => post(`${ENV_URL}/shipping/track`, { connectionId, transactionId }, ev.lane),

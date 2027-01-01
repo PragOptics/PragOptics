@@ -219,6 +219,7 @@ function requestCard() {
   const body = `
     ${status === 'NONE' || status === 'CLOSED' ? `
       <p class="acct-card-note">Need a hand building or fixing your environment? Ask a live agent to come in and work on it with you. Your first contact is free.</p>
+      <p class="acct-card-note">While your request is open, the agent can work in your environment: your projects and your site, your domains and mail. Giving your customers’ money back, taking inventory out as an expense, and approving what your site shows stay off until you turn them on, on the Team tab.</p>
       <div class="la-req-row">
         <input class="acct-input" id="laNote" maxlength="500" placeholder="What do you need help with? (optional)" value="${e(la.note || '')}" />
         ${leadBtn({ la: 'request' }, 'message', 'Request agent support', la.busy === 'request' ? 'disabled' : '', 'btn-primary')}
@@ -232,10 +233,10 @@ function requestCard() {
         <span class="la-helper-av">${avatarHtml({ avatar: m.takenByAvatar, email: m.takenByEmail }, 44)}</span>
         <div>
           <p class="la-status"><span class="la-dot is-live"></span> ${e(m.takenByEmail || 'An agent')} is helping with your environment.</p>
-          <p class="acct-card-note">End their access any time with Mark it done below. What they do shows in the ledger.</p>
+          <p class="acct-card-note">You decide what they can do, also whether they can give a customer’s money back. End their access any time with Mark it done below: what you turned on ends with it, and a new request starts without it. What they do shows in the ledger.</p>
         </div>
       </div>
-      <div class="ev-dom-actions">${leadBtn({ la: 'withdraw' }, 'check', 'Mark it done')}</div>` : ''}`;
+      <div class="ev-dom-actions"><button class="btn btn-sm btn-lead" type="button" data-acct-section="team" data-acct-card="roles">${ico('shield')}<span>What they can do</span></button>${leadBtn({ la: 'withdraw' }, 'check', 'Mark it done')}</div>` : ''}`;
   return card({ key: 'request', icon: 'message', title: 'Agent support', summary: open ? 'requested' : taken ? 'an agent is helping' : 'ready', body });
 }
 
