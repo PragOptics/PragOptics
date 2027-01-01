@@ -1847,7 +1847,7 @@ function passkeyPrompt({ title, note, withName }) {
         <h3 class="acct-modal-h">${escapeHtml(title)}</h3>
         <p class="acct-modal-note">${escapeHtml(note)}</p>
         ${withName ? `<label class="acct-label" for="pkName">Name this passkey</label>
-        <input class="acct-input" id="pkName" type="text" maxlength="60" placeholder="e.g. Cameron's laptop" autocomplete="off">` : ''}
+        <input class="acct-input" id="pkName" type="text" maxlength="60" placeholder="e.g. Work laptop" autocomplete="off">` : ''}
         <label class="acct-label" for="pkPass">Account password</label>
         <input class="acct-input" id="pkPass" type="password" autocomplete="current-password" placeholder="Your password">
         <p class="acct-error" id="pkError" hidden></p>

@@ -9,7 +9,7 @@ globalThis.document = { getElementById: () => null, querySelector: () => null, q
 globalThis.CSS = { escape: s => s };
 const { setMailContext, resetMail, loadMail, mailHtml, mailAction, mailChange } = await import('../src/account/mailCard.js');
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'), later = () => new Promise(r => setTimeout(r, 5));
-const PLAIN = { brandName: 'deondra83', logoUrl: '', primaryColor: '#6e3cc6', background: '#ffffff', textColor: '#1d1b26', fontFamily: 'system', footerWords: 'Sent by deondra83', derived: false };
+const PLAIN = { brandName: 'sample83', logoUrl: '', primaryColor: '#6e3cc6', background: '#ffffff', textColor: '#1d1b26', fontFamily: 'system', footerWords: 'Sent by sample83', derived: false };
 async function card({ look = { theme: PLAIN, source: 'default', site: '' }, sites = [], write = true, missing = false } = {}) {
   resetMail(); const calls = []; let now = look;
   const deps = { escapeHtml: esc, friendlyError: (x, f) => f, fmtDate: d => String(d), apiFetch: async (url, o = {}) => {
@@ -25,7 +25,7 @@ const flip = checked => ({ target: { closest: s => (/data-mail-follow/.test(s) ?
 
 test('before there is a website the look is set right here: the fields stand open, no switch to a site that is not there, and what is saved goes to the environment', async () => {
   const c = await card(); assert.match(c.own(), /Your own mail/); await c.open(); assert.deepEqual(c.calls, [['GET', null]]); assert.match(c.own(), /data-mail-theme-field="primaryColor"/); assert.doesNotMatch(c.own(), /data-mail-follow/); assert.match(c.html(), /No published site yet/);
-  mailChange(field('primaryColor', '#f57c00')); mailChange(field('brandName', 'Picante Pequin Salsa Co')); mailAction('mail-theme-save', { dataset: { slug: '*' } }); await later(); assert.deepEqual(c.calls.at(-1), ['PUT', { brandName: 'Picante Pequin Salsa Co', primaryColor: '#f57c00' }]); assert.match(c.own(), /set by you/);
+  mailChange(field('primaryColor', '#f57c00')); mailChange(field('brandName', 'Sample Shop Co')); mailAction('mail-theme-save', { dataset: { slug: '*' } }); await later(); assert.deepEqual(c.calls.at(-1), ['PUT', { brandName: 'Sample Shop Co', primaryColor: '#f57c00' }]); assert.match(c.own(), /set by you/);
 });
 test('the name beside the logo is a tick of its own, kept while it is off and sent when it changes', async () => {
   const c = await card({ look: { theme: { ...PLAIN, logoUrl: 'https://x.example/l.png' }, source: 'set', site: '' } }); await c.open(); assert.match(c.own(), /data-mail-theme-field="nameBeside"(?![^>]*checked)/); mailChange({ target: { closest: s => (/data-mail-theme-field/.test(s) ? { dataset: { mailThemeField: 'nameBeside' }, type: 'checkbox', checked: true, value: 'on', closest: () => ({ dataset: { mailEditor: 'theme:*' } }) } : null) } });
