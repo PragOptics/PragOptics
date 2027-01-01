@@ -5,6 +5,7 @@
  * This file is the drawing and what a form holds; storeCard.js has the state and does it. */
 import { esc } from '../ui/words.js';
 import { ico, leadBtn, iconBtn } from './cards.js';
+import { spin, banner, strip, lines } from './walkParts.js';
 
 export const SOURCES = [
   ['printful', 'tag', 'Printful makes them', 'Shirts, bottles and bags with your design. Printful prints, packs and sends each order.'],
@@ -19,7 +20,6 @@ const HINT = {
   'connect-stripe': 'It opens under Connected accounts. When Stripe is connected you are back here, and the next step is open.', 'open-printful': 'When a product is finished there, press Look again here.',
   'desk-delivery': 'It opens in your store’s own screens in the Studio, under Settings.', 'desk-products': 'It opens in your store’s own screens in the Studio.', page: 'The Studio opens with your website and puts the store on a page of its own. You see it there before it is online.'
 };
-const spin = '<span class="way-spin st-spin" aria-hidden="true"></span>';
 
 /** No store yet: where do the products come from? `work`: the words while the one that was pressed is being made. */
 export function chooseHtml({ work = '', picked = '' } = {}) {
@@ -27,9 +27,6 @@ export function chooseHtml({ work = '', picked = '' } = {}) {
     <div class="ev-dom-choose st-choose" role="group" aria-label="Where your products come from">${SOURCES.map(([k, icon, t, d]) => `<button class="ev-dom-pick${picked === k ? ' is-on' : ''}" type="button" data-env-action="store-source" data-source="${k}" ${work ? 'disabled' : ''} ${picked === k && work ? 'aria-busy="true"' : ''}><span class="ev-dom-pick-ico">${ico(icon, 20)}</span><span class="ev-dom-pick-t">${esc(t)}</span><span class="ev-dom-pick-d">${esc(d)}</span></button>`).join('')}</div>
     ${work ? `<p class="acct-card-note st-work" role="status">${spin} <span>${esc(work)}</span></p>` : ''}`;
 }
-const banner = (icon, eyebrow, title, words, tag) => `<div class="shipment-status st-status"><span class="shipment-status-icon">${icon}</span><div><span class="shipment-eyebrow">${esc(eyebrow)}</span><h4>${esc(title)}</h4><p>${esc(words)}</p></div>${tag ? `<span class="shipment-status-tag">${esc(tag)}</span>` : ''}</div>`;
-const strip = s => { const at = s.steps.findIndex(x => !x.done); return `<ol class="shipment-progress st-progress" style="grid-template-columns:repeat(${s.steps.length},minmax(0,1fr))">${s.steps.map((x, i) => `<li class="${x.done ? 'is-complete' : i === at ? 'is-current' : ''}"${i === at ? ' aria-current="step"' : ''}><span>${x.done ? '✓' : i + 1}</span>${esc(x.label)}</li>`).join('')}</ol>`; };
-const lines = s => `<ul class="lic-wiz-steps">${s.lines.map(l => `<li class="lic-wiz-step ${l.ok ? 'is-done' : ''}">${l.ok ? ico('check', 14) : '<span class="lic-wiz-dot"></span>'}<span>${esc(l.words)}</span></li>`).join('')}</ul>`;
 /** The one press that goes on; opening the store asks once more. */
 function press(step, { work = '', arm = '' } = {}) {
   const p = step?.press; if (!p || work) return '';
@@ -44,7 +41,7 @@ export function walkHtml(s, { work = '', arm = '', problems = [], tools = '' } =
   const now = s.steps.find(x => !x.done) || null, ours = !!work || !!now?.ours;
   const head = work ? banner(spin, 'We are on it', 'Your store is being made', work, 'Nothing to do') : now ? banner(ico(ICON[now.id] || 'cart'), now.ours ? 'Not finished yet' : 'Your next step', now.title, now.words, now.ours ? '' : 'Yours to do') : banner(ico('check'), 'Done', 'Your store is open', s.place ? `It stands at ${s.place}.` : 'Customers can order.', '');
   const again = !work && now?.ours ? `<div class="acct-actions-row">${leadBtn('store-look', 'refresh', 'Go on', '', 'btn-primary btn-lg')}</div>` : '', hint = !work && now?.press && HINT[now.press.do] ? `<p class="lic-hint">${esc(HINT[now.press.do])}</p>` : '';
-  return `${head}${strip(s)}${lines(s)}${problemsHtml(problems)}${press(now, { work, arm })}${again}${hint}${ours || !tools ? '' : tools}`;
+  return `${head}${strip(s.steps)}${lines(s.lines)}${problemsHtml(problems)}${press(now, { work, arm })}${again}${hint}${ours || !tools ? '' : tools}`;
 }
 /** An open store: what waits beside its orders. Following Printful is offered, never switched on by itself, to a store that was there before. */
 export function besideHtml(s, { work = '', problems = [], can = false, arm = '' } = {}) {

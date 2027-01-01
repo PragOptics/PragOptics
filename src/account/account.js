@@ -23,7 +23,7 @@ import { tierName, ADDON_NAME, tierBadge } from '../components/tierCopy.js';
 import { mountPricingSelect } from '../components/pricingCards.js';
 import { openReportAnomaly, openSupportRequest, installErrorCapture } from './report.js';
 import { renderTeam, renderTenants, bindTeamActions } from './team.js';
-import { renderEnvironment, renderAi, bindEnvironmentActions, environmentLaneForQuark, refreshConnectionsFromQuark } from './environment.js';
+import { renderEnvironment, renderAi, bindEnvironmentActions, environmentLaneForQuark, refreshConnectionsFromQuark, askConnectionDoor } from './environment.js';
 import { renderLicensing, bindLicensingActions } from './licensing.js';
 import { renderLiveAgents, renderAgentDesk, bindLiveAgentsActions, stopLiveAgentsTimers } from './liveAgents.js';
 import { renderHome, bindHomeActions } from './home.js';
@@ -4870,6 +4870,7 @@ function bindOnce() {
     if (nav) {
       e.preventDefault();
       const section = nav.dataset.acctSection, card = nav.dataset.acctCard || '';
+      if (nav.dataset.connDoor) askConnectionDoor(nav.dataset.connDoor);
       // a link that names a card (the setup checklist, "Change them on Billing"): the card is kept for the section to open
       // once it has painted (consumeOpenCard); on the section already in view it opens in place, nothing read again
       if (card) keepOpenCard(section, card);

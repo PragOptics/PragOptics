@@ -107,8 +107,8 @@ function linkHtml(step) {
   const e = D.escapeHtml, title = e(step?.title || '');
   const section = sectionOf(step?.link);
   if (!section) return `<span class="su-step-title">${title}</span>`;
-  const card = String(step?.link?.card || '');
-  return `<button class="su-link su-step-title" type="button" data-acct-section="${e(section)}" ${card ? `data-acct-card="${e(card)}"` : ''}>${title}</button>`;
+  const card = String(step?.link?.card || ''), door = /^connections\.([a-z]+)$/.exec(String(step?.id || ''))?.[1] || '';   // an account's step opens that account's own door (environment.js askConnectionDoor)
+  return `<button class="su-link su-step-title" type="button" data-acct-section="${e(section)}" ${card ? `data-acct-card="${e(card)}"` : ''}${door ? ` data-conn-door="${e(door)}"` : ''}>${title}</button>`;
 }
 
 // the ring is cards.js ringHtml since 2026-11-02 (the Licensing tab's Mailers card draws the same one)

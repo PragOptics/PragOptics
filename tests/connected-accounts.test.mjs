@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import { shippoCanBuy, shippoConnectionWords } from '../src/account/shippoConnection.js';
 import { isManagedPrintful, printfulConnectionWords } from '../src/account/printfulConnection.js';
 import { microsoftWriteAccess } from '../src/account/microsoftWriteAccess.js';
+import { googleStanding, googleIdentity, googleStep } from '../src/account/googleWalk.js';
 import { supplierLinkCaption, supplierContactLine, shopifyManagedBy } from '../src/account/shopifySupplier.js';
 import { connectionCounts, connectionsListHtml, CONNS_LIST } from '../src/account/customerLists.js';
 import { ico, iconBtn, leadBtn, stateLead, stateIcon } from '../src/account/cards.js';
@@ -23,7 +24,7 @@ function page(rows, { role = 'owner', ev = {} } = {}) {
   const state = { connections: rows, connProviders: [], connDraft: {}, connArm: '', connRow: '', connAct: '', connBusy: false, connTesting: '', connConfirming: '', rowNote: null, shopifyLink: '', shopifyLinkId: '', shopifyContact: null, printfulStoreNaming: true, printfulNaming: '', lane: 'live', ...ev };
   const run = vm.runInNewContext(`${slice('const PROVIDER_ICON =', '\nfunction connectionsHtml()')}
     ({ rowsHtml: connRowsHtml, steps: connStepsHtml, actions: connActionsHtml, standing: connStanding, tag: connStatusTag, kind: connKindWords, identity: connIdentity, under: connUnderRow })`, {
-    ev: state, D: { escapeHtml: esc, fmtDate: v => 'D:' + String(v).slice(0, 10), fmtDay: v => 'D:' + String(v).slice(0, 10) }, canManageConnections: () => ['owner', 'admin', 'agent'].includes(role), sessionVersion: () => 1,
+    ev: state, D: { escapeHtml: esc, fmtDate: v => 'D:' + String(v).slice(0, 10), fmtDay: v => 'D:' + String(v).slice(0, 10) }, canManageConnections: () => ['owner', 'admin', 'agent'].includes(role), myRole: () => role, googleStanding, googleIdentity, googleStep, sessionVersion: () => 1,
     cap: s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1), joinWords: xs => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs.at(-1)),
     isManagedPrintful, printfulConnectionWords, shippoConnectionWords, shippoCanBuy, shopifyManagedBy, supplierLinkCaption, supplierContactLine, microsoftWriteAccess, connectionsListHtml, connectionCounts, ico, iconBtn, leadBtn, stateLead, stateIcon
   });
@@ -47,7 +48,9 @@ const STATES = [
   ['GitHub, the app removed there', row('gh5', 'github', 'REJECTED', { managed: 'github-app', uninstalled: true, installationId: '5' }, { lastError: 'The PragOptics app was removed from this GitHub account.' }), 'off', 'removed at GitHub'],
   ['Google, connected', row('go', 'google', 'ACTIVE', { managed: 'google-oauth', email: 'o@x.test', projectId: 'p-1' }), 'connected', 'connected'],
   ['Google, not signed in', row('go1', 'google', 'PENDING', { managed: 'google-oauth', email: '', projectId: '' }), 'waiting', 'waiting for you at Google'],
-  ['Google, signed in with no paying project yet', row('go2', 'google', 'PENDING', { managed: 'google-oauth', email: 'o@x.test', projectId: '' }), 'waiting', 'pick the project that pays'],
+  ['Google, signed in and not set up yet', row('go2', 'google', 'PENDING', { managed: 'google-oauth', email: 'o@x.test', projectId: '' }), 'waiting', 'not finished'],
+  ['Google, a payment method is missing there', row('go5', 'google', 'PENDING', { managed: 'google-oauth', email: 'o@x.test', setup: { stage: 'billing', stop: { kind: 'billing' }, made: true, name: 'PragOptics assistants' } }), 'waiting', 'needs a payment method'],
+  ['Google, its credit used up', row('go6', 'google', 'ACTIVE', { managed: 'google-oauth', email: 'o@x.test', projectId: 'p-1', setup: { stage: 'answer', stop: { kind: 'credit' } } }, { lastError: 'Google wants its first credit.' }), 'off', 'not answering'],
   ['Google, declined', row('go3', 'google', 'PENDING', { managed: 'google-oauth', declined: true }, { lastError: 'You declined at Google. Nothing was connected.' }), 'waiting', 'declined'],
   ['Google, the permission ended', row('go4', 'google', 'REJECTED', { managed: 'google-oauth', email: 'o@x.test', disconnected: true }, { lastError: "Google no longer accepts this connection's permission." }), 'off', 'disconnected'],
   ['Shopify, approved', row('sh', 'shopify', 'ACTIVE', { managed: 'shopify-supplier', name: 'Harbor', shop: 'harbor.myshopify.com', productCount: 4 }), 'connected', 'connected'],
@@ -138,7 +141,8 @@ test('the step an account needs stands on the line under its row, beside the sen
   assert.deepEqual(step('Stripe, something is asked for'), ['conn-stripe-continue|Continue setup']);
   assert.deepEqual(step('Microsoft 365, its administrator must approve'), ['conn-microsoft-approve|Approve for my organization', 'conn-microsoft-start|Sign in at Microsoft']);
   assert.deepEqual(step('GitHub, started and never finished'), ['conn-github-app-start|Install on GitHub']);
-  assert.deepEqual(step('Google, signed in with no paying project yet'), ['conn-google-pick|Pick the project that pays']);
+  for (const what of ['Google, signed in and not set up yet', 'Google, a payment method is missing there', 'Google, its credit used up']) assert.deepEqual(step(what), ['conn-google-walk|Go on']);
+  assert.deepEqual(step('Google, connected'), []);
   assert.deepEqual(step('Google, not signed in'), ['conn-google-start|Sign in at Google']);
   assert.deepEqual(step('Shopify, the supplier has not answered'), ['conn-shopify-show|Supplier link']);
   assert.deepEqual(step('Shopify, approved'), ['conn-shopify-sync|Sync products', 'conn-shopify-testorder|New order']);

@@ -1,6 +1,6 @@
 # How AI works
 
-Your environment has an AI assistant. It writes and edits your site in the Studio, and an assistant you install on a published site answers your visitors from your own knowledge files. Which AI answers is your choice, on the AI card of the Environment page.
+Your environment has an AI assistant. It writes and edits your site in the Studio, and an assistant you install on a published site answers your visitors from your own knowledge files. Which AI answers is your choice, on the AI page.
 
 ## Your own account, or platform credit
 

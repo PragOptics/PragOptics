@@ -66,6 +66,7 @@ import { setMailContext, resetMail, loadMail, mailHtml, paintMail, mailAction, m
 import { setAgentsContext, resetAgents, loadAgents, agentsAction } from './aiAgentsCard.js';
 // THE DOCUMENTS CARD (2026-11-10): scanned pages, photos and PDFs read by the environment's AI into records; painted into #evDocuments after Files (documentsCard.js)
 // THE STORE CARD (2026-12-27, PO-0219): an environment with a shop sees its orders as the platform's owner sees the platform's own, with his ledger's buttons; painted into #evStore, first (storeCard.js)
+import { openGoogleWalk, googleStanding, googleIdentity, googleStep } from './googleWalk.js';   // a person's own Gemini account, from the sign-in to the first answer (2027-01-01)
 import { setStoreContext, resetStore, loadStore, storeHtml, storeAction, storeChange, storeToggled, storeConnected } from './storeCard.js';
 // THE PAYMENTS CARD (2026-12-27, PO-0219): an environment with a Stripe account connected, with a store or without one, sees it as the owner's own Payments page shows the platform's; painted into #evPayments (paymentsCard.js)
 // ORDERS AT A SHOPIFY SUPPLIER (2026-12-30, PO-0039): prepared in the supplier's store, paid at that store's own Shopify checkout, listed under the connected accounts
@@ -111,7 +112,7 @@ const ev = { lane: laneChoice(), teamId: '', view: null, files: null, filesTrunc
   // (an Account SID, a tenant id), so a typo in the token does not mean
   // re-typing everything. Secret fields are never kept.
   connDraft: {}, connArm: '',
-  printfulAvailable: false, printfulStoreNaming: false, printfulNaming: '',
+  printfulAvailable: false, printfulStoreNaming: false, printfulNaming: '', googleAvailable: false,
   // The Data card's open table and the row open in it (noTable, 2026-12-25).
   data: noTable() };
 let D = null;
@@ -220,7 +221,7 @@ export async function renderEnvironment(main, deps) {
   ev.madeKey = null; ev.filesNote = ''; ev.files = null; ev.keys = null; ev.domains = null; ev.domainNote = ''; ev.linkNote = ''; ev.domArm = ''; ev.keyArm = ''; ev.checking = ''; ev.registrations = []; ev.reg = freshReg(); resetRenew();
   ev.connections = null; ev.connAccess = null; ev.connProviders = []; ev.connNote = ''; ev.connPick = ''; ev.connBusy = false; ev.connResult = ''; ev.connTesting = ''; ev.connDraft = {}; ev.connArm = ''; ev.shipArm = ''; ev.shippingViewId = ''; ev.connUsed = null; ev.rowNote = null; ev.shopifyLabel = ''; ev.shopifyStep = ''; ev.shopifyLink = ''; ev.shopifyLinkId = ''; ev.connSyncing = ''; ev.rowNote = null;
   ev.supplierSearch = newSupplierSearch(); ev.shopifyMode = ''; ev.shopifyModeRequest = null;
-  ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = '';
+  ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = ''; ev.googleAvailable = false;
   ev.tables = null; ev.tablesNote = ''; ev.data = noTable();
   ev.decisions = null;
   ev.ai = null; ev.aiNote = ''; ev.aiBusy = false; ev.aiBudget = null; ev.budgetBusy = false; ev.budgetSaid = null; ev.archive = null; ev.archiveNote = ''; ev.archiveStatus = '';
@@ -488,11 +489,13 @@ async function loadConnections() {
     ev.connProviders = d.providers || [];
     ev.printfulAvailable = Array.isArray(d.managedProviders) && d.managedProviders.includes('printful');
     ev.printfulStoreNaming = ev.printfulAvailable && d.printfulStoreNaming === true;
+    ev.googleAvailable = Array.isArray(d.managedProviders) && d.managedProviders.includes('google');
     ev.connLimit = Number(d.limit || 0);
     ev.connUsed = Number.isInteger(d.used) && d.used >= 0 ? d.used : null;
     ev.connNote = '';
     if (ev.connPick === 'm:shopify') checkShopifySupplierMode();
     setTimeout(() => { handleProviderReturn(); }, 0);
+    openAskedDoor();
     void loadSupplierOrders();
   } catch (ex) {
     if (!current()) return;
@@ -583,7 +586,7 @@ async function setLane(lane) {
   try { sessionStorage.setItem(LANE_KEY, ev.lane); } catch { /* fine */ }
   ev.files = null; ev.keys = null; ev.domains = null; ev.connections = null; ev.connAccess = null; ev.archive = null; resetDocuments(); resetStore(); resetSupplierOrders(); resetPayments(); resetImport(); resetSharePoint(); ev.connPick = ''; ev.connResult = ''; ev.madeKey = null; ev.filesNote = '';
   ev.supplierSearch = newSupplierSearch(); ev.shopifyStep = ''; ev.shopifyLabel = ''; ev.shopifyLink = ''; ev.shopifyLinkId = '';
-  ev.connDraft = {}; ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = ''; ev.connBusy = false; ev.connTesting = ''; ev.connRow = '';
+  ev.connDraft = {}; ev.printfulAvailable = false; ev.printfulStoreNaming = false; ev.printfulNaming = ''; ev.googleAvailable = false; ev.connBusy = false; ev.connTesting = ''; ev.connRow = '';
   ev.tables = null; ev.data = noTable();
   ev.sites = null; ev.decisions = null; resetMail(); resetRenew();
   paint();
@@ -2564,7 +2567,7 @@ function connIdentity(c) {
   if (isManagedShippo(c)) return e(shippoConnectionWords(c).identity);
   if (isManagedShopify(c)) return e(c.status === 'ACTIVE' ? [d.name, d.domain || d.shop, d.productCount !== undefined ? `${d.productCount} products` : ''].filter(Boolean).join(' · ') : [d.shop, shopifyManagedBy(c) === 'self' ? 'waiting for your approval' : 'waiting for the supplier'].filter(Boolean).join(' · '));
   if (c.provider === 'shippo') return e(d.mode ? `${d.mode} token` : '');
-  if (isManagedGoogle(c)) return e([d.email, d.projectId ? `project ${d.projectId}` : (d.email ? 'no paying project picked yet' : 'not yet signed in')].filter(Boolean).join(' · '));
+  if (isManagedGoogle(c)) return e(googleIdentity(c));
   if (isManagedGithub(c)) return e(c.status === 'ACTIVE' ? [d.login ? `@${d.login}` : '', d.accountType === 'Organization' ? 'organization' : '', d.repositorySelection === 'all' ? 'every repository' : d.repositorySelection === 'selected' ? 'the repositories picked' : ''].filter(Boolean).join(' · ') : (d.uninstalled ? 'the app was removed at GitHub' : d.declined ? 'not installed' : 'not installed yet'));
   if (c.provider === 'github') return e(d.login ? `@${d.login}` : '');
   // who signed in stays off the row until the sign-in is finished (the backend keeps it aside)
@@ -2579,7 +2582,7 @@ function connRemoveQuestion(c) {
   const e = D.escapeHtml;
   const what = isManagedShopify(c)
     ? (c.status === 'ACTIVE' ? 'Its approval at Shopify ends, its stored credentials are deleted and its synced products are removed.' : 'Its link stops working. Nothing was connected yet.')
-    : 'Its stored credential is deleted and anything using it stops.';
+    : `Its stored credential is deleted and anything using it stops.${isManagedGoogle(c) && c.detail?.setup?.made ? ` The project ${c.detail.setup.name || 'made for it'} stays in your Google account; delete it there if you no longer need it.` : ''}`;
   return `<p class="acct-card-note ev-row-note">Remove <b>${e(c.label)}</b>? ${e(what)}</p>
     <span class="act-row"><button class="btn btn-sm is-danger" type="button" data-env-action="conn-remove" data-confirm="1" data-id="${e(c.id)}" data-label="${e(c.label)}">${ico('trash')}<span>Remove</span></button><button class="btn btn-sm" type="button" data-env-action="conn-remove-cancel">Keep it</button></span>`;
 }
@@ -2632,10 +2635,7 @@ function connStanding(c) {
     if (githubSuspended(c)) return say('off', 'suspended', error);
     return say('waiting', d.declined ? 'declined' : 'not installed yet', connWaitingWords(c));
   }
-  if (isManagedGoogle(c)) {
-    if (c.status === 'ACTIVE') return say('connected', 'connected', d.projectId ? `Google bills your project ${d.projectId} for the answers.` : '');
-    return say('waiting', d.declined ? 'declined' : googleSignedIn(c) ? 'pick the project that pays' : 'waiting for you at Google', connWaitingWords(c));
-  }
+  if (isManagedGoogle(c)) return googleStanding(c);
   if (c.status === 'ACTIVE') return say('connected', 'verified');
   return say('waiting', String(c.status || 'not checked').toLowerCase(), error || 'Not confirmed as working yet. The check on this row asks the provider.');
 }
@@ -2647,13 +2647,10 @@ function connStatusTag(c) {
 }
 /** The installation exists at GitHub and GitHub has it on hold: the row carries GitHub's word for it and no flag of its own. */
 function githubSuspended(c) { return isManagedGithub(c) && c.status !== 'ACTIVE' && !!c.detail?.installationId && /suspended at GitHub/i.test(String(c.lastError || '')); }
-/** Signed in at Google with only the paying project left to pick (the row's own button says so too). */
-function googleSignedIn(c) { const d = c.detail || {}; return !!d.email && !d.disconnected && !d.failed && !d.declined; }
-/** What a GitHub or Google row that is not connected waits on: the service's own reason, or the step that is left. */
+/** What a GitHub row that is not connected waits on: the service's own reason, or the step that is left. */
 function connWaitingWords(c) {
   if (c.lastError) return String(c.lastError);
-  if (isManagedGithub(c)) return 'Waiting for you to install the PragOptics app at GitHub.';
-  return googleSignedIn(c) ? 'Signed in at Google. Pick the Google Cloud project that pays for the answers.' : 'Waiting for you to sign in at Google and approve PragOptics.';
+  return 'Waiting for you to install the PragOptics app at GitHub.';
 }
 /** A Stripe account the platform opened for this environment (Stripe Connect): no credential on the card, Stripe's own state instead. */
 function isManagedStripe(c) { return c?.provider === 'stripe' && c?.detail?.managed === 'stripe-connect'; }
@@ -2916,7 +2913,7 @@ function connStepsHtml(c) {
     ${isManagedMicrosoft(c) && microsoftWriteAccess(c).canUpgrade ? (ev.msWriteConsent === c.id ? connDoorBtn(c, 'conn-microsoft-write-continue', 'external', 'Continue at Microsoft', 'Opening Microsoft…', 'Approve creating SharePoint lists and adding exported data using this Microsoft account', `data-id="${e(c.id)}"`, 'btn-primary') + leadBtn('conn-microsoft-write-cancel', 'x', 'Keep read-only access', `data-id="${e(c.id)}"`) : leadBtn('conn-microsoft-write', 'external', 'Enable SharePoint publishing', `data-id="${e(c.id)}"`)) : ''}
     ${isManagedMicrosoft(c) && microsoftWriteAccess(c).pending ? leadBtn('conn-microsoft-write-stop', 'x', 'Cancel publishing approval', `data-id="${e(c.id)}"`) : ''}
     ${isManagedMicrosoft(c) && microsoftWriteAccess(c).needsApproval ? connDoorBtn(c, 'conn-microsoft-write-approve', 'external', 'Approve publishing for my organization', 'Opening Microsoft…', 'A Microsoft organization administrator must approve the publishing permissions', `data-id="${e(c.id)}"`, 'btn-primary') : ''}
-    ${isManagedGoogle(c) && c.status !== 'ACTIVE' ? (googleSignedIn(c) ? stateLead('conn-google-pick', 'check', 'Pick the project that pays', { out: ev.connPicking === c.id, busyWord: 'Reading your projects…' }, `data-id="${e(c.id)}"`, 'btn-primary') : connDoorBtn(c, 'conn-google-start', 'external', c.detail?.email ? 'Sign in again' : 'Sign in at Google', 'Opening with Google…', 'Sign in with Google and approve PragOptics', '')) : ''}
+    ${isManagedGoogle(c) && googleStep(c) ? (myRole() !== 'owner' ? '<div class="ev-conn-needs ev-conn-whose">The owner takes care of this account.</div>' : googleStep(c).act === 'conn-google-walk' ? leadBtn('conn-google-walk', 'check', googleStep(c).word, `data-id="${e(c.id)}"`, 'btn-primary') : connDoorBtn(c, 'conn-google-start', 'external', googleStep(c).word, 'Opening with Google…', 'Sign in with Google and approve PragOptics', '')) : ''}
     ${isManagedGithub(c) && c.status !== 'ACTIVE' ? connDoorBtn(c, 'conn-github-app-start', 'external', c.detail?.installationId || c.detail?.uninstalled ? 'Install again' : 'Install on GitHub', 'Opening GitHub…', "GitHub's install page for the PragOptics app", '') : ''}
     ${isManagedMicrosoft(c) && c.status !== 'ACTIVE' && !msApproving(c) ? (msNeedsApproval(c)
       ? connDoorBtn(c, 'conn-microsoft-approve', 'external', 'Approve for my organization', 'Opening with Microsoft…', "Microsoft's approval page: your organization's Microsoft administrator signs in there and approves PragOptics once", '', 'btn-primary')
@@ -3004,7 +3001,7 @@ function connectionsHtml() {
     ...(has(c => isManagedShippo(c) && !c.detail.historyOnly) ? [] : [['m:shippo', 'Shippo, your account']]),
     // Microsoft has no test mode: its door is on the live lane only (the sandbox card says so in one sentence)
     ...(ev.lane === 'sandbox' || has(isManagedMicrosoft) ? [] : [['m:microsoft', 'Microsoft 365, sign in with Microsoft']]),
-    ...(has(isManagedGoogle) ? [] : [['m:google', 'Google Gemini, sign in with Google']]),
+    ...(!ev.googleAvailable || has(isManagedGoogle) || myRole() !== 'owner' ? [] : [['m:google', 'Google Gemini, sign in with Google']]),   // the owner's alone, and only where the sign-in is switched on
     ...(has(isManagedGithub) ? [] : [['m:github-app', 'GitHub, install the PragOptics app']]),
     ['m:shopify', 'Shopify store or supplier']
   ];
@@ -3038,7 +3035,7 @@ function connectionsHtml() {
         <p class="acct-card-note ev-dom-door">GitHub asks where to install PragOptics and which repositories it may use. There is no token to paste, and you can remove the app at GitHub any time.</p>`;
     else if (pick === 'm:google') door = `
         <div class="ev-key-row">${stateLead('conn-google-start', 'external', 'Sign in at Google', { out: ev.connBusy && !ev.connRow, busyWord: 'Opening with Google…', waiting: pickWait }, '', 'btn-primary')}</div>
-        <p class="acct-card-note ev-dom-door">Sign in with Google, approve PragOptics, and pick the Google Cloud project that pays for the answers. That project needs the Generative Language API turned on and billing set up in Google AI Studio. No key to make.</p>`;
+        <p class="acct-card-note ev-dom-door">Sign in with Google and approve PragOptics. It then makes a project in your Google account only for your assistants, switches Gemini on in it and asks a first question. Google bills you for the answers; if it has no payment method from you yet, we show you where to add it. There is no key to make or paste.</p>`;
     else if (pick === 'm:shopify') door = shopifyDoorHtml(e, pickWait);
     else if (picked) door = `${connFieldsHtml(picked)}<div class="ev-key-row">${stateLead('conn-add', 'plug', 'Connect', { out: ev.connBusy && !ev.connRow, busyWord: `Checking with ${picked.label}…`, waiting: pickWait }, '', 'btn-primary')}</div>`;
     form = `
@@ -4083,6 +4080,18 @@ async function testConnection(id) {
 }
 
 /**
+ * A STEP OF THE SETUP LIST LEADS TO ITS ACCOUNT (2027-01-01): "A Microsoft 365 account" or "Your own Google Gemini" opens this card with that account's own door, so nobody has to find it in the list again. Asked before the
+ * accounts are read, it is kept until they are; an account that is there already, or a door this person does not have, is left alone.
+ */
+const DOORS = { stripe: 'm:stripe', twilio: 'm:twilio', shippo: 'm:shippo', shopify: 'm:shopify', microsoft: 'm:microsoft', google: 'm:google' };
+let doorAsked = '';
+export function askConnectionDoor(provider) { doorAsked = DOORS[provider] ? provider : ''; if (ev.connections && document.getElementById('evConnections')) openAskedDoor(); }   // on another page of the panel the card is read anew, and the door opens with it
+function openAskedDoor() {
+  const p = doorAsked; doorAsked = ''; if (!p || !canManageConnections() || (ev.connections || []).some(c => c.provider === p)) return;
+  if (ev.connAccess && p !== 'shopify' || p === 'google' && (!ev.googleAvailable || myRole() !== 'owner')) return;
+  ev.connPick = DOORS[p]; if (p === 'shopify') checkShopifySupplierMode(); paintConnections();
+}
+/**
  * THE STORE'S SETUP ASKS FOR AN ACCOUNT (PO-0282, 2026-12-31): its door under Connected accounts, opened at the right place. Printful needs one press there and nothing typed when the platform knows the store's name, so that
  * press is made here. When it is connected, the Store card goes on by itself (storeConnected).
  */
@@ -4703,9 +4712,8 @@ async function refreshTwilioConnect(id, quiet = false) {
  * finished sign-in comes back as outcome=confirm&ticket=..., which confirmMicrosoftConnect finishes.
  * The platform's refusals come back as the platform's words here, never a setting's name or Microsoft's text.
  */
-/* THE GOOGLE WALK (2026-11-10): Sign in at Google, come back, pick the project that pays. The platform keeps the grant in the
- * environment's vault; the row shows who signed in and which project pays. A row signed in but without a project is not yet
- * answering, and the picker opens by itself on the return. */
+/* THE GOOGLE WALK (2026-11-10; since 2027-01-01 to the first answer, googleWalk.js): Sign in at Google, come back, and the window that sets up the rest opens by itself. The platform keeps the grant in the environment's
+ * vault; the row shows who signed in, the project that answers and what is left. */
 async function startGoogleConnect() {
   if (ev.connBusy) return;
   D.showError('evConnError', '');
@@ -4728,49 +4736,21 @@ async function googleReturn(id, outcome) {
   const c = (ev.connections || []).find(x => x.id === id);
   const rowSays = String(c?.lastError || '').trim();
   const said = { declined: rowSays || 'You declined at Google. Nothing was connected.', failed: rowSays || 'The sign-in at Google did not finish, and nothing was connected. Press Sign in at Google to try again.' }[outcome];
-  ev.connResult = said || 'Back from Google. Signed in; now pick the project that pays.';
+  ev.connResult = said || '';
   paintConnections();
   if (said) return;
   await loadConnections();
-  await pickGoogleProject(id);
+  googleWalk(id);
 }
-/** The paying project: the person's active Google Cloud projects from the platform, one picked, proven and named on the row. */
-async function pickGoogleProject(id) {
-  if (!id || ev.connPicking) return;
-  D.showError('evConnError', '');
-  ev.connPicking = id; paintConnections();
-  let projects = [], note = '';
-  try { const d = await post(`${ENV_URL}/connections/google/projects`, { id }); projects = Array.isArray(d.projects) ? d.projects : []; note = d.note || ''; }
-  catch (ex) { ev.connPicking = ''; paintConnections(); D.showError('evConnError', errText(ex, 'Could not read your Google Cloud projects.')); return; }
-  ev.connPicking = ''; paintConnections();
-  const e = D.escapeHtml;
-  const current = (ev.connections || []).find(x => x.id === id)?.detail?.projectId || '';
-  const m = openModal('evGoogleProject', `
-    <div class="acct-modal"><div class="acct-modal-card la-topup">
-      <h3>Which Google Cloud project pays?</h3>
-      <p class="acct-card-note">${e(note || 'Pick the project that pays for the answers.')}</p>
-      <p class="acct-error" id="evGoogleProjectErr" hidden></p>
-      ${projects.length ? `
-      <label class="acct-label" for="evGoogleProjectSel">Project</label>
-      <select class="acct-input acct-select" id="evGoogleProjectSel">${projects.map(p => `<option value="${e(p.projectId)}" ${p.projectId === current ? 'selected' : ''}>${e(p.name)} (${e(p.projectId)})</option>`).join('')}</select>` : ''}
-      <div class="ev-dom-actions act-row">
-        <button class="btn btn-sm" type="button" data-close>${projects.length ? 'Not now' : 'Close'}</button>
-        ${projects.length ? '<button class="btn btn-sm btn-primary" type="button" data-pick="go">Use this project</button>' : ''}
-      </div>
-    </div></div>`, { onClick: async (evt) => {
-      if (evt.target.closest('[data-close]')) return void m.close();
-      const b = evt.target.closest('[data-pick]'); if (!b) return;
-      const err = (t) => { const el = m.host.querySelector('#evGoogleProjectErr'); if (el) { el.textContent = t || ''; el.hidden = !t; } };
-      const projectId = m.host.querySelector('#evGoogleProjectSel')?.value || '';
-      if (!projectId) return err('Pick a project.');
-      b.disabled = true; err('');
-      try {
-        const d = await post(`${ENV_URL}/connections/google/project`, { id, projectId });
-        m.close();
-        ev.connPick = ''; ev.connResult = d.note || 'Connected.';
-        await loadConnections();
-      } catch (ex) { b.disabled = false; err(errText(ex, 'Google did not accept that project.')); }
-    } });
+/** The window of the walk for one row. What the platform answers replaces the row in the list, so the card behind says the same. */
+function googleWalk(id) {
+  if (!id) return; D.showError('evConnError', '');
+  openGoogleWalk({
+    send: (press) => post(`${ENV_URL}/connections/google/setup`, { id, ...(press ? { press } : {}) }),
+    onRow: (row) => { const at = (ev.connections || []).findIndex(x => x.id === row.id); if (at >= 0) { ev.connections[at] = row; paintConnections(); } },
+    signIn: () => void startGoogleConnect(),
+    words: (ex) => errText(ex, 'Your Google account could not be read right now. Nothing is lost: look again in a moment.')
+  });
 }
 /* THE GITHUB APP'S DOOR (2026-11-10): GitHub's install page opened from the platform; back here the row is read again. */
 async function startGithubApp() {
@@ -5566,7 +5546,7 @@ export function bindEnvironmentActions(deps) {
     if (a === 'conn-google-start') return void startGoogleConnect();
     if (a === 'conn-github-app-start') return void startGithubApp();
     if (a === 'conn-github-app-refresh') return void refreshGithubApp(btn.dataset.id || '');
-    if (a === 'conn-google-pick') return void pickGoogleProject(btn.dataset.id || '');
+    if (a === 'conn-google-walk') return void googleWalk(btn.dataset.id || '');
     if (a === 'conn-microsoft-approve') return void startMicrosoftConnect('approve');
     if (a === 'conn-microsoft-refresh') return void refreshMicrosoftConnect(btn.dataset.id || '');
   });

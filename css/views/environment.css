@@ -1191,7 +1191,22 @@ a.ev-more { text-decoration: none; white-space: nowrap; }
 .st-tax .acct-select { flex: 1 1 auto; min-width: 0; margin: 0; }
 .st-rate { display: flex; align-items: center; gap: 6px; flex: 0 0 116px; }
 .st-rate .acct-input { margin: 0; min-width: 0; }
+/* the walk through Google (2027-01-01; src/account/googleWalk.js): the same parts in a window, so the title is a window's size, and the buttons may take two lines on a phone */
+.gw-window:focus { outline: none; }
+.gw-window .shipment-status { margin-top: 10px; padding: 16px; }
+.gw-window .shipment-status h4 { font-size: 1.22rem; }
+.gw-window .shipment-progress { margin: 18px 0 14px; }
+.gw-window .lic-wiz-steps { margin: 0 0 4px; }
+.gw-window .lic-wiz-step { overflow-wrap: anywhere; }
+.gw-todo { margin: 14px 0 0; padding: 12px 14px 12px 34px; border: 1px solid var(--border); border-radius: 10px; color: var(--ink); font-size: .92rem; line-height: 1.5; }
+.gw-todo li + li { margin-top: 6px; }
+.gw-todo li::marker { font-weight: 700; color: var(--brand-600); }
+.gw-choose { margin-top: 14px; }
+.gw-pays { margin: 14px 0 0; color: var(--ink); }
+.gw-beside .acct-card-note { flex-basis: 260px; }
+.gw-foot { flex-wrap: wrap; }
 @media (max-width: 640px) {
+  .gw-foot .btn { flex: 1 1 auto; justify-content: center; }
   .st-choose { grid-template-columns: 1fr; }
   .st-progress li { font-size: .62rem; overflow-wrap: anywhere; }
   .st-beside .btn { width: 100%; justify-content: center; }

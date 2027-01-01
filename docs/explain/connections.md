@@ -1,6 +1,6 @@
 # Connected accounts
 
-Your environment acts through accounts you already hold: Twilio for text messages, Shippo for shipping labels, Stripe for taking payments, GitHub for your code, a Shopify store or supplier for the goods you sell, Microsoft 365 for the SharePoint lists and workbooks the software imports. Connecting one means handing the platform that account's credential, or your approval at the provider, exactly once. From then on the platform uses it on your behalf, and you never see or type it again.
+Your environment acts through accounts you already hold: Twilio for text messages, Shippo for shipping labels, Stripe for taking payments, GitHub for your code, a Shopify store or supplier for the goods you sell, Microsoft 365 for the SharePoint lists and workbooks the software imports, Google for assistants that answer on your own Gemini account. Connecting one means handing the platform that account's credential, or your approval at the provider, exactly once. From then on the platform uses it on your behalf, and you never see or type it again.
 
 ## How a connection is made
 
@@ -79,6 +79,27 @@ Only the person who pressed Connect can finish it, signed in to PragOptics, with
 **Check status and Remove.** Check status asks Microsoft again with the stored grant. If the grant has ended (for example the account was disabled, or an administrator reset its password or removed PragOptics), the row reads disconnected with the reason, and Connect again signs in anew. Remove deletes the grant from the vault, and PragOptics no longer reads from your Microsoft 365. The approval itself stays in your Microsoft organization until one of its administrators removes it there.
 
 **A Microsoft credential pasted in before.** Microsoft 365 is no longer connected by pasting a tenant ID, client ID and secret. A row pasted in that way before still lists, checks and removes, but it reads not used: the software reads only the connection made through PragOptics. Connect Microsoft 365 as above, then remove the pasted row.
+
+## Google: your assistants on your own Gemini account
+
+Your assistants can answer on your own Google account instead of PragOptics' AI credit. Google then bills you for the answers, and shows at its own pages what they cost. The owner sets this up; there is no key to make or paste.
+
+Pick Google Gemini, sign in with Google, and press Sign in at Google. Google asks whether PragOptics may work in your Google Cloud: tick that box and approve. You come back here and a window opens. It says at every moment what stands and whose turn it is.
+
+```flow
+Sign in | You sign in at Google and approve PragOptics, once.
+Set it up | You press one button. PragOptics makes a project in your Google account only for your assistants, named PragOptics assistants, and switches Gemini on in it. You may also name a project you already have.
+Billing | If you have a billing account at Google, it is linked. If you have none, the window opens Google's page where you add your card and buy the first credit, usually at least $5. Come back and it goes on by itself.
+First answer | PragOptics asks Gemini one real question. Only when it has answered does the account read connected.
+```
+
+**What PragOptics does in your Google account.** It makes that one project, or uses the one you named, switches Gemini on in it, links the billing account you chose, and asks Gemini what your assistants ask. Your other projects are listed for you to choose from and are not changed. The permission Google gives is kept in this environment's vault and is never shown.
+
+**Google's free tier.** Google also answers without a payment method. Then it may read what your assistants are asked and what they answer, and uses it to improve its products; Google asks you to send nothing confidential or personal there, and does not allow it for websites with visitors from the European Economic Area, Switzerland or the United Kingdom. The window says so before you choose it. With a payment method Google does not use your questions and answers for its products.
+
+**If it stops answering.** Check status asks Gemini a question again. When the credit at Google is used up, the row reads not answering and says why; press Go on and it opens the page where you buy more. An empty credit does not disconnect the account.
+
+**Remove** deletes the permission from the vault, and your assistants answer as they did before. The project stays in your Google account; delete it there if you no longer need it.
 
 ## What is not here yet
 

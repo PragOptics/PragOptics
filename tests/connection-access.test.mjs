@@ -30,7 +30,7 @@ function connectionLoader(response, pick = '') {
   let checks=0,orders=0,current='review-env';
   const ev={teamId:current,lane:'live',connPick:pick,connDraft:{}};
   const load=vm.runInNewContext(code+'; loadConnections',{ev,D:{apiFetch:async()=>response},ENV_URL:'/environment',url:x=>x,teamId:()=>current,connectionAccessMode,heldSupplierLink,
-    checkShopifySupplierMode:()=>{checks++;},setTimeout:()=>{},paintConnections:()=>{},paintShipping:()=>{},paintPayments:()=>{},loadShippingLabels:()=>{},paintDomains:()=>{},loadSupplierOrders:()=>{orders++;}});
+    checkShopifySupplierMode:()=>{checks++;},setTimeout:()=>{},paintConnections:()=>{},paintShipping:()=>{},paintPayments:()=>{},loadShippingLabels:()=>{},paintDomains:()=>{},loadSupplierOrders:()=>{orders++;},openAskedDoor:()=>{}});
   return {load,ev,checks:()=>checks,orders:()=>orders,switchTeam:()=>{current='other-env';}};
 }
 test('the native initial connection load starts Shopify setup for an auto-selected review grant',async()=>{
