@@ -57,8 +57,8 @@ test('an environment without a store has no card and one read; with one, orders 
   }, { url: (p, extra = {}) => p + (Object.keys(extra).length ? '?' + new URLSearchParams(extra) : ''), scope: () => 'one', openLabel() {}, track: async () => ({}), openStudio() {} });
   await loadStore();
   assert.deepEqual([el.innerHTML, asked], ['', ['commerce/stores']]);
-  resetStore(); stores = [{ id: 's-1', name: 'Salsa & Co' }]; await loadStore();
-  assert.match(el.innerHTML, /Salsa &amp; Co/);
+  resetStore(); stores = [{ id: 's-1', name: 'Sample & Co' }]; await loadStore();
+  assert.match(el.innerHTML, /Sample &amp; Co/);
   assert.equal(asked.filter(u => /orders/.test(u)).length, 0, 'folded, it reads no orders');
   sessionStorage.setItem('pragoptics_acct_open_list', JSON.stringify({ 'environment:store': true }));
   storeToggled({ closest: () => ({}) }); await wait();
@@ -72,7 +72,7 @@ test('an environment without a store has no card and one read; with one, orders 
 // "OPEN THE STORE IN STUDIO" OPENS THAT STORE (PO-0235, 2026-12-28): the press hands over the store the card shows, the one chosen when there are several.
 test('Open the store in Studio hands over the store the card shows', async () => {
   const opened = []; resetStore(); kept.clear(); el.innerHTML = '';
-  setStoreContext({ apiFetch: async u => { if (/stores$/.test(u)) return { result: { stores: [{ id: 's-1', name: 'Salsa' }, { id: 's-2', name: 'Shirts' }] } }; return { result: { orders: [], nextAfter: null } }; }, fmtDate: h.fmtDate, friendlyError: (e, f) => f },
+  setStoreContext({ apiFetch: async u => { if (/stores$/.test(u)) return { result: { stores: [{ id: 's-1', name: 'Sample' }, { id: 's-2', name: 'Shirts' }] } }; return { result: { orders: [], nextAfter: null } }; }, fmtDate: h.fmtDate, friendlyError: (e, f) => f },
     { url: p => p, post: async () => ({}), scope: () => 'one', can: () => ({}), openLabel() {}, track: async () => ({}), openStudio: (...a) => opened.push(a) });
   await loadStore();
   assert.equal(storeAction('store-studio', { dataset: {} }), true); assert.deepEqual(opened, [['s-1']], 'the first store, the one the card shows');
@@ -83,7 +83,7 @@ test('Open the store in Studio hands over the store the card shows', async () =>
 const line = (lineId, quantity) => ({ lineId, name: 'House Pequin', variant: '16 oz jar', quantity });
 function shopWorld({ orders = [], get = o => ({ ...o, version: 7 }), posts = () => ({ result: {} }), role = { fulfill: true, finance: true } } = {}) {
   const asked = [], posted = []; resetStore(); kept.clear(); el.innerHTML = '';
-  setStoreContext({ apiFetch: async u => { const at = u.replace(/^.*\/environment\//, ''); asked.push(at); if (/stores$/.test(u)) return { result: { stores: [{ id: 's-1', name: 'Salsa' }] } }; if (/orders\.list/.test(u)) return { result: { orders, nextAfter: null } };
+  setStoreContext({ apiFetch: async u => { const at = u.replace(/^.*\/environment\//, ''); asked.push(at); if (/stores$/.test(u)) return { result: { stores: [{ id: 's-1', name: 'Sample' }] } }; if (/orders\.list/.test(u)) return { result: { orders, nextAfter: null } };
     if (/order\.get/.test(u)) { const o = orders.find(x => at.includes('orderId=' + x.id)); return { result: get(o) }; } if (/settings\.read/.test(u)) return { result: { boxes: [{ id: 'medium', name: 'Medium', lengthIn: 8, widthIn: 6, heightIn: 6 }], labelService: 'ups_ground' } }; return { result: { providers: { shipping: true, paymentMode: 'test' } } }; },
     fmtDate: h.fmtDate, friendlyError: (e, f) => f },
   { url: (p, extra = {}) => p + (Object.keys(extra).length ? '?' + new URLSearchParams(extra) : ''), post: async (p, input) => { posted.push([p.replace(/^.*\/environment\/commerce\//, ''), JSON.parse(JSON.stringify(input))]); const r = posts(p, input); if (r instanceof Error) throw r; return r; }, scope: () => 'one', can: () => role, openLabel() {}, track: async () => ({}), openStudio() {} });
