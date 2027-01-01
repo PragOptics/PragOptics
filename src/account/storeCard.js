@@ -11,7 +11,7 @@
 import { PRAG_API_BASE } from '../runtime/config.js';
 import { esc, countWord } from '../ui/words.js';
 import { cardHtml, iconBtn, leadBtn, isOpen, setOpen, openModal } from './cards.js';
-import { chooseHtml, walkHtml, besideHtml, saleHtml, saleChanges, policiesHtml, policiesInput, taxRowHtml, nameHtml, nameInput, changesHtml, comingWords } from './storeSetup.js';
+import { chooseHtml, walkHtml, besideHtml, saleHtml, saleChanges, saleSeen, policiesHtml, policiesInput, taxRowHtml, nameHtml, nameInput, changesHtml, comingWords } from './storeSetup.js';
 import { explainLink } from '../components/explainer.js';
 import { recordListHtml } from './recordList.js';
 import { listHost } from './listControls.js';
@@ -22,9 +22,12 @@ const COMMERCE = `${PRAG_API_BASE}/environment/commerce`;
 let D = null;   // apiFetch, fmtDate, friendlyError
 let X = null;   // url(path, extra), post(path, payload), scope() (changes with the session, the team and the lane), can(): what this person may do, { fulfill, finance, refund }, openLabel(transactionId, connectionId), track(connectionId, transactionId), openStudio(storeId, tab): that store's own screens in the Studio; for the setup: sells() whether this plan has a store, business() the name and email it starts with, connect(account) the way to connect one
 let st = fresh();
+let wanted = '';   // what a link asked this card for: 'sale', from the email that says that products came in from Printful
 function fresh() { return { stores: null, storeId: '', orders: null, next: '', note: '', said: '', busy: false, arm: '', acting: '', setup: null, work: '', picked: '', problems: [], requestId: '' }; }
 export function setStoreContext(deps, ctx) { D = deps; X = ctx; }
-export function resetStore() { st = fresh(); }
+export function resetStore() { st = fresh(); wanted = ''; }
+/** A link leads to one thing in this card (#account?section=environment&card=store&row=sale): it opens as soon as the store is read. */
+export function storeAsked(what) { wanted = what === 'sale' ? what : ''; }
 
 /* ---------- an order, in the ledger's own terms ---------- */
 const STAGES = [['send', 'To send'], ['bring', 'To bring'], ['fetch', 'To be picked up'], ['printful', 'Made by Printful'], ['problem', 'The carrier reports a problem'], ['going', 'On the way'], ['review', 'Payment to look at'], ['waiting', 'Waiting for payment'], ['done', 'Delivered'], ['counter', 'Sold in person'], ['back', 'Refunded'], ['closed', 'Cancelled or not paid']];
@@ -223,7 +226,7 @@ const manages = () => !!X.can?.().manage, HOUR = 3600000;
 async function loadSetup() {
   if (!st.storeId || !manages()) return; const at = X.scope(), mine = st, id = st.storeId, here = () => st === mine && X.scope() === at && st.storeId === id;
   try { const s = await send('setup.read', {}); if (!here()) return; st.setup = s; } catch { return; }   // a lane that does not know it yet: the card is as it was
-  paintStore(); await goOn();
+  paintStore(); await goOn(); if (!here()) return; const open = wanted; wanted = ''; if (open === 'sale' && st.setup?.goods?.total) void openSale(null);
 }
 async function goOn() {
   const s = st.setup; if (!s || st.work) return; const now = s.steps.find(x => !x.done);
@@ -280,7 +283,7 @@ async function openSale(btn) {
   const goods = await reading(btn, async () => { const all = []; let after = ''; do { const d = await send('catalog.list', { includeDrafts: true, limit: 100, ...(after ? { after } : {}) }); all.push(...(d.products || [])); after = d.nextAfter || ''; } while (after && all.length < 1000); return all; }); if (!goods) return;
   const currency = st.setup?.store?.currency || 'USD', ticked = m => [...m.host.querySelectorAll('[data-st-good]:checked')].map(x => x.dataset.stGood);
   openWindow(saleHtml(goods, minor => money(minor, currency)), { at: (a, _b, m) => { if (a === 'store-all' || a === 'store-none') m.host.querySelectorAll('[data-st-good]:not(:disabled)').forEach(x => { x.checked = a === 'store-all'; }); },
-    onGo: async m => { const c = saleChanges(goods, ticked(m)), wrong = []; for (const [ids, on] of [[c.on, true], [c.off, false]]) for (let i = 0; i < ids.length; i += 200) wrong.push(...((await send('setup.sale', { ids: ids.slice(i, i + 200), on })).problems || [])); st.problems = wrong; return !c.on.length && !c.off.length ? '' : [c.on.length ? `${countWord(c.on.length, 'product is', 'products are')} on sale now.` : '', c.off.length ? `${countWord(c.off.length, 'product is', 'products are')} off sale.` : ''].filter(Boolean).join(' '); } });
+    onGo: async m => { const c = saleChanges(goods, ticked(m)), wrong = []; for (const [ids, on] of [[c.on, true], [c.off, false]]) for (let i = 0; i < ids.length; i += 200) wrong.push(...((await send('setup.sale', { ids: ids.slice(i, i + 200), on })).problems || [])); const seen = saleSeen(goods, wrong.map(p => p.id)); for (let i = 0; i < seen.length; i += 200) await send('setup.sale', { ids: [], seen: seen.slice(i, i + 200) }); st.problems = wrong; return !c.on.length && !c.off.length ? '' : [c.on.length ? `${countWord(c.on.length, 'product is', 'products are')} on sale now.` : '', c.off.length ? `${countWord(c.off.length, 'product is', 'products are')} off sale.` : ''].filter(Boolean).join(' '); } });
 }
 async function openPolicies(btn) {
   const s = await reading(btn, () => read('settings.read')); if (!s) return; const value = (m, k) => m.$(`#st_${k}`)?.value;

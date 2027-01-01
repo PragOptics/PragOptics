@@ -67,7 +67,7 @@ import { setAgentsContext, resetAgents, loadAgents, agentsAction } from './aiAge
 // THE DOCUMENTS CARD (2026-11-10): scanned pages, photos and PDFs read by the environment's AI into records; painted into #evDocuments after Files (documentsCard.js)
 // THE STORE CARD (2026-12-27, PO-0219): an environment with a shop sees its orders as the platform's owner sees the platform's own, with his ledger's buttons; painted into #evStore, first (storeCard.js)
 import { openGoogleWalk, googleStanding, googleIdentity, googleStep } from './googleWalk.js';   // a person's own Gemini account, from the sign-in to the first answer (2027-01-01)
-import { setStoreContext, resetStore, loadStore, storeHtml, storeAction, storeChange, storeToggled, storeConnected } from './storeCard.js';
+import { setStoreContext, resetStore, loadStore, storeHtml, storeAction, storeChange, storeToggled, storeConnected, storeAsked } from './storeCard.js';
 // THE PAYMENTS CARD (2026-12-27, PO-0219): an environment with a Stripe account connected, with a store or without one, sees it as the owner's own Payments page shows the platform's; painted into #evPayments (paymentsCard.js)
 // ORDERS AT A SHOPIFY SUPPLIER (2026-12-30, PO-0039): prepared in the supplier's store, paid at that store's own Shopify checkout, listed under the connected accounts
 import { setSupplierOrdersContext, resetSupplierOrders, loadSupplierOrders, supplierOrdersHtml, supplierOrdersAction, supplierOrderPrepared } from './supplierOrders.js';
@@ -251,6 +251,7 @@ export async function renderEnvironment(main, deps) {
     if (want?.shopify === 'review' && typeof want.row === 'string') supplierReviewId = want.row;
     const card = { variables: 'variables', shipping: 'shipping', files: 'files', connections: 'connections', domains: 'domains', keys: 'keys', ai: 'ai', data: 'data', mail: 'mail', archive: 'archive', documents: 'documents', import: 'import', store: 'store' }[String(want?.card || '')];
     if (card) setOpen(`environment:${card}`, true);
+    if (card === 'store') storeAsked(want.row);   // the email about new products from Printful leads to what goes on sale
     if (card === 'connections' && ['discovery', 'connection'].includes(want.shopify)) {
       ev.connPick = 'm:shopify';
       ev.shopifyStep = want.shopify === 'discovery' ? 'discovery' : '';

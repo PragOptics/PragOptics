@@ -39,13 +39,19 @@ If you send your goods yourself or a supplier does, you also say how orders reac
 A product you add, change or delete at Printful is so in your store too.
 
 ```flow
-A new product | It comes in and is not on sale until you say so.
+A new product | It comes in and is not on sale until you say so. The owner gets an email with a button that leads to the choice.
 A new price | It comes with the product. A price you set in the store stays until the same price changes at Printful.
 A size that cannot be made | It cannot be ordered until Printful can make it again.
 A deleted product | It comes off sale. It stays in your store, and so do its orders.
 ```
 
-Your names, your words and what is on sale stay yours. Printful tells your store when something changes, and this card looks again when you open it after an hour.
+Your names, your words and what is on sale stay yours. Printful tells your store when something changes. Your store also asks Printful for new products whenever you open your team site or the store in the Studio, and this card looks at everything again when you open it after an hour.
+
+One email covers what you finish at Printful in a row. Its button opens your team site where you have one, and this card where you do not. Tick what customers may buy and press once.
+
+A paid order for something Printful makes goes there by itself, and Printful charges your account for it. Would you rather press for each order? Say so in the store's settings, under Made by Printful.
+
+Do you collect sales tax? Then Printful adds the same tax to its bill until it has your resale certificate. Your store's Overview shows it, with the lines to write on the form and the way to hand it in.
 
 You had a store before you connected Printful? Then everything Printful has comes into it the moment you connect, and none of it is on sale until you say so. What you sell already stays as it is. What Printful makes comes by parcel, so a customer cannot choose to pick it up at your shop.
 
