@@ -1,6 +1,7 @@
 // One container per domain family (src/account/domainFamilies.js).
 import assert from "node:assert/strict";
-import { isUnder, familyHeadOf, familiesOf, liveHostsOf, familyState, listWords } from "../src/account/domainFamilies.js";
+import { readFileSync } from "node:fs";
+import { isUnder, familyHeadOf, familiesOf, liveHostsOf, sitesLiveOf, familyState, listWords } from "../src/account/domainFamilies.js";
 
 assert.equal(isUnder("www.bridgesindust.com", "bridgesindust.com"), true);
 assert.equal(isUnder("bridgesindust.com", "bridgesindust.com"), true);
@@ -50,6 +51,18 @@ assert.equal(listWords(["a"]), "a");
 assert.equal(listWords(["a", "b"]), "a and b");
 assert.equal(listWords(["a", "b", "c"]), "a, b and c");
 assert.deepEqual(familiesOf(null), []);
+
+// A team's site under the same domain is not the website: each site is said with its own names (2026-12-31).
+{
+  const serve = (site, more = {}) => ({ status: "SERVING", site, ...more }), rows = [
+    { host: "example.com", serve: serve("root", { www: { status: "SERVING", host: "www.example.com" } }) }, { host: "www.example.com", serve: serve("root") },
+    { host: "team.example.com", serve: serve("desk", { team: true }) }, { host: "new.example.com", serve: serve("desk", { team: true, status: "SERVE_PENDING" }) }, { host: "mail.example.com" }];
+  assert.deepEqual(sitesLiveOf({ rows }), [{ site: "root", team: false, hosts: ["example.com", "www.example.com"] }, { site: "desk", team: true, hosts: ["team.example.com"] }]);
+  assert.deepEqual(sitesLiveOf({ rows: [] }), []); assert.deepEqual(sitesLiveOf({}), []);
+  const card = readFileSync(new URL("../src/account/environment.js", import.meta.url), "utf8");
+  assert.match(card, /sitesLiveOf\(fam\)\.map\(/); assert.match(card, /Your team’s site' : 'Your website'\} is <b>live<\/b> at/);
+}
+
 console.log("domain-families: ok");
 
 // 2026-12-11 (Cameron: the card, not Claude, drives a Disconnect): while the certificate is pending (Check) or after a

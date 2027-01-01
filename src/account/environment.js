@@ -54,7 +54,7 @@ import { openSupplierOrderReview } from './supplierOrderModal.js';
 import { steady, showTop, placeOf } from './steadyView.js';
 import { supplierLinkResult, supplierLinkCaption, shopifyManagedBy, heldSupplierLink, supplierContactFor, supplierInviteResult, supplierContactLine, waitingSupplier, supplierLinkEnded, newSupplierSearch, shopifyDiscoveryHtml, supplierEmail, supplierMatches, supplierName, supplierInquiryResponse, supplierInquiryFailure, supplierOrderResult, readShopifySupplierMode, shopifyStartFields, shopifyOnboardingUrl } from './shopifySupplier.js';
 // 2026-11-02 (Cameron: "im building this for humans"): one container per domain family, and a table's rows as a table
-import { familiesOf, liveHostsOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf, nameDay, renewalStanding, renewalWords } from './domainFamilies.js';
+import { familiesOf, liveHostsOf, sitesLiveOf, familyState, listWords, connectButtonsFor, goesLiveAt, plainDomainError, domainUseOf, nameDay, renewalStanding, renewalWords } from './domainFamilies.js';
 import { siteChoices, isTeamSite, forTeam } from './siteChoices.js';
 import { rowShape, statusOf } from './dataColumns.js';
 import { modelsListHtml, budgetListHtml, MODELS_LIST, BUDGET_LIST } from './aiLists.js';   // the AI card's two lists (2026-12-25)
@@ -1978,8 +1978,11 @@ function domainFamilyHtml(fam) {
   const f = s ? (ev.sites || []).map(siteFacts).find(x => x.slug === s.site) : null;
   const shared = s ? ((f && f.addr) || String(s.origin || '').replace(/\/+$/, '')) : '';
   const liveUrl = s ? (s.url || ('https://' + serving.host)) : '';
-  const at = listWords(live.map(h => `<a href="https://${e(h)}" target="_blank" rel="noopener">${e(h)}</a>`));
-  const sentence = live.length ? `<p class="ev-serve-what">${f ? `<b>${e(f.name)}</b> <span class="adm-muted">(${e(f.kind)})</span>` : 'Your website'} is <b>live</b> at ${at}.</p>` : '';
+  // one sentence for each site: a team's site under the same domain was said to be the website (2026-12-31)
+  const sentence = sitesLiveOf(fam).map(x => {
+    const its = (ev.sites || []).map(siteFacts).find(y => y.slug === x.site), at = listWords(x.hosts.map(h => `<a href="https://${e(h)}" target="_blank" rel="noopener">${e(h)}</a>`));
+    return `<p class="ev-serve-what">${its ? `<b>${e(its.name)}</b> <span class="adm-muted">(${e(its.kind)})</span>` : x.team ? 'Your team’s site' : 'Your website'} is <b>live</b> at ${at}.${x.team ? ' Only the people of this environment open it, after they sign in.' : ''}</p>`;
+  }).join('');
   const isLive = r => live.includes(normHost(r.host));
   const stateWord = r => { const v = String(r.status || '').toUpperCase(); return v === 'VERIFIED' ? (isLive(r) ? 'verified · live' : 'verified') : v === 'FAILED' ? 'record missing' : 'waiting for the record'; };
   const list = `<ul class="ev-dom-list" aria-label="The names of ${e(fam.host)}">${fam.rows.map(r => `<li><code>${e(r.host)}</code><span class="ev-dom-state">${e(stateWord(r))}</span></li>`).join('')}</ul>`;

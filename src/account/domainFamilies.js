@@ -69,6 +69,20 @@ export function liveHostsOf(family) {
   return [...new Set(out)];
 }
 
+/** The sites a family's names serve, each with its own names: a team's site under the same domain is not the website. [{ site, team, hosts }] */
+export function sitesLiveOf(family) {
+  const by = new Map();
+  for (const r of family.rows || []) {
+    const s = r && r.serve;
+    if (!s || s.status !== 'SERVING') continue;
+    const key = `${s.team === true ? 'team' : ''}|${S(s.site)}`;
+    if (!by.has(key)) by.set(key, { site: S(s.site), team: s.team === true, hosts: [] });
+    const at = by.get(key).hosts;
+    for (const h of [S(r.host), s.www && s.www.status === 'SERVING' ? S(s.www.host) : '']) if (h && !at.includes(h)) at.push(h);
+  }
+  return [...by.values()];
+}
+
 /** The family's state in one word each: verified (all), partly verified (some), or the first row's state; live when any name serves. */
 export function familyState(family) {
   const rows = family.rows || [];
