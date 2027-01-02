@@ -13,6 +13,8 @@ Platform credit | Buy prepaid AI credit on the AI card. Each answer is priced at
 
 The AI card lets the owner pick which answers: your connected account only, platform credit only, or both in the order you choose. With both, the second answers when the first cannot: your account first and platform credit when it is rejected or unreachable, or platform credit first and your account when the credit runs out. The Studio and your published site both follow that choice.
 
+While an answer is being written on platform credit, the most it can cost is held from your credit. When it is done, only its price is taken and the rest is there again. A question your credit cannot pay for is not asked, and nothing is taken.
+
 ## The free taste
 
 On the Free plan, with no account connected and no credit bought, the assistant answers 10 calls a month on the platform, up to 2 cents. Enough to see what it does.

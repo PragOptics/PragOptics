@@ -45,3 +45,5 @@ These are your details with PragOptics. The name your own customers see when the
 ## What you see here
 
 The allowance numbers on this page are the ones that apply to you, add-ons included. The bars show this month's API calls and storage against them. Connected domains are counted differently: the bar shows how many domains are connected now against your plan's number (none on Free, 5 on User, 20 on Partner, 50 on Super), and that number does not reset each month or have a grace margin. A number in documentation or on a plan card is informational; this page is the record.
+
+Building a website from its source code, for Preview or to publish it, counts one API call for each second the build runs. The calls a build may need are held while it runs, and the ones it did not use come back when it ends. A build runs half an hour at most.
