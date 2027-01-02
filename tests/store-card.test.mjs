@@ -187,6 +187,14 @@ test('an order of both: the shop packs, weighs and hands over its own part only,
   const w = shopWorld({}); await w.open(); await storeDo('done', { ...both('PAID', { method: 'local_delivery' }), version: 4 }); assert.deepEqual(w.posted[0][1].lines, [{ lineId: 'own', quantity: 1 }]);
 });
 
+test('brought by the shop with a parcel of Printful’s beside it: the shop’s part is brought, then Printful has the rest, then it is on its way with the carrier; a try from the Studio’s Preview is never said to be made', async () => {
+  const lines = [{ lineId: 'own', name: 'Gauge', quantity: 1, production: 'in_house' }, { lineId: 'theirs', name: 'Tee', quantity: 1, production: 'printful' }], both = (status, more) => order('m', status, { method: 'local_delivery', sentApart: { name: 'Shipping', amountMinor: 475, lineIds: ['theirs'] }, lines, printful: { status: 'pending', cost: billed }, ...more });
+  const brought = ship('delivered', { method: 'local_delivery', lines: [{ lineId: 'own', quantity: 1 }] }), sent = status => ship(status, { method: 'shipping', lines: [{ lineId: 'theirs', quantity: 1 }] });
+  assert.deepEqual([both('PAID'), both('PARTIALLY_FULFILLED', { shipments: [brought] }), both('FULFILLED', { shipments: [brought, sent('shipped')] }), both('FULFILLED', { shipments: [brought, sent('problem')] }), both('FULFILLED', { shipments: [brought, sent('delivered')] })].map(storeStage), ['bring', 'printful', 'going', 'problem', 'done']);
+  const w = shopWorld({}); await w.open(); assert.equal(await storeDo('done', { ...both('PAID'), version: 4 }), 'Your part of PPSC-m is delivered, and the customer is told.'); assert.deepEqual(w.posted[0][1].lines, [{ lineId: 'own', quantity: 1 }]);
+  const tried = sleeve('PAID', null, { tried: true, payment: { status: 'PAID', method: 'stripe', mode: 'test', paidMinor: 1, refundedMinor: 0 } }); delete tried.printful; const shown = storeOrdersHtml({ orders: [tried], h, can: { fulfill: true, finance: true, refund: true } }); assert.match(shown, /not made/); assert.doesNotMatch(shown, /on its way to Printful/);
+});
+
 test('what is left of an order counts Printful’s bill; one that is not known is not taken for none; a test order moves no money and is not in the figures', () => {
   const m = storeMoney(sleeve('PAID', { status: 'pending', cost: billed })); assert.deepEqual([m.made, m.net], [3501, 372]); assert.equal(storeMoney(sleeve('PAID', null)).net, null, 'not asked yet'); assert.equal(storeMoney(sleeve('PAID', { status: 'pending' })).net, null, 'or not for this person to see'); assert.equal(storeMoney(sleeve('PAID', { status: 'pending', cost: { minor: 3501, currency: 'EUR' } })).net, null, 'nor is another currency taken off');
   assert.deepEqual([storeMoney(sleeve('PAID', { status: 'draft', test: true, cost: billed })).made, storeMoney(sleeve('PAID', { status: 'canceled', cost: billed })).made], [0, undefined]);

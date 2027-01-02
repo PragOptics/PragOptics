@@ -47,15 +47,29 @@ A deleted product | It comes off sale. It stays in your store, and so do its ord
 
 Your names, your words and what is on sale stay yours. Printful tells your store when something changes. Your store also asks Printful for new products whenever you open your team site or the store in the Studio, and this card looks at everything again when you open it after an hour.
 
-One email covers what you finish at Printful in a row. Its button opens your team site where you have one, and this card where you do not. Tick what customers may buy and press once.
+One email covers what you finish at Printful, one a day at the most. Its button opens your team site where you have one, and this card where you do not. Tick what customers may buy and press once.
 
-A paid order for something Printful makes goes there by itself, and Printful charges your account for it. Would you rather press for each order? Say so in the store's settings, under Made by Printful.
+A paid order for something Printful makes goes to your Printful store by itself and waits there until you press Release to Printful. Nothing is made and nothing is charged before that. Should your orders be released at once, by themselves? Say so in the store's settings, under Made by Printful.
 
 Do you collect sales tax? Then Printful adds the same tax to its bill until it has your resale certificate. Your store's Overview shows it, with the lines to write on the form and the way to hand it in.
 
-You had a store before you connected Printful? Then everything Printful has comes into it the moment you connect, and none of it is on sale until you say so. What you sell already stays as it is. What Printful makes comes by parcel, so a customer cannot choose to pick it up at your shop.
+You had a store before you connected Printful? Then everything Printful has comes into it the moment you connect, and none of it is on sale until you say so. What you sell already stays as it is.
 
 Several stores in one account are asked one by one, because nobody can know which of them you mean. See what would change shows you the whole list, and nothing changes until you press Follow Printful. You can switch following off in the store's settings, in Studio, and it stays off.
+
+## Your own goods beside what Printful makes
+
+Neither changes the other. A customer orders a jar of yours and a hat Printful makes: you bring the jar as always, free where it is free, or it waits at your shop, or you send it. Printful sends the hat in its own parcel. The customer pays the sending of the hat on top, at Printful's price, and sees both before paying.
+
+## Trying your store before your customers do
+
+In the Studio's Preview your store is the real one. A line over the page says which Stripe account it pays with. On your live account a card is charged, as on your site.
+
+**Click here to switch to sandbox** in that line puts your Preview, and nothing else, on your Stripe sandbox. No card is charged, nothing goes to Printful, nothing leaves your shelf, and only you get the emails. The order stands among your orders as a test, and you can remove it there. Your site still takes real payments. One click takes you back, and so does putting your site online. It needs a Stripe sandbox account under Connected accounts, beside your live one.
+
+## What your customers hear
+
+Every email about an order shows what was bought, with the picture your shop shows for it: that the order is in, that it is on its way, that it was delivered. When an order leaves in parts, each email names its part and what is still to come. A picture of your own goods can have up to 150 KB to stand in an email. With a larger one the name, the option and the number stand alone.
 
 ## When your store is open
 

@@ -43,7 +43,7 @@ function unsent(o) {
 }
 /** Where Printful's part of an order stands, in the words of the store's desk; `press`: it waits for somebody of the shop. The store tells it only to those who send orders out (`sees`): for others nothing is guessed. */
 export function atPrintful(o, sees = true) {
-  const p = o.printful; if (!sees) return { word: 'paid', press: false };
+  const p = o.printful; if (!sees) return { word: 'paid', press: false }; if (o.tried) return { word: 'not made', press: false };   // tried in the Studio's Preview: nothing goes to Printful
   if (['refused', 'failed', 'onhold'].includes(p?.status) || p?.elsewhere || p?.stuck && p.status === 'draft') return { word: 'look at Printful', press: true, bad: true };
   if (!p || p.due && p.status === 'draft') return { word: 'on its way to Printful', press: false };
   return p.status === 'draft' && !p.test ? { word: 'waits for your release', press: true } : { word: p.test ? 'not made' : 'Printful makes it', press: false };
@@ -55,7 +55,7 @@ export function storeStage(o) {
   if (o?.channel === 'counter') return 'counter';
   const theirs = printed(o) && !unsent(o).length;   // only what Printful sends is still to go
   if (['PAID', 'IN_PRODUCTION', 'READY', 'PARTIALLY_FULFILLED'].includes(s)) return theirs ? 'printful' : o.method === 'local_delivery' ? 'bring' : o.method === 'pickup' ? 'fetch' : 'send';
-  if (['FULFILLED', 'PARTIALLY_REFUNDED'].includes(s)) return !last ? (theirs ? 'printful' : o.method === 'shipping' ? 'send' : 'done') : ['problem', 'returned'].includes(last.status) ? 'problem' : last.status === 'delivered' || o.method !== 'shipping' ? 'done' : 'going';
+  if (['FULFILLED', 'PARTIALLY_REFUNDED'].includes(s)) return !last ? (theirs ? 'printful' : o.method === 'shipping' ? 'send' : 'done') : ['problem', 'returned'].includes(last.status) ? 'problem' : last.status === 'delivered' || (last.method || o.method) !== 'shipping' ? 'done' : 'going';   // beside goods the shop brought, what Printful made comes by a carrier
   return 'closed';
 }
 export function storeStageGroups(orders) {
@@ -335,7 +335,7 @@ export async function storeDo(kind, order, input = {}) {
   if (kind === 'refund') { await send('order.refund', { ...base, amountMinor: input.amountMinor, reason: input.reason, requestId: input.requestId || newId() }); return `${money(input.amountMinor, c)} of ${order.number} went back to the customer’s card.`; }
   const lines = unsent(order).map(l => ({ lineId: l.lineId, quantity: l.left }));
   await send('order.fulfill', { ...base, lines, requestId: newId() });
-  return order.method === 'local_delivery' ? `${order.number} is delivered, and the customer is told.` : `${order.number} is picked up.`;
+  const yours = order.sentApart ? `Your part of ${order.number}` : order.number; return order.method === 'local_delivery' ? `${yours} is delivered, and the customer is told.` : `${yours} is picked up.`;
 }
 let armTimer = null;
 function ask(key) { st.arm = key; st.said = ''; paintStore(); clearTimeout(armTimer); armTimer = setTimeout(() => { if (st.arm === key) { st.arm = ''; paintStore(); } }, 6000); armTimer?.unref?.(); }
