@@ -47,7 +47,7 @@ A deleted product | It comes off sale. It stays in your store, and so do its ord
 
 Your names, your words and what is on sale stay yours. Printful tells your store when something changes. Your store also asks Printful for new products whenever you open your team site or the store in the Studio, and this card looks at everything again when you open it after an hour.
 
-One email covers what you finish at Printful, one a day at the most. Its button opens your team site where you have one, and this card where you do not. Tick what customers may buy and press once.
+One email covers what you finish at Printful, one a day at the most. It goes to the email address of the account that owns the store. Its button opens your team site where you have one, and this card where you do not. Tick what customers may buy and press once. Your store's Overview says when the email went, and why if it could not.
 
 A paid order for something Printful makes goes to your Printful store by itself and waits there until you press Release to Printful. Nothing is made and nothing is charged before that. Should your orders be released at once, by themselves? Say so in the store's settings, under Made by Printful.
 
@@ -57,9 +57,22 @@ You had a store before you connected Printful? Then everything Printful has come
 
 Several stores in one account are asked one by one, because nobody can know which of them you mean. See what would change shows you the whole list, and nothing changes until you press Follow Printful. You can switch following off in the store's settings, in Studio, and it stays off.
 
-## Your own goods beside what Printful makes
+## Your own goods beside what others send
 
-Neither changes the other. A customer orders a jar of yours and a hat Printful makes: you bring the jar as always, free where it is free, or it waits at your shop, or you send it. Printful sends the hat in its own parcel. The customer pays the sending of the hat on top, at Printful's price, and sees both before paying.
+Neither changes the other. Your own goods go as always: you bring them, they wait at your shop, or you send them with the carrier your customer picked. What Printful makes or a supplier has in stock comes from there, in a parcel of its own with its own tracking number.
+
+Your customer sees a line for each before paying, and the shipping of the order is the sum.
+
+```flow
+Your own goods | Your delivery, or the price of the carrier your customer picked. Free from the amount you set, and everything in the bag counts toward it.
+What Printful sends | Printful's price for that order and that address. What you send free does not make it free.
+What a supplier sends | The fixed price of your shipping service.
+A store with nothing of its own | Your shipping services are for exactly these parcels. Your price and the amount it is free from stay as you set them.
+```
+
+You can sell what Printful makes without shipping anything yourself. You bring cakes around the corner only? Your shirts still go wherever Printful sends them.
+
+A supplier's part waits for you: order it there, to your customer's address, and write its tracking number at the order once it has left. Your customer is told at that moment.
 
 ## Trying your store before your customers do
 

@@ -30,16 +30,16 @@ export function resetStore() { st = fresh(); wanted = ''; }
 export function storeAsked(what) { wanted = what === 'sale' ? what : ''; }
 
 /* ---------- an order, in the ledger's own terms ---------- */
-const STAGES = [['send', 'To send'], ['bring', 'To bring'], ['fetch', 'To be picked up'], ['printful', 'Made by Printful'], ['problem', 'The carrier reports a problem'], ['going', 'On the way'], ['review', 'Payment to look at'], ['waiting', 'Waiting for payment'], ['done', 'Delivered'], ['counter', 'Sold in person'], ['back', 'Refunded'], ['closed', 'Cancelled or not paid']];
+const STAGES = [['send', 'To send'], ['bring', 'To bring'], ['fetch', 'To be picked up'], ['supplier', 'To order at your supplier'], ['printful', 'Made by Printful'], ['problem', 'The carrier reports a problem'], ['going', 'On the way'], ['review', 'Payment to look at'], ['waiting', 'Waiting for payment'], ['done', 'Delivered'], ['counter', 'Sold in person'], ['back', 'Refunded'], ['closed', 'Cancelled or not paid']];
 const money = (minor, currency) => { try { const f = new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD' }); return f.format(Number(minor || 0) / 10 ** f.resolvedOptions().maximumFractionDigits); } catch { return String(minor); } };
-/* WHO SENDS WHAT (2026-12-30), the rule of the store's own desk (PragOpticsUI commerce/merchant.js) and of its labels: what Printful makes it also sends, in a parcel of its own; everything else is the shop's, and so is the
- * rest once Printful has cancelled. */
-const own = (o, l) => l.production !== 'printful' || o.printful?.status === 'canceled';
-const printed = o => (o?.lines || []).some(l => !own(o, l));
-/** The lines the shop itself has still to send, each with how many are `left` of it. */
-function unsent(o) {
+/* WHO SENDS WHAT (2026-12-30, alike for a supplier's goods since 2027-01-01), the rule of the store's own desk (PragOpticsUI commerce/merchant.js) and of its labels: what Printful makes it also sends, and a supplier what it has in
+ * stock, each in a parcel of its own; everything else is the shop's, and so is Printful's part once Printful has cancelled it. A supplier's part waits for somebody of the shop: to order it there and to write down its tracking number. */
+const atSupplier = (o, l) => l.production === 'supplier', byPrintful = (o, l) => l.production === 'printful' && o.printful?.status !== 'canceled', own = (o, l) => !atSupplier(o, l) && !byPrintful(o, l);
+const printed = o => (o?.lines || []).some(l => byPrintful(o, l));
+/** The lines the shop itself has still to send, each with how many are `left` of it; `whose`: another's part. */
+function unsent(o, whose = own) {
   const sent = new Map(); for (const s of o?.shipments || []) for (const l of s.lines || []) sent.set(l.lineId, (sent.get(l.lineId) || 0) + l.quantity);
-  return (o?.lines || []).filter(l => own(o, l)).map(l => ({ ...l, left: l.quantity - (sent.get(l.lineId) || 0) })).filter(l => l.left > 0);
+  return (o?.lines || []).filter(l => whose(o, l)).map(l => ({ ...l, left: l.quantity - (sent.get(l.lineId) || 0) })).filter(l => l.left > 0);
 }
 /** Where Printful's part of an order stands, in the words of the store's desk; `press`: it waits for somebody of the shop. The store tells it only to those who send orders out (`sees`): for others nothing is guessed. */
 export function atPrintful(o, sees = true) {
@@ -53,9 +53,10 @@ export function storeStage(o) {
   const s = String(o?.status || ''), ships = o?.shipments || [], last = ships[ships.length - 1];
   if (s === 'REFUNDED') return 'back'; if (s === 'CANCELLED') return 'closed'; if (s === 'PAYMENT_REVIEW') return 'review'; if (['AWAITING_PAYMENT', 'QUOTE_REQUESTED'].includes(s)) return 'waiting';
   if (o?.channel === 'counter') return 'counter';
-  const theirs = printed(o) && !unsent(o).length;   // only what Printful sends is still to go
-  if (['PAID', 'IN_PRODUCTION', 'READY', 'PARTIALLY_FULFILLED'].includes(s)) return theirs ? 'printful' : o.method === 'local_delivery' ? 'bring' : o.method === 'pickup' ? 'fetch' : 'send';
-  if (['FULFILLED', 'PARTIALLY_REFUNDED'].includes(s)) return !last ? (theirs ? 'printful' : o.method === 'shipping' ? 'send' : 'done') : ['problem', 'returned'].includes(last.status) ? 'problem' : last.status === 'delivered' || (last.method || o.method) !== 'shipping' ? 'done' : 'going';   // beside goods the shop brought, what Printful made comes by a carrier
+  const mine = unsent(o).length, there = !mine && unsent(o, atSupplier).length && !(unsent(o, byPrintful).length && atPrintful(o).press), theirs = !mine && !there && printed(o);   // the shop's own part first, then what somebody of the shop has to press, then what Printful does by itself
+  if (['PAID', 'IN_PRODUCTION', 'READY', 'PARTIALLY_FULFILLED'].includes(s)) return there ? 'supplier' : theirs ? 'printful' : o.method === 'local_delivery' ? 'bring' : o.method === 'pickup' ? 'fetch' : 'send';
+  // an order has as many parcels as there are who sent them: one in trouble is trouble, and it is done when each has arrived
+  if (['FULFILLED', 'PARTIALLY_REFUNDED'].includes(s)) return !last ? (there ? 'supplier' : theirs ? 'printful' : o.method === 'shipping' ? 'send' : 'done') : ships.some(x => ['problem', 'returned'].includes(x.status)) ? 'problem' : ships.every(x => x.status === 'delivered' || (x.method || o.method) !== 'shipping') ? 'done' : 'going';
   return 'closed';
 }
 export function storeStageGroups(orders) {
@@ -81,7 +82,7 @@ export function storeTotals(orders) {
 function shortDay(iso) { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }) : ''; }
 const WORDS = { PAID: 'paid', IN_PRODUCTION: 'being made', READY: 'ready', PARTIALLY_FULFILLED: 'part sent', FULFILLED: 'done', AWAITING_PAYMENT: 'not paid yet', QUOTE_REQUESTED: 'quote asked', PAYMENT_REVIEW: 'look at payment', PARTIALLY_REFUNDED: 'partial refund', REFUNDED: 'refunded', CANCELLED: 'cancelled' };
 function stateTag(o, sees = true) {
-  const p = storeStage(o) === 'printful' ? atPrintful(o, sees) : null; if (p) return `<span class="acct-tag ${p.bad ? 'is-bad' : p.press ? 'is-pending' : 'is-verified'}">${esc(p.word)}</span>${tried(o) ? ' <span class="acct-tag">Test</span>' : ''}`;
+  const at = storeStage(o), p = at === 'printful' ? atPrintful(o, sees) : at === 'supplier' && sees ? { word: 'order it at your supplier', press: true } : null; if (p) return `<span class="acct-tag ${p.bad ? 'is-bad' : p.press ? 'is-pending' : 'is-verified'}">${esc(p.word)}</span>${tried(o) ? ' <span class="acct-tag">Test</span>' : ''}`;
   const last = (o.shipments || []).at?.(-1), s = String(o.status || ''), word = s === 'FULFILLED' && last ? { shipped: 'shipped', delivered: 'delivered', problem: 'delivery problem', returned: 'coming back' }[last.status] || WORDS[s] : WORDS[s] || s.replaceAll('_', ' ').toLowerCase();
   const cls = ['REFUNDED', 'PARTIALLY_REFUNDED', 'PAYMENT_REVIEW'].includes(s) || ['problem', 'returned'].includes(last?.status) ? 'is-bad' : ['PAID', 'IN_PRODUCTION', 'READY', 'PARTIALLY_FULFILLED', 'FULFILLED'].includes(s) ? 'is-verified' : s === 'CANCELLED' ? '' : 'is-pending';
   return `<span class="acct-tag ${cls}">${esc(word)}</span>${tried(o) ? ' <span class="acct-tag">Test</span>' : ''}`;
@@ -150,18 +151,21 @@ export function refundInput({ amount, reason, digits = 2, max = 0 }) {
 export function storeOrdersHtml({ orders, view = '', h, more = '', can = {}, arm = '', acting = '' } = {}) {
   const list = Array.isArray(orders) ? orders : []; if (!list.length) return '<p class="adm-empty">No orders yet. They show here from the first one on.</p>';
   const dash = '<span class="adm-muted">—</span>', num = 'adm-num cell-tight', amt = (o, minor) => (minor == null ? dash : esc(money(minor, o.totals?.currency))), tip = (text, html) => (text ? `<span title="${esc(text)}">${html}</span>` : html);
-  const lines = o => (o.lines || []).map(l => `${l.name}${l.quantity > 1 ? ` ×${l.quantity}` : ''}`).join(', '), who = o => o.shippingAddress?.name || o.customerEmail || (o.channel === 'counter' ? 'In person' : ''), last = o => (o.shipments || [])[(o.shipments || []).length - 1] || null;
-  const tracking = o => { const s = last(o); if (!s?.trackingNumber) return dash; const tail = `…${esc(String(s.trackingNumber).slice(-8))}`, url = /^https:\/\//.test(s.trackingUrl || '') ? s.trackingUrl : ''; return tip(s.trackingNumber, url ? `<a class="acct-inline-link" href="${esc(url)}" target="_blank" rel="noopener">${tail}</a>` : `<code>${tail}</code>`); };
+  const lines = o => (o.lines || []).map(l => `${l.name}${l.quantity > 1 ? ` ×${l.quantity}` : ''}`).join(', '), who = o => o.shippingAddress?.name || o.customerEmail || (o.channel === 'counter' ? 'In person' : ''), parcels = o => (o.shipments || []).filter(s => s.trackingNumber), inIt = (o, s) => [...new Set((s.lines || []).map(x => (o.lines || []).find(l => l.lineId === x.lineId)?.name).filter(Boolean))].join(', ');
+  // each parcel has a number of its own, and each says whose goods are in it
+  const number = (o, s) => { const tail = `…${esc(String(s.trackingNumber).slice(-8))}`, url = /^https:\/\//.test(s.trackingUrl || '') ? s.trackingUrl : ''; return tip([s.carrier, s.trackingNumber, inIt(o, s)].filter(Boolean).join(' · '), url ? `<a class="acct-inline-link" href="${esc(url)}" target="_blank" rel="noopener">${tail}</a>` : `<code>${tail}</code>`); }, tracking = o => parcels(o).map(s => number(o, s)).join(', ') || dash;
+  // what the customer paid for sending, line by line as on the order itself: the shop's own way, then each part that somebody else sends (the store's engine, `apart`)
+  const sending = o => { const parts = o.apart || [], t = o.totals || {}, rest = Number(t.shippingMinor || 0) - parts.reduce((n, p) => n + p.amountMinor, 0), say = (name, minor) => `${name}: ${minor ? money(minor, t.currency) : 'free'}`; return !parts.length ? '' : [say([o.shippingName || 'Your own goods', o.shippingVia].filter(Boolean).join(', '), rest), ...parts.map(p => say(`Shipping for ${[...new Set((o.lines || []).filter(l => p.lineIds.includes(l.lineId)).map(l => l.name))].join(', ')}`, p.amountMinor))].join(' · '); };
   // The buttons of the owner's own ledger: Buy label on what waits to be sent, Refund on a card payment. What the shop hands over itself is one press, asked once.
   const actions = o => {
-    const s = last(o), l = s?.label, id = `data-id="${esc(o.id)}"`, stage = storeStage(o), busy = acting === o.id ? 'disabled aria-busy="true"' : '', hand = stage === 'bring' ? 'Delivered' : 'Picked up';
+    const l = (o.shipments || []).filter(x => x.label?.labelId && x.label.connectionId).at(-1)?.label, sent = parcels(o), id = `data-id="${esc(o.id)}"`, stage = storeStage(o), busy = acting === o.id ? 'disabled aria-busy="true"' : '', hand = stage === 'bring' ? 'Delivered' : 'Picked up';
     const buy = can.fulfill && stage === 'send' ? leadBtn('store-buy', 'tag', 'Buy label', `${id} ${busy} data-tip="Buys the shipping label on the shop’s own Shippo account"`, 'btn-primary') : '';
     const done = !can.fulfill || !['bring', 'fetch'].includes(stage) ? '' : arm === `done:${o.id}`
       ? `${leadBtn('store-done', 'check', `${hand}?`, `${id} aria-label="${hand}? Press again to confirm."`, 'is-armed')}${iconBtn('store-keep', 'x', 'Keep it', '', 'btn-arm-cancel')}`
       : leadBtn('store-done', 'check', hand, `${id} ${busy} data-tip="${stage === 'bring' ? 'It is with the customer, who is told' : 'The customer has it'}"`, 'btn-primary');
-    const look = can.fulfill && (stage === 'review' || stage === 'printful' && atPrintful(o).press) ? leadBtn('store-studio', 'external', 'Open', `${id} data-tip="Look at this ${stage === 'review' ? 'payment' : 'order'} in the store, in Studio"`) : '';
+    const look = can.fulfill && (['review', 'supplier'].includes(stage) || stage === 'printful' && atPrintful(o).press) ? leadBtn('store-studio', 'external', 'Open', `${id} data-tip="${stage === 'supplier' ? 'Order it from your supplier, then write its tracking number at the order, in Studio' : `Look at this ${stage === 'review' ? 'payment' : 'order'} in the store, in Studio`}"`) : '';
     const back = can.refund && refundable(o) && arm !== `done:${o.id}` ? leadBtn('store-refund', 'undo', 'Refund', `${id} ${busy} data-tip="Refund this order through the shop’s Stripe"`, 'is-danger') : '';
-    return `<span class="act-row adm-order-actions">${l?.labelId && l.connectionId ? iconBtn('store-label', 'external', 'Open the label PDF', id) : ''}${s?.trackingNumber ? iconBtn('store-track', 'search', 'Check tracking', id) : ''}${buy}${done}${look}${back}</span>`;
+    return `<span class="act-row adm-order-actions">${l ? iconBtn('store-label', 'external', 'Open the label PDF', id) : ''}${sent.map((s, i) => iconBtn('store-track', 'search', sent.length > 1 ? `Check tracking: ${esc(inIt(o, s) || s.carrier || `parcel ${i + 1}`)}` : 'Check tracking', `${id} data-parcel="${i}"`)).join('')}${buy}${done}${look}${back}</span>`;
   };
   // where Printful makes everything there is no label to pay: its bill stands in that column's place; a shop of both has both
   const theirs = list.some(printed), both = theirs && list.some(o => !printed(o) || (o.shipments || []).some(s => s.label));
@@ -170,14 +174,14 @@ export function storeOrdersHtml({ orders, view = '', h, more = '', can = {}, arm
     { head: 'Customer', cls: 'od-ellip', card: false, cell: o => `<span class="ev-label-main" title="${esc(`${who(o)} · ${lines(o)}`)}">${esc(who(o))}</span><span class="ev-label-sub">${esc(o.number)} · ${esc(lines(o))}</span>` },
     { head: 'Items', table: false, cell: o => esc(lines(o)) },
     { head: 'Goods', headCls: 'adm-num', cls: num, cell: o => amt(o, (o.totals?.subtotalMinor || 0) - (o.totals?.discountMinor || 0) - (o.totals?.pointsMinor || 0)) },
-    { head: 'Ship', headCls: 'adm-num', cls: num, cell: o => (o.totals?.shippingMinor ? amt(o, o.totals.shippingMinor) : ['counter', 'pickup'].includes(o.method) ? dash : '<span class="adm-muted">Free</span>') },
+    { head: 'Ship', headCls: 'adm-num', cls: num, cell: o => tip(sending(o), o.totals?.shippingMinor ? amt(o, o.totals.shippingMinor) : ['counter', 'pickup'].includes(o.method) ? dash : '<span class="adm-muted">Free</span>') },
     { head: 'Tax', headCls: 'adm-num', cls: num, cell: o => (o.totals?.taxMinor ? amt(o, o.totals.taxMinor) : dash) },
     { head: 'Total', headCls: 'adm-num', cls: num, cell: o => `${amt(o, o.totals?.totalMinor || 0)}${o.payment?.refundedMinor ? `<div class="adm-muted adm-money-neg">-${amt(o, o.payment.refundedMinor)}</div>` : ''}` },
     { head: 'Fee', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => { const m = storeMoney(o); return m.fee ? tip('What Stripe took of this payment', `-${amt(o, m.fee)}`) : o.payment?.method === 'stripe' && m.paid ? tip('Not known for this order', '?') : dash; } },
     ...(!theirs || both ? [{ head: 'Label', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => { const m = storeMoney(o), test = (o.shipments || []).some(s => s.label?.test); return m.label ? `-${amt(o, m.label)}` : test ? tip('A test label costs nothing', 'test') : dash; } }] : []),
     ...(theirs ? [{ head: 'Printful', headCls: 'adm-num od-cost', cls: `${num} adm-muted od-cost`, cell: o => { const m = storeMoney(o); return !printed(o) || !m.paid ? dash : m.made ? tip('Printful’s bill: making it, sending it and its tax', `-${amt(o, m.made)}`) : m.made === 0 ? tip('Nothing is made for a test order', 'test') : tip('Not known for this order', '?'); } }] : []),
     { head: 'Net', headCls: 'adm-num', cls: num, cell: o => { const m = storeMoney(o); return m.net == null ? dash : tip(`Paid ${money(m.paid, o.totals?.currency)}${m.refunded ? ` less refunds ${money(m.refunded, o.totals?.currency)}` : ''}${m.taxOwed ? ` less tax owed ${money(m.taxOwed, o.totals?.currency)}` : ''}${m.fee ? ` less Stripe's fee ${money(m.fee, o.totals?.currency)}` : ''}${m.label ? ` less the label ${money(m.label, o.totals?.currency)}` : ''}${m.made ? ` less Printful’s bill ${money(m.made, o.totals?.currency)}` : ''}`, amt(o, m.net)); } },
-    { head: 'Status', cls: 'cell-tight', card: false, cell: o => `${stateTag(o, !!can.fulfill)}${last(o)?.trackingNumber ? `<span class="ev-label-sub">${tracking(o)}</span>` : ''}` },
+    { head: 'Status', cls: 'cell-tight', card: false, cell: o => `${stateTag(o, !!can.fulfill)}${parcels(o).length ? `<span class="ev-label-sub">${tracking(o)}</span>` : ''}` },
     { head: 'Tracking', table: false, cell: tracking }
   ];
   return recordListHtml({ name: 'store-orders', noun: 'orders', cls: `adm-orders-list st-orders-list${both ? ' is-both' : theirs ? ' is-printful' : ''}`, view, tableCls: 'adm-table--orders', groups: storeStageGroups(list), columns, actions, title: o => esc(who(o) || o.number), marks: o => stateTag(o, !!can.fulfill), more });
@@ -204,7 +208,7 @@ export function storeHtml() {
     const tools = `<div class="act-row st-tools" role="group" aria-label="This store">${pick}${leadBtn('store-name', 'edit', 'Name and email')}${leadBtn('store-studio', 'external', 'Open the store in Studio')}${iconBtn('store-look', 'refresh', 'Read it again')}</div>`;
     return cardHtml({ key: CARD, open: false, icon: 'cart', title: 'Store', summary: esc(!s.source ? 'not set up' : `${s.done} of ${s.total} done`), explain: explain(), body: `${s.source ? walkHtml(s, { work: st.work, arm: st.arm, problems: st.problems, tools }) : chooseHtml({ work: st.work, picked: st.picked })}${notes()}${st.orders?.length ? orders : ''}` });
   }
-  const todo = (st.orders || []).filter(o => { const at = storeStage(o); return !tried(o) && (['send', 'bring', 'fetch', 'review', 'problem'].includes(at) || at === 'printful' && can.fulfill && atPrintful(o).press); }).length;
+  const todo = (st.orders || []).filter(o => { const at = storeStage(o); return !tried(o) && (['send', 'bring', 'fetch', 'supplier', 'review', 'problem'].includes(at) || at === 'printful' && can.fulfill && atPrintful(o).press); }).length;
   return cardHtml({ key: CARD, open: false, icon: 'cart', title: 'Store', summary: esc(st.orders ? `${store.name} · ${todo ? countWord(todo, 'order to look after', 'orders to look after') : 'nothing waiting'}` : store.name), explain: explain(),
     body: `<div class="act-row ev-key-row" role="group" aria-label="This store">${pick}${iconBtn('store-refresh', 'refresh', 'Read it again')}${leadBtn('store-studio', 'external', 'Open the store in Studio')}</div>
       ${besideHtml(s, { work: st.work, problems: st.problems, can: manage })}${notes()}${orders}` });
@@ -314,9 +318,9 @@ async function loadOrders(more = false) {
   catch (ex) { if (st !== mine) return; st.note = said(ex, 'The orders could not be read. Try again in a moment.'); }
   st.busy = false; paintStore();
 }
-function track(o) {
-  const s = (o.shipments || []).at(-1), at = X.scope(); if (!s?.trackingNumber) return;
-  openShipmentTracking({ isCurrent: () => X.scope() === at && !!document.getElementById('evStore'), onClose: () => document.querySelector(`#evStore [data-env-action="store-track"][data-id="${CSS.escape(o.id)}"]`)?.focus(),
+function track(o, parcel = 0) {
+  const s = (o.shipments || []).filter(x => x.trackingNumber)[parcel], at = X.scope(); if (!s) return;
+  openShipmentTracking({ isCurrent: () => X.scope() === at && !!document.getElementById('evStore'), onClose: () => document.querySelector(`#evStore [data-env-action="store-track"][data-id="${CSS.escape(o.id)}"][data-parcel="${parcel}"]`)?.focus(),
     // asked of Shippo itself where the label came from it; the scans kept with the order otherwise
     read: async () => { if (s.label?.labelId && s.label.connectionId && !s.label.test) { try { return await X.track(s.label.connectionId, s.label.labelId); } catch (ex) { if (!s.tracking) throw ex; } } if (s.tracking) return s.tracking; throw new Error(s.label?.test ? 'This is a test label: no carrier ever has it.' : 'The carrier has said nothing about this parcel yet.'); },
     errorText: ex => said(ex, 'Could not get the tracking.') || ex?.message, onResult: () => {} });
@@ -335,7 +339,7 @@ export async function storeDo(kind, order, input = {}) {
   if (kind === 'refund') { await send('order.refund', { ...base, amountMinor: input.amountMinor, reason: input.reason, requestId: input.requestId || newId() }); return `${money(input.amountMinor, c)} of ${order.number} went back to the customer’s card.`; }
   const lines = unsent(order).map(l => ({ lineId: l.lineId, quantity: l.left }));
   await send('order.fulfill', { ...base, lines, requestId: newId() });
-  const yours = order.sentApart ? `Your part of ${order.number}` : order.number; return order.method === 'local_delivery' ? `${yours} is delivered, and the customer is told.` : `${yours} is picked up.`;
+  const yours = order.apart ? `Your part of ${order.number}` : order.number; return order.method === 'local_delivery' ? `${yours} is delivered, and the customer is told.` : `${yours} is picked up.`;
 }
 let armTimer = null;
 function ask(key) { st.arm = key; st.said = ''; paintStore(); clearTimeout(armTimer); armTimer = setTimeout(() => { if (st.arm === key) { st.arm = ''; paintStore(); } }, 6000); armTimer?.unref?.(); }
@@ -382,8 +386,8 @@ export function storeAction(a, btn) {
   else if (a === 'store-changes') void openChanges();
   else if (a === 'store-more') void loadOrders(true);
   else if (a === 'store-studio') X.openStudio(((st.stores || []).find(s => s.id === st.storeId) || (st.stores || [])[0])?.id || '');   // the store this card shows (PO-0235)
-  else if (a === 'store-label' && o) { const l = (o.shipments || []).at(-1)?.label; if (l) X.openLabel(l.labelId, l.connectionId); }
-  else if (a === 'store-track' && o) track(o);
+  else if (a === 'store-label' && o) { const l = (o.shipments || []).filter(x => x.label?.labelId && x.label.connectionId).at(-1)?.label; if (l) X.openLabel(l.labelId, l.connectionId); }
+  else if (a === 'store-track' && o) track(o, Number(btn.dataset.parcel || 0));
   else if (a === 'store-keep') { clearTimeout(armTimer); st.arm = ''; paintStore(); }
   else if (st.acting) return true;   // one thing at a time: the answer to the last press is still on its way
   else if (a === 'store-done' && o) { if (st.arm === `done:${o.id}`) void handOver(o); else ask(`done:${o.id}`); }
