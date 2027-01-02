@@ -1,6 +1,6 @@
 # The guide for AI assistants to pragoptics.com
 
-This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 924 controls in 95 template files.
+This guide is for an AI assistant, or a browser assistant, helping a person use pragoptics.com and its account panel. It is generated from the site's own code, so the names below are the names on the screen; when the code changes, the site's tests fail until this guide is generated again. It lists 925 controls in 95 template files.
 
 ## What an assistant never does on its own
 

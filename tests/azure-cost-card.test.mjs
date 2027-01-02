@@ -12,9 +12,10 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replac
 const statCard = (n, label, hint) => `<div class="adm-stat-card">${n} ${label} ${hint || ''}</div>`, evil = '<img src=x onerror=1>';
 
 const PLANS = { user: { name: 'User plan', monthly: 7.5, annual: 81 }, partner: { name: 'Partner plan', monthly: 49, annual: 529.2 }, super: { name: 'Super plan', monthly: 350, annual: 3780 } };
-const profit = (over = {}) => ({ ok: true, at: '2026-12-31T20:00:00Z', countedAt: '2026-12-31T19:55:00Z', billAt: '2026-12-31T18:00:00Z', complete: true, ratio: 1, freeCapUsd: 10, plans: PLANS, settings: { freePerPaying: null, partner: 0, super: 0, yearly: 0 },
-  columns: [{ key: 'now', paying: 3, free: 3, cents: true, carries: 0 }, { key: '100', paying: 100, free: 100, cents: true, carries: 106 }, { key: '1000000', paying: 1000000, free: 1000000, cents: false, carries: 7151305 }],
-  rows: [{ key: 'income-user', kind: 'income', name: 'User plan', values: [15, 750, 7500000] }, { key: 'income', kind: 'sum', name: 'Income', values: [15, 750, 7500000] }, { key: 'free', kind: 'cost', name: 'Free accounts, everything they use', values: [2.11, 52.64, 243953] }, { key: 'most', kind: 'result', name: 'Profit or loss, everyone uses everything', values: [-75.26, 2.95, 1596347] }], ...over });
+const caseOf = (key, name, even, values, rows = []) => ({ key, name, even, rows: [{ key: 'income-user', kind: 'income', name: 'User plan', values: [15, 0, 750, 7500000] }, { key: 'income', kind: 'sum', name: 'Income', values: [15, 0, 750, 7500000] }, { key: 'free', kind: 'cost', name: 'What nobody pays for, Free accounts included', values: [10, 10, 10, 750000] }, ...rows, { key: 'left', kind: 'result', name: 'Profit or loss', values }] });
+const profit = (over = {}) => ({ ok: true, at: '2027-01-01T20:00:00Z', billAt: '2027-01-01T18:00:00Z', complete: true, grace: 1.1, normal: { month: '2026-12' }, plans: PLANS, settings: { partner: 0, super: 0, yearly: 0 },
+  columns: [{ key: 'now', paying: 3, cents: true }, { key: '0', paying: 0, cents: true }, { key: '100', paying: 100, cents: true }, { key: '1000000', paying: 1000000, cents: false }],
+  cases: [caseOf('worst', 'Worst case', 148, [-86.71, -103.8, -33.38, 1120466]), caseOf('normal', 'Normal case', 26, [-53.1, -93.8, 271.14, 3722653], [{ key: 'pages', kind: 'cost', name: 'Scanned pages', values: [0.8, 0, 26.68, 266825] }]), caseOf('best', 'Best case', 20, [-48.27, -93.8, 378.46, 4722476])], ...over });
 const parts = (over = {}) => ({ ok: true, currency: 'USD', month: '2026-12', daysInMonth: 31, through: 3, whole: 2, hoursOfLast: 8, total: 10.005, fixed: 6.7, budgetUsd: 150, asOf: '2026-12-31T18:00:00Z',
   lastMonth: { month: '2026-11', total: 100.19, sameDays: 5, soFar: 8, days: 2 },
   parts: [{ key: 'front-door', name: 'Front Door', what: 'The way in.', kind: 'fixed', tone: 'fixed', total: 6.7, change: 0, days: [2.2, 2.2, 2.3] }, { key: 'server', name: 'Platform server, running time', what: 'Every request.', kind: 'use', tone: 'server', total: 3.305, change: 3, days: [1, 2, 0.305] }],
@@ -25,13 +26,20 @@ const job = (key, over = {}) => ({ key, side: 'customers', name: `Program ${key}
 const jobs = (over = [{}, {}]) => ({ ok: true, month: '2026-12', next: { month: '2027-01', days: 31 }, countedFrom: '2026-12-31T14:43:00.000Z', timers: { starts: 35712, usd: 1.86 }, strikesADay: 1152, copies: 3, jobs: [job('stores', over[0]), job('vaults', { side: 'platform', every: undefined, at: ['04:40'], paces: [], ...over[1] })] });
 const free = (over = {}) => ({ ok: true, month: '2026-12', ceilingCents: 1000, floorCents: 1000, percent: 10, incomeCents: 6400, usedCents: 250, pagesAndAiCents: 228, pages: 7000, calls: 12, apiCalls: 5000, apiCents: 17.1, storedGb: 1.07, storedCents: 4.9, trafficGb: 3.21, trafficCents: 0, countedAt: '2026-12-31T19:10:00Z', full: false, startsAgain: 'January 1', ...over });
 
-test('the profit and loss: every size with its Free accounts, a loss marked as one, cents only where they count', () => {
+test('the profit and loss: the three results first at every size, a loss marked as one, then the lines of the case that was picked', () => {
   const html = profitHtml(profit(), { ui: { canSet: true } }), t = text(html);
-  for (const w of ['Now: 3', '1,000,000', 'Free accounts 3 100 1,000,000', '-75.26', '2.95', '1,596,347', 'Free accounts it can carry before a loss 0 106 7,151,305', 'as they are now', 'every person at work in the Studio and FNM']) assert.ok(t.includes(w), w);
-  assert.match(html, /class="is-minus">-75\.26/); assert.match(html, /class="is-plus">2\.95/); assert.match(html, /placeholder="as now: 1"/);
+  for (const w of ['Now: 3 0 100 1,000,000', 'Worst case, profit or loss -86.71 -103.80 -33.38 1,120,466', 'Normal case, profit or loss -53.10 -93.80 271.14 3,722,653', 'Best case, profit or loss -48.27 -93.80 378.46 4,722,476', 'Worst case, line by line', 'so many paying customers on: 148 in the worst case, 26 in the normal case, 20 in the best case', 'as they are now', '3 of 200 payments are disputed and lost', 'with the 10 percent a plan still gives on top', 'Nothing limits these yet, so they are not in it either']) assert.ok(t.includes(w), w);
+  assert.match(html, /class="is-minus">-86\.71/); assert.match(html, /class="is-plus">271\.14/); assert.match(html, /data-key="worst" aria-pressed="true"/); assert.match(html, /data-key="normal" aria-pressed="false"/); assert.doesNotMatch(t, /Scanned pages/);
+  const normal = text(profitHtml(profit({ grace: 1 }), { ui: { case: 'normal' } })); for (const w of ['Normal case, line by line', 'Scanned pages 0.80 0.00 26.68 266,825', 'the busiest paying customer used in December']) assert.ok(normal.includes(w), w); assert.doesNotMatch(text(profitHtml(profit({ grace: 1 }), {})), /on top/);
+  assert.match(text(profitHtml(profit({ cases: profit().cases.map(c => ({ ...c, even: null })) }), {})), /never in the worst case/);
   assert.doesNotMatch(profitHtml(profit(), { ui: {} }), /<input/, 'an agent reads and changes nothing');
   assert.match(text(profitHtml(profit({ complete: false }), {})), /may be too low/); assert.match(text(profitHtml(profit(), { lane: 'dev' })), /the test accounts of Dev/);
-  assert.doesNotMatch(profitHtml(profit({ rows: [{ key: 'x', kind: 'cost', name: evil, values: [1, 1, 1] }] }), {}), /<img/);
+  assert.doesNotMatch(profitHtml(profit({ cases: [caseOf('worst', 'Worst case', 1, [1, 1, 1, 1], [{ key: 'x', kind: 'cost', name: evil, values: [1, 1, 1, 1] }]), ...profit().cases.slice(1)] }), {}), /<img/);
+});
+
+test('a press on a case shows its lines at once, without asking the server, and a new reading leaves it picked', async () => {
+  const w = await overview(), n = w.asked.length, pick = k => `[data-cost-action="case"][data-key="${k}"]`; assert.match(w.page.words(cardOf(w.page, 'profit')), /Worst case, line by line/);
+  w.page.press(pick('normal')); await w.page.settle(); assert.match(w.page.words(cardOf(w.page, 'profit')), /Normal case, line by line/); assert.match(w.page.words(cardOf(w.page, 'profit')), /Scanned pages/); assert.equal(w.page.one(pick('normal')).getAttribute('aria-pressed'), 'true'); assert.equal(w.asked.length, n);
 });
 
 test('Current holds nothing of a forecast, and Forecast says that nothing of it is used or billed', () => {
@@ -75,13 +83,13 @@ test('the five cards read what is theirs; one that cannot be read says so and le
 });
 
 test('a number of his own is sent at once, the card says that it works, and the table stands after it; a refused one is said and changes nothing', async () => {
-  const w = await overview({ answers: { 'POST profit': b => profit({ settings: { ...b, freePerPaying: Number(b.freePerPaying) }, ratio: Number(b.freePerPaying), rows: [{ key: 'most', kind: 'result', name: 'Profit or loss, everyone uses everything', values: [-75.26, -408.77, 9] }] }) } });
-  const go = w.slow(); w.page.type('#admPlFree', '10'); w.page.send('change', w.page.one('#admPlFree')); await w.page.settle();
-  assert.match(w.page.words(cardOf(w.page, 'profit')), /Working it out/); assert.equal(w.page.one('#admPlFree').disabled, true); go(); await w.page.settle();
-  assert.deepEqual(w.asked.at(-1), ['POST', '/profit', { freePerPaying: '10', partner: '0', super: '0', yearly: '0' }]); assert.match(w.page.words(cardOf(w.page, 'profit')), /-408\.77/); assert.equal(w.page.one('#admPlFree').value, '10');
-  const bad = await overview({ answers: { 'POST profit': Object.assign(new Error('x'), { said: 'Give the Free accounts as a number.' }) } });
-  bad.page.type('#admPlFree', '-1'); bad.page.send('change', bad.page.one('#admPlFree')); await bad.page.settle();
-  assert.match(bad.page.words(cardOf(bad.page, 'profit')), /Give the Free accounts as a number\./); assert.match(bad.page.words(cardOf(bad.page, 'profit')), /2\.95/);
+  const w = await overview({ answers: { 'POST profit': b => profit({ settings: { ...b, partner: Number(b.partner) }, cases: [caseOf('worst', 'Worst case', 9, [-86.71, -103.8, 988.77, 9]), ...profit().cases.slice(1)] }) } });
+  const go = w.slow(); w.page.type('#admPlPartner', '10'); w.page.send('change', w.page.one('#admPlPartner')); await w.page.settle();
+  assert.match(w.page.words(cardOf(w.page, 'profit')), /Working it out/); assert.equal(w.page.one('#admPlPartner').disabled, true); go(); await w.page.settle();
+  assert.deepEqual(w.asked.at(-1), ['POST', '/profit', { partner: '10', super: '0', yearly: '0' }]); assert.match(w.page.words(cardOf(w.page, 'profit')), /988\.77/); assert.equal(w.page.one('#admPlPartner').value, '10');
+  const bad = await overview({ answers: { 'POST profit': Object.assign(new Error('x'), { said: 'Give numbers from 0 to 100.' }) } });
+  bad.page.type('#admPlPartner', '-1'); bad.page.send('change', bad.page.one('#admPlPartner')); await bad.page.settle();
+  assert.match(bad.page.words(cardOf(bad.page, 'profit')), /Give numbers from 0 to 100\./); assert.match(bad.page.words(cardOf(bad.page, 'profit')), /-33\.38/);
 });
 
 test('turning a program off says first what stops, and only the second press does it; a failure leaves it running and says so', async () => {

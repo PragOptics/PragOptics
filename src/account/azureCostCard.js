@@ -5,9 +5,9 @@
 // FORECAST COST". Until that day the card showed one sum and Azure's own names of its resource groups.
 //
 // FIVE CARDS:
-//   Profit and loss       one table: his accounts as they are now, then ten to a million paying customers with their Free
-//                         accounts; every line of income and cost, and the two ends, everyone using everything and nobody using
-//                         anything. It reads itself again while it is on screen ("IT NEEDS TO BE A LIVE FORCAST SO I CAN SEE
+//   Profit and loss       one table: his accounts as they are now, then nobody to a million paying customers, in three cases,
+//                         the worst, the normal and the best; their results first, then every line of income and cost of the
+//                         case he picks. It reads itself again while it is on screen ("IT NEEDS TO BE A LIVE FORCAST SO I CAN SEE
 //                         THIS IN REAL TIME AND NEVER HAVE TO ASK FOR IT AGAIN").
 //   Current               what Azure has counted since the first of the month, before tax: the sum, each part with what it is
 //                         for, each day, and what Azure gave for nothing. No figure of the platform's own stands in it.
@@ -56,21 +56,31 @@ const NUM = 'adm-num', line = html => ({ kind: 'what', html: `<p class="adm-cost
 /* ---------- Profit and loss ---------- */
 
 const amount = (v, cents) => `${v < 0 ? '-' : ''}${Math.abs(v).toLocaleString('en-US', cents ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`;
-/** d: the server's table (auth/profitLoss.js). Its first column stays in view while the sizes scroll. */
+/** What each case means, in one breath. */
+const CASE_WORDS = {
+  worst: d => `Every plan is used up to its last API call, gigabyte and page, each at the most it can cost${d.grace > 1 ? `, with the ${Math.round((d.grace - 1) * 100)} percent a plan still gives on top` : ''}. Every person is at work in the Studio 8 hours a day, 22 days a month. Every card is from abroad, and 3 of 200 payments are disputed and lost. What nobody pays for stands at its limit.`,
+  normal: d => `Every customer uses what the busiest paying customer used in ${monthWord(d.normal?.month) || 'the last whole month'}, each thing by itself.`,
+  best: () => 'Nobody uses anything: what stands there by itself, and what each customer costs without a click.'
+};
+/** d: the server's table in three cases (auth/profitLoss.js). The three results stand first, then the lines of the case that was picked. Its first column stays in view while the sizes scroll. */
 export function profitHtml(d, { ui = {}, lane = 'live' } = {}) {
-  const cols = d.columns, s = d.settings, field = (id, label, value, max, hint) => `<label class="adm-ca-field" for="${id}"><span class="adm-ca-flabel">${esc(label)}</span><input class="adm-input adm-pl-in" id="${id}" data-cost-size type="number" min="0" max="${max}" step="any" inputmode="decimal" value="${esc(String(value ?? ''))}" placeholder="${esc(hint)}" ${ui.busy ? 'disabled' : ''}></label>`;
-  const line = r => `<tr class="is-${esc(r.kind)}"><th scope="row">${esc(r.name)}</th>${r.values.map((v, i) => `<td${r.kind === 'result' ? ` class="${v < 0 ? 'is-minus' : 'is-plus'}"` : ''}>${esc(amount(v, cols[i].cents))}</td>`).join('')}</tr>`;
-  return `<p class="adm-note">A forecast in US dollars, for a month of 31 days. The first column is ${lane === 'dev' ? 'the test accounts of Dev' : 'your accounts as they are now'}, the others are sizes. <strong>Everyone uses everything</strong> means every plan used up and every person at work in the Studio and FNM 8 hours a day, 22 days a month. Cents are left out from 10,000 customers up.</p>
+  const cols = d.columns, s = d.settings, shown = d.cases.find(c => c.key === ui.case) || d.cases[0], field = (id, label, value, max, hint) => `<label class="adm-ca-field" for="${id}"><span class="adm-ca-flabel">${esc(label)}</span><input class="adm-input adm-pl-in" id="${id}" data-cost-size type="number" min="0" max="${max}" step="any" inputmode="decimal" value="${esc(String(value ?? ''))}" placeholder="${esc(hint)}" ${ui.busy ? 'disabled' : ''}></label>`;
+  const line = (r, name = r.name) => `<tr class="is-${esc(r.kind)}"><th scope="row">${esc(name)}</th>${r.values.map((v, i) => `<td${r.kind === 'result' ? ` class="${v < 0 ? 'is-minus' : 'is-plus'}"` : ''}>${esc(amount(v, cols[i].cents))}</td>`).join('')}</tr>`;
+  const result = c => c.rows.find(r => r.kind === 'result'), even = c => `<strong>${c.even === null ? 'never' : count(c.even)}</strong> in the ${esc(c.name.toLowerCase())}`, [first, second, third] = d.cases;
+  return `<p class="adm-note">A forecast in US dollars, for a month of 31 days. The first column is ${lane === 'dev' ? 'the test accounts of Dev' : 'your accounts as they are now'}, the others are sizes. Cents are left out from 10,000 customers up.</p>
+    <p class="adm-note">In the black from so many paying customers on: ${even(first)}, ${even(second)}, ${even(third)}.</p>
+    <div class="acct-seg adm-pl-cases" role="group" aria-label="The case whose lines stand in the table">${d.cases.map(c => `<button type="button" class="btn" data-cost-action="case" data-key="${esc(c.key)}" aria-pressed="${c === shown}">${esc(c.name)}</button>`).join('')}</div>
+    <p class="adm-note"><strong>${esc(shown.name)}:</strong> ${esc(CASE_WORDS[shown.key]?.(d) || '')}</p>
     <div class="adm-table-scroll"><table class="adm-table adm-pl">
-      <thead><tr><th scope="col">Paying customers</th>${cols.map(c => `<th scope="col">${c.key === 'now' ? `Now: ${count(c.paying)}` : count(c.paying)}</th>`).join('')}</tr>
-      <tr class="is-free"><th scope="row">Free accounts</th>${cols.map(c => `<td>${count(c.free)}</td>`).join('')}</tr></thead>
-      <tbody>${d.rows.map(line).join('')}
-      <tr class="is-carry"><th scope="row">Free accounts it can carry before a loss</th>${cols.map(c => `<td>${count(c.carries)}</td>`).join('')}</tr></tbody>
+      <thead><tr><th scope="col">Paying customers</th>${cols.map(c => `<th scope="col">${c.key === 'now' ? `Now: ${count(c.paying)}` : count(c.paying)}</th>`).join('')}</tr></thead>
+      <tbody>${d.cases.map(c => line(result(c), `${c.name}, profit or loss`)).join('')}
+      <tr class="is-case"><th scope="row">${esc(shown.name)}, line by line</th>${cols.map(() => '<td></td>').join('')}</tr>
+      ${shown.rows.map(r => line(r)).join('')}</tbody>
     </table></div>
-    ${ui.canSet ? `<div class="adm-pl-set">${field('admPlFree', 'Free accounts for each paying customer', s.freePerPaying, 1000, `as now: ${d.ratio}`)}${field('admPlPartner', `${d.plans.partner.name}, of 100 paying`, s.partner, 100, '0')}${field('admPlSuper', `${d.plans.super.name}, of 100 paying`, s.super, 100, '0')}${field('admPlYear', 'Pay by the year, of 100', s.yearly, 100, '0')}</div>` : ''}
-    <p class="adm-note" role="status">${ui.busy ? 'Working it out…' : `Read at ${esc(momentWord(d.at))}. Free accounts counted at ${esc(momentWord(d.countedAt))}${d.billAt ? `, Azure's bill read at ${esc(momentWord(d.billAt))}` : ''}. The table reads itself again every minute while you look at it.`}${d.complete === false ? ' Stripe did not give all subscriptions, so the first column may be too low.' : ''}</p>
+    ${ui.canSet ? `<div class="adm-pl-set">${field('admPlPartner', `${d.plans.partner.name}, of 100 paying`, s.partner, 100, '0')}${field('admPlSuper', `${d.plans.super.name}, of 100 paying`, s.super, 100, '0')}${field('admPlYear', 'Pay by the year, of 100', s.yearly, 100, '0')}</div>` : ''}
+    <p class="adm-note" role="status">${ui.busy ? 'Working it out…' : `Read at ${esc(momentWord(d.at))}${d.billAt ? `, Azure's bill read at ${esc(momentWord(d.billAt))}` : ''}. The table reads itself again every minute while you look at it.`}${d.complete === false ? ' Stripe did not give all subscriptions, so the first column may be too low.' : ''}</p>
     ${ui.said?.key === 'profit' ? `<p class="acct-error" role="status">${esc(ui.said.text)}</p>` : ''}
-    <p class="adm-note">Not in it: AI calls on your own key, staff and support.</p>`;
+    <p class="adm-note">Not in it: AI calls on your own key, staff and support. Nothing limits these yet, so they are not in it either: what the visitors of a shop ask of the server, very many requests sent on purpose, and a rush of visitors to a website without a domain of its own.</p>`;
 }
 
 /* ---------- Current ---------- */
@@ -285,6 +295,7 @@ export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyEr
     const btn = e.target.closest?.('[data-cost-action]');
     if (!btn || btn.disabled) return;
     const what = btn.dataset.costAction, key = btn.dataset.key || '';
+    if (what === 'case') { ui.case = key; draw.profit(); host.querySelector(`[data-cost-action="case"][data-key="${key}"]`)?.focus?.({ preventScroll: true }); return; }
     if (what === 'refresh') { const done = busy(btn, 'Reading Azure…'); await load(true); done(); return; }
     if (what === 'program') {
       if (program(key).off) { set(key, { off: false, pace: program(key).pace }, 'It is on. It starts at its next time.'); return; }
@@ -316,7 +327,7 @@ export function createAzureCostCard({ host, apiFetch, urls, statCard, friendlyEr
     if (e.target.closest?.('[data-cost-size]')) {
       const v = id => String(host.querySelector(id)?.value ?? '').trim();
       Object.assign(ui, { busy: 'profit', said: null });
-      const body = { freePerPaying: v('#admPlFree'), partner: v('#admPlPartner') || 0, super: v('#admPlSuper') || 0, yearly: v('#admPlYear') || 0 };
+      const body = { partner: v('#admPlPartner') || 0, super: v('#admPlSuper') || 0, yearly: v('#admPlYear') || 0 };
       draw.profit();
       try { got.profit = await apiFetch(urls.profit, { method: 'POST', body: JSON.stringify(body) }); onRead('profit', got.profit); readAt = Date.now(); }
       catch (ex) { ui.said = { key: 'profit', bad: true, text: friendlyError(ex, 'That was not saved. The table stands as before.') }; }

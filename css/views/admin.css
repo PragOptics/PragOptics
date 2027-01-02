@@ -1082,7 +1082,6 @@ select.adm-select option, select.adm-input option {
 #accountView .adm-pl :is(th, td) { padding: 7px 14px; text-align: right; white-space: nowrap; }
 #accountView .adm-pl :is(thead th, tbody td, thead td) { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-variant-numeric: tabular-nums; font-size: .82rem; letter-spacing: 0; text-transform: none; }
 #accountView .adm-pl thead th { font-weight: 800; color: var(--ink); border-bottom: 0; }
-#accountView .adm-pl thead tr.is-free :is(th, td) { color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); }
 #accountView .adm-pl :is(th[scope="row"], thead th:first-child) { position: sticky; left: 0; z-index: 1; text-align: left; font-family: inherit; font-size: .84rem; font-weight: 500; color: var(--ink); background: var(--card-ground); border-right: 1px solid var(--border); }
 #accountView .adm-pl thead th:first-child { font-weight: 800; }
 #accountView .adm-pl tbody :is(th, td) { border-bottom: 1px solid color-mix(in srgb, var(--ink) 5%, transparent); }
@@ -1091,7 +1090,9 @@ select.adm-select option, select.adm-input option {
 #accountView .adm-pl tr.is-result td { font-size: .9rem; }
 #accountView .adm-cost .adm-pl tbody td.is-plus { color: var(--ok-text); }
 #accountView .adm-cost .adm-pl tbody td.is-minus { color: var(--danger); }
-#accountView .adm-cost .adm-pl tbody tr.is-carry :is(th, td) { color: var(--muted); }
+#accountView .adm-pl tbody tr.is-case :is(th, td) { padding-top: 18px; border-bottom: 1px solid var(--border); }
+#accountView .adm-pl tbody tr.is-case th { font-weight: 800; color: var(--muted); }
+.adm-pl-cases { margin: 14px 0 10px; }
 .adm-pl-set { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 22px; margin: 14px 0; }
 .adm-pl-in { width: 9.5em; }
 /* each day of the month: fixed prices at the foot, what moves with use above; the four hues were held against each other for color blindness on both grounds */

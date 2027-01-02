@@ -44,8 +44,8 @@ export const COST_PARTS = [
 const count = n => (Number(n) || 0).toLocaleString('en-US');
 const FIGURES = {
   profit(d) {
-    const now = key => d.rows.find(r => r.key === key)?.values[0], most = now('most'), least = now('least');
-    return { value: money(most), sub: `a month now, everyone using everything; ${money(least)} with nobody there`, warn: most < 0 };
+    const now = key => d.cases.find(c => c.key === key).rows.find(r => r.kind === 'result').values[0], worst = now('worst'), normal = now('normal');
+    return { value: money(worst), sub: `a month now in the worst case; ${money(normal)} in the normal case`, warn: worst < 0 };
   },
   azure(d) {
     const share = d.budgetUsd ? Math.round(d.total / d.budgetUsd * 100) : 0;
