@@ -2275,12 +2275,18 @@ async function loadUsageCard() {
             ? ' Metered platform functions are paused until capacity is added or the month resets; your account, billing, and warranty are unaffected.'
             : ' Nothing is limited yet.'}` : ''}</p>
         ${meterRowHtml('API calls', d.usage.apiCalls, d.limits.apiCalls)}
+        ${visitorCallsHtml(d.usage.visitorCalls)}
         ${meterRowHtml('Storage', d.usage.storageBytes, d.limits.storageBytes, gbFmt)}
         ${domainsHtml}` });
   } catch (ex) {
     // Endpoint not deployed yet, or a blip: the card simply does not render.
     host.innerHTML = '';
   }
+}
+
+/** Of the month's API calls, what the visitors of this account's websites used: a bag, an order, a message, a question to the assistant (PO-0281 number 3). */
+function visitorCallsHtml(n) {
+  return Number(n) > 0 ? `<p class="acct-card-note">${escapeHtml(nFmt(Number(n)))} of them by the visitors of your websites: bags, orders, messages and questions to your assistant.</p>` : '';
 }
 
 function invoicePill(status) {

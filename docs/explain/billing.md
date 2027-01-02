@@ -46,4 +46,14 @@ These are your details with PragOptics. The name your own customers see when the
 
 The allowance numbers on this page are the ones that apply to you, add-ons included. The bars show this month's API calls and storage against them. Connected domains are counted differently: the bar shows how many domains are connected now against your plan's number (none on Free, 5 on User, 20 on Partner, 50 on Super), and that number does not reset each month or have a grace margin. A number in documentation or on a plan card is informational; this page is the record.
 
+### What an API call is
+
+One API call is one second of our server's work. Requests that run in the same second share it, so several quick ones often count as one. What comes in and what goes out count by their size on top: one call for every 2 MB you upload, 750 for a gigabyte you send to the platform in other ways, 1,548 for a gigabyte it sends you, and 1,632 for a gigabyte of your own files opened from your environment. An email your environment sends through the platform counts two at the most, and a second in which the data engine reads a file for you counts one.
+
+The pages of your own account are free for up to 1,000 API calls a month for each person. Signing in, billing, usage, orders, warranty and support never count.
+
+**Visitors of your websites.** On a website at your own domain, looking costs no API calls: its pages, the goods of its shop and its reviews count as website traffic. What a visitor does there counts on your plan: a bag, an order, a message, a question to your assistant. What is refused or fails never counts. This holds from the next time you publish the website; a website without a domain of its own asks the platform for its goods and reviews, and that counts.
+
+When the month is used up, your websites take nothing new until you add API calls or the month ends. A bag on its way to the checkout goes on a little longer, and orders that were placed are paid, read and sent in any case. You are emailed at 80 percent, and again when it ends.
+
 Building a website from its source code, for Preview or to publish it, counts one API call for each second the build runs. The calls a build may need are held while it runs, and the ones it did not use come back when it ends. A build runs half an hour at most.
